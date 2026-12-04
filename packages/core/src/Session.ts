@@ -6,7 +6,6 @@ import * as EventExtkit from "#/EventExtkit.ts";
 import * as Extkits from "#/Extkits.ts";
 import { TimestampString, Uuid } from "#/internal/schema.ts";
 import * as MetricExtkit from "#/MetricExtkit.ts";
-import * as Prompt from "#/Prompt.ts";
 import * as Response from "#/Response.ts";
 import * as Toolkit from "#/Toolkit.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
@@ -109,17 +108,16 @@ export const parts = <Extkits extends Extkits.Any>({
 
   type EventPartInput<K extends EventExtkit.Any> = ReturnType<typeof EventPart<K>>["~type.make.in"];
 
-  type PromptPartInput<K extends EventExtkit.Any> = Omit<EventPartInput<K>, "event"> & {
-    content: ReadonlyArray<Prompt.Message>;
-  };
+  type PromptPartInput<K extends EventExtkit.Any> = Omit<EventPartInput<K>, "event"> &
+    Event.EventPrompt;
 
   return {
     prompt: (input: PromptPartInput<Extkits["eventExtkit"]>) => {
-      const { content, ...rest } = input;
+      const { content, modelId, ...rest } = input;
 
       return promptSchema.make({
         ...rest,
-        event: Event.Event(EventExt.UserInput).make({ prompt: Prompt.fromMessages(content) }),
+        event: Event.Event(EventExt.UserInput).make({ prompt: { content, modelId } }),
       });
     },
     response: (input: ResponsePartInput<Extkits["toolkit"]>) => respSchema.make(input),
@@ -165,7 +163,7 @@ export const asStream = <Extkits extends Extkits.Any, E = never, R = never>(
   }).pipe(Stream.unwrap);
 
 export const foldSink = <Extkits extends Extkits.Any>(): Sink.Sink<
-  Prompt.Prompt,
+  Event.EventPrompt,
   SessionPart<Extkits>,
   TrajectoryError
 > => {
@@ -174,6 +172,6 @@ export const foldSink = <Extkits extends Extkits.Any>(): Sink.Sink<
 
 export const fold = <Extkits extends Extkits.Any, E = never, R = never>(
   _stream: SessionStream<Extkits, E, R>,
-): Effect.Effect<Prompt.Prompt, TrajectoryError | E, R> => {
+): Effect.Effect<Event.EventPrompt, TrajectoryError | E, R> => {
   throw new Error("Not implemented");
 };

@@ -3,7 +3,6 @@ import { DateTime, Effect } from "effect";
 import * as Event from "#/Event.ts";
 import * as Extkits from "#/Extkits.ts";
 import * as Metric from "#/Metric.ts";
-import * as Prompt from "#/Prompt.ts";
 import * as Session from "#/Session.ts";
 
 type Meta = Readonly<{
@@ -22,7 +21,7 @@ export interface Produce<Extkits extends Extkits.Any> {
   ) => (
     event: Omit<Event.Event<Extkits.EventExtOf<Extkits, ExtName>>, "patch"> &
       Readonly<{
-        history?: Prompt.Prompt;
+        history?: Event.EventPrompt;
       }>,
     meta?: Meta,
   ) => Effect.Effect<Session.SessionPart<Extkits>>;

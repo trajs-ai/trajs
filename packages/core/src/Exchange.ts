@@ -1,6 +1,7 @@
 import { BytesLayout } from "@trajs/bytes";
 import { DateTime, Schema, SchemaGetter } from "effect";
 
+import * as Event from "#/Event.ts";
 import * as EventExtkit from "#/EventExtkit.ts";
 import { UuidFromByte, TimestampInt } from "#/internal/schema.ts";
 import * as MetricExtkit from "#/MetricExtkit.ts";
@@ -62,7 +63,7 @@ export interface EventPartHead {
   readonly sessionId: string | undefined;
   readonly timestamp: DateTime.Utc;
   readonly startTimestamp: DateTime.Utc | undefined;
-  readonly prompt: Prompt.Prompt | undefined;
+  readonly prompt: Event.EventPrompt | undefined;
   readonly patch: Prompt.Patch | undefined;
 }
 
@@ -72,7 +73,7 @@ export interface EventPartHeadEncoded {
   readonly sessionId: string | undefined;
   readonly timestamp: number;
   readonly startTimestamp: number | undefined;
-  readonly prompt: Prompt.PromptEncoded | undefined;
+  readonly prompt: Event.EventPromptEncoded | undefined;
   readonly patch: Prompt.PatchEncoded | undefined;
 }
 
@@ -82,7 +83,7 @@ export const EventPartHead = Schema.Struct({
   sessionId: Schema.requiredKey(Schema.optional(Schema.String)),
   timestamp: TimestampInt,
   startTimestamp: Schema.requiredKey(Schema.optional(TimestampInt)),
-  prompt: Schema.requiredKey(Schema.optional(Prompt.Prompt)),
+  prompt: Schema.requiredKey(Schema.optional(Event.EventPrompt)),
   patch: Schema.requiredKey(Schema.optional(Prompt.Patch)),
 }) satisfies Schema.Codec<EventPartHead, EventPartHeadEncoded>;
 
