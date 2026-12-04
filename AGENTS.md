@@ -24,18 +24,11 @@ release. Add a tool name to select part of the graph. For example, run
 ## Review Checklist
 
 - [ ] Run `vp install` after pulling remote changes and before getting started.
-- [ ] Run `effect-tsgo vp check` and `vp test` to format, lint, type check and
-      test changes. `check` goes through `@effect/tsgo`, which is what carries the
-      Effect lint rules and the patched Oxlint that knows them; plain `vp check`
-      rejects the `effecttsgo` plugin.
+- [ ] Run `effect-tsgo vp check` and `vp test` to format, lint, type check and test changes. Plain `vp check` fails here: the Effect rules need the Oxlint build `@effect/tsgo` carries.
 - [ ] Check if there are `vite.config.ts` tasks or `package.json` scripts necessary for validation, run via `vp run <script>`.
 - [ ] If setup, runtime, or package-manager behavior looks wrong, run `vp env doctor` and include its output when asking for help.
 
 <!--VITE PLUS END-->
-
-## Package Layout
-
-- Keep a public module's private logic in the package's `src/internal/` (lowercase files, imported as `#/internal/*.ts`, never re-exported), and block `"./internal/*"` from the public surface.
 
 ## Effect Code Style
 
@@ -46,7 +39,7 @@ release. Add a tool name to select part of the graph. For example, run
 ## Rules
 
 - DO NOT USE `timeout`.
-- DO NOT read git history unless the user explicitly asks. Work from the files as they are now.
+- DO NOT read git history unless the user explicitly asks.
 
 ## Testing
 
