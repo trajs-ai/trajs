@@ -102,18 +102,9 @@ export const EventPartBody = <Extkit extends EventExtkit.Any>({
   EventExtkit.DecodingServices<Extkit>,
   EventExtkit.EncodingServices<Extkit>
 > =>
-  // FIXME: `EventExtkit.Events` is a generic tagged union, so TypeScript cannot
-  // prove its encoded side narrows to the broad `{ _tag, data }` body shape.
-  // SAFETY: every member of the tagged union encodes to `{ _tag, data }`, so the
-  // cast only restates the encoded shape the codec already produces.
   Schema.Struct({
     event: EventExtkit.Events(eventExtkit),
-  }) as Schema.Codec<
-    EventPartBody<Extkit>,
-    EventPartBodyEncoded,
-    EventExtkit.DecodingServices<Extkit>,
-    EventExtkit.EncodingServices<Extkit>
-  >;
+  });
 
 export const EventPart = <Extkit extends EventExtkit.Any>({
   eventExtkit: _eventExtkit,
