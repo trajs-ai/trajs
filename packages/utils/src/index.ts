@@ -1,2 +1,1 @@
-// The utilities library is intentionally empty on the `next` branch.
-export {};
+export * as VersionedSchema from "#/VersionedSchema.ts";

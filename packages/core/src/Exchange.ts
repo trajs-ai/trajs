@@ -1,55 +1,56 @@
+import { BytesLayout } from "@trajs/bytes";
 import { DateTime, Schema } from "effect";
 
-import * as Binary from "#/Binary.ts";
 import * as EventExtkit from "#/EventExtkit.ts";
 import { UuidFromByte, TimestampInt } from "#/internal/schema.ts";
 import * as Prompt from "#/Prompt.ts";
 import * as Response from "#/Response.ts";
 import * as Session from "#/Session.ts";
 
-export const Chunk = Binary.Struct({
-  headCrc: Binary.Uint32,
-  bodyCrc: Binary.Uint32,
-  headLen: Binary.Uint32,
-  bodyLen: Binary.Uint32,
-  compression: Binary.Uint8,
-  head: Binary.Bytes("headLen"),
-  body: Binary.Bytes("bodyLen"),
-  chain: Binary.Bytes(8),
+export const Chunk = BytesLayout.Struct({
+  headCrc: BytesLayout.Uint32,
+  bodyCrc: BytesLayout.Uint32,
+  headLen: BytesLayout.Uint32,
+  bodyLen: BytesLayout.Uint32,
+  compression: BytesLayout.Uint8,
+  head: BytesLayout.Bytes("headLen"),
+  body: BytesLayout.Bytes("bodyLen"),
+  chain: BytesLayout.Bytes(8),
 });
 
 export type Chunk = Schema.Schema.Type<typeof Chunk>;
 
-export const ChunkCodec: Schema.Codec<Chunk, Uint8Array> = Binary.toCodec(Chunk);
+export const ChunkCodec: Schema.Codec<Chunk, Uint8Array> = BytesLayout.toCodec(Chunk);
 
-export const ChunkEntry = Binary.Struct({
-  len: Binary.Uint32,
-  count: Binary.Uint32,
+export const ChunkEntry = BytesLayout.Struct({
+  len: BytesLayout.Uint32,
+  count: BytesLayout.Uint32,
 });
 
 export type ChunkEntry = Schema.Schema.Type<typeof ChunkEntry>;
 
-export const ChunkEntryCodec: Schema.Codec<ChunkEntry, Uint8Array> = Binary.toCodec(ChunkEntry);
+export const ChunkEntryCodec: Schema.Codec<ChunkEntry, Uint8Array> =
+  BytesLayout.toCodec(ChunkEntry);
 
-export const Footer = Binary.Struct({
-  crc: Binary.Uint32,
-  chain: Binary.Bytes(8),
-  chunkCount: Binary.Uint32,
-  chunks: Binary.Array(ChunkEntry, "chunkCount"),
+export const Footer = BytesLayout.Struct({
+  crc: BytesLayout.Uint32,
+  chain: BytesLayout.Bytes(8),
+  chunkCount: BytesLayout.Uint32,
+  chunks: BytesLayout.Array(ChunkEntry, "chunkCount"),
 });
 
 export type Footer = Schema.Schema.Type<typeof Footer>;
 
-export const FooterCodec: Schema.Codec<Footer, Uint8Array> = Binary.toCodec(Footer);
+export const FooterCodec: Schema.Codec<Footer, Uint8Array> = BytesLayout.toCodec(Footer);
 
-export const Eof = Binary.Struct({
-  footerLen: Binary.Uint32,
-  magic: Binary.LiteralBytes(0x76, 0x89),
+export const Eof = BytesLayout.Struct({
+  footerLen: BytesLayout.Uint32,
+  magic: BytesLayout.LiteralBytes(0x76, 0x89),
 });
 
 export type Eof = Schema.Schema.Type<typeof Eof>;
 
-export const EofCodec: Schema.Codec<Eof, Uint8Array> = Binary.toCodec(Eof);
+export const EofCodec: Schema.Codec<Eof, Uint8Array> = BytesLayout.toCodec(Eof);
 
 export const EofLen = 6;
 

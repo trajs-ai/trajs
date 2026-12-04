@@ -1,5 +1,3 @@
-export * as Binary from "#/Binary.ts";
-
 export * as Event from "#/Event.ts";
 
 export * as EventExt from "#/EventExt.ts";

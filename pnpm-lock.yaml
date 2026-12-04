@@ -277,6 +277,9 @@ importers:
       '@effect/ai-openai-compat':
         specifier: 'catalog:'
         version: 4.2.0(effect@4.2.0)
+      '@trajs/bytes':
+        specifier: workspace:*
+        version: link:../bytes
       '@trajs/utils':
         specifier: workspace:*
         version: link:../utils

@@ -18,9 +18,6 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./Binary": "./src/Binary.ts",
-    "./Bytes": "./src/Bytes.ts",
-    "./BytesStore": "./src/BytesStore.ts",
     "./Cache": "./src/Cache.ts",
     "./Event": "./src/Event.ts",
     "./EventExt": "./src/EventExt.ts",
@@ -40,7 +37,6 @@
     "./Toolkit": "./src/Toolkit.ts",
     "./Trajectory": "./src/Trajectory.ts",
     "./TrajectoryError": "./src/TrajectoryError.ts",
-    "./VersionedSchema": "./src/VersionedSchema.ts",
     "./package.json": "./package.json",
     "./*": "./src/*.ts",
     "./internal/*": null,
@@ -49,9 +45,6 @@
   "publishConfig": {
     "exports": {
       ".": "./dist/index.mjs",
-      "./Binary": "./dist/Binary.mjs",
-      "./Bytes": "./dist/Bytes.mjs",
-      "./BytesStore": "./dist/BytesStore.mjs",
       "./Cache": "./dist/Cache.mjs",
       "./Event": "./dist/Event.mjs",
       "./EventExt": "./dist/EventExt.mjs",
@@ -71,7 +64,6 @@
       "./Toolkit": "./dist/Toolkit.mjs",
       "./Trajectory": "./dist/Trajectory.mjs",
       "./TrajectoryError": "./dist/TrajectoryError.mjs",
-      "./VersionedSchema": "./dist/VersionedSchema.mjs",
       "./package.json": "./package.json",
       "./*": "./dist/*.mjs",
       "./internal/*": null,
@@ -89,6 +81,7 @@
   "dependencies": {
     "@effect/ai-anthropic": "catalog:",
     "@effect/ai-openai-compat": "catalog:",
+    "@trajs/bytes": "workspace:*",
     "@trajs/utils": "workspace:*",
     "effect": "catalog:",
     "uuid": "catalog:"
