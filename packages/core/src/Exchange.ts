@@ -86,8 +86,7 @@ export const EventPartHead = Schema.Struct({
 }) satisfies Schema.Codec<EventPartHead, EventPartHeadEncoded>;
 
 export interface EventPartBodyEncoded {
-  readonly _tag: string;
-  readonly data: unknown;
+  readonly event: { _tag: string; data: unknown };
 }
 
 export const EventPartBody = <Extkit extends EventExtkit.Any>({
@@ -96,14 +95,14 @@ export const EventPartBody = <Extkit extends EventExtkit.Any>({
   eventExtkit: Extkit;
 }): Schema.Codec<
   EventExtkit.Events<Extkit>,
-  EventPartBodyEncoded,
+  EventPartBodyEncoded["event"],
   EventExtkit.DecodingServices<Extkit>,
   EventExtkit.EncodingServices<Extkit>
 > =>
   // SAFETY: the prompt delta travels in the head, so the body is `{ _tag, data }`.
   EventExtkit.Events(eventExtkit) as Schema.Codec<
     EventExtkit.Events<Extkit>,
-    EventPartBodyEncoded,
+    EventPartBodyEncoded["event"],
     EventExtkit.DecodingServices<Extkit>,
     EventExtkit.EncodingServices<Extkit>
   >;
@@ -114,7 +113,7 @@ export const EventPart = <Extkit extends EventExtkit.Any>({
   eventExtkit: Extkit;
 }): Schema.Codec<
   Session.EventPart<Extkit>,
-  EventPartHeadEncoded & { readonly event: EventPartBodyEncoded },
+  EventPartHeadEncoded & EventPartBodyEncoded,
   EventExtkit.DecodingServices<Extkit>,
   EventExtkit.EncodingServices<Extkit>
 > => {
