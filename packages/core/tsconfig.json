@@ -16,6 +16,14 @@
     "esModuleInterop": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    // Effect v4 marks these modules unstable. The package is built on them, so
+    // the usage is allowed here instead of being suppressed one call at a time.
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "allowedUnstableApis": ["effect/ai", "effect/encoding/SchemaBinary"]
+      }
+    ]
   }
 }

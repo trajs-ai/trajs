@@ -1,3 +1,4 @@
+import { recommended } from "@effect/tsgo/oxlint-presets";
 import { configDefaults, defineConfig } from "vite-plus";
 
 // What fmt and lint stay out of: agent tooling assets and the vendored anti-slop
@@ -14,7 +15,7 @@ const ignoredByFmtAndLint = [
 
 export default defineConfig({
   staged: {
-    "*": "vp check --fix",
+    "*": "effect-tsgo vp check --fix",
   },
   test: {
     // `references/` holds symlinks to sibling checkouts that `.agents/prepare`
@@ -30,6 +31,11 @@ export default defineConfig({
     sortImports: true,
   },
   lint: {
+    // The Effect rules ship only in the Oxlint build that `@effect/tsgo`
+    // carries, so they arrive through its preset, and every entry point runs
+    // `effect-tsgo vp …` instead of `vp …`: plain `vp lint` rejects the
+    // `effecttsgo` plugin.
+    extends: [recommended],
     ignorePatterns: [...ignoredByFmtAndLint],
     jsPlugins: [
       { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" },

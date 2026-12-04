@@ -160,9 +160,12 @@ vp run site
 <!-- The gate every pull request passes, run locally the same way. -->
 
 ```bash
-vp check
+effect-tsgo vp check
 vp test
 ```
+
+`check` runs through `@effect/tsgo` because the Effect lint rules ship only in
+the Oxlint build it carries; plain `vp check` rejects them.
 
 ### Releases
 

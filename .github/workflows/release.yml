@@ -160,7 +160,7 @@ jobs:
       # The same gate `pack` runs. It stays here because `main` has no branch
       # protection and no pull_request workflow: without it a broken version
       # commit would land and stall the publish.
-      - run: pnpm exec vp check
+      - run: pnpm exec effect-tsgo vp check
       - run: pnpm exec vp run -r test --passWithNoTests
       - run: pnpm exec vp run -r build
 
@@ -305,7 +305,7 @@ jobs:
           node-version: 26.11.1
           package-manager-cache: false # avoid cache poisoning
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vp check
+      - run: pnpm exec effect-tsgo vp check
       - run: pnpm exec vp run -r test --passWithNoTests
       - run: pnpm exec vp run -r build
       - id: pack
