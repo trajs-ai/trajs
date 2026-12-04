@@ -12,12 +12,16 @@ export const UnknownEvent = Schema.TaggedStruct("Unknown", {
 
 export type UnknownEvent = Schema.Schema.Type<typeof UnknownEvent>;
 
-export interface Event<Ext extends EventExt.Any> {
-  readonly _tag: Ext["tag"];
-  readonly prompt?: Prompt.Prompt;
-  readonly patch?: Prompt.Patch;
-  readonly data: Schema.Schema.Type<Ext["dataSchema"]>;
-}
+// Distributes over a union of extensions: the `extends` check raises one member
+// per extension, so every event keeps its own tag and data.
+export type Event<Ext extends EventExt.Any> = Ext extends EventExt.Any
+  ? {
+      readonly _tag: Ext["tag"];
+      readonly prompt?: Prompt.Prompt;
+      readonly patch?: Prompt.Patch;
+      readonly data: Schema.Schema.Type<Ext["dataSchema"]>;
+    }
+  : never;
 
 export interface EventEncoded {
   readonly _tag: string;

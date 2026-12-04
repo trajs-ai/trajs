@@ -1,5 +1,5 @@
 import { BytesLayout } from "@trajs/bytes";
-import { DateTime, Schema } from "effect";
+import { DateTime, Schema, SchemaGetter } from "effect";
 
 import * as EventExtkit from "#/EventExtkit.ts";
 import { UuidFromByte, TimestampInt } from "#/internal/schema.ts";
@@ -74,7 +74,7 @@ export interface EventPartHeadEncoded {
   readonly patch: Prompt.PatchEncoded | undefined;
 }
 
-export const EventPartHead: Schema.Codec<EventPartHead, EventPartHeadEncoded> = Schema.Struct({
+export const EventPartHead = Schema.Struct({
   _tag: Schema.tag("Event"),
   uuid: UuidFromByte,
   sessionId: Schema.requiredKey(Schema.optional(Schema.String)),
@@ -82,14 +82,11 @@ export const EventPartHead: Schema.Codec<EventPartHead, EventPartHeadEncoded> = 
   startTimestamp: Schema.requiredKey(Schema.optional(TimestampInt)),
   prompt: Schema.requiredKey(Schema.optional(Prompt.Prompt)),
   patch: Schema.requiredKey(Schema.optional(Prompt.Patch)),
-});
-
-export interface EventPartBody<Extkit extends EventExtkit.Any> {
-  readonly event: EventExtkit.Events<Extkit>;
-}
+}) satisfies Schema.Codec<EventPartHead, EventPartHeadEncoded>;
 
 export interface EventPartBodyEncoded {
-  readonly event: { _tag: string; data: unknown };
+  readonly _tag: string;
+  readonly data: unknown;
 }
 
 export const EventPartBody = <Extkit extends EventExtkit.Any>({
@@ -97,26 +94,67 @@ export const EventPartBody = <Extkit extends EventExtkit.Any>({
 }: {
   eventExtkit: Extkit;
 }): Schema.Codec<
-  EventPartBody<Extkit>,
+  EventExtkit.Events<Extkit>,
   EventPartBodyEncoded,
   EventExtkit.DecodingServices<Extkit>,
   EventExtkit.EncodingServices<Extkit>
 > =>
-  Schema.Struct({
-    event: EventExtkit.Events(eventExtkit),
-  });
+  // SAFETY: an encoded event is a `{ _tag, data }` body plus the prompt delta,
+  // and `EventPart` keeps that delta in the head, so the body's wire form is
+  // exactly `EventPartBodyEncoded`. TypeScript leaves the union's `Encoded`
+  // unresolved while the kit is generic, so it cannot relate the two.
+  EventExtkit.Events(eventExtkit) as Schema.Codec<
+    EventExtkit.Events<Extkit>,
+    EventPartBodyEncoded,
+    EventExtkit.DecodingServices<Extkit>,
+    EventExtkit.EncodingServices<Extkit>
+  >;
 
 export const EventPart = <Extkit extends EventExtkit.Any>({
-  eventExtkit: _eventExtkit,
+  eventExtkit,
 }: {
   eventExtkit: Extkit;
 }): Schema.Codec<
   Session.EventPart<Extkit>,
-  EventPartHeadEncoded & EventPartBodyEncoded,
+  EventPartHeadEncoded & { readonly event: EventPartBodyEncoded },
   EventExtkit.DecodingServices<Extkit>,
   EventExtkit.EncodingServices<Extkit>
 > => {
-  throw new Error("Not implemented");
+  // The body holds only extension data, so the event's prompt delta travels in
+  // the head and moves back into the event on decode.
+  const wire = Schema.Struct({
+    ...EventPartHead.fields,
+    event: EventPartBody({ eventExtkit }),
+  });
+
+  const target = Schema.toType(Session.EventPart({ eventExtkit }));
+
+  return wire.pipe(
+    Schema.decodeTo(target, {
+      decode: SchemaGetter.transform(
+        ({ _tag, uuid, sessionId, timestamp, startTimestamp, prompt, patch, event }) => ({
+          _tag,
+          uuid,
+          sessionId,
+          timestamp,
+          startTimestamp,
+          event: { ...event, prompt, patch },
+        }),
+      ),
+      encode: SchemaGetter.transform(
+        ({ _tag, uuid, sessionId, timestamp, startTimestamp, event }) => ({
+          _tag,
+          uuid,
+          sessionId,
+          timestamp,
+          startTimestamp,
+          prompt: event.prompt,
+          patch: event.patch,
+          event: { ...event, prompt: undefined, patch: undefined },
+        }),
+      ),
+    }),
+  );
 };
 
 export interface MetricPartHeadEncoded {

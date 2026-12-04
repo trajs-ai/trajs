@@ -66,18 +66,22 @@ export type DecodingServices<K extends Any> = EventSchemaUnion<K>["DecodingServi
 
 export type EncodingServices<K extends Any> = EventSchemaUnion<K>["EncodingServices"];
 
-export type Events<K extends Any> = EventSchemaUnion<K>["Type"];
+// Every event the kit can carry, one per extension plus the unknown fallback.
+export type Events<K extends Any> = Event.Event<ValuesOf<K["exts"]>> | Event.UnknownEvent;
 
 export type EventsEncoded<K extends Any> = EventSchemaUnion<K>["Encoded"];
 
-export const Events = <K extends Any>(kit: K): EventSchemaUnion<K> => {
+export const Events = <K extends Any>(
+  kit: K,
+): Schema.Codec<Events<K>, EventsEncoded<K>, DecodingServices<K>, EncodingServices<K>> =>
   // SAFETY: every extension of the kit becomes one member of the union, and
-  // `UnknownEvent` is the fallback member, exactly as `EventSchema<K>` names.
-  return Schema.Union([
+  // `UnknownEvent` is the fallback member, so the schema's type is exactly the
+  // union `Events` names. TypeScript leaves the union's own `Type` unresolved
+  // while `K` is generic, so it cannot relate the two.
+  Schema.Union([
     ...Object.values(kit.exts).map((ext) => Event.Event(ext)),
     Event.UnknownEvent,
-  ]) as EventSchemaUnion<K>;
-};
+  ]) as Schema.Codec<Events<K>, EventsEncoded<K>, DecodingServices<K>, EncodingServices<K>>;
 
 type ExtsMerged<
   Ks extends ReadonlyArray<Any>,
