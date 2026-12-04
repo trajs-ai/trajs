@@ -1,4 +1,4 @@
-import { DateTime, Schema } from "effect";
+import { Schema } from "effect";
 
 import * as MetricExt from "#/MetricExt.ts";
 
@@ -8,14 +8,12 @@ type MetricData<Ext extends MetricExt.Any> =
 
 export interface Metric<Ext extends MetricExt.Any> {
   readonly _tag: Ext["tag"];
-  readonly timestamp?: DateTime.Utc;
   readonly attach?: readonly [string, ...Array<string>];
   readonly data: MetricData<Ext>;
 }
 
 export interface MetricEncoded {
   readonly _tag: string;
-  readonly timestamp?: string;
   readonly attach?: readonly [string, ...Array<string>];
   readonly data: unknown;
 }
@@ -30,7 +28,6 @@ export type MetricSchema<Ext extends MetricExt.Any> = Ext extends MetricExt.Any
 // `Schema.Codec`.
 export const Metric = <Ext extends MetricExt.Any>(ext: Ext): MetricSchema<Ext> =>
   Schema.TaggedStruct(ext.tag, {
-    timestamp: Schema.optional(Schema.DateTimeUtcFromString),
     attach: Schema.optional(Schema.NonEmptyArray(Schema.String)),
     data: Schema.TaggedUnion({
       Success: ext.successFields,

@@ -3,6 +3,7 @@ import { DateTime, Schema, SchemaGetter } from "effect";
 
 import * as EventExtkit from "#/EventExtkit.ts";
 import { UuidFromByte, TimestampInt } from "#/internal/schema.ts";
+import * as MetricExtkit from "#/MetricExtkit.ts";
 import * as Prompt from "#/Prompt.ts";
 import * as Response from "#/Response.ts";
 import * as Session from "#/Session.ts";
@@ -99,10 +100,7 @@ export const EventPartBody = <Extkit extends EventExtkit.Any>({
   EventExtkit.DecodingServices<Extkit>,
   EventExtkit.EncodingServices<Extkit>
 > =>
-  // SAFETY: an encoded event is a `{ _tag, data }` body plus the prompt delta,
-  // and `EventPart` keeps that delta in the head, so the body's wire form is
-  // exactly `EventPartBodyEncoded`. TypeScript leaves the union's `Encoded`
-  // unresolved while the kit is generic, so it cannot relate the two.
+  // SAFETY: the prompt delta travels in the head, so the body is `{ _tag, data }`.
   EventExtkit.Events(eventExtkit) as Schema.Codec<
     EventExtkit.Events<Extkit>,
     EventPartBodyEncoded,
@@ -120,8 +118,6 @@ export const EventPart = <Extkit extends EventExtkit.Any>({
   EventExtkit.DecodingServices<Extkit>,
   EventExtkit.EncodingServices<Extkit>
 > => {
-  // The body holds only extension data, so the event's prompt delta travels in
-  // the head and moves back into the event on decode.
   const wire = Schema.Struct({
     ...EventPartHead.fields,
     event: EventPartBody({ eventExtkit }),
@@ -157,15 +153,91 @@ export const EventPart = <Extkit extends EventExtkit.Any>({
   );
 };
 
+export interface MetricPartHead {
+  readonly _tag: "Metric";
+  readonly uuid: string;
+  readonly timestamp: DateTime.Utc;
+  readonly startTimestamp: DateTime.Utc | undefined;
+  readonly attach: readonly [string, ...Array<string>] | undefined;
+}
+
 export interface MetricPartHeadEncoded {
+  readonly _tag: "Metric";
+  readonly uuid: Uint8Array;
   readonly timestamp: number;
   readonly startTimestamp: number | undefined;
-  readonly uuid: Uint8Array;
+  readonly attach: readonly [string, ...Array<string>] | undefined;
 }
+
+export const MetricPartHead = Schema.Struct({
+  _tag: Schema.tag("Metric"),
+  uuid: UuidFromByte,
+  timestamp: TimestampInt,
+  startTimestamp: Schema.requiredKey(Schema.optional(TimestampInt)),
+  attach: Schema.NonEmptyArray(Schema.String).pipe(Schema.optional, Schema.requiredKey),
+}) satisfies Schema.Codec<MetricPartHead, MetricPartHeadEncoded>;
 
 export interface MetricPartBodyEncoded {
   readonly metric: { _tag: string; data: unknown };
 }
+
+export const MetricPartBody = <Extkit extends MetricExtkit.Any>({
+  metricExtkit,
+}: {
+  metricExtkit: Extkit;
+}): Schema.Codec<
+  MetricExtkit.Metrics<Extkit>,
+  MetricPartBodyEncoded["metric"],
+  MetricExtkit.DecodingServices<Extkit>,
+  MetricExtkit.EncodingServices<Extkit>
+> =>
+  // SAFETY: attachments travel in the head, so the body is `{ _tag, data }`.
+  MetricExtkit.Metrics(metricExtkit) as Schema.Codec<
+    MetricExtkit.Metrics<Extkit>,
+    MetricPartBodyEncoded["metric"],
+    MetricExtkit.DecodingServices<Extkit>,
+    MetricExtkit.EncodingServices<Extkit>
+  >;
+
+export const MetricPart = <Extkit extends MetricExtkit.Any>({
+  metricExtkit,
+}: {
+  metricExtkit: Extkit;
+}): Schema.Codec<
+  Session.MetricPart<Extkit>,
+  MetricPartHeadEncoded & MetricPartBodyEncoded,
+  MetricExtkit.DecodingServices<Extkit>,
+  MetricExtkit.EncodingServices<Extkit>
+> => {
+  const wire = Schema.Struct({
+    ...MetricPartHead.fields,
+    metric: MetricPartBody({ metricExtkit }),
+  });
+
+  const target = Schema.toType(Session.MetricPart({ metricExtkit }));
+
+  return wire.pipe(
+    Schema.decodeTo(target, {
+      decode: SchemaGetter.transform(
+        ({ _tag, uuid, timestamp, startTimestamp, attach, metric }) => ({
+          _tag,
+          uuid,
+          timestamp,
+          startTimestamp,
+          metric: { ...metric, attach },
+        }),
+      ),
+      encode: SchemaGetter.transform(({ _tag, uuid, timestamp, startTimestamp, metric }) => ({
+        _tag,
+        uuid,
+        timestamp,
+        startTimestamp,
+        attach: metric.attach,
+        metric: { ...metric, attach: undefined },
+      })),
+    }),
+  );
+};
 
 export interface ResponsePartHeadEncoded {
   readonly timestamp: number;
