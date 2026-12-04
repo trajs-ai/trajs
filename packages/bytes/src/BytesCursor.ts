@@ -73,10 +73,8 @@ export const make = <E = never, R = never>(bytes: Bytes<E, R>): Effect.Effect<By
     const position = SynchronizedRef.get(ref);
     const length = bytes.length;
 
-    const remaining = Effect.flatMap(position, (current) =>
-      Effect.map(length, (total) =>
-        Option.getOrElse(ByteSize.subtract(total, current), () => ByteSize.zero),
-      ),
+    const remaining = Effect.zipWith(position, length, (current, total) =>
+      Option.getOrElse(ByteSize.subtract(total, current), () => ByteSize.zero),
     );
 
     const seek: BytesCursor<E, R>["seek"] = (offset, from = "start") =>
@@ -144,7 +142,7 @@ export const make = <E = never, R = never>(bytes: Bytes<E, R>): Effect.Effect<By
           R
         > => {
           if (Option.isSome(remaining) && ByteSize.isZero(remaining.value)) {
-            return Effect.succeed(undefined);
+            return Effect.undefined;
           }
 
           const size = Option.isSome(remaining) ? ByteSize.min(chunk, remaining.value) : chunk;

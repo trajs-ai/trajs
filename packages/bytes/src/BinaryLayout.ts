@@ -63,7 +63,7 @@ export const getBinaryInfo = internal.getBinaryInfo;
 const Layout = Data.taggedEnum<BinaryInfo>();
 
 const numberInteger = (width: 1 | 2 | 4): Schema.Codec<number, number> =>
-  Schema.Number.pipe(binary(Layout.Integer({ width })));
+  Schema.Finite.pipe(binary(Layout.Integer({ width })));
 
 export const Uint8: Schema.Codec<number, number> = numberInteger(1);
 
@@ -88,7 +88,7 @@ export const Bytes = (length: LengthSpec): Schema.Codec<Uint8Array, Uint8Array> 
 export const Bits = (width: number): Schema.Codec<number, number> => {
   internal.checkBitWidth(width);
 
-  return Schema.Number.pipe(binary(Layout.Bits({ width })));
+  return Schema.Finite.pipe(binary(Layout.Bits({ width })));
 };
 
 export const Literal = (bytes: Uint8Array): Schema.Codec<Uint8Array, Uint8Array> => {

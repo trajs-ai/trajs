@@ -39,7 +39,7 @@ export interface Produce<Extkits extends Extkits.Any> {
     meta?: Meta,
   ) => Effect.Effect<Session.SessionPart<Extkits>>;
 
-  fork(): Effect.Effect<Produce<Extkits>>;
+  readonly fork: Effect.Effect<Produce<Extkits>>;
 }
 
 export const make = <E extends Extkits.Any>(_extkits: E): Effect.Effect<Produce<E>> => {

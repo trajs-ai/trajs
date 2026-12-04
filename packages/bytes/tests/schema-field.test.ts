@@ -6,7 +6,7 @@ import * as BinaryLayout from "#/BinaryLayout.ts";
 
 const Meta = Schema.Struct({
   name: Schema.String,
-  version: Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 100 })),
+  version: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 100 })),
 });
 
 const meta = { name: "Ada", version: 2 };

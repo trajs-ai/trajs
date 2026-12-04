@@ -72,7 +72,7 @@ export const make = <E = never, R = never>(bytes: {
       initial,
       ([position, remaining]): Effect.Effect<readonly [Uint8Array, State] | undefined, E, R> => {
         if (Option.isSome(remaining) && ByteSize.isZero(remaining.value)) {
-          return Effect.succeed(undefined);
+          return Effect.undefined;
         }
 
         const size = Option.isSome(remaining) ? ByteSize.min(chunk, remaining.value) : chunk;

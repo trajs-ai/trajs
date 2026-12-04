@@ -11,7 +11,10 @@ import * as Response from "#/Response.ts";
 import * as Toolkit from "#/Toolkit.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
 
-export class SessionMetadata extends Schema.Class<SessionMetadata>("SessionMetadata")({
+export class SessionMetadata extends Schema.Class<
+  SessionMetadata,
+  { readonly brand: unique symbol }
+>("SessionMetadata")({
   name: Schema.optional(Schema.String),
   description: Schema.optional(Schema.String),
 }) {}

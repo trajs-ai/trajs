@@ -2,10 +2,12 @@ import { Data, Schema } from "effect";
 
 import { Empty } from "#/internal/schema.ts";
 
-export class Metadata extends Schema.Class<Metadata>("Metadata")({
-  name: Schema.optional(Schema.String),
-  description: Schema.optional(Schema.String),
-}) {}
+export class Metadata extends Schema.Class<Metadata, { readonly brand: unique symbol }>("Metadata")(
+  {
+    name: Schema.optional(Schema.String),
+    description: Schema.optional(Schema.String),
+  },
+) {}
 
 export class EventExt<
   Pkg extends string,

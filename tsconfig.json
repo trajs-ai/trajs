@@ -5,5 +5,9 @@
     "moduleResolution": "nodenext",
     "allowImportingTsExtensions": true,
     "esModuleInterop": true
-  }
+  },
+  // `references/` holds symlinks to sibling checkouts. Those are separate
+  // repositories with their own dependencies, so this project does not
+  // compile them.
+  "exclude": ["references"]
 }

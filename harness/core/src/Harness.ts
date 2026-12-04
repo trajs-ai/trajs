@@ -1,5 +1,5 @@
 import { Trajectory } from "@trajs/core";
-import type { Effect } from "effect";
+import { Effect } from "effect";
 
 import * as Plugin from "#/Plugin.ts";
 
@@ -9,6 +9,4 @@ export interface Harness<Plugins extends Record<string, Plugin.Any>> {
 
 export const make = () => {};
 
-export const run = (): Effect.Effect<Trajectory.TrajectoryFile<any>> => {
-  throw new Error("Not implemented");
-};
+export const run: Effect.Effect<Trajectory.TrajectoryFile<any>> = Effect.die("Not implemented");
