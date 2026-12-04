@@ -246,7 +246,6 @@ export interface ResponsePartHead {
   readonly sessionId: string | undefined;
   readonly timestamp: DateTime.Utc;
   readonly startTimestamp: DateTime.Utc | undefined;
-  readonly model: string | undefined;
 }
 
 export interface ResponsePartHeadEncoded {
@@ -255,7 +254,6 @@ export interface ResponsePartHeadEncoded {
   readonly sessionId: string | undefined;
   readonly timestamp: number;
   readonly startTimestamp: number | undefined;
-  readonly model: string | undefined;
 }
 
 export const ResponsePartHead = Schema.Struct({
@@ -264,7 +262,6 @@ export const ResponsePartHead = Schema.Struct({
   sessionId: Schema.requiredKey(Schema.optional(Schema.String)),
   timestamp: TimestampInt,
   startTimestamp: Schema.requiredKey(Schema.optional(TimestampInt)),
-  model: Schema.requiredKey(Schema.optional(Schema.String)),
 }) satisfies Schema.Codec<ResponsePartHead, ResponsePartHeadEncoded>;
 
 export interface ResponsePartBodyEncoded {
