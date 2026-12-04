@@ -7,6 +7,7 @@ import * as MetricExtkit from "#/MetricExtkit.ts";
 import * as Prompt from "#/Prompt.ts";
 import * as Response from "#/Response.ts";
 import * as Session from "#/Session.ts";
+import type * as Toolkit from "#/Toolkit.ts";
 
 export const Chunk = BytesLayout.Struct({
   headCrc: BytesLayout.Uint32,
@@ -238,17 +239,59 @@ export const MetricPart = <Extkit extends MetricExtkit.Any>({
   );
 };
 
-export interface ResponsePartHeadEncoded {
-  readonly timestamp: number;
-  readonly startTimestamp: number | undefined;
-  readonly sessionId: string;
-  readonly uuid: Uint8Array;
+export interface ResponsePartHead {
+  readonly _tag: "Response";
+  readonly uuid: string;
+  readonly sessionId: string | undefined;
+  readonly timestamp: DateTime.Utc;
+  readonly startTimestamp: DateTime.Utc | undefined;
   readonly model: string | undefined;
 }
+
+export interface ResponsePartHeadEncoded {
+  readonly _tag: "Response";
+  readonly uuid: Uint8Array;
+  readonly sessionId: string | undefined;
+  readonly timestamp: number;
+  readonly startTimestamp: number | undefined;
+  readonly model: string | undefined;
+}
+
+export const ResponsePartHead = Schema.Struct({
+  _tag: Schema.tag("Response"),
+  uuid: UuidFromByte,
+  sessionId: Schema.requiredKey(Schema.optional(Schema.String)),
+  timestamp: TimestampInt,
+  startTimestamp: Schema.requiredKey(Schema.optional(TimestampInt)),
+  model: Schema.requiredKey(Schema.optional(Schema.String)),
+}) satisfies Schema.Codec<ResponsePartHead, ResponsePartHeadEncoded>;
 
 export interface ResponsePartBodyEncoded {
   readonly response: Response.PartEncoded;
 }
+
+export const ResponsePartBody = <Toolkit extends Toolkit.Any>({ toolkit }: { toolkit: Toolkit }) =>
+  Session.ResponsePart({ toolkit }).fields.response;
+
+export const ResponsePart = <Toolkit extends Toolkit.Any>({
+  toolkit,
+}: {
+  toolkit: Toolkit;
+}): Schema.Codec<
+  Session.ResponsePart<Toolkit>,
+  ResponsePartHeadEncoded & ResponsePartBodyEncoded,
+  Schema.Codec.DecodingServices<ReturnType<typeof Session.ResponsePart<Toolkit>>>,
+  Schema.Codec.EncodingServices<ReturnType<typeof Session.ResponsePart<Toolkit>>>
+> => {
+  const target = Schema.toType(Session.ResponsePart({ toolkit }));
+
+  // No field moves between head and body, so the wire struct needs no
+  // transformation to become the session part.
+  return Schema.Struct({
+    ...ResponsePartHead.fields,
+    response: ResponsePartBody({ toolkit }),
+  }).pipe(Schema.decodeTo(target));
+};
 
 export interface SessionPartHeadEncoded {
   _tag: "Session";
