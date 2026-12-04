@@ -25,8 +25,7 @@ export const ResponsePart = <Toolkit extends Toolkit.Any>({ toolkit }: { toolkit
     startTimestamp: Schema.optional(TimestampString),
     sessionId: Schema.optional(Schema.String),
     uuid: Uuid,
-    model: Schema.optional(Schema.String),
-    response: Schema.Union([Response.Part(toolkit), Response.Part()]),
+    response: Response.Response({ toolkit }),
   });
 
 export type ResponsePart<Toolkit extends Toolkit.Any> = Schema.Schema.Type<
