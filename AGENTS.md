@@ -24,11 +24,17 @@ release. Add a tool name to select part of the graph. For example, run
 ## Review Checklist
 
 - [ ] Run `vp install` after pulling remote changes and before getting started.
-- [ ] Run `effect-tsgo vp check` and `vp test` to format, lint, type check and test changes. Plain `vp check` fails here: the Effect rules need the Oxlint build `@effect/tsgo` carries.
+- [ ] Run `vp check` and `vp test` to format, lint, type check and test changes.
 - [ ] Check if there are `vite.config.ts` tasks or `package.json` scripts necessary for validation, run via `vp run <script>`.
 - [ ] If setup, runtime, or package-manager behavior looks wrong, run `vp env doctor` and include its output when asking for help.
 
 <!--VITE PLUS END-->
+
+## Checks
+
+<!-- `vp config` rewrites the checklist above from the vite-plus template, so this repo's override lives out here. -->
+
+- Run the gate as `effect-tsgo vp check`, not `vp check`: the Effect lint rules ship only in the Oxlint build `@effect/tsgo` carries, and plain `vp check` or `vp lint` stops at `Unknown plugin: 'effecttsgo'`.
 
 ## Effect Code Style
 
