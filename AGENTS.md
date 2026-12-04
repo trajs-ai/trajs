@@ -30,12 +30,6 @@ release. Add a tool name to select part of the graph. For example, run
 
 <!--VITE PLUS END-->
 
-## Checks
-
-<!-- `vp config` rewrites the checklist above from the vite-plus template, so this repo's override lives out here. -->
-
-- Run the gate as `effect-tsgo vp check`, not `vp check`: the Effect lint rules ship only in the Oxlint build `@effect/tsgo` carries, and plain `vp check` or `vp lint` stops at `Unknown plugin: 'effecttsgo'`.
-
 ## Effect Code Style
 
 - Refer to `effect` official code style as standard.
@@ -46,6 +40,7 @@ release. Add a tool name to select part of the graph. For example, run
 
 - DO NOT USE `timeout`.
 - DO NOT read git history unless the user explicitly asks.
+- Run `effect-tsgo vp check`, not `vp check`: plain `vp check` rejects the `effecttsgo` plugin.
 
 ## Testing
 
