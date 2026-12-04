@@ -1,6 +1,7 @@
 packages:
   - packages/*
   - apps/*
+  - harness/*
   - tools/*
 
 catalogMode: prefer

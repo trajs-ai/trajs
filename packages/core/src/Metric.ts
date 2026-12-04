@@ -1,0 +1,51 @@
+import { DateTime, Schema } from "effect";
+
+import * as MetricExt from "#/MetricExt.ts";
+
+type MetricData<Ext extends MetricExt.Any> =
+  | Schema.Schema.Type<Schema.TaggedStruct<"Success", Ext["successFields"]>>
+  | Schema.Schema.Type<Schema.TaggedStruct<"Failure", Ext["failureFields"]>>;
+
+export interface Metric<Ext extends MetricExt.Any> {
+  readonly _tag: Ext["tag"];
+  readonly timestamp?: DateTime.Utc;
+  readonly attach?: readonly [string, ...Array<string>];
+  readonly data: MetricData<Ext>;
+}
+
+export interface MetricEncoded {
+  readonly _tag: string;
+  readonly timestamp?: string;
+  readonly attach?: readonly [string, ...Array<string>];
+  readonly data: unknown;
+}
+
+// Distributes over a union of extensions, so every metric keeps its own tag and data.
+export type MetricSchema<Ext extends MetricExt.Any> = Ext extends MetricExt.Any
+  ? Schema.Codec<Metric<Ext>, MetricEncoded>
+  : never;
+
+// SAFETY: the tagged fields are exactly the handwritten `Metric` and
+// `MetricEncoded` shapes; TypeScript cannot relate the generic data union to
+// `Schema.Codec`.
+export const Metric = <Ext extends MetricExt.Any>(ext: Ext): MetricSchema<Ext> =>
+  Schema.TaggedStruct(ext.tag, {
+    timestamp: Schema.optional(Schema.DateTimeUtcFromString),
+    attach: Schema.optional(Schema.NonEmptyArray(Schema.String)),
+    data: Schema.TaggedUnion({
+      Success: ext.successFields,
+      Failure: ext.failureFields,
+    }),
+  }) as any;
+
+export type Any = Metric<MetricExt.Any>;
+
+export type SuccessOf<Ext> =
+  Ext extends MetricExt.MetricExt<string, string, infer Success, infer _Failure>
+    ? Schema.Struct<Success>
+    : never;
+
+export type FailureOf<Ext> =
+  Ext extends MetricExt.MetricExt<string, string, infer _Success, infer Failure>
+    ? Schema.Struct<Failure>
+    : never;
