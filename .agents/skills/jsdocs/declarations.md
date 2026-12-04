@@ -36,7 +36,7 @@ Write practical English about the public concept, not its implementation. Start 
 
 A description that restates the type says nothing:
 
-- `A {@link TrajectoryBuffer} that names its id and its config.` states composition.
+- `A {@link TrajectoryFile} that names its id and its config.` states composition.
 - `A whole trajectory, addressed by index the way a file is.` states the concept.
 
 A schema and its `type` alias share a name, so their blocks must state different

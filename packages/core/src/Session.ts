@@ -125,7 +125,7 @@ export const parts = <Extkits extends Extkits.Any>({
   };
 };
 
-export interface SessionBuffer<Extkits extends Extkits.Any, E = never, R = never> {
+export interface SessionFile<Extkits extends Extkits.Any, E = never, R = never> {
   length: Effect.Effect<number, E, R>;
   at(index: number): Effect.Effect<SessionPart<Extkits>, TrajectoryError | E, R>;
   atRange(
@@ -141,17 +141,17 @@ export type SessionStream<Extkits extends Extkits.Any, E = never, R = never> = S
 >;
 
 export const asStream = <Extkits extends Extkits.Any, E = never, R = never>(
-  buffer: SessionBuffer<Extkits, E, R>,
+  file: SessionFile<Extkits, E, R>,
   { chunkSize = 64 }: { chunkSize?: number } = {},
 ): SessionStream<Extkits, E, R> =>
   Effect.gen(function* () {
-    const length = yield* buffer.length;
+    const length = yield* file.length;
     const size = Math.max(1, Math.floor(chunkSize) || 0);
 
     return Stream.paginate(0, (start) => {
       const end = Math.min(start + size, length);
 
-      return buffer
+      return file
         .atRange(start, end)
         .pipe(
           Effect.map(

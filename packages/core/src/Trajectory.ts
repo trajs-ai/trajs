@@ -75,21 +75,21 @@ export type TrajectoryStreamWithExts<
   R = never,
 > = TrajectoryStream<Extkits, E, R> & Readonly<{ extkits: Extkits }>;
 
-export interface TrajectoryBuffer<Extkits extends Extkits.Any, E = never, R = never> {
+export interface TrajectoryFile<Extkits extends Extkits.Any, E = never, R = never> {
   readonly length: Effect.Effect<number, E, R>;
   readonly at: (
     index: number,
   ) => Effect.Effect<Option.Option<TrajectoryPart<Extkits>>, TrajectoryError | E, R>;
 }
 
-export type TrajectoryBufferWithExts<
+export type TrajectoryFileWithExts<
   Extkits extends Extkits.Any,
   E = never,
   R = never,
-> = TrajectoryBuffer<Extkits, E, R> & Readonly<{ extkits: Extkits }>;
+> = TrajectoryFile<Extkits, E, R> & Readonly<{ extkits: Extkits }>;
 
 export const toStream = <Extkits extends Extkits.Any, E = never, R = never>(
-  _buffer: TrajectoryBuffer<Extkits, E, R>,
+  _file: TrajectoryFile<Extkits, E, R>,
 ): TrajectoryStream<Extkits, E, R> => {
   throw new Error("Not implemented");
 };

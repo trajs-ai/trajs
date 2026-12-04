@@ -9,6 +9,6 @@ export interface Harness<Plugins extends Record<string, Plugin.Any>> {
 
 export const make = () => {};
 
-export const run = (): Effect.Effect<Trajectory.TrajectoryBuffer<any>> => {
+export const run = (): Effect.Effect<Trajectory.TrajectoryFile<any>> => {
   throw new Error("Not implemented");
 };

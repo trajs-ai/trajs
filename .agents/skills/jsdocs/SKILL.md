@@ -43,7 +43,7 @@ Applies to implementation comments and to public JSDoc.
 - Use backticks for identifiers, literal values, and expressions. Reserve `{@link}` for API symbols that help a reader navigate.
 - Present tense and third person. No marketing or hedging words ("powerful", "simply", "just"), no first person, and no "this function" or "this module".
 - Never restate the name, the signature, or the type's composition. Intersections, `extends`, and fields are the type's job.
-- A type parameter a caller cannot guess is stated in **Details**, such as `E` and `R` on {@link TrajectoryBuffer}.
+- A type parameter a caller cannot guess is stated in **Details**, such as `E` and `R` on {@link TrajectoryFile}.
 
 ## Public documentation
 
