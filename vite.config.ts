@@ -1,10 +1,8 @@
 import { configDefaults, defineConfig } from "vite-plus";
 
 // What fmt and lint stay out of: agent tooling assets and the vendored anti-slop
-// plugin, which are copied sources rather than project code, and the files
-// `@astryxdesign/cli` writes in the site — a generated theme module, a theme
-// template and the agent docs — which stay as it wrote them so rerunning it is a
-// no-op. The rest is written by a build, or by `changeset version`.
+// plugin, which are copied sources rather than project code. The rest is written
+// by a build, or by `changeset version`.
 const ignoredByFmtAndLint = [
   ".agents/**",
   // Changesets indents a changelog entry by the two spaces of the list marker it
@@ -12,20 +10,6 @@ const ignoredByFmtAndLint = [
   // every release writes trailing whitespace the formatter would strip again.
   "**/CHANGELOG.md",
   "tools/oxlint/anti-slop/**",
-  // Written by `astryx init` and `astryx theme add`, which rewrite them from
-  // their own records.
-  "ui/site/src/astryx-themes.ts",
-  "ui/site/theme.template.ts",
-  // Theme builds overwrite these artifacts from the authored source.
-  "ui/site/src/themes/trajs/trajs.js",
-  "ui/site/src/themes/trajs/trajs.css",
-  "ui/site/src/themes/trajs/trajs.d.ts",
-  "ui/site/src/themes/trajs/trajs.variants.d.ts",
-  // Preserve the shader source exactly as Figma exports it.
-  "ui/site/src/internal/lib/custom-effects/**",
-  // The agent docs `astryx init` writes: its text is wider than the formatter
-  // wraps, and reformatting it would make the next init a diff of its own.
-  "ui/site/AGENTS.md",
 ];
 
 export default defineConfig({
@@ -92,16 +76,8 @@ export default defineConfig({
   },
   run: {
     // Cache tasks, not `package.json` scripts (the Vite+ default). Script
-    // caching would also cover long-running commands like the site's dev server,
-    // whose cached output would be replayed instead of served.
+    // caching would also cover long-running commands like a dev server, whose
+    // cached output would be replayed instead of served.
     cache: { tasks: true, scripts: false },
-    tasks: {
-      // `vp run site` starts the site's Vite dev server; the task is never
-      // replayed for the same reason.
-      site: {
-        command: "vp run site#dev",
-        cache: false,
-      },
-    },
   },
 });

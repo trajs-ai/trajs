@@ -1,11 +1,7 @@
 packages:
-  - ui/*
-  - extensions/*
   - packages/*
   - apps/*
   - tools/*
-  - examples/*
-  - tests/*
 
 catalogMode: prefer
 
