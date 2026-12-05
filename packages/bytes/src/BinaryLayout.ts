@@ -29,13 +29,10 @@ export type BinaryInfo = Data.TaggedEnum<{
   Struct: {
     readonly fields: Readonly<Record<string, BinaryInfo>>;
   };
-  Schema: {
-    /**
-     * Byte length of the embedded value. `undefined` means the value is
-     * prefixed with a 4-byte big-endian length.
-     */
-    readonly length: LengthSpec | undefined;
-  };
+  /**
+   * A `SchemaBinary` frame, which carries its own length.
+   */
+  Schema: {};
 }>;
 
 declare module "effect/Schema" {
@@ -111,32 +108,18 @@ export const LiteralBytes = (
   return Literal(Uint8Array.from(bytes));
 };
 
-export interface SchemaFieldOptions {
-  /**
-   * Byte length of the embedded value.
-   *
-   * A number is a fixed size, while a string names a preceding unsigned numeric
-   * field that carries the size. When omitted, the value is prefixed with a
-   * 4-byte big-endian length.
-   */
-  readonly length?: LengthSpec;
-}
-
 /**
  * Embeds an arbitrary Effect Schema as a field, encoded with `SchemaBinary`.
  *
  * The returned schema has `Uint8Array` on its encoded side, which is what the
  * binary layer reads and writes. `SchemaBinary` handles the conversion between
- * those bytes and the original schema's value.
+ * those bytes and the original schema's value, and every frame carries its own
+ * length, so the field declares no size in the layout.
  */
 export const SchemaField = <A, I, RD, RE>(
   schema: Schema.Codec<A, I, RD, RE>,
-  options?: SchemaFieldOptions,
-): Schema.Codec<A, Uint8Array, RD, RE> => {
-  const length = options?.length === undefined ? undefined : internal.parseLength(options.length);
-
-  return SchemaBinary.toCodec(schema).pipe(binary(Layout.Schema({ length })));
-};
+): Schema.Codec<A, Uint8Array, RD, RE> =>
+  SchemaBinary.toCodec(schema).pipe(binary(Layout.Schema()));
 
 export const Struct = <const Fields extends Schema.Struct.Fields>(
   fields: Fields,

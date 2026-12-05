@@ -321,42 +321,47 @@ function literal(expected: Uint8Array): Field {
   };
 }
 
-function schemaField(length: Length | undefined): Field {
+// A SchemaBinary frame is a uvarint length followed by that many bytes, so the
+// header alone says where the frame ends. `SchemaBinary.parser` reads frames
+// the same way.
+function frameHeader(reader: Reader) {
+  if (reader.position % 8 !== 0) reader.fail("Expected a byte boundary");
+
+  const start = reader.position / 8;
+  let length = 0;
+
+  for (let i = 0; i < 10; i++) {
+    reader.ensure(start + i + 1);
+    const byte = reader.bytes[start + i];
+    length += (byte & 0x7f) * 128 ** i;
+
+    if ((byte & 0x80) !== 0) continue;
+
+    if (length === 0) reader.fail("Expected a nonzero frame length");
+
+    if (!Number.isSafeInteger(length)) reader.fail("Expected a frame length within 2^53 - 1");
+
+    return { header: i + 1, length };
+  }
+
+  return reader.fail("Expected a uvarint frame length");
+}
+
+function schemaField(): Field {
   return {
     read(reader) {
-      if (length === undefined) {
-        const prefix = reader.takeBytes(4);
-        const size = reader.view.getUint32(prefix);
-        const start = reader.takeBytes(size);
+      const { header, length } = frameHeader(reader);
+      const offset = reader.takeBytes(header + length);
 
-        return new Uint8Array(reader.bytes.subarray(start, start + size));
-      }
-
-      const size = length(reader);
-      const start = reader.takeBytes(size);
-
-      return new Uint8Array(reader.bytes.subarray(start, start + size));
+      return new Uint8Array(reader.bytes.subarray(offset, offset + header + length));
     },
     write(writer, value) {
       if (!Predicate.isUint8Array(value)) {
         return writer.fail("Expected a SchemaBinary frame", value);
       }
 
-      if (length !== undefined) {
-        const expected = length(writer);
-
-        if (value.length !== expected) {
-          return writer.fail(`Expected exactly ${expected} bytes`, value);
-        }
-
-        writer.bytes.set(value, writer.takeBytes(expected));
-
-        return;
-      }
-
-      const start = writer.takeBytes(4 + value.length);
-      writer.view.setUint32(start, value.length);
-      writer.bytes.set(value, start + 4);
+      const start = writer.takeBytes(value.length);
+      writer.bytes.set(value, start);
     },
   };
 }
@@ -448,8 +453,7 @@ function compile(info: BinaryInfo, scope: ReadonlyArray<Binding>): Field {
       Literal: (info) => literal(info.bytes),
       Array: (info) => array(compile(info.element, scope), compileLength(info.length, scope)),
       Struct: (info) => struct(info.fields, scope),
-      Schema: (info) =>
-        schemaField(info.length === undefined ? undefined : compileLength(info.length, scope)),
+      Schema: () => schemaField(),
     }),
   );
 }

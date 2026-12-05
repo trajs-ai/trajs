@@ -16,37 +16,45 @@ type DecodingServices<S> = S extends { readonly DecodingServices: infer R } ? R 
 type EncodingServices<S> = S extends { readonly EncodingServices: infer R } ? R : never;
 
 describe("SchemaField", () => {
-  it("embeds a schema behind a 4-byte length prefix", () => {
+  it("embeds a SchemaBinary frame as is", () => {
     const codec = BinaryLayout.toCodec(
-      BinaryLayout.Struct({ id: BinaryLayout.Uint8, meta: BinaryLayout.SchemaField(Meta) }),
+      BinaryLayout.Struct({ meta: BinaryLayout.SchemaField(Meta), id: BinaryLayout.Uint8 }),
     );
 
-    const bytes = Schema.encodeSync(codec)({ id: 7, meta });
     const frame = Schema.encodeSync(SchemaBinary.toCodec(Meta))(meta);
-    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const bytes = Schema.encodeSync(codec)({ meta, id: 7 });
+    const payload = bytes.subarray(0, frame.length);
 
-    expect(bytes[0]).toBe(7);
-    expect(bytes.length).toBe(1 + 4 + frame.length);
-    expect(view.getUint32(1)).toBe(frame.length);
-    expect(Array.from(bytes.subarray(5))).toEqual(Array.from(frame));
-    expect(Schema.decodeSync(codec)(bytes)).toEqual({ id: 7, meta });
+    expect(bytes.length).toBe(frame.length + 1);
+    expect(Array.from(payload)).toEqual(Array.from(frame));
+    expect(bytes[frame.length]).toBe(7);
+    expect(Schema.decodeSync(codec)(bytes)).toEqual({ meta, id: 7 });
   });
 
-  it("uses a preceding length field instead of a prefix", () => {
-    const frame = Schema.encodeSync(SchemaBinary.toCodec(Meta))(meta);
+  it("embeds a frame whose length needs a multi-byte header", () => {
+    const long = { name: "x".repeat(200), version: 2 };
 
     const codec = BinaryLayout.toCodec(
-      BinaryLayout.Struct({
-        size: BinaryLayout.Uint8,
-        meta: BinaryLayout.SchemaField(Meta, { length: "size" }),
-      }),
+      BinaryLayout.Struct({ meta: BinaryLayout.SchemaField(Meta), id: BinaryLayout.Uint8 }),
     );
 
-    const bytes = Schema.encodeSync(codec)({ size: frame.length, meta });
+    const frame = Schema.encodeSync(SchemaBinary.toCodec(Meta))(long);
+    const bytes = Schema.encodeSync(codec)({ meta: long, id: 9 });
 
-    expect(bytes.length).toBe(1 + frame.length);
-    expect(Array.from(bytes.subarray(1))).toEqual(Array.from(frame));
-    expect(Schema.decodeSync(codec)(bytes)).toEqual({ size: frame.length, meta });
+    expect(frame.length).toBeGreaterThan(127);
+    expect(bytes.length).toBe(frame.length + 1);
+    expect(bytes[frame.length]).toBe(9);
+    expect(Schema.decodeSync(codec)(bytes)).toEqual({ meta: long, id: 9 });
+  });
+
+  it("rejects a truncated frame", () => {
+    const codec = BinaryLayout.toCodec(
+      BinaryLayout.Struct({ meta: BinaryLayout.SchemaField(Meta) }),
+    );
+
+    const bytes = Schema.encodeSync(codec)({ meta });
+
+    expect(() => Schema.decodeSync(codec)(bytes.subarray(0, bytes.length - 1))).toThrow();
   });
 
   it("embeds arrays of schemas", () => {
@@ -67,14 +75,6 @@ describe("SchemaField", () => {
     const at = new Date("2020-01-02T03:04:05.000Z");
 
     expect(Schema.decodeSync(codec)(Schema.encodeSync(codec)({ at }))).toEqual({ at });
-  });
-
-  it("rejects a frame that does not match a fixed length", () => {
-    const codec = BinaryLayout.toCodec(
-      BinaryLayout.Struct({ meta: BinaryLayout.SchemaField(Meta, { length: 100 }) }),
-    );
-
-    expect(() => Schema.encodeSync(codec)({ meta })).toThrow();
   });
 
   it("reports schema failures from the embedded frame", () => {
