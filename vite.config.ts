@@ -13,6 +13,64 @@ const ignoredByFmtAndLint = [
   "tools/oxlint/anti-slop/**",
 ];
 
+// Anti-slop polices the evidence production code carries. `unknown` is parsed at
+// the I/O boundary, a cast carries a justification, and `typeof` does not narrow.
+// A test does the opposite on purpose, because it fabricates fixtures, casts into
+// internals, and asserts on runtime values. Every rule stops at test files except
+// the two named below. A rule added later is off in tests until it is named there.
+const antiSlopRules = {
+  // Enabled with the plugin. It catches the spread half of the quadratic
+  // accumulation `no-reduce-accumulator-copy` catches.
+  "oxc/no-accumulating-spread": "error",
+  "anti-slop/no-array-filter-map": "error",
+  "anti-slop/no-reduce-accumulator-copy": "error",
+  "anti-slop/no-chained-type-assertions": "error",
+  "anti-slop/no-conditional-empty-object-spread": "error",
+  "anti-slop/no-known-value-widening": "error",
+  "anti-slop/no-module-mocking": "error",
+  "anti-slop/no-object-parameters": "error",
+  "anti-slop/no-reflect-apply": "error",
+  "anti-slop/no-reflect-get": "error",
+  "anti-slop/no-runtime-typeof": "error",
+  "anti-slop/no-shape-in-symbol-names": "error",
+  "anti-slop/no-unknown-parameters": "error",
+  "anti-slop/no-unknown-returns": "error",
+  "anti-slop/no-unknown-type-aliases": "error",
+  "anti-slop/no-unsafe-dictionary-type": "error",
+  "anti-slop/no-widen-then-assert": "error",
+  "anti-slop/require-readable-spacing": "error",
+  "anti-slop/require-safety-comment-for-type-assertion": "error",
+  "anti-slop-effect/no-manual-effect-error-tag": "error",
+  "anti-slop-effect/no-manual-tag-comparison": "error",
+  "anti-slop-effect/no-manual-tagged-construction": "error",
+  "anti-slop-effect/no-service-constructor-imports": "error",
+  "anti-slop-effect/prefer-effect-match": "error",
+  // These APIs take the value itself, so a call reads inside out where a
+  // `.pipe(...)` stage reads left to right; the rewrite is mechanical.
+  "anti-slop-effect/prefer-pipe-for-data-last-apis": "warn",
+  // Deep call nesting is a readability prompt, not a defect, and a nested
+  // value does not always have the `.pipe(...)` a staged chain would call.
+  "anti-slop-effect/prefer-pipe-over-nesting": "warn",
+} as const;
+
+const antiSlopRulesCheckedInTests = [
+  // No other file mocks a module, so this rule has no subject outside tests.
+  "anti-slop/no-module-mocking",
+  // Blank-line formatting rather than evidence, and it autofixes, so tests keep
+  // the spacing the rest of the repository has.
+  "anti-slop/require-readable-spacing",
+];
+
+const antiSlopRulesOffInTests = Object.fromEntries(
+  Object.keys(antiSlopRules)
+    .filter((rule) => !antiSlopRulesCheckedInTests.includes(rule))
+    .map((rule) => [rule, "off"] as const),
+);
+
+// Vitest decides what a test is by name, so these names also decide where
+// anti-slop stops.
+const testFilePatterns = ["**/*.test.*", "**/*.spec.*"];
+
 export default defineConfig({
   staged: {
     "*": "effect-tsgo vp check --fix",
@@ -47,37 +105,9 @@ export default defineConfig({
     ],
     rules: {
       "vite-plus/prefer-vite-plus-imports": "error",
-      "oxc/no-accumulating-spread": "error",
-      "anti-slop/no-array-filter-map": "error",
-      "anti-slop/no-reduce-accumulator-copy": "error",
-      "anti-slop/no-chained-type-assertions": "error",
-      "anti-slop/no-conditional-empty-object-spread": "error",
-      "anti-slop/no-known-value-widening": "error",
-      "anti-slop/no-module-mocking": "error",
-      "anti-slop/no-object-parameters": "error",
-      "anti-slop/no-reflect-apply": "error",
-      "anti-slop/no-reflect-get": "error",
-      "anti-slop/no-runtime-typeof": "error",
-      "anti-slop/no-shape-in-symbol-names": "error",
-      "anti-slop/no-unknown-parameters": "error",
-      "anti-slop/no-unknown-returns": "error",
-      "anti-slop/no-unknown-type-aliases": "error",
-      "anti-slop/no-unsafe-dictionary-type": "error",
-      "anti-slop/no-widen-then-assert": "error",
-      "anti-slop/require-readable-spacing": "error",
-      "anti-slop/require-safety-comment-for-type-assertion": "error",
-      "anti-slop-effect/no-manual-effect-error-tag": "error",
-      "anti-slop-effect/no-manual-tag-comparison": "error",
-      "anti-slop-effect/no-manual-tagged-construction": "error",
-      "anti-slop-effect/no-service-constructor-imports": "error",
-      "anti-slop-effect/prefer-effect-match": "error",
-      // These APIs take the value itself, so a call reads inside out where a
-      // `.pipe(...)` stage reads left to right; the rewrite is mechanical.
-      "anti-slop-effect/prefer-pipe-for-data-last-apis": "warn",
-      // Deep call nesting is a readability prompt, not a defect, and a nested
-      // value does not always have the `.pipe(...)` a staged chain would call.
-      "anti-slop-effect/prefer-pipe-over-nesting": "warn",
+      ...antiSlopRules,
     },
+    overrides: [{ files: testFilePatterns, rules: antiSlopRulesOffInTests }],
     options: { typeAware: true, typeCheck: true },
   },
   run: {
