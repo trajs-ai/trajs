@@ -42,8 +42,6 @@ export type EncodingServices<K extends Any> = MetricSchemaUnion<K>["EncodingServ
 
 export type Metrics<K extends Any> = MetricSchemaUnion<K>["Type"];
 
-export type MetricsEncoded<K extends Any> = MetricSchemaUnion<K>["Encoded"];
-
 export const Metrics = <K extends Any>(kit: K): MetricSchemaUnion<K> => {
   // SAFETY: every extension of the kit becomes one member of the union, exactly
   // as `MetricSchemaUnion<K>` names. `Object.values` erases the per-tag extension

@@ -3,12 +3,15 @@ import { DateTime, Schema, SchemaGetter } from "effect";
 
 import * as Event from "#/Event.ts";
 import * as EventExtkit from "#/EventExtkit.ts";
+import type * as ExtraExtkit from "#/ExtraExtkit.ts";
+import * as Extra from "#/internal/extra.ts";
 import { UuidFromByte, TimestampInt } from "#/internal/schema.ts";
 import * as MetricExtkit from "#/MetricExtkit.ts";
 import * as Prompt from "#/Prompt.ts";
 import * as Response from "#/Response.ts";
 import * as Session from "#/Session.ts";
 import type * as Toolkit from "#/Toolkit.ts";
+import * as Trajectory from "#/Trajectory.ts";
 
 export const Chunk = BytesLayout.Struct({
   headCrc: BytesLayout.Uint32,
@@ -264,34 +267,71 @@ export const ResponsePartHead = Schema.Struct({
   startTimestamp: Schema.requiredKey(Schema.optional(TimestampInt)),
 }) satisfies Schema.Codec<ResponsePartHead, ResponsePartHeadEncoded>;
 
-export interface ResponsePartBodyEncoded {
-  readonly response: Response.PartEncoded;
-}
+/**
+ * Defines the response and extra fields stored in a response-part body.
+ *
+ * @stability stable
+ * @category schemas
+ */
+export const ResponsePartBody = <T extends Toolkit.Any, K extends ExtraExtkit.Any>(kits: {
+  toolkit: T;
+  extraExtkit: K;
+}) =>
+  Schema.Struct({
+    response: Response.Response<T>({ toolkit: kits.toolkit }),
+    ...Extra.partFields<K, "response">(kits.extraExtkit, "response"),
+  });
 
-export const ResponsePartBody = <Toolkit extends Toolkit.Any>({ toolkit }: { toolkit: Toolkit }) =>
-  Session.ResponsePart({ toolkit }).fields.response;
+/**
+ * The encoded form of a response-part body.
+ *
+ * @stability stable
+ * @category models
+ */
+export type ResponsePartBodyEncoded = Schema.Codec.Encoded<
+  ReturnType<typeof ResponsePartBody<Toolkit.Any, ExtraExtkit.Any>>
+>;
 
-export const ResponsePart = <Toolkit extends Toolkit.Any>({
-  toolkit,
-}: {
-  toolkit: Toolkit;
-}): Schema.Codec<
-  Session.ResponsePart<Toolkit>,
-  ResponsePartHeadEncoded & ResponsePartBodyEncoded,
-  Schema.Codec.DecodingServices<ReturnType<typeof Session.ResponsePart<Toolkit>>>,
-  Schema.Codec.EncodingServices<ReturnType<typeof Session.ResponsePart<Toolkit>>>
-> => {
-  const target = Schema.toType(Session.ResponsePart({ toolkit }));
-
-  // No field moves between head and body, so the wire struct needs no
-  // transformation to become the session part.
-  return Schema.Struct({
+/**
+ * Describes a response part on the wire, with plugin data in its body.
+ *
+ * @stability stable
+ * @category schemas
+ */
+export const ResponsePart = <T extends Toolkit.Any, K extends ExtraExtkit.Any>(kits: {
+  toolkit: T;
+  extraExtkit: K;
+}) =>
+  Schema.Struct({
     ...ResponsePartHead.fields,
-    response: ResponsePartBody({ toolkit }),
-  }).pipe(Schema.decodeTo(target));
-};
+    ...ResponsePartBody<T, K>(kits).fields,
+  });
 
-export interface SessionPartHeadEncoded {
-  _tag: "Session";
-  uuid: Uint8Array;
-}
+/**
+ * Identifies a session record without reading its body.
+ *
+ * @stability stable
+ * @category schemas
+ */
+export const SessionPartHead = Schema.TaggedStruct("Session", { uuid: UuidFromByte });
+
+export type SessionPartHeadEncoded = typeof SessionPartHead.Encoded;
+
+const SessionPartBody = <K extends ExtraExtkit.Any>(extraExtkit: K) =>
+  Schema.Struct({
+    session: Schema.Union([
+      Trajectory.MainSession,
+      Trajectory.SubSession,
+      Trajectory.ResumeSession,
+    ]),
+    ...Extra.partFields<K, "session">(extraExtkit, "session"),
+  });
+
+/**
+ * Converts the binary session header and plugin-aware body to a trajectory part.
+ *
+ * @stability stable
+ * @category schemas
+ */
+export const SessionPart = <K extends ExtraExtkit.Any>(extraExtkit: K) =>
+  Schema.Struct({ ...SessionPartHead.fields, ...SessionPartBody<K>(extraExtkit).fields });

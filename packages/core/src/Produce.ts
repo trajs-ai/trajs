@@ -34,7 +34,7 @@ export interface Produce<Extkits extends Extkits.Any> {
   ) => Effect.Effect<Session.SessionPart<Extkits>>;
 
   produceResponse: (
-    response: Session.ResponsePart<Extkits["toolkit"]>["response"],
+    response: Session.ResponsePart<Extkits["toolkit"], Extkits["extraExtkit"]>["response"],
     meta?: Meta,
   ) => Effect.Effect<Session.SessionPart<Extkits>>;
 

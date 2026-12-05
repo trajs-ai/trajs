@@ -1,6 +1,8 @@
 import { Effect, Option, Schema, type Stream } from "effect";
 
 import * as Extkits from "#/Extkits.ts";
+import * as ExtraExtkit from "#/ExtraExtkit.ts";
+import * as Extra from "#/internal/extra.ts";
 import { Uuid } from "#/internal/schema.ts";
 import * as Session from "#/Session.ts";
 import * as Toolkit from "#/Toolkit.ts";
@@ -42,22 +44,31 @@ export type ResumeSession = Readonly<{
   toolkit: Toolkit.ToolkitRepresentation;
 }>;
 
-export const SessionPart = () =>
+const sessionPart = <K extends ExtraExtkit.Any>(extraExtkit: K) =>
   Schema.TaggedStruct("Session", {
     session: Schema.Union([MainSession, SubSession, ResumeSession]),
     uuid: Uuid,
+    ...Extra.partFields<K, "session">(extraExtkit, "session"),
   });
 
-export type SessionPart = Schema.Schema.Type<ReturnType<typeof SessionPart>>;
+/**
+ * Creates a session part schema for the supplied plugin declarations.
+ *
+ * @stability stable
+ * @category schemas
+ */
+export const SessionPart = <K extends ExtraExtkit.Any>(extraExtkit: K) => sessionPart(extraExtkit);
 
-export type SessionPartEncoded = Schema.Codec.Encoded<ReturnType<typeof SessionPart>>;
+export type SessionPart<K extends ExtraExtkit.Any> = Schema.Schema.Type<
+  ReturnType<typeof sessionPart<K>>
+>;
 
-export const TrajectoryPart = <Extkits extends Extkits.Any>({
-  toolkit,
-  metricExtkit,
-  eventExtkit,
-}: Extkits) =>
-  Schema.Union([Session.SessionPart({ toolkit, metricExtkit, eventExtkit }), SessionPart()]);
+export type SessionPartEncoded = Schema.Codec.Encoded<
+  ReturnType<typeof sessionPart<ExtraExtkit.Any>>
+>;
+
+export const TrajectoryPart = <E extends Extkits.Any>(extkits: E) =>
+  Schema.Union([Session.SessionPart(extkits), sessionPart<E["extraExtkit"]>(extkits.extraExtkit)]);
 
 export type TrajectoryPart<Extkits extends Extkits.Any> = Schema.Schema.Type<
   ReturnType<typeof TrajectoryPart<Extkits>>
