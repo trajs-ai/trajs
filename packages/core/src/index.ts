@@ -34,4 +34,6 @@ export * as Toolkit from "#/Toolkit.ts";
 
 export * as Trajectory from "#/Trajectory.ts";
 
+export * as TrajectoryStore from "#/TrajectoryStore.ts";
+
 export * from "#/TrajectoryError.ts";
