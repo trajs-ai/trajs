@@ -5,7 +5,7 @@ import * as Event from "#/Event.ts";
 import * as EventExtkit from "#/EventExtkit.ts";
 import type * as ExtraExtkit from "#/ExtraExtkit.ts";
 import * as Extra from "#/internal/extra.ts";
-import { UuidFromByte, TimestampInt } from "#/internal/schema.ts";
+import { TimestampInt, UuidFromByte } from "#/internal/schema.ts";
 import * as MetricExtkit from "#/MetricExtkit.ts";
 import * as Prompt from "#/Prompt.ts";
 import * as Response from "#/Response.ts";

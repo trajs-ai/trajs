@@ -18,6 +18,8 @@ export * as MetricExt from "#/MetricExt.ts";
 
 export * as MetricExtkit from "#/MetricExtkit.ts";
 
+export * as MetricProduce from "#/MetricProduce.ts";
+
 export * as Produce from "#/Produce.ts";
 
 export * as Prompt from "#/Prompt.ts";
