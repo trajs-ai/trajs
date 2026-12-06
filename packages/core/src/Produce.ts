@@ -1,4 +1,4 @@
-import { DateTime, Effect } from "effect";
+import { Data, DateTime, Effect } from "effect";
 
 import * as Event from "#/Event.ts";
 import * as Extkits from "#/Extkits.ts";
@@ -24,21 +24,41 @@ export interface Produce<Extkits extends Extkits.Any> {
         history?: Event.EventPrompt;
       }>,
     meta?: Meta,
-  ) => Effect.Effect<Session.SessionPart<Extkits>>;
+  ) => Effect.Effect<Session.SessionPart<Extkits>, ProduceError>;
 
   produceMetric: <ExtName extends keyof Extkits.MetricExtkitOf<Extkits>["exts"]>(
     extName: ExtName,
   ) => (
     metric: Metric.Metric<Extkits.MetricExtOf<Extkits, ExtName>>,
     meta?: Meta,
-  ) => Effect.Effect<Session.SessionPart<Extkits>>;
+  ) => Effect.Effect<Session.SessionPart<Extkits>, ProduceError>;
 
   produceResponse: (
     response: Session.ResponsePart<Extkits["toolkit"], Extkits["extraExtkit"]>["response"],
     meta?: Meta,
-  ) => Effect.Effect<Session.SessionPart<Extkits>>;
+  ) => Effect.Effect<Session.SessionPart<Extkits>, ProduceError>;
+
+  readonly end: Effect.Effect<boolean>;
 
   readonly fork: Effect.Effect<Produce<Extkits>>;
+}
+
+export class ProduceEnded extends Data.TaggedError("ProduceEnded") {
+  override get message(): string {
+    return "The produce has ended";
+  }
+}
+
+export type ProduceErrorReason = ProduceEnded;
+
+export class ProduceError extends Data.TaggedError("ProduceError")<{
+  readonly reason: ProduceErrorReason;
+}> {
+  static readonly ended = () => new ProduceError({ reason: new ProduceEnded() });
+
+  override get message(): string {
+    return this.reason.message;
+  }
 }
 
 export const make = <E extends Extkits.Any>(_extkits: E): Effect.Effect<Produce<E>> => {
