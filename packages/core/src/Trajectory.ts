@@ -51,12 +51,6 @@ const sessionPart = <K extends ExtraExtkit.Any>(extraExtkit: K) =>
     ...Extra.partFields<K, "session">(extraExtkit, "session"),
   });
 
-/**
- * Creates a session part schema for the supplied plugin declarations.
- *
- * @stability stable
- * @category schemas
- */
 export const SessionPart = <K extends ExtraExtkit.Any>(extraExtkit: K) => sessionPart(extraExtkit);
 
 export type SessionPart<K extends ExtraExtkit.Any> = Schema.Schema.Type<
@@ -74,37 +68,20 @@ export type TrajectoryPart<Extkits extends Extkits.Any> = Schema.Schema.Type<
   ReturnType<typeof TrajectoryPart<Extkits>>
 >;
 
-const conversationTags = ["Response", "Event", "Session"] as const;
+const sourceTags = ["Response", "Event", "Session"] as const;
 
-type ConversationTag = (typeof conversationTags)[number];
+type SourceTag = (typeof sourceTags)[number];
 
-const conversationTagSet: ReadonlySet<string> = new Set(conversationTags);
+const sourceTagSet: ReadonlySet<string> = new Set(sourceTags);
 
-/**
- * The trajectory parts that can change a prompt.
- *
- * **Details**
- *
- * A measurement, such as a {@link Session.MetricPart}, is a part of the other tags.
- * A reader that takes this type cannot observe a measurement, so it cannot feed on its own output.
- *
- * @stability stable
- * @category models
- */
-export type ConversationPart<Extkits extends Extkits.Any> = Extract<
+export type SourcePart<Extkits extends Extkits.Any> = Extract<
   TrajectoryPart<Extkits>,
-  Readonly<{ _tag: ConversationTag }>
+  Readonly<{ _tag: SourceTag }>
 >;
 
-/**
- * Checks whether `part` is a {@link ConversationPart}.
- *
- * @stability stable
- * @category guards
- */
-export const isConversationPart = <Extkits extends Extkits.Any>(
+export const isSourcePart = <Extkits extends Extkits.Any>(
   part: TrajectoryPart<Extkits>,
-): part is ConversationPart<Extkits> => conversationTagSet.has(part._tag);
+): part is SourcePart<Extkits> => sourceTagSet.has(part._tag);
 
 export type TrajectoryStream<Extkits extends Extkits.Any, E = never, R = never> = Stream.Stream<
   TrajectoryPart<Extkits>,
@@ -112,38 +89,26 @@ export type TrajectoryStream<Extkits extends Extkits.Any, E = never, R = never> 
   R
 >;
 
-/**
- * A {@link TrajectoryStream} of {@link ConversationPart} values.
- *
- * @stability stable
- * @category models
- */
-export type ConversationStream<Extkits extends Extkits.Any, E = never, R = never> = Stream.Stream<
-  ConversationPart<Extkits>,
+export type SourceStream<Extkits extends Extkits.Any, E = never, R = never> = Stream.Stream<
+  SourcePart<Extkits>,
   TrajectoryError | E,
   R
 >;
 
-export type TrajectoryStreamWithExts<
-  Extkits extends Extkits.Any,
-  E = never,
-  R = never,
-> = TrajectoryStream<Extkits, E, R> & Readonly<{ extkits: Extkits }>;
+export type TrajectoryArray<Extkits extends Extkits.Any> = ReadonlyArray<TrajectoryPart<Extkits>>;
 
 export interface TrajectoryFile<Extkits extends Extkits.Any, E = never, R = never> {
   readonly length: Effect.Effect<number, E, R>;
+
   readonly at: (
     index: number,
   ) => Effect.Effect<Option.Option<TrajectoryPart<Extkits>>, TrajectoryError | E, R>;
+
+  readonly atRange: (
+    start: number,
+    end: number,
+  ) => Effect.Effect<TrajectoryArray<Extkits>, TrajectoryError | E, R>;
 }
-
-export type TrajectoryFileWithExts<
-  Extkits extends Extkits.Any,
-  E = never,
-  R = never,
-> = TrajectoryFile<Extkits, E, R> & Readonly<{ extkits: Extkits }>;
-
-export type TrajectoryArray<Extkits extends Extkits.Any> = ReadonlyArray<TrajectoryPart<Extkits>>;
 
 export const toStream = <Extkits extends Extkits.Any, E = never, R = never>(
   _file: TrajectoryFile<Extkits, E, R>,
