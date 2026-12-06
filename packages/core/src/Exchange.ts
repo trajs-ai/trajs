@@ -23,53 +23,6 @@ import * as Session from "#/Session.ts";
 import type * as Toolkit from "#/Toolkit.ts";
 import * as Trajectory from "#/Trajectory.ts";
 
-export const Chunk = BytesLayout.Struct({
-  headCrc: BytesLayout.Uint32,
-  bodyCrc: BytesLayout.Uint32,
-  headLen: BytesLayout.Uint32,
-  bodyLen: BytesLayout.Uint32,
-  compression: BytesLayout.Uint8,
-  head: BytesLayout.Bytes("headLen"),
-  body: BytesLayout.Bytes("bodyLen"),
-  chain: BytesLayout.Bytes(8),
-});
-
-export type Chunk = Schema.Schema.Type<typeof Chunk>;
-
-export const ChunkCodec: Schema.Codec<Chunk, Uint8Array> = BytesLayout.toCodec(Chunk);
-
-export const ChunkEntry = BytesLayout.Struct({
-  len: BytesLayout.Uint32,
-  count: BytesLayout.Uint32,
-});
-
-export type ChunkEntry = Schema.Schema.Type<typeof ChunkEntry>;
-
-export const ChunkEntryCodec: Schema.Codec<ChunkEntry, Uint8Array> =
-  BytesLayout.toCodec(ChunkEntry);
-
-export const Footer = BytesLayout.Struct({
-  crc: BytesLayout.Uint32,
-  chain: BytesLayout.Bytes(8),
-  chunkCount: BytesLayout.Uint32,
-  chunks: BytesLayout.Array(ChunkEntry, "chunkCount"),
-});
-
-export type Footer = Schema.Schema.Type<typeof Footer>;
-
-export const FooterCodec: Schema.Codec<Footer, Uint8Array> = BytesLayout.toCodec(Footer);
-
-export const Eof = BytesLayout.Struct({
-  footerLen: BytesLayout.Uint32,
-  magic: BytesLayout.LiteralBytes(0x76, 0x89),
-});
-
-export type Eof = Schema.Schema.Type<typeof Eof>;
-
-export const EofCodec: Schema.Codec<Eof, Uint8Array> = BytesLayout.toCodec(Eof);
-
-export const EofLen = 6;
-
 /**
  * Schema for the encoded meta of {@link EventPart}.
  *
@@ -446,3 +399,76 @@ export const SessionPart = <K extends ExtraExtkit.Any>(extraExtkit: K) =>
     ]),
     ...Extra.partFields<K, "session">(extraExtkit, "session"),
   });
+
+/**
+ * Schema for the encoded meta of any part.
+ *
+ * **When to use**
+ *
+ * Use to read the `_tag` of a chunk whose part is not known yet.
+ *
+ * @stability stable
+ * @category schemas
+ */
+export const PartMeta = Schema.Union([
+  EventPartMetaEncoded,
+  MetricPartMetaEncoded,
+  ResponsePartMetaEncoded,
+  SessionPartMetaEncoded,
+]);
+
+/**
+ * The meta of any part as it appears on the wire.
+ *
+ * @stability stable
+ * @category models
+ */
+export type PartMeta = Schema.Schema.Type<typeof PartMeta>;
+
+export const Chunk = BytesLayout.Struct({
+  headCrc: BytesLayout.Uint32,
+  bodyCrc: BytesLayout.Uint32,
+  headLen: BytesLayout.Uint32,
+  bodyLen: BytesLayout.Uint32,
+  compression: BytesLayout.Uint8,
+  head: BytesLayout.Bytes("headLen"),
+  body: BytesLayout.Bytes("bodyLen"),
+  chain: BytesLayout.Bytes(8),
+});
+
+export type Chunk = Schema.Schema.Type<typeof Chunk>;
+
+export const ChunkCodec: Schema.Codec<Chunk, Uint8Array> = BytesLayout.toCodec(Chunk);
+
+export const ChunkEntry = BytesLayout.Struct({
+  len: BytesLayout.Uint32,
+  count: BytesLayout.Uint32,
+});
+
+export type ChunkEntry = Schema.Schema.Type<typeof ChunkEntry>;
+
+export const ChunkEntryCodec: Schema.Codec<ChunkEntry, Uint8Array> =
+  BytesLayout.toCodec(ChunkEntry);
+
+export const Footer = BytesLayout.Struct({
+  crc: BytesLayout.Uint32,
+  chain: BytesLayout.Bytes(8),
+  chunkCount: BytesLayout.Uint32,
+  chunks: BytesLayout.Array(ChunkEntry, "chunkCount"),
+  metas: BytesLayout.SchemaField(Schema.Array(PartMeta)),
+});
+
+export type Footer = Schema.Schema.Type<typeof Footer>;
+
+export const FooterCodec: Schema.Codec<Footer, Uint8Array> = BytesLayout.toCodec(Footer);
+
+export const Eof = BytesLayout.Struct({
+  footerLen: BytesLayout.Uint32,
+  magic: BytesLayout.LiteralBytes(0x76, 0x89),
+});
+
+export type Eof = Schema.Schema.Type<typeof Eof>;
+
+export const EofCodec: Schema.Codec<Eof, Uint8Array> = BytesLayout.toCodec(Eof);
+
+export const EofLen = 6;
