@@ -41,6 +41,7 @@ release. Add a tool name to select part of the graph. For example, run
 - DO NOT USE `timeout`.
 - DO NOT read git history unless the user explicitly asks.
 - Run `effect-tsgo vp check`, not `vp check`: plain `vp check` rejects the `effecttsgo` plugin.
+- Write no public JSDoc at this stage, and no long or filler comments.
 
 ## Testing
 
