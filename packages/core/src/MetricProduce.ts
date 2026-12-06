@@ -12,7 +12,9 @@ import * as Session from "#/Session.ts";
 import type * as Trajectory from "#/Trajectory.ts";
 import type { TrajectoryError } from "#/TrajectoryError.ts";
 
-type Producer<A, E> = (trajectory: Trajectory.TrajectoryStream<Extkits.Any>) => Stream.Stream<A, E>;
+type Producer<A, E> = (
+  trajectory: Trajectory.ConversationStream<Extkits.Any>,
+) => Stream.Stream<A, E>;
 
 type ForTag<K extends MetricExtkit.Any, Tag> = Extract<
   MetricExtkit.Metrics<K>,
@@ -21,6 +23,11 @@ type ForTag<K extends MetricExtkit.Any, Tag> = Extract<
 
 /**
  * Independent computations over the same trajectory, with no service requirements of their own.
+ *
+ * **Details**
+ *
+ * A producer reads a {@link Trajectory.ConversationStream}.
+ * A metric it emits therefore cannot reach it again.
  *
  * @stability stable
  * @category models
@@ -77,7 +84,10 @@ export const add: {
 // Open the branch in the producer's scope even if the transformation never pulls its input.
 const producerChannel = <A, E>(produce: Producer<A, E>) =>
   Channel.fromTransform(
-    (pull: Pull.Pull<Arr.NonEmptyReadonlyArray<Trajectory.TrajectoryPart<Extkits.Any>>>, scope) => {
+    (
+      pull: Pull.Pull<Arr.NonEmptyReadonlyArray<Trajectory.ConversationPart<Extkits.Any>>>,
+      scope,
+    ) => {
       const output = Effect.succeed(pull).pipe(Stream.fromPull, produce);
 
       return Channel.toPullScoped(output.channel, scope);
@@ -95,16 +105,16 @@ export const run: {
   <K extends MetricExtkit.Any, E>(
     self: MetricProduce<K, E>,
   ): <X, R>(
-    trajectory: Trajectory.TrajectoryStream<Extkits.Any, X, R>,
+    trajectory: Trajectory.ConversationStream<Extkits.Any, X, R>,
   ) => Stream.Stream<Session.MetricPart<K>, TrajectoryError | X | E, R>;
   <K extends MetricExtkit.Any, E, X, R>(
-    trajectory: Trajectory.TrajectoryStream<Extkits.Any, X, R>,
+    trajectory: Trajectory.ConversationStream<Extkits.Any, X, R>,
     self: MetricProduce<K, E>,
   ): Stream.Stream<Session.MetricPart<K>, TrajectoryError | X | E, R>;
 } = dual(
   2,
   <K extends MetricExtkit.Any, E, X, R>(
-    trajectory: Trajectory.TrajectoryStream<Extkits.Any, X, R>,
+    trajectory: Trajectory.ConversationStream<Extkits.Any, X, R>,
     self: MetricProduce<K, E>,
   ) => {
     if (self.producers.length === 0) return Stream.empty;

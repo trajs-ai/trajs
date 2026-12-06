@@ -1,12 +1,18 @@
-import { Trajectory } from "@trajs/core";
+import type { Trajectory } from "@trajs/core";
 import { Effect } from "effect";
 
-import * as Plugin from "#/Plugin.ts";
+import type { PluginError } from "#/PluginError.ts";
+import type * as PluginKit from "#/PluginKit.ts";
 
-export interface Harness<Plugins extends Record<string, Plugin.Any>> {
-  readonly plugins: Plugins;
+export interface Harness<Kit extends PluginKit.Any> {
+  readonly pluginKit: Kit;
 }
 
-export const make = () => {};
+export const make = <Kit extends PluginKit.Any>(kit: Kit): Harness<Kit> => ({
+  pluginKit: kit,
+});
 
-export const run: Effect.Effect<Trajectory.TrajectoryFile<any>> = Effect.die("Not implemented");
+export const run = <Kit extends PluginKit.Any>(
+  _harness: Harness<Kit>,
+): Effect.Effect<Trajectory.TrajectoryFile<any>, PluginError, PluginKit.Requirements<Kit>> =>
+  Effect.die("Not implemented");

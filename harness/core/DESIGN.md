@@ -1,0 +1,73 @@
+# DESIGN.md
+
+Agent loop 的整体运行方式与 effect ai Chat 类似，都是在内部维护一个 Prompt.Prompt history。
+
+区别在于，该 history 并非原地操作，而是通过维护一条 Trajectory 来映射生成；
+而 Trajectory 则是由 Model，以及 Agent 注册的所有 Plugin 来更新的。
+
+## Model
+
+Model 负责根据当前最新的 Prompt.Prompt 来生产新的 Response Part 并推入 Trajectory。
+
+同一个 Harness 应当可以注册多个 Model（需要自带相应协议的 Client），通过 modelId 区分。
+
+Model 的用途不按具体模型区分，而按语义角色区分，比如主模型、subagent、标题、review。
+角色由 Plugin 声明：Plugin 在自己的类型里带上所需角色，不需要一份全局的角色表。
+
+角色是 effect 的 `Context.Service` key；
+Harness 运行时的需求是所有已注册 Plugin 所需角色的并集，由调用方用 Layer 提供。
+漏绑一个角色是编译期错误，而不是运行期才暴露；代价是角色名必须是静态字面量。
+Layer 只管绑定，不预先创建：没被需要的角色不会建出 Client。
+
+一个角色绑定的是一个已经绑好身份与 Client 的 Model 服务实例，而不是一份配置；
+单次调用的 temperature、toolChoice 属于方法参数，不属于绑定。
+多个 Plugin 需要同一个角色时共享同一个实例；需要同一语义的两个实例时，绑成两个不同的角色。
+
+Trajectory 里只记 modelId，不记角色名：
+角色是配置期的语义，modelId 是数据期的事实，改了角色的绑定不影响既有历史。
+
+## Plugin
+
+Plugin 有两个运行面，各自的触发时机不同。
+
+Metric 运行面是一条与 Agent 生命周期相同的独立 Fiber，与 agent loop 并行执行；
+随时向 Trajectory 追加 Metric Part，不等 Response。
+Event 运行面在每一轮 Response 结束后按注册顺序串行调用，一次调用就是一次求值。
+
+代码中的 `EventExt` / `MetricExt` / `ExtraExt`（聚合为 `Extkits`）是 Plugin 携带的声明，只描述数据结构；行为由这两个运行面提供。
+
+Plugin 负责生产 Event Part，代表发生了某种事件。
+
+- 如果包含 patch：代表对 Prompt.Prompt 进行映射，修改了过往的历史。不触发 loop；
+- 如果包含 prompt：代表 Event 产生了对 Agent 可见的新的输入。触发 loop；
+  - 如果只有 prompt、既没有 data 也没有 patch：代表这是用户输入，推入新的 prompt 并触发下一轮 loop；
+
+为了保证并发一致性，所有的 Plugin 采取类似于中间件的形式：
+每一轮 Response 结束后按注册顺序顺次调用 Event 运行面，并追加它返回的 Part；
+第 k 个 Plugin 看到的是本轮此前所有 Plugin 追加之后的结果。
+
+Event 运行面可以持有状态，但状态必须能从输入视图重建；
+状态只是折叠结果的缓存，所以同一条 Trajectory 重放会得到同样的 Part。
+
+## Metric
+
+Metric 代表对当前执行的测量。
+推入 metric 数据，不触发 loop。
+
+Metric 运行面看不到 Metric Part，所以它的输出不会回流成它自己的输入。
+Event 运行面看得到 Metric Part：指标要影响行为，只能经由 Event 运行面。
+可见范围是本轮开始时的那条截止线，所以本轮落地的指标从下一轮起才生效。
+Metric 的失败记为 Failure 数据，而不是流错误，一个指标失败不中止其余指标。
+
+## Agent Loop
+
+Agent Loop 有一个初始 user-input event；
+Model 生成 response；
+串行调用 Plugin 的 Event 运行面；
+根据是否触发下一轮 loop 决定是否输入给 Model。
+
+整个过程中 Metric 运行面独立运行并向 Trajectory 追加 Metric Part。
+
+Event 运行面拿到的是一个冻结的视图：
+截止线是本轮 Response，视图是截止线之前的日志，加上本轮此前 Plugin 追加的 Part；
+本轮期间落地的 Metric Part 不在视图里，所以 Metric 何时落地不影响这一轮的输入。
