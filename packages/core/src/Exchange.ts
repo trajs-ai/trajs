@@ -426,8 +426,7 @@ export const PartMeta = Schema.Union([
 export type PartMeta = Schema.Schema.Type<typeof PartMeta>;
 
 export const Chunk = BytesLayout.Struct({
-  headCrc: BytesLayout.Uint32,
-  bodyCrc: BytesLayout.Uint32,
+  crc: BytesLayout.Uint32,
   headLen: BytesLayout.Uint32,
   bodyLen: BytesLayout.Uint32,
   compression: BytesLayout.Uint8,
