@@ -8,11 +8,6 @@ export type OnResponse<Extkits extends Extkits.Any, R = never> = (
   turn: Trajectory.TrajectoryFile<Extkits>,
 ) => Effect.Effect<Trajectory.TrajectoryArray<Extkits>, PluginError, R>;
 
-export interface Behavior<Extkits extends Extkits.Any, R = never> {
-  readonly onResponse?: OnResponse<Extkits, R>;
-  readonly metricProduce?: MetricProduce.MetricProduce<Extkits["metricExtkit"], never>;
-}
-
 export class Plugin<
   Pkg extends string,
   Id extends string,
@@ -39,7 +34,10 @@ export const make = <
   packageName: Pkg,
   id: Id,
   extkits: Extkits,
-  behavior: Behavior<Extkits, R> = {},
+  behavior: {
+    readonly onResponse?: OnResponse<Extkits, R>;
+    readonly metricProduce?: MetricProduce.MetricProduce<Extkits["metricExtkit"], never>;
+  } = {},
 ): Plugin<Pkg, Id, Extkits, R> =>
   new Plugin<Pkg, Id, Extkits, R>({
     packageName,
