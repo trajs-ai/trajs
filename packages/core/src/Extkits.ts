@@ -2,6 +2,7 @@ import * as EventExtkit from "#/EventExtkit.ts";
 import * as ExtraExtkit from "#/ExtraExtkit.ts";
 import * as MetricExtkit from "#/MetricExtkit.ts";
 import * as Toolkit from "#/Toolkit.ts";
+import type * as Trajectory from "#/Trajectory.ts";
 
 export interface Extkits<
   Toolkit extends Toolkit.Any,
@@ -37,6 +38,15 @@ export type MetricExtOf<
   E,
   Tag extends keyof MetricExtkitOf<E>["exts"],
 > = MetricExtkitOf<E>["exts"][Tag];
+
+// A trajectory part carries every kit's values, so its codec needs every service.
+export type DecodingServices<E extends Any> = ReturnType<
+  typeof Trajectory.TrajectoryPart<E>
+>["DecodingServices"];
+
+export type EncodingServices<E extends Any> = ReturnType<
+  typeof Trajectory.TrajectoryPart<E>
+>["EncodingServices"];
 
 type ToolkitsOf<Es extends ReadonlyArray<Any>> = {
   [K in keyof Es]: ToolkitOf<Es[K]>;

@@ -10,7 +10,7 @@ export interface TrajectoryStore {
   ) => (
     key: string,
   ) => Effect.Effect<
-    Trajectory.TrajectoryFile<Extkits, TrajectoryStoreError>,
+    Trajectory.TrajectoryFile<Extkits, TrajectoryStoreError, Extkits.DecodingServices<Extkits>>,
     TrajectoryStoreError
   >;
 
@@ -20,9 +20,9 @@ export interface TrajectoryStore {
     key: string,
     trajectory: Trajectory.TrajectoryStream<Extkits, E, R>,
   ) => Effect.Effect<
-    Trajectory.TrajectoryFile<Extkits, TrajectoryStoreError>,
+    Trajectory.TrajectoryFile<Extkits, TrajectoryStoreError, Extkits.DecodingServices<Extkits>>,
     TrajectoryStoreError,
-    R
+    R | Extkits.EncodingServices<Extkits>
   >;
 
   write: <Extkits extends Extkits.Any>(
@@ -31,10 +31,11 @@ export interface TrajectoryStore {
     key: string,
   ) => Effect.Effect<
     Sink.Sink<
-      Trajectory.TrajectoryFile<Extkits, TrajectoryStoreError>,
+      Trajectory.TrajectoryFile<Extkits, TrajectoryStoreError, Extkits.DecodingServices<Extkits>>,
       Trajectory.TrajectoryPart<Extkits>,
       never,
-      TrajectoryStoreError
+      TrajectoryStoreError,
+      Extkits.EncodingServices<Extkits>
     >,
     TrajectoryStoreError
   >;
