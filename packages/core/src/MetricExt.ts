@@ -1,11 +1,12 @@
 import { Data, Schema } from "effect";
 
-export class Metadata extends Schema.Class<Metadata, { readonly brand: unique symbol }>("Metadata")(
-  {
-    name: Schema.optional(Schema.String),
-    description: Schema.optional(Schema.String),
-  },
-) {}
+export class MetricExtMetadata extends Schema.Class<
+  MetricExtMetadata,
+  { readonly brand: unique symbol }
+>("MetricExtMetadata")({
+  name: Schema.optional(Schema.String),
+  description: Schema.optional(Schema.String),
+}) {}
 
 export class MetricExt<
   Pkg extends string,
@@ -15,7 +16,7 @@ export class MetricExt<
 > extends Data.Class<{
   packageName: Pkg;
   id: Id;
-  metadata?: Metadata;
+  metadata?: MetricExtMetadata;
   successFields: Success;
   failureFields: Failure;
 }> {

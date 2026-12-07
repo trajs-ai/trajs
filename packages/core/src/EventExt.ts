@@ -2,12 +2,13 @@ import { Data, Schema } from "effect";
 
 import { Empty } from "#/internal/schema.ts";
 
-export class Metadata extends Schema.Class<Metadata, { readonly brand: unique symbol }>("Metadata")(
-  {
-    name: Schema.optional(Schema.String),
-    description: Schema.optional(Schema.String),
-  },
-) {}
+export class EventExtMetadata extends Schema.Class<
+  EventExtMetadata,
+  { readonly brand: unique symbol }
+>("EventExtMetadata")({
+  name: Schema.optional(Schema.String),
+  description: Schema.optional(Schema.String),
+}) {}
 
 export class EventExt<
   Pkg extends string,
@@ -16,7 +17,7 @@ export class EventExt<
 > extends Data.Class<{
   packageName: Pkg;
   id: Id;
-  metadata?: Metadata;
+  metadata?: EventExtMetadata;
   dataSchema: DataSchema;
 }> {
   get tag(): `${Pkg}/${Id}` {

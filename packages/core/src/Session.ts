@@ -16,6 +16,7 @@ export class SessionMetadata extends Schema.Class<
   SessionMetadata,
   { readonly brand: unique symbol }
 >("SessionMetadata")({
+  sessionId: Schema.String,
   name: Schema.optional(Schema.String),
   description: Schema.optional(Schema.String),
 }) {}
