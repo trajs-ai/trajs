@@ -5,7 +5,7 @@ import type { PluginError } from "#/PluginError.ts";
 
 export type OnResponse<Extkits extends Extkits.Any> = (
   trajectory: Trajectory.TrajectoryFile<Extkits>,
-  turn: Trajectory.TrajectoryFile<Extkits>,
+  turn: Trajectory.TrajectoryArray<Extkits>,
 ) => Effect.Effect<Trajectory.TrajectoryArray<Extkits>, PluginError>;
 
 export class Plugin<
