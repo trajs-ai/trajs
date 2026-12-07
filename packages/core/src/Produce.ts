@@ -51,7 +51,8 @@ export class ProduceError extends Data.TaggedError("ProduceError")<{
   }
 }
 
-type Meta = Readonly<{
+// The part fields a caller may set, each defaulted by the part schema.
+export type Meta = Readonly<{
   timestamp?: DateTime.Utc;
   startTimestamp?: DateTime.Utc;
   uuid?: string;
@@ -86,6 +87,9 @@ export interface ResponseInput<E extends Extkits.Any> {
   readonly extra?: ResponsePartOf<E>["extra"];
 }
 
+// A metric names what it is attached to besides when it was taken.
+export type MetricMeta = Readonly<Meta & { attach?: readonly [string, ...Array<string>] }>;
+
 export interface MetricWriter<Ext extends MetricExt.Any, E extends Extkits.Any> {
   readonly success: (
     fields: Schema.Schema.Type<Metric.SuccessOf<Ext>>,
@@ -97,9 +101,6 @@ export interface MetricWriter<Ext extends MetricExt.Any, E extends Extkits.Any> 
     meta?: MetricMeta,
   ) => Effect.Effect<Session.SessionPart<E>, ProduceError>;
 }
-
-// A metric names what it is attached to besides when it was taken.
-export type MetricMeta = Readonly<Meta & { attach?: readonly [string, ...Array<string>] }>;
 
 // A metric reports exactly one variant, so the tag names which fields follow.
 const metricData = <Tag extends "Success" | "Failure", Fields extends object>(
