@@ -18,8 +18,9 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./DecisionModel": "./src/DecisionModel.ts",
     "./Harness": "./src/Harness.ts",
-    "./Model": "./src/Model.ts",
+    "./LanguageModel": "./src/LanguageModel.ts",
     "./Plugin": "./src/Plugin.ts",
     "./PluginError": "./src/PluginError.ts",
     "./PluginKit": "./src/PluginKit.ts",
@@ -31,8 +32,9 @@
   "publishConfig": {
     "exports": {
       ".": "./dist/index.mjs",
+      "./DecisionModel": "./dist/DecisionModel.mjs",
       "./Harness": "./dist/Harness.mjs",
-      "./Model": "./dist/Model.mjs",
+      "./LanguageModel": "./dist/LanguageModel.mjs",
       "./Plugin": "./dist/Plugin.mjs",
       "./PluginError": "./dist/PluginError.mjs",
       "./PluginKit": "./dist/PluginKit.mjs",
