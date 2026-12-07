@@ -1,4 +1,4 @@
-import type { Trajectory } from "@trajs/core";
+import type { TrajectoryFile } from "@trajs/core";
 import { Effect } from "effect";
 import type * as AiLanguageModel from "effect/ai/LanguageModel";
 
@@ -34,7 +34,7 @@ export const run = <
 >(
   _harness: Harness<Kit, Roles>,
 ): Effect.Effect<
-  Trajectory.TrajectoryFile<any>,
+  TrajectoryFile.TrajectoryFile<any>,
   PluginError,
   PluginKit.Requirements<Kit> | Roles[number]
 > => Effect.die("Not implemented");

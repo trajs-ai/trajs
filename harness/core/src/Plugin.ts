@@ -1,10 +1,10 @@
-import { MetricProduce, type Extkits, type Trajectory } from "@trajs/core";
+import { MetricProduce, type Extkits, type Trajectory, type TrajectoryFile } from "@trajs/core";
 import { Data, Effect } from "effect";
 
 import type { PluginError } from "#/PluginError.ts";
 
 export type OnResponse<Extkits extends Extkits.Any> = (
-  trajectory: Trajectory.TrajectoryFile<Extkits>,
+  trajectory: TrajectoryFile.TrajectoryFile<Extkits>,
   turn: Trajectory.TrajectoryArray<Extkits>,
 ) => Effect.Effect<Trajectory.TrajectoryArray<Extkits>, PluginError>;
 

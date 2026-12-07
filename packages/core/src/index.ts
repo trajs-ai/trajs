@@ -28,11 +28,15 @@ export * as Response from "#/Response.ts";
 
 export * as Session from "#/Session.ts";
 
+export * as SessionFile from "#/SessionFile.ts";
+
 export * as Tool from "#/Tool.ts";
 
 export * as Toolkit from "#/Toolkit.ts";
 
 export * as Trajectory from "#/Trajectory.ts";
+
+export * as TrajectoryFile from "#/TrajectoryFile.ts";
 
 export * as TrajectoryStore from "#/TrajectoryStore.ts";
 

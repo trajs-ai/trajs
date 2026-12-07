@@ -1,4 +1,4 @@
-import { Effect, Option, Schema, type Stream } from "effect";
+import { Schema, type Stream } from "effect";
 
 import * as Extkits from "#/Extkits.ts";
 import * as ExtraExtkit from "#/ExtraExtkit.ts";
@@ -94,22 +94,3 @@ export type SourceStream<Extkits extends Extkits.Any, E = never, R = never> = St
 >;
 
 export type TrajectoryArray<Extkits extends Extkits.Any> = ReadonlyArray<TrajectoryPart<Extkits>>;
-
-export interface TrajectoryFile<Extkits extends Extkits.Any, E = never, R = never> {
-  readonly length: Effect.Effect<number, E, R>;
-
-  readonly at: (
-    index: number,
-  ) => Effect.Effect<Option.Option<TrajectoryPart<Extkits>>, TrajectoryError | E, R>;
-
-  readonly atRange: (
-    start: number,
-    end: number,
-  ) => Effect.Effect<TrajectoryArray<Extkits>, TrajectoryError | E, R>;
-}
-
-export const toStream = <Extkits extends Extkits.Any, E = never, R = never>(
-  _file: TrajectoryFile<Extkits, E, R>,
-): TrajectoryStream<Extkits, E, R> => {
-  throw new Error("Not implemented");
-};

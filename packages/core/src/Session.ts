@@ -1,4 +1,4 @@
-import { Effect, Option, Schema, Sink, Stream } from "effect";
+import { Effect, Schema, Sink, type Stream } from "effect";
 
 import * as Event from "#/Event.ts";
 import * as EventExt from "#/EventExt.ts";
@@ -127,41 +127,11 @@ export const parts = <Extkits extends Extkits.Any>(extkits: Extkits) => {
   };
 };
 
-export interface SessionFile<Extkits extends Extkits.Any, E = never, R = never> {
-  length: Effect.Effect<number, E, R>;
-  at(index: number): Effect.Effect<SessionPart<Extkits>, TrajectoryError | E, R>;
-  atRange(
-    start: number,
-    end: number,
-  ): Effect.Effect<ReadonlyArray<SessionPart<Extkits>>, TrajectoryError | E, R>;
-}
-
 export type SessionStream<Extkits extends Extkits.Any, E = never, R = never> = Stream.Stream<
   SessionPart<Extkits>,
   TrajectoryError | E,
   R
 >;
-
-export const asStream = <Extkits extends Extkits.Any, E = never, R = never>(
-  file: SessionFile<Extkits, E, R>,
-  { chunkSize = 64 }: { chunkSize?: number } = {},
-): SessionStream<Extkits, E, R> =>
-  Effect.gen(function* () {
-    const length = yield* file.length;
-    const size = Math.max(1, Math.floor(chunkSize) || 0);
-
-    return Stream.paginate(0, (start) => {
-      const end = Math.min(start + size, length);
-
-      return file
-        .atRange(start, end)
-        .pipe(
-          Effect.map(
-            (parts) => [parts, end < length ? Option.some(end) : Option.none<number>()] as const,
-          ),
-        );
-    });
-  }).pipe(Stream.unwrap);
 
 export const foldSink = <Extkits extends Extkits.Any>(): Sink.Sink<
   Event.EventPrompt,

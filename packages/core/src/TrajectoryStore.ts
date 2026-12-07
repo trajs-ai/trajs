@@ -3,6 +3,7 @@ import { Context, Data, Effect, Formatter, Layer, type Sink } from "effect";
 
 import * as Extkits from "#/Extkits.ts";
 import * as Trajectory from "#/Trajectory.ts";
+import * as TrajectoryFile from "#/TrajectoryFile.ts";
 
 export interface TrajectoryStore {
   get: <Extkits extends Extkits.Any>(
@@ -10,7 +11,7 @@ export interface TrajectoryStore {
   ) => (
     key: string,
   ) => Effect.Effect<
-    Trajectory.TrajectoryFile<Extkits, TrajectoryStoreError, Extkits.DecodingServices<Extkits>>,
+    TrajectoryFile.TrajectoryFile<Extkits, TrajectoryStoreError, Extkits.DecodingServices<Extkits>>,
     TrajectoryStoreError
   >;
 
@@ -20,7 +21,7 @@ export interface TrajectoryStore {
     key: string,
     trajectory: Trajectory.TrajectoryStream<Extkits, E, R>,
   ) => Effect.Effect<
-    Trajectory.TrajectoryFile<Extkits, TrajectoryStoreError, Extkits.DecodingServices<Extkits>>,
+    TrajectoryFile.TrajectoryFile<Extkits, TrajectoryStoreError, Extkits.DecodingServices<Extkits>>,
     TrajectoryStoreError,
     R | Extkits.EncodingServices<Extkits>
   >;
@@ -31,7 +32,11 @@ export interface TrajectoryStore {
     key: string,
   ) => Effect.Effect<
     Sink.Sink<
-      Trajectory.TrajectoryFile<Extkits, TrajectoryStoreError, Extkits.DecodingServices<Extkits>>,
+      TrajectoryFile.TrajectoryFile<
+        Extkits,
+        TrajectoryStoreError,
+        Extkits.DecodingServices<Extkits>
+      >,
       Trajectory.TrajectoryPart<Extkits>,
       never,
       TrajectoryStoreError,
