@@ -1,10 +1,5 @@
 {
   "lsp": {
-    // Both Oxlint and the TypeScript server come from `effect-tsgo`: it is the
-    // build of Oxlint that has the `effecttsgo` rules this project lints with,
-    // and the build of TypeScript-Go that reports Effect diagnostics. The
-    // TypeScript entries below name `typescript-ls`, which the `tsgo`
-    // extension registers.
     "oxlint": {
       "binary": {
         "path": "node_modules/.bin/effect-tsgo",
@@ -89,7 +84,7 @@
     },
     "JavaScript": {
       "format_on_save": "on",
-      "language_servers": ["typescript-ls"],
+      "language_servers": ["typescript-ls", "oxfmt", "oxlint"],
       "prettier": {
         "allowed": false
       },
@@ -106,7 +101,7 @@
     },
     "JSX": {
       "format_on_save": "on",
-      "language_servers": ["typescript-ls"],
+      "language_servers": ["typescript-ls", "oxfmt", "oxlint"],
       "prettier": {
         "allowed": false
       },
@@ -211,7 +206,7 @@
     },
     "TypeScript": {
       "format_on_save": "on",
-      "language_servers": ["typescript-ls"],
+      "language_servers": ["typescript-ls", "oxfmt", "oxlint"],
       "prettier": {
         "allowed": false
       },
@@ -225,7 +220,7 @@
     },
     "TSX": {
       "format_on_save": "on",
-      "language_servers": ["typescript-ls"],
+      "language_servers": ["typescript-ls", "oxfmt", "oxlint"],
       "prettier": {
         "allowed": false
       },
