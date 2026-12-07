@@ -1,12 +1,11 @@
 import { MetricProduce, type Extkits, type Trajectory } from "@trajs/core";
 import { Data, Effect } from "effect";
 
-import type { HarnessState } from "#/HarnessState.ts";
 import type { PluginError } from "#/PluginError.ts";
 
 export type OnResponse<Extkits extends Extkits.Any, R = never> = (
   trajectory: Trajectory.TrajectoryFile<Extkits>,
-  state: HarnessState<Extkits>,
+  turn: Trajectory.TrajectoryFile<Extkits>,
 ) => Effect.Effect<Trajectory.TrajectoryArray<Extkits>, PluginError, R>;
 
 export interface Behavior<Extkits extends Extkits.Any, R = never> {

@@ -18,6 +18,11 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./Harness": "./src/Harness.ts",
+    "./Model": "./src/Model.ts",
+    "./Plugin": "./src/Plugin.ts",
+    "./PluginError": "./src/PluginError.ts",
+    "./PluginKit": "./src/PluginKit.ts",
     "./package.json": "./package.json",
     "./*": "./src/*.ts",
     "./internal/*": null,
@@ -26,6 +31,11 @@
   "publishConfig": {
     "exports": {
       ".": "./dist/index.mjs",
+      "./Harness": "./dist/Harness.mjs",
+      "./Model": "./dist/Model.mjs",
+      "./Plugin": "./dist/Plugin.mjs",
+      "./PluginError": "./dist/PluginError.mjs",
+      "./PluginKit": "./dist/PluginKit.mjs",
       "./package.json": "./package.json",
       "./*": "./dist/*.mjs",
       "./internal/*": null,
