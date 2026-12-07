@@ -3,10 +3,10 @@ import { Data, Effect } from "effect";
 
 import type { PluginError } from "#/PluginError.ts";
 
-export type OnResponse<Extkits extends Extkits.Any, R = never> = (
+export type OnResponse<Extkits extends Extkits.Any> = (
   trajectory: Trajectory.TrajectoryFile<Extkits>,
   turn: Trajectory.TrajectoryFile<Extkits>,
-) => Effect.Effect<Trajectory.TrajectoryArray<Extkits>, PluginError, R>;
+) => Effect.Effect<Trajectory.TrajectoryArray<Extkits>, PluginError>;
 
 export class Plugin<
   Pkg extends string,
@@ -18,7 +18,9 @@ export class Plugin<
   id: Id;
   extkits: Extkits;
   metricProduce: MetricProduce.MetricProduce<Extkits["metricExtkit"], never>;
-  onResponse: OnResponse<Extkits, R>;
+  // A handler resolves its roles once, when the face is run, and closes over
+  // them, so the outer effect is where `R` is discharged.
+  onResponse: Effect.Effect<OnResponse<Extkits>, PluginError, R>;
 }> {
   get tag(): `${Pkg}/${Id}` {
     return `${this.packageName}/${this.id}`;
@@ -35,7 +37,7 @@ export const make = <
   id: Id,
   extkits: Extkits,
   behavior: {
-    readonly onResponse?: OnResponse<Extkits, R>;
+    readonly onResponse?: Effect.Effect<OnResponse<Extkits>, PluginError, R>;
     readonly metricProduce?: MetricProduce.MetricProduce<Extkits["metricExtkit"], never>;
   } = {},
 ): Plugin<Pkg, Id, Extkits, R> =>
@@ -44,7 +46,8 @@ export const make = <
     id,
     extkits,
     metricProduce: behavior.metricProduce ?? MetricProduce.make(extkits.metricExtkit),
-    onResponse: behavior.onResponse ?? (() => Effect.succeed([])),
+    onResponse:
+      behavior.onResponse ?? Effect.succeed<OnResponse<Extkits>>(() => Effect.succeed([])),
   });
 
 export type Any = Plugin<string, string, any, any>;
