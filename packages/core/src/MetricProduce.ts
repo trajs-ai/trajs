@@ -1,4 +1,4 @@
-import { type Array as Arr, Channel, Effect, Pipeable, type Pull, Stream } from "effect";
+import { type Array as Arr, Channel, Effect, type Pull, Stream } from "effect";
 import { dual } from "effect/Function";
 
 import type * as Extkits from "#/Extkits.ts";
@@ -14,13 +14,12 @@ type ForTag<K extends MetricExtkit.Any, Tag> = Extract<
   { readonly _tag: Tag }
 >;
 
-export interface MetricProduce<K extends MetricExtkit.Any, E = never> extends Pipeable.Pipeable {
+export interface MetricProduce<K extends MetricExtkit.Any, E = never> {
   readonly metricExtkit: K;
   readonly producers: ReadonlyArray<Producer<MetricExtkit.Metrics<K>, E>>;
 }
 
 export const make = <K extends MetricExtkit.Any>(metricExtkit: K): MetricProduce<K> => ({
-  ...Pipeable.Prototype,
   metricExtkit,
   producers: [],
 });
