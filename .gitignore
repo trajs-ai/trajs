@@ -37,6 +37,7 @@ dist-ssr
 examples/traj-analysis/cases/*/fixtures/
 examples/tutorials/*/fixtures/
 
-# references/ holds local sibling checkouts, shared into Delta workspaces by .agents/linked
-references
+# The root references/ holds local sibling checkouts, shared into Delta workspaces by
+# .agents/linked. Anchored to the root so a nested references/ directory stays tracked.
+/references
 .vitest/
