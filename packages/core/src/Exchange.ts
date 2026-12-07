@@ -20,7 +20,7 @@ import * as MetricExtkit from "#/MetricExtkit.ts";
 import * as Prompt from "#/Prompt.ts";
 import * as Response from "#/Response.ts";
 import * as Session from "#/Session.ts";
-import type * as Toolkit from "#/Toolkit.ts";
+import * as Toolkit from "#/Toolkit.ts";
 import * as Trajectory from "#/Trajectory.ts";
 
 /**
@@ -314,7 +314,12 @@ export type ResponsePartBodyEncoded = Schema.Schema.Type<typeof ResponsePartBody
 export const ResponsePart = <T extends Toolkit.Any, K extends ExtraExtkit.Any>(kits: {
   toolkit: T;
   extraExtkit: K;
-}) =>
+}): Schema.Codec<
+  Session.ResponsePart<T, K>,
+  ResponsePartMetaEncoded & ResponsePartHeadEncoded & ResponsePartBodyEncoded,
+  ReturnType<typeof Session.ResponsePart<T, K>>["DecodingServices"],
+  ReturnType<typeof Session.ResponsePart<T, K>>["EncodingServices"]
+> =>
   Schema.Struct({
     _tag: Schema.tag("Response"),
     uuid: UuidFromByte,
@@ -325,6 +330,14 @@ export const ResponsePart = <T extends Toolkit.Any, K extends ExtraExtkit.Any>(k
     ...Extra.partFields<K, "response">(kits.extraExtkit, "response"),
   });
 
+const SessionIdentity = Schema.Union([
+  Trajectory.MainSession,
+  Trajectory.SubSession,
+  Trajectory.ResumeSession,
+]).mapMembers((members) =>
+  members.map((member) => member.mapFields(({ toolkit: _toolkit, ...identity }) => identity)),
+);
+
 /**
  * Schema for the encoded meta of {@link SessionPart}.
  *
@@ -334,6 +347,7 @@ export const ResponsePart = <T extends Toolkit.Any, K extends ExtraExtkit.Any>(k
 export const SessionPartMetaEncoded = Schema.Struct({
   _tag: Schema.tag("Session"),
   uuid: Schema.toEncoded(UuidFromByte),
+  session: Schema.toEncoded(SessionIdentity),
 });
 
 /**
@@ -347,13 +361,13 @@ export type SessionPartMetaEncoded = Schema.Schema.Type<typeof SessionPartMetaEn
 /**
  * Schema for the encoded head of {@link SessionPart}.
  *
+ * The toolkit is payload that needs no external schema, so the head holds it.
+ *
  * @stability stable
  * @category schemas
  */
 export const SessionPartHeadEncoded = Schema.Struct({
-  session: Schema.toEncoded(
-    Schema.Union([Trajectory.MainSession, Trajectory.SubSession, Trajectory.ResumeSession]),
-  ),
+  toolkit: Schema.toEncoded(Toolkit.ToolkitRepresentationPatch),
 });
 
 /**
@@ -383,22 +397,45 @@ export const SessionPartBodyEncoded = Schema.Struct({
 export type SessionPartBodyEncoded = Schema.Schema.Type<typeof SessionPartBodyEncoded>;
 
 /**
- * Schema for {@link Trajectory.SessionPart} as it appears on the wire, with plugin fields in its body.
+ * Schema for {@link Trajectory.SessionPart} as it appears on the wire, with the toolkit in its head and plugin fields in its body.
  *
  * @stability stable
  * @category schemas
  */
-export const SessionPart = <K extends ExtraExtkit.Any>(extraExtkit: K) =>
-  Schema.Struct({
+export const SessionPart = <K extends ExtraExtkit.Any>(
+  extraExtkit: K,
+): Schema.Codec<
+  Trajectory.SessionPart<K>,
+  SessionPartMetaEncoded & SessionPartHeadEncoded & SessionPartBodyEncoded,
+  ReturnType<typeof Trajectory.SessionPart<K>>["DecodingServices"],
+  ReturnType<typeof Trajectory.SessionPart<K>>["EncodingServices"]
+> => {
+  const wire = Schema.Struct({
     _tag: Schema.tag("Session"),
     uuid: UuidFromByte,
-    session: Schema.Union([
-      Trajectory.MainSession,
-      Trajectory.SubSession,
-      Trajectory.ResumeSession,
-    ]),
+    session: SessionIdentity,
+    toolkit: Toolkit.ToolkitRepresentationPatch,
     ...Extra.partFields<K, "session">(extraExtkit, "session"),
   });
+
+  const target = Schema.toType(Trajectory.SessionPart(extraExtkit));
+
+  return wire.pipe(
+    Schema.decodeTo(target, {
+      decode: SchemaGetter.transform(({ _tag, uuid, session, toolkit, ...extra }) => ({
+        _tag,
+        uuid,
+        session: { ...session, toolkit },
+        ...extra,
+      })),
+      encode: SchemaGetter.transform(({ _tag, uuid, session, ...extra }) => {
+        const { toolkit, ...identity } = session;
+
+        return { _tag, uuid, session: identity, toolkit, ...extra };
+      }),
+    }),
+  );
+};
 
 /**
  * Schema for the encoded meta of any part.

@@ -12,36 +12,34 @@ export const mainSessionId = "main";
 
 export const MainSession = Schema.TaggedStruct("main", {
   id: Schema.Literal(mainSessionId),
-  toolkit: Toolkit.ToolkitRepresentation,
+  toolkit: Toolkit.ToolkitRepresentationPatch,
 });
 
 export type MainSession = Readonly<{
   id: "main";
-  toolkit: Toolkit.ToolkitRepresentation;
+  toolkit: Toolkit.ToolkitRepresentationPatch;
 }>;
 
 export const SubSession = Schema.TaggedStruct("sub", {
   id: Schema.String,
   fork: Uuid,
-  toolkit: Toolkit.ToolkitRepresentation,
+  toolkit: Toolkit.ToolkitRepresentationPatch,
 });
 
 export type SubSession = Readonly<{
   id: string;
   fork: string;
-  toolkit: Toolkit.ToolkitRepresentation;
+  toolkit: Toolkit.ToolkitRepresentationPatch;
 }>;
 
 export const ResumeSession = Schema.TaggedStruct("resume", {
-  id: Schema.String,
   resume: Uuid,
   toolkit: Toolkit.ToolkitRepresentationPatch,
 });
 
 export type ResumeSession = Readonly<{
-  id: string;
   resume: string;
-  toolkit: Toolkit.ToolkitRepresentation;
+  toolkit: Toolkit.ToolkitRepresentationPatch;
 }>;
 
 const sessionPart = <K extends ExtraExtkit.Any>(extraExtkit: K) =>

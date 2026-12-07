@@ -35,6 +35,7 @@ const responseMeta: Exchange.PartMeta = {
 const sessionMeta: Exchange.PartMeta = {
   _tag: "Session",
   uuid: uuidBytes(4),
+  session: { _tag: "main", id: "main" },
 };
 
 const footer: Exchange.Footer = {
