@@ -30,6 +30,17 @@ Layer 只管绑定，不预先创建：没被需要的角色不会建出 Client�
 Trajectory 里只记 modelId，不记角色名：
 角色是配置期的语义，modelId 是数据期的事实，改了角色的绑定不影响既有历史。
 
+Plugin 在 Event 的 prompt 上声明下一轮由哪个 modelId 响应；
+Harness 读 Event Part 的 modelId 查表取实例。
+Model 实例本身不能进 Part：Part 要编码持久化，能记的只有字符串。
+Harness 注册的是角色，启动时把每个角色的实例按 modelId 建成表；
+同一个 modelId 只能绑一个实例，两个角色绑到同一 modelId 是配置错误，
+否则历史指不回唯一的实例。
+一轮里多个 Event 各自声明了 modelId 时，按 Event 顺序最后一个赢。
+Harness 必须显式给出 default 模型，
+用于没有任何 Event 声明 modelId 的轮次，包括第一轮；
+default 必须来自已注册的角色。
+
 ## Plugin
 
 Plugin 有两个运行面，各自的触发时机不同。

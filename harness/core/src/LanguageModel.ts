@@ -17,6 +17,9 @@ export interface Model {
 export const role = <const Pkg extends string, const Name extends string>(pkg: Pkg, name: Name) =>
   Context.Service<Role<`${Pkg}/${Name}`>, Model>()(`${pkg}/${name}`);
 
+// A list of roles is typed by this, so keys of different roles stay distinct.
+export type RoleKey = Context.Key<Role<string>, Model>;
+
 export const layer = <Self, Provider extends string, R>(
   key: Context.Key<Self, Model>,
   aiModel: AiModel.Model<Provider, AiLanguageModel.LanguageModel, R>,
