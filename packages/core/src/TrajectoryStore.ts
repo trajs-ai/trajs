@@ -1,6 +1,7 @@
 import type { BytesStore } from "@trajs/bytes";
 import { Context, Data, Effect, Formatter, Layer, type Sink } from "effect";
 
+import * as Exchange from "#/Exchange.ts";
 import * as Extkits from "#/Extkits.ts";
 import * as Trajectory from "#/Trajectory.ts";
 import * as TrajectoryFile from "#/TrajectoryFile.ts";
@@ -8,11 +9,14 @@ import * as TrajectoryFile from "#/TrajectoryFile.ts";
 export interface TrajectoryStore {
   get: <Extkits extends Extkits.Any>(
     extkits: Extkits,
-  ) => (
-    key: string,
-  ) => Effect.Effect<
-    TrajectoryFile.TrajectoryFile<Extkits, TrajectoryStoreError, Extkits.DecodingServices<Extkits>>,
-    TrajectoryStoreError
+  ) => (key: string) => Effect.Effect<
+    TrajectoryFile.TrajectoryFile<Extkits, TrajectoryStoreError> &
+      Readonly<{
+        digest: string;
+        metas: Exchange.PartMetaArray;
+      }>,
+    TrajectoryStoreError,
+    Extkits.DecodingServices<Extkits>
   >;
 
   set: <Extkits extends Extkits.Any>(

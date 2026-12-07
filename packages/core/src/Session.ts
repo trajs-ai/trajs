@@ -6,7 +6,7 @@ import * as EventExtkit from "#/EventExtkit.ts";
 import * as Extkits from "#/Extkits.ts";
 import * as ExtraExtkit from "#/ExtraExtkit.ts";
 import * as Extra from "#/internal/extra.ts";
-import { TimestampString, Uuid } from "#/internal/schema.ts";
+import { TimestampInt, UuidFromByte } from "#/internal/schema.ts";
 import * as MetricExtkit from "#/MetricExtkit.ts";
 import * as Response from "#/Response.ts";
 import * as Toolkit from "#/Toolkit.ts";
@@ -21,15 +21,19 @@ export class SessionMetadata extends Schema.Class<
   description: Schema.optional(Schema.String),
 }) {}
 
+export const ResponsePartMeta = Schema.TaggedStruct("Response", {
+  uuid: UuidFromByte,
+  sessionId: Schema.requiredKey(Schema.optional(Schema.String)),
+  timestamp: TimestampInt,
+  startTimestamp: Schema.requiredKey(Schema.optional(TimestampInt)),
+});
+
 export const ResponsePart = <T extends Toolkit.Any, K extends ExtraExtkit.Any>(kits: {
   toolkit: T;
   extraExtkit: K;
 }) =>
-  Schema.TaggedStruct("Response", {
-    timestamp: TimestampString,
-    startTimestamp: Schema.requiredKey(Schema.optional(TimestampString)),
-    sessionId: Schema.requiredKey(Schema.optional(Schema.String)),
-    uuid: Uuid,
+  Schema.Struct({
+    ...ResponsePartMeta.fields,
     response: Response.Response<T>({ toolkit: kits.toolkit }),
     ...Extra.partFields<K, "response">(kits.extraExtkit, "response"),
   });
@@ -42,11 +46,15 @@ export type ResponsePartEncoded = Schema.Codec.Encoded<
   ReturnType<typeof ResponsePart<Toolkit.Any, ExtraExtkit.Any>>
 >;
 
+export const MetricPartMeta = Schema.TaggedStruct("Metric", {
+  uuid: UuidFromByte,
+  timestamp: TimestampInt,
+  startTimestamp: Schema.requiredKey(Schema.optional(TimestampInt)),
+});
+
 export const MetricPart = <K extends MetricExtkit.Any>({ metricExtkit }: { metricExtkit: K }) =>
-  Schema.TaggedStruct("Metric", {
-    timestamp: TimestampString,
-    startTimestamp: Schema.optional(TimestampString),
-    uuid: Uuid,
+  Schema.Struct({
+    ...MetricPartMeta.fields,
     metric: MetricExtkit.Metrics(metricExtkit),
   });
 
@@ -58,16 +66,20 @@ export type MetricPartEncoded = Schema.Codec.Encoded<
   ReturnType<typeof MetricPart<MetricExtkit.Any>>
 >;
 
+export const EventPartMeta = Schema.TaggedStruct("Event", {
+  uuid: UuidFromByte,
+  sessionId: Schema.requiredKey(Schema.optional(Schema.String)),
+  timestamp: TimestampInt,
+  startTimestamp: Schema.requiredKey(Schema.optional(TimestampInt)),
+});
+
 export const EventPart = <EventExtkit extends EventExtkit.Any>({
   eventExtkit,
 }: {
   eventExtkit: EventExtkit;
 }) =>
-  Schema.TaggedStruct("Event", {
-    timestamp: TimestampString,
-    startTimestamp: Schema.optional(TimestampString),
-    sessionId: Schema.optional(Schema.String),
-    uuid: Uuid,
+  Schema.Struct({
+    ...EventPartMeta.fields,
     event: EventExtkit.Events(eventExtkit),
   });
 
@@ -90,6 +102,10 @@ export const SessionPart = <E extends Extkits.Any>(extkits: E) =>
 export type SessionPart<Extkits extends Extkits.Any> = Schema.Schema.Type<
   ReturnType<typeof SessionPart<Extkits>>
 >;
+
+export const SessionPartMeta = Schema.Union([ResponsePartMeta, MetricPartMeta, EventPartMeta]);
+
+export type SessionPartMeta = Schema.Schema.Type<typeof SessionPartMeta>;
 
 export const parts = <Extkits extends Extkits.Any>(extkits: Extkits) => {
   const respSchema = ResponsePart<Extkits["toolkit"], Extkits["extraExtkit"]>({

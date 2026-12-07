@@ -94,7 +94,7 @@ export const run: {
         ),
       ),
       Stream.unwrap,
-      Stream.map((metric) => part.make({ metric })),
+      Stream.map((metric) => part.make({ startTimestamp: undefined, metric })),
     );
   },
 );

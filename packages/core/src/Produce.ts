@@ -1,15 +1,4 @@
-import {
-  Data,
-  DateTime,
-  Effect,
-  Fiber,
-  Match,
-  Queue,
-  Ref,
-  Schema,
-  Stream,
-  type Cause,
-} from "effect";
+import { Data, Effect, Fiber, Match, Queue, Ref, Schema, Stream, type Cause } from "effect";
 import * as uuid from "uuid";
 
 import * as Event from "#/Event.ts";
@@ -51,12 +40,8 @@ export class ProduceError extends Data.TaggedError("ProduceError")<{
   }
 }
 
-// The part fields a caller may set, each defaulted by the part schema.
-export type Meta = Readonly<{
-  timestamp?: DateTime.Utc;
-  startTimestamp?: DateTime.Utc;
-  uuid?: string;
-}>;
+// A part schema defaults each of these, so a caller may leave any out.
+export type Meta = Partial<Pick<Session.SessionPartMeta, "uuid" | "timestamp" | "startTimestamp">>;
 
 // A part requires every key `Meta` names, and `undefined` still takes the
 // constructor default.

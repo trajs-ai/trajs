@@ -3,7 +3,7 @@ import { Schema, type Stream } from "effect";
 import * as Extkits from "#/Extkits.ts";
 import * as ExtraExtkit from "#/ExtraExtkit.ts";
 import * as Extra from "#/internal/extra.ts";
-import { Uuid } from "#/internal/schema.ts";
+import { Uuid, UuidFromByte } from "#/internal/schema.ts";
 import * as Session from "#/Session.ts";
 import * as Toolkit from "#/Toolkit.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
@@ -42,6 +42,20 @@ export type ResumeSession = Readonly<{
   toolkit: Toolkit.ToolkitRepresentationPatch;
 }>;
 
+// A Session part's meta names the session without its toolkit, which only the
+// part carries.
+const SessionIdentity = Schema.Union([MainSession, SubSession, ResumeSession]).mapMembers(
+  (members) =>
+    members.map((member) => member.mapFields(({ toolkit: _toolkit, ...identity }) => identity)),
+);
+
+export const SessionPartMeta = Schema.TaggedStruct("Session", {
+  uuid: UuidFromByte,
+  session: SessionIdentity,
+});
+
+export type SessionPartMeta = Schema.Schema.Type<typeof SessionPartMeta>;
+
 const sessionPart = <K extends ExtraExtkit.Any>(extraExtkit: K) =>
   Schema.TaggedStruct("Session", {
     session: Schema.Union([MainSession, SubSession, ResumeSession]),
@@ -65,6 +79,10 @@ export const TrajectoryPart = <E extends Extkits.Any>(extkits: E) =>
 export type TrajectoryPart<Extkits extends Extkits.Any> = Schema.Schema.Type<
   ReturnType<typeof TrajectoryPart<Extkits>>
 >;
+
+export const TrajectoryPartMeta = Schema.Union([Session.SessionPartMeta, SessionPartMeta]);
+
+export type TrajectoryPartMeta = Schema.Schema.Type<typeof TrajectoryPartMeta>;
 
 const sourceTags = ["Response", "Event", "Session"] as const;
 

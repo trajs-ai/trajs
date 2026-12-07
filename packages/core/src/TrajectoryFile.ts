@@ -16,6 +16,8 @@ export interface TrajectoryFile<Extkits extends Extkits.Any, E = never, R = neve
     start: number,
     end: number,
   ) => Effect.Effect<Trajectory.TrajectoryArray<Extkits>, TrajectoryError | E, R>;
+
+  readonly metas: Effect.Effect<ReadonlyArray<Trajectory.TrajectoryPartMeta>, E, R>;
 }
 
 export const map: {

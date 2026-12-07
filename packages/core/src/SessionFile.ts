@@ -6,12 +6,18 @@ import * as Session from "#/Session.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
 
 export interface SessionFile<Extkits extends Extkits.Any, E = never, R = never> {
-  length: Effect.Effect<number, E, R>;
-  at(index: number): Effect.Effect<Session.SessionPart<Extkits>, TrajectoryError | E, R>;
-  atRange(
+  readonly length: Effect.Effect<number, E, R>;
+
+  readonly at: (
+    index: number,
+  ) => Effect.Effect<Session.SessionPart<Extkits>, TrajectoryError | E, R>;
+
+  readonly atRange: (
     start: number,
     end: number,
-  ): Effect.Effect<ReadonlyArray<Session.SessionPart<Extkits>>, TrajectoryError | E, R>;
+  ) => Effect.Effect<ReadonlyArray<Session.SessionPart<Extkits>>, TrajectoryError | E, R>;
+
+  readonly metas: Effect.Effect<ReadonlyArray<Session.SessionPartMeta>, E, R>;
 }
 
 export const map: {

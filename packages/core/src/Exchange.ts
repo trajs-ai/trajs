@@ -5,7 +5,6 @@ import * as Event from "#/Event.ts";
 import * as EventExtkit from "#/EventExtkit.ts";
 import type * as ExtraExtkit from "#/ExtraExtkit.ts";
 import * as Extra from "#/internal/extra.ts";
-import { TimestampInt, UuidFromByte } from "#/internal/schema.ts";
 import * as MetricExtkit from "#/MetricExtkit.ts";
 import * as Prompt from "#/Prompt.ts";
 import * as Response from "#/Response.ts";
@@ -13,15 +12,7 @@ import * as Session from "#/Session.ts";
 import * as Toolkit from "#/Toolkit.ts";
 import * as Trajectory from "#/Trajectory.ts";
 
-export const EventPartMetaEncoded = Schema.Struct({
-  _tag: Schema.tag("Event"),
-  uuid: Schema.toEncoded(UuidFromByte),
-  sessionId: Schema.requiredKey(Schema.optional(Schema.String)),
-  timestamp: Schema.toEncoded(TimestampInt),
-  startTimestamp: Schema.toEncoded(TimestampInt).pipe(Schema.optional, Schema.requiredKey),
-});
-
-export type EventPartMetaEncoded = Schema.Schema.Type<typeof EventPartMetaEncoded>;
+export type EventPartMetaEncoded = Schema.Codec.Encoded<typeof Session.EventPartMeta>;
 
 export const EventPartHeadEncoded = Schema.Struct({
   prompt: Schema.toEncoded(Event.EventPrompt).pipe(Schema.optional, Schema.requiredKey),
@@ -47,11 +38,7 @@ export const EventPart = <Extkit extends EventExtkit.Any>({
   EventExtkit.EncodingServices<Extkit>
 > => {
   const wire = Schema.Struct({
-    _tag: Schema.tag("Event"),
-    uuid: UuidFromByte,
-    sessionId: Schema.requiredKey(Schema.optional(Schema.String)),
-    timestamp: TimestampInt,
-    startTimestamp: Schema.requiredKey(Schema.optional(TimestampInt)),
+    ...Session.EventPartMeta.fields,
     prompt: Schema.requiredKey(Schema.optional(Event.EventPrompt)),
     patch: Schema.requiredKey(Schema.optional(Prompt.Patch)),
     event: EventExtkit.Events(eventExtkit),
@@ -87,14 +74,7 @@ export const EventPart = <Extkit extends EventExtkit.Any>({
   );
 };
 
-export const MetricPartMetaEncoded = Schema.Struct({
-  _tag: Schema.tag("Metric"),
-  uuid: Schema.toEncoded(UuidFromByte),
-  timestamp: Schema.toEncoded(TimestampInt),
-  startTimestamp: Schema.toEncoded(TimestampInt).pipe(Schema.optional, Schema.requiredKey),
-});
-
-export type MetricPartMetaEncoded = Schema.Schema.Type<typeof MetricPartMetaEncoded>;
+export type MetricPartMetaEncoded = Schema.Codec.Encoded<typeof Session.MetricPartMeta>;
 
 export const MetricPartHeadEncoded = Schema.Struct({
   attach: Schema.NonEmptyArray(Schema.String).pipe(Schema.optional, Schema.requiredKey),
@@ -119,10 +99,7 @@ export const MetricPart = <Extkit extends MetricExtkit.Any>({
   MetricExtkit.EncodingServices<Extkit>
 > => {
   const wire = Schema.Struct({
-    _tag: Schema.tag("Metric"),
-    uuid: UuidFromByte,
-    timestamp: TimestampInt,
-    startTimestamp: Schema.requiredKey(Schema.optional(TimestampInt)),
+    ...Session.MetricPartMeta.fields,
     attach: Schema.NonEmptyArray(Schema.String).pipe(Schema.optional, Schema.requiredKey),
     metric: MetricExtkit.Metrics(metricExtkit),
   });
@@ -152,15 +129,7 @@ export const MetricPart = <Extkit extends MetricExtkit.Any>({
   );
 };
 
-export const ResponsePartMetaEncoded = Schema.Struct({
-  _tag: Schema.tag("Response"),
-  uuid: Schema.toEncoded(UuidFromByte),
-  sessionId: Schema.requiredKey(Schema.optional(Schema.String)),
-  timestamp: Schema.toEncoded(TimestampInt),
-  startTimestamp: Schema.toEncoded(TimestampInt).pipe(Schema.optional, Schema.requiredKey),
-});
-
-export type ResponsePartMetaEncoded = Schema.Schema.Type<typeof ResponsePartMetaEncoded>;
+export type ResponsePartMetaEncoded = Schema.Codec.Encoded<typeof Session.ResponsePartMeta>;
 
 export const ResponsePartHeadEncoded = Schema.Struct({});
 
@@ -173,6 +142,7 @@ export const ResponsePartBodyEncoded = Schema.Struct({
 
 export type ResponsePartBodyEncoded = Schema.Schema.Type<typeof ResponsePartBodyEncoded>;
 
+// A response part has no head, so its wire form is the part itself.
 export const ResponsePart = <T extends Toolkit.Any, K extends ExtraExtkit.Any>(kits: {
   toolkit: T;
   extraExtkit: K;
@@ -181,32 +151,9 @@ export const ResponsePart = <T extends Toolkit.Any, K extends ExtraExtkit.Any>(k
   ResponsePartMetaEncoded & ResponsePartHeadEncoded & ResponsePartBodyEncoded,
   ReturnType<typeof Session.ResponsePart<T, K>>["DecodingServices"],
   ReturnType<typeof Session.ResponsePart<T, K>>["EncodingServices"]
-> =>
-  Schema.Struct({
-    _tag: Schema.tag("Response"),
-    uuid: UuidFromByte,
-    sessionId: Schema.requiredKey(Schema.optional(Schema.String)),
-    timestamp: TimestampInt,
-    startTimestamp: Schema.requiredKey(Schema.optional(TimestampInt)),
-    response: Response.Response<T>({ toolkit: kits.toolkit }),
-    ...Extra.partFields<K, "response">(kits.extraExtkit, "response"),
-  });
+> => Session.ResponsePart(kits);
 
-const SessionIdentity = Schema.Union([
-  Trajectory.MainSession,
-  Trajectory.SubSession,
-  Trajectory.ResumeSession,
-]).mapMembers((members) =>
-  members.map((member) => member.mapFields(({ toolkit: _toolkit, ...identity }) => identity)),
-);
-
-export const SessionPartMetaEncoded = Schema.Struct({
-  _tag: Schema.tag("Session"),
-  uuid: Schema.toEncoded(UuidFromByte),
-  session: Schema.toEncoded(SessionIdentity),
-});
-
-export type SessionPartMetaEncoded = Schema.Schema.Type<typeof SessionPartMetaEncoded>;
+export type SessionPartMetaEncoded = Schema.Codec.Encoded<typeof Trajectory.SessionPartMeta>;
 
 export const SessionPartHeadEncoded = Schema.Struct({
   toolkit: Schema.toEncoded(Toolkit.ToolkitRepresentationPatch),
@@ -229,9 +176,7 @@ export const SessionPart = <K extends ExtraExtkit.Any>(
   ReturnType<typeof Trajectory.SessionPart<K>>["EncodingServices"]
 > => {
   const wire = Schema.Struct({
-    _tag: Schema.tag("Session"),
-    uuid: UuidFromByte,
-    session: SessionIdentity,
+    ...Trajectory.SessionPartMeta.fields,
     toolkit: Toolkit.ToolkitRepresentationPatch,
     ...Extra.partFields<K, "session">(extraExtkit, "session"),
   });
@@ -255,14 +200,13 @@ export const SessionPart = <K extends ExtraExtkit.Any>(
   );
 };
 
-export const PartMeta = Schema.Union([
-  EventPartMetaEncoded,
-  MetricPartMetaEncoded,
-  ResponsePartMetaEncoded,
-  SessionPartMetaEncoded,
-]);
+export const PartMeta = Schema.toEncoded(Trajectory.TrajectoryPartMeta);
 
 export type PartMeta = Schema.Schema.Type<typeof PartMeta>;
+
+export const PartMetaArray = Schema.Array(PartMeta);
+
+export type PartMetaArray = Schema.Schema.Type<typeof PartMetaArray>;
 
 export const Chunk = BytesLayout.Struct({
   crc: BytesLayout.Uint32,
@@ -293,7 +237,7 @@ export const Footer = BytesLayout.Struct({
   chain: BytesLayout.Bytes(8),
   chunkCount: BytesLayout.Uint32,
   chunks: BytesLayout.Array(ChunkEntry, "chunkCount"),
-  metas: BytesLayout.SchemaField(Schema.Array(PartMeta)),
+  metas: BytesLayout.SchemaField(PartMetaArray),
 });
 
 export type Footer = Schema.Schema.Type<typeof Footer>;
