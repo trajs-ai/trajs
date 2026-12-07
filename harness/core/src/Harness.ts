@@ -1,13 +1,14 @@
 import type { Trajectory } from "@trajs/core";
 import { Effect } from "effect";
+import type * as AiLanguageModel from "effect/ai/LanguageModel";
 
-import type * as LanguageModel from "#/LanguageModel.ts";
+import type * as ModelRole from "#/ModelRole.ts";
 import type { PluginError } from "#/PluginError.ts";
 import type * as PluginKit from "#/PluginKit.ts";
 
 export interface Harness<
   Kit extends PluginKit.Any,
-  Roles extends ReadonlyArray<LanguageModel.RoleKey>,
+  Roles extends ReadonlyArray<ModelRole.Key<AiLanguageModel.LanguageModel>>,
 > {
   readonly pluginKit: Kit;
 
@@ -18,7 +19,7 @@ export interface Harness<
 
 export const make = <
   Kit extends PluginKit.Any,
-  const Roles extends ReadonlyArray<LanguageModel.RoleKey>,
+  const Roles extends ReadonlyArray<ModelRole.Key<AiLanguageModel.LanguageModel>>,
 >(
   pluginKit: Kit,
   behavior: {
@@ -27,7 +28,10 @@ export const make = <
   },
 ): Harness<Kit, Roles> => ({ pluginKit, ...behavior });
 
-export const run = <Kit extends PluginKit.Any, Roles extends ReadonlyArray<LanguageModel.RoleKey>>(
+export const run = <
+  Kit extends PluginKit.Any,
+  Roles extends ReadonlyArray<ModelRole.Key<AiLanguageModel.LanguageModel>>,
+>(
   _harness: Harness<Kit, Roles>,
 ): Effect.Effect<
   Trajectory.TrajectoryFile<any>,
