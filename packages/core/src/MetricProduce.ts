@@ -1,8 +1,3 @@
-/**
- * Produces metric parts from a live trajectory without adding handlers to metric declarations.
- *
- * @stability stable
- */
 import { type Array as Arr, Channel, Effect, Pipeable, type Pull, Stream } from "effect";
 import { dual } from "effect/Function";
 
@@ -19,28 +14,11 @@ type ForTag<K extends MetricExtkit.Any, Tag> = Extract<
   { readonly _tag: Tag }
 >;
 
-/**
- * Independent computations over the same trajectory, with no service requirements of their own.
- *
- * **Details**
- *
- * A producer reads a {@link Trajectory.SourceStream}.
- * A metric it emits therefore cannot reach it again.
- *
- * @stability stable
- * @category models
- */
 export interface MetricProduce<K extends MetricExtkit.Any, E = never> extends Pipeable.Pipeable {
   readonly metricExtkit: K;
   readonly producers: ReadonlyArray<Producer<MetricExtkit.Metrics<K>, E>>;
 }
 
-/**
- * Creates an empty collection for the metrics declared by the kit.
- *
- * @stability stable
- * @category constructors
- */
 export const make = <K extends MetricExtkit.Any>(metricExtkit: K): MetricProduce<K> => ({
   ...Pipeable.Prototype,
   metricExtkit,
@@ -53,12 +31,6 @@ type Producers<K extends MetricExtkit.Any> = {
 
 type Errors<P> = Stream.Error<ReturnType<Extract<P[keyof P], Producer<unknown, unknown>>>>;
 
-/**
- * Appends producers by metric tag without replacing earlier registrations.
- *
- * @stability stable
- * @category combinators
- */
 export const add: {
   <K extends MetricExtkit.Any, P extends Producers<K>>(
     producers: P & Record<Exclude<keyof P, keyof K["exts"]>, never>,
@@ -89,13 +61,6 @@ const producerChannel = <A, E>(produce: Producer<A, E>) =>
     },
   );
 
-/**
- * Broadcasts the trajectory once and emits metric parts as producers yield them.
- * An empty collection leaves the source untouched.
- *
- * @stability stable
- * @category running
- */
 export const run: {
   <K extends MetricExtkit.Any, E>(
     self: MetricProduce<K, E>,

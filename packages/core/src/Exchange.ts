@@ -1,13 +1,3 @@
-/**
- * Encoding of parts for the exchange file.
- *
- * Every part is split into a meta, a head, and a body.
- * The meta holds the fields that identify the part, such as its tag, ids, and timestamps.
- * The head holds the payload fields that need no external schema.
- * The body holds the payload fields that need the schema of an extkit.
- *
- * @stability stable
- */
 import { BytesLayout } from "@trajs/bytes";
 import { Schema, SchemaGetter } from "effect";
 
@@ -23,12 +13,6 @@ import * as Session from "#/Session.ts";
 import * as Toolkit from "#/Toolkit.ts";
 import * as Trajectory from "#/Trajectory.ts";
 
-/**
- * Schema for the encoded meta of {@link EventPart}.
- *
- * @stability stable
- * @category schemas
- */
 export const EventPartMetaEncoded = Schema.Struct({
   _tag: Schema.tag("Event"),
   uuid: Schema.toEncoded(UuidFromByte),
@@ -37,57 +21,21 @@ export const EventPartMetaEncoded = Schema.Struct({
   startTimestamp: Schema.toEncoded(TimestampInt).pipe(Schema.optional, Schema.requiredKey),
 });
 
-/**
- * The meta of {@link EventPart} as it appears on the wire.
- *
- * @stability stable
- * @category models
- */
 export type EventPartMetaEncoded = Schema.Schema.Type<typeof EventPartMetaEncoded>;
 
-/**
- * Schema for the encoded head of {@link EventPart}.
- *
- * @stability stable
- * @category schemas
- */
 export const EventPartHeadEncoded = Schema.Struct({
   prompt: Schema.toEncoded(Event.EventPrompt).pipe(Schema.optional, Schema.requiredKey),
   patch: Schema.toEncoded(Prompt.Patch).pipe(Schema.optional, Schema.requiredKey),
 });
 
-/**
- * The head of {@link EventPart} as it appears on the wire.
- *
- * @stability stable
- * @category models
- */
 export type EventPartHeadEncoded = Schema.Schema.Type<typeof EventPartHeadEncoded>;
 
-/**
- * Schema for the encoded body of {@link EventPart}.
- *
- * @stability stable
- * @category schemas
- */
 export const EventPartBodyEncoded = Schema.Struct({
   event: Schema.Struct({ _tag: Schema.String, data: Schema.Unknown }),
 });
 
-/**
- * The body of {@link EventPart} as it appears on the wire.
- *
- * @stability stable
- * @category models
- */
 export type EventPartBodyEncoded = Schema.Schema.Type<typeof EventPartBodyEncoded>;
 
-/**
- * Schema for {@link Session.EventPart} as it appears on the wire.
- *
- * @stability stable
- * @category schemas
- */
 export const EventPart = <Extkit extends EventExtkit.Any>({
   eventExtkit,
 }: {
@@ -139,12 +87,6 @@ export const EventPart = <Extkit extends EventExtkit.Any>({
   );
 };
 
-/**
- * Schema for the encoded meta of {@link MetricPart}.
- *
- * @stability stable
- * @category schemas
- */
 export const MetricPartMetaEncoded = Schema.Struct({
   _tag: Schema.tag("Metric"),
   uuid: Schema.toEncoded(UuidFromByte),
@@ -152,56 +94,20 @@ export const MetricPartMetaEncoded = Schema.Struct({
   startTimestamp: Schema.toEncoded(TimestampInt).pipe(Schema.optional, Schema.requiredKey),
 });
 
-/**
- * The meta of {@link MetricPart} as it appears on the wire.
- *
- * @stability stable
- * @category models
- */
 export type MetricPartMetaEncoded = Schema.Schema.Type<typeof MetricPartMetaEncoded>;
 
-/**
- * Schema for the encoded head of {@link MetricPart}.
- *
- * @stability stable
- * @category schemas
- */
 export const MetricPartHeadEncoded = Schema.Struct({
   attach: Schema.NonEmptyArray(Schema.String).pipe(Schema.optional, Schema.requiredKey),
 });
 
-/**
- * The head of {@link MetricPart} as it appears on the wire.
- *
- * @stability stable
- * @category models
- */
 export type MetricPartHeadEncoded = Schema.Schema.Type<typeof MetricPartHeadEncoded>;
 
-/**
- * Schema for the encoded body of {@link MetricPart}.
- *
- * @stability stable
- * @category schemas
- */
 export const MetricPartBodyEncoded = Schema.Struct({
   metric: Schema.Struct({ _tag: Schema.String, data: Schema.Unknown }),
 });
 
-/**
- * The body of {@link MetricPart} as it appears on the wire.
- *
- * @stability stable
- * @category models
- */
 export type MetricPartBodyEncoded = Schema.Schema.Type<typeof MetricPartBodyEncoded>;
 
-/**
- * Schema for {@link Session.MetricPart} as it appears on the wire.
- *
- * @stability stable
- * @category schemas
- */
 export const MetricPart = <Extkit extends MetricExtkit.Any>({
   metricExtkit,
 }: {
@@ -246,12 +152,6 @@ export const MetricPart = <Extkit extends MetricExtkit.Any>({
   );
 };
 
-/**
- * Schema for the encoded meta of {@link ResponsePart}.
- *
- * @stability stable
- * @category schemas
- */
 export const ResponsePartMetaEncoded = Schema.Struct({
   _tag: Schema.tag("Response"),
   uuid: Schema.toEncoded(UuidFromByte),
@@ -260,57 +160,19 @@ export const ResponsePartMetaEncoded = Schema.Struct({
   startTimestamp: Schema.toEncoded(TimestampInt).pipe(Schema.optional, Schema.requiredKey),
 });
 
-/**
- * The meta of {@link ResponsePart} as it appears on the wire.
- *
- * @stability stable
- * @category models
- */
 export type ResponsePartMetaEncoded = Schema.Schema.Type<typeof ResponsePartMetaEncoded>;
 
-/**
- * Schema for the encoded head of {@link ResponsePart}.
- *
- * Every field of a response part needs an external schema, so the head is empty.
- *
- * @stability stable
- * @category schemas
- */
 export const ResponsePartHeadEncoded = Schema.Struct({});
 
-/**
- * The head of {@link ResponsePart} as it appears on the wire.
- *
- * @stability stable
- * @category models
- */
 export type ResponsePartHeadEncoded = Schema.Schema.Type<typeof ResponsePartHeadEncoded>;
 
-/**
- * Schema for the encoded body of {@link ResponsePart}.
- *
- * @stability stable
- * @category schemas
- */
 export const ResponsePartBodyEncoded = Schema.Struct({
   response: Schema.toEncoded(Response.Part()),
   extra: Schema.Record(Schema.String, Schema.Unknown),
 });
 
-/**
- * The body of {@link ResponsePart} as it appears on the wire.
- *
- * @stability stable
- * @category models
- */
 export type ResponsePartBodyEncoded = Schema.Schema.Type<typeof ResponsePartBodyEncoded>;
 
-/**
- * Schema for {@link Session.ResponsePart} as it appears on the wire, with plugin fields in its body.
- *
- * @stability stable
- * @category schemas
- */
 export const ResponsePart = <T extends Toolkit.Any, K extends ExtraExtkit.Any>(kits: {
   toolkit: T;
   extraExtkit: K;
@@ -338,70 +200,26 @@ const SessionIdentity = Schema.Union([
   members.map((member) => member.mapFields(({ toolkit: _toolkit, ...identity }) => identity)),
 );
 
-/**
- * Schema for the encoded meta of {@link SessionPart}.
- *
- * @stability stable
- * @category schemas
- */
 export const SessionPartMetaEncoded = Schema.Struct({
   _tag: Schema.tag("Session"),
   uuid: Schema.toEncoded(UuidFromByte),
   session: Schema.toEncoded(SessionIdentity),
 });
 
-/**
- * The meta of {@link SessionPart} as it appears on the wire.
- *
- * @stability stable
- * @category models
- */
 export type SessionPartMetaEncoded = Schema.Schema.Type<typeof SessionPartMetaEncoded>;
 
-/**
- * Schema for the encoded head of {@link SessionPart}.
- *
- * The toolkit is payload that needs no external schema, so the head holds it.
- *
- * @stability stable
- * @category schemas
- */
 export const SessionPartHeadEncoded = Schema.Struct({
   toolkit: Schema.toEncoded(Toolkit.ToolkitRepresentationPatch),
 });
 
-/**
- * The head of {@link SessionPart} as it appears on the wire.
- *
- * @stability stable
- * @category models
- */
 export type SessionPartHeadEncoded = Schema.Schema.Type<typeof SessionPartHeadEncoded>;
 
-/**
- * Schema for the encoded body of {@link SessionPart}.
- *
- * @stability stable
- * @category schemas
- */
 export const SessionPartBodyEncoded = Schema.Struct({
   extra: Schema.Record(Schema.String, Schema.Unknown),
 });
 
-/**
- * The body of {@link SessionPart} as it appears on the wire.
- *
- * @stability stable
- * @category models
- */
 export type SessionPartBodyEncoded = Schema.Schema.Type<typeof SessionPartBodyEncoded>;
 
-/**
- * Schema for {@link Trajectory.SessionPart} as it appears on the wire, with the toolkit in its head and plugin fields in its body.
- *
- * @stability stable
- * @category schemas
- */
 export const SessionPart = <K extends ExtraExtkit.Any>(
   extraExtkit: K,
 ): Schema.Codec<
@@ -437,16 +255,6 @@ export const SessionPart = <K extends ExtraExtkit.Any>(
   );
 };
 
-/**
- * Schema for the encoded meta of any part.
- *
- * **When to use**
- *
- * Use to read the `_tag` of a chunk whose part is not known yet.
- *
- * @stability stable
- * @category schemas
- */
 export const PartMeta = Schema.Union([
   EventPartMetaEncoded,
   MetricPartMetaEncoded,
@@ -454,12 +262,6 @@ export const PartMeta = Schema.Union([
   SessionPartMetaEncoded,
 ]);
 
-/**
- * The meta of any part as it appears on the wire.
- *
- * @stability stable
- * @category models
- */
 export type PartMeta = Schema.Schema.Type<typeof PartMeta>;
 
 export const Chunk = BytesLayout.Struct({

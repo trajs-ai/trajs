@@ -20,12 +20,6 @@ export class SessionMetadata extends Schema.Class<
   description: Schema.optional(Schema.String),
 }) {}
 
-/**
- * Creates a response part using its toolkit and plugin declarations.
- *
- * @stability stable
- * @category schemas
- */
 export const ResponsePart = <T extends Toolkit.Any, K extends ExtraExtkit.Any>(kits: {
   toolkit: T;
   extraExtkit: K;
