@@ -18,7 +18,9 @@ export * as MetricExt from "#/MetricExt.ts";
 
 export * as MetricExtkit from "#/MetricExtkit.ts";
 
-export * as MetricProduce from "#/MetricProduce.ts";
+export * as MetricProducer from "#/MetricProducer.ts";
+
+export * as MetricProducerKit from "#/MetricProducerKit.ts";
 
 export * as Produce from "#/Produce.ts";
 

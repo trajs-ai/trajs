@@ -5,7 +5,7 @@ import * as EventExt from "#/EventExt.ts";
 import * as Extkits from "#/Extkits.ts";
 import * as Metric from "#/Metric.ts";
 import * as MetricExt from "#/MetricExt.ts";
-import * as MetricProduce from "#/MetricProduce.ts";
+import * as MetricProducerKit from "#/MetricProducerKit.ts";
 import * as Prompt from "#/Prompt.ts";
 import * as Session from "#/Session.ts";
 import * as Trajectory from "#/Trajectory.ts";
@@ -168,11 +168,11 @@ export interface Produce<E extends Extkits.Any> {
 
 export const make = <E extends Extkits.Any>(
   extkits: E,
-  metricProduce: MetricProduce.MetricProduce<E["metricExtkit"]>,
+  metricProducerKit: MetricProducerKit.MetricProducerKit<E["metricExtkit"]>,
 ): Effect.Effect<Produce<E>> =>
   Ref.make(Trajectory.mainSessionId + 1).pipe(
     Effect.flatMap((nextSessionId) =>
-      makeProduce(extkits, metricProduce, Trajectory.mainSessionId, nextSessionId, []),
+      makeProduce(extkits, metricProducerKit, Trajectory.mainSessionId, nextSessionId, []),
     ),
   );
 
@@ -186,7 +186,7 @@ export const asStream = <Extkits extends Extkits.Any>(
 // so the family shares one counter.
 const makeProduce = <E extends Extkits.Any>(
   extkits: E,
-  metricProduce: MetricProduce.MetricProduce<E["metricExtkit"]>,
+  metricProducerKit: MetricProducerKit.MetricProducerKit<E["metricExtkit"]>,
   sessionId: number,
   nextSessionId: Ref.Ref<number>,
   inherited: ReadonlyArray<Session.SessionParts<E>>,
@@ -205,7 +205,7 @@ const makeProduce = <E extends Extkits.Any>(
 
     // An empty registry reads nothing, so the feed is not offered parts that it
     // would hold forever.
-    const feedsMetrics = metricProduce.producers.length > 0;
+    const feedsMetrics = metricProducerKit.producers.length > 0;
 
     if (feedsMetrics) {
       for (const part of inherited) {
@@ -214,7 +214,7 @@ const makeProduce = <E extends Extkits.Any>(
     }
 
     const metrics = yield* Stream.fromQueue(sources).pipe(
-      MetricProduce.run(metricProduce),
+      MetricProducerKit.run(metricProducerKit),
       Stream.runForEach((part) => Queue.offer(queue, part)),
       Effect.orDie,
       Effect.forkChild,
@@ -253,7 +253,7 @@ const makeProduce = <E extends Extkits.Any>(
       Effect.gen(function* () {
         const child = yield* Ref.getAndUpdate(nextSessionId, (id) => id + 1);
 
-        return yield* makeProduce(extkits, metricProduce, child, nextSessionId, entries);
+        return yield* makeProduce(extkits, metricProducerKit, child, nextSessionId, entries);
       });
 
     // A kit keys its extensions by tag, so the name a caller passes is the tag
