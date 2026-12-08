@@ -124,7 +124,7 @@ export type MetricPartEncoded = Schema.Codec.Encoded<
 
 export const EventPartMeta = Schema.TaggedStruct("Event", {
   uuid: Uuid,
-  sessionId: Schema.optional(Schema.Finite),
+  sessionId: Schema.Finite,
   timestamp: TimestampString,
   startTimestamp: Schema.optional(TimestampString),
 });

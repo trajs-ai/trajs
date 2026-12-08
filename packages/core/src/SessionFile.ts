@@ -1,9 +1,11 @@
-import { Effect, Option, Stream } from "effect";
+import { Effect, Option, Predicate, Stream } from "effect";
 import { dual } from "effect/Function";
 
 import * as Extkits from "#/Extkits.ts";
 import * as Session from "#/Session.ts";
+import * as Trajectory from "#/Trajectory.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
+import type * as TrajectoryFile from "#/TrajectoryFile.ts";
 
 export interface SessionFile<Extkits extends Extkits.Any, E = never, R = never> {
   readonly length: Effect.Effect<number, E, R>;
@@ -20,8 +22,16 @@ export interface SessionFile<Extkits extends Extkits.Any, E = never, R = never> 
   readonly metas: Effect.Effect<ReadonlyArray<Session.SessionPartMetas>, E, R>;
 }
 
-const fromIndexes = <Extkits extends Extkits.Any, E, E2, R>(
-  self: SessionFile<Extkits, E, R>,
+// A session part states what a session did; a session declaration only names or forks one.
+const isSessionPart = <Extkits extends Extkits.Any>(
+  part: Trajectory.TrajectoryPart<Extkits>,
+): part is Session.SessionParts<Extkits> => !Predicate.isTagged(part, "Session");
+
+const isSessionPartMeta = (meta: Trajectory.TrajectoryPartMeta): meta is Session.SessionPartMetas =>
+  !Predicate.isTagged(meta, "Session");
+
+const fromSelection = <Extkits extends Extkits.Any, E, E2, R>(
+  self: Pick<TrajectoryFile.TrajectoryFile<Extkits, E, R>, "at" | "atRange">,
   selection: Effect.Effect<ReadonlyArray<readonly [number, Session.SessionPartMetas]>, E2, R>,
 ): SessionFile<Extkits, E | E2, R> => {
   const getSelection = selection.pipe(Effect.cached, Effect.runSync);
@@ -35,7 +45,9 @@ const fromIndexes = <Extkits extends Extkits.Any, E, E2, R>(
         Effect.flatMap((items) => {
           const sourceIndex = items[index]?.[0];
 
-          return sourceIndex === undefined ? Effect.succeedNone : self.at(sourceIndex);
+          return sourceIndex === undefined
+            ? Effect.succeedNone
+            : self.at(sourceIndex).pipe(Effect.map(Option.filter(isSessionPart)));
         }),
       ),
     atRange: (start, end) =>
@@ -60,13 +72,18 @@ const fromIndexes = <Extkits extends Extkits.Any, E, E2, R>(
               if (sourceIndex === rangeEnd) {
                 rangeEnd++;
               } else {
-                for (const part of yield* self.atRange(rangeStart, rangeEnd)) parts.push(part);
+                for (const part of yield* self.atRange(rangeStart, rangeEnd)) {
+                  if (isSessionPart(part)) parts.push(part);
+                }
+
                 rangeStart = sourceIndex;
                 rangeEnd = sourceIndex + 1;
               }
             }
 
-            for (const part of yield* self.atRange(rangeStart, rangeEnd)) parts.push(part);
+            for (const part of yield* self.atRange(rangeStart, rangeEnd)) {
+              if (isSessionPart(part)) parts.push(part);
+            }
 
             return parts;
           }),
@@ -77,6 +94,37 @@ const fromIndexes = <Extkits extends Extkits.Any, E, E2, R>(
     },
   };
 };
+
+// A file over the session parts a trajectory-shaped source holds at the given positions, in that order.
+export const fromIndexes: {
+  <Extkits extends Extkits.Any>(
+    indexes: ReadonlyArray<number>,
+  ): <E, R>(
+    self: TrajectoryFile.TrajectoryFile<Extkits, E, R>,
+  ) => SessionFile<Extkits, E | TrajectoryError, R>;
+  <Extkits extends Extkits.Any, E, R>(
+    self: TrajectoryFile.TrajectoryFile<Extkits, E, R>,
+    indexes: ReadonlyArray<number>,
+  ): SessionFile<Extkits, E | TrajectoryError, R>;
+} = dual(
+  2,
+  <Extkits extends Extkits.Any, E, R>(
+    self: TrajectoryFile.TrajectoryFile<Extkits, E, R>,
+    indexes: ReadonlyArray<number>,
+  ): SessionFile<Extkits, E | TrajectoryError, R> =>
+    fromSelection(
+      self,
+      self.metas.pipe(
+        Effect.map((metas) =>
+          indexes.flatMap((index): ReadonlyArray<readonly [number, Session.SessionPartMetas]> => {
+            const meta = metas[index];
+
+            return meta !== undefined && isSessionPartMeta(meta) ? [[index, meta]] : [];
+          }),
+        ),
+      ),
+    ),
+);
 
 export const filterByMeta: {
   <Extkits extends Extkits.Any>(
@@ -92,7 +140,7 @@ export const filterByMeta: {
     self: SessionFile<Extkits, E, R>,
     predicate: (meta: Session.SessionPartMetas) => boolean,
   ): SessionFile<Extkits, E, R> =>
-    fromIndexes(
+    fromSelection(
       self,
       self.metas.pipe(
         Effect.map((metas) => {
@@ -124,7 +172,7 @@ export const filter: {
     self: SessionFile<Extkits, E, R>,
     predicate: (part: Session.SessionParts<Extkits>) => boolean,
   ): SessionFile<Extkits, E | TrajectoryError, R> =>
-    fromIndexes(
+    fromSelection(
       self,
       Effect.gen(function* () {
         const length = yield* self.length;

@@ -44,14 +44,14 @@ export const MetricPartMeta = Schema.TaggedStruct("Metric", {
 export type EventPartMetaEncoded = Readonly<{
   _tag: "Event";
   uuid: Uint8Array;
-  sessionId?: number;
+  sessionId: number;
   timestamp: number;
   startTimestamp?: number;
 }>;
 
 export const EventPartMeta = Schema.TaggedStruct("Event", {
   uuid: UuidFromByte,
-  sessionId: Schema.optional(Schema.Finite),
+  sessionId: Schema.Finite,
   timestamp: TimestampInt,
   startTimestamp: Schema.optional(TimestampInt),
 }) satisfies Schema.Codec<Session.EventPartMeta, EventPartMetaEncoded>;
