@@ -79,12 +79,12 @@ export interface MetricWriter<Ext extends MetricExt.Any, E extends Extkits.Any> 
   readonly success: (
     fields: Schema.Schema.Type<Metric.SuccessOf<Ext>>,
     meta?: MetricMeta,
-  ) => Effect.Effect<Session.SessionPart<E>, ProduceError>;
+  ) => Effect.Effect<Session.SessionParts<E>, ProduceError>;
 
   readonly failure: (
     fields: Schema.Schema.Type<Metric.FailureOf<Ext>>,
     meta?: MetricMeta,
-  ) => Effect.Effect<Session.SessionPart<E>, ProduceError>;
+  ) => Effect.Effect<Session.SessionParts<E>, ProduceError>;
 }
 
 // A metric reports exactly one variant, so the tag names which fields follow.
@@ -104,7 +104,7 @@ const payloadOf = <Ext extends EventExt.Any>(data: EventInput<Ext>["data"]) =>
 // appends after the rewrite, so both are replayed in that order.
 const advance = <E extends Extkits.Any>(
   prompt: Prompt.Prompt,
-  part: Session.SessionPart<E>,
+  part: Session.SessionParts<E>,
 ): Prompt.Prompt =>
   Match.value(part).pipe(
     Match.tag("Metric", () => prompt),
@@ -140,14 +140,14 @@ export interface Produce<E extends Extkits.Any> {
 
   readonly extkits: E;
 
-  readonly queue: Queue.Queue<Session.SessionPart<E>, Cause.Done>;
+  readonly queue: Queue.Queue<Session.SessionParts<E>, Cause.Done>;
 
   readonly produceEvent: <ExtName extends keyof Extkits.EventExtkitOf<E>["exts"]>(
     extName: ExtName,
   ) => (
     event: EventInput<Extkits.EventExtOf<E, ExtName>>,
     meta?: Meta,
-  ) => Effect.Effect<Session.SessionPart<E>, ProduceError>;
+  ) => Effect.Effect<Session.SessionParts<E>, ProduceError>;
 
   readonly produceMetric: <ExtName extends keyof Extkits.MetricExtkitOf<E>["exts"]>(
     extName: ExtName,
@@ -156,7 +156,7 @@ export interface Produce<E extends Extkits.Any> {
   readonly produceResponse: (
     input: ResponseInput<E>,
     meta?: Meta,
-  ) => Effect.Effect<Session.SessionPart<E>, ProduceError>;
+  ) => Effect.Effect<Session.SessionParts<E>, ProduceError>;
 
   readonly end: Effect.Effect<boolean>;
 
@@ -182,17 +182,17 @@ const makeProduce = <E extends Extkits.Any>(
   extkits: E,
   metricProduce: MetricProduce.MetricProduce<E["metricExtkit"]>,
   sessionId: string,
-  inherited: ReadonlyArray<Session.SessionPart<E>>,
+  inherited: ReadonlyArray<Session.SessionParts<E>>,
 ): Effect.Effect<Produce<E>> =>
   Effect.gen(function* () {
     const parts = Session.parts(extkits);
 
-    const queue = yield* Queue.unbounded<Session.SessionPart<E>, Cause.Done>();
+    const queue = yield* Queue.unbounded<Session.SessionParts<E>, Cause.Done>();
     const sources = yield* Queue.unbounded<Trajectory.SourcePart<E>, Cause.Done>();
 
     // HACK: every part is kept so `forkFrom` can truncate at any uuid. Reading
     // the prefix back from a trajectory store would remove the need to keep it.
-    const log = yield* Ref.make<Array<Session.SessionPart<E>>>([...inherited]);
+    const log = yield* Ref.make<Array<Session.SessionParts<E>>>([...inherited]);
 
     const history = yield* Ref.make(inherited.reduce(advance, Prompt.empty));
 
@@ -213,7 +213,7 @@ const makeProduce = <E extends Extkits.Any>(
       Effect.forkChild,
     );
 
-    const publish = (part: Session.SessionPart<E>) =>
+    const publish = (part: Session.SessionParts<E>) =>
       Effect.gen(function* () {
         if (!(yield* Queue.offer(queue, part))) return yield* ProduceError.ended();
 

@@ -56,6 +56,8 @@ export const SessionPartMeta = Schema.TaggedStruct("Session", {
 
 export type SessionPartMeta = Schema.Schema.Type<typeof SessionPartMeta>;
 
+export type SessionPartMetaEncoded = Schema.Codec.Encoded<typeof SessionPartMeta>;
+
 const sessionPart = <K extends ExtraExtkit.Any>(extraExtkit: K) =>
   Schema.TaggedStruct("Session", {
     session: Schema.Union([MainSession, SubSession, ResumeSession]),
@@ -74,7 +76,7 @@ export type SessionPartEncoded = Schema.Codec.Encoded<
 >;
 
 export const TrajectoryPart = <E extends Extkits.Any>(extkits: E) =>
-  Schema.Union([Session.SessionPart(extkits), sessionPart<E["extraExtkit"]>(extkits.extraExtkit)]);
+  Schema.Union([Session.SessionParts(extkits), sessionPart<E["extraExtkit"]>(extkits.extraExtkit)]);
 
 export type TrajectoryPart<Extkits extends Extkits.Any> = Schema.Schema.Type<
   ReturnType<typeof TrajectoryPart<Extkits>>

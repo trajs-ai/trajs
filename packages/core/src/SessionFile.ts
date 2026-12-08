@@ -10,12 +10,12 @@ export interface SessionFile<Extkits extends Extkits.Any, E = never, R = never> 
 
   readonly at: (
     index: number,
-  ) => Effect.Effect<Session.SessionPart<Extkits>, TrajectoryError | E, R>;
+  ) => Effect.Effect<Session.SessionParts<Extkits>, TrajectoryError | E, R>;
 
   readonly atRange: (
     start: number,
     end: number,
-  ) => Effect.Effect<ReadonlyArray<Session.SessionPart<Extkits>>, TrajectoryError | E, R>;
+  ) => Effect.Effect<ReadonlyArray<Session.SessionParts<Extkits>>, TrajectoryError | E, R>;
 
   readonly metas: Effect.Effect<ReadonlyArray<Session.SessionPartMeta>, E, R>;
 }

@@ -12,8 +12,6 @@ import * as Session from "#/Session.ts";
 import * as Toolkit from "#/Toolkit.ts";
 import * as Trajectory from "#/Trajectory.ts";
 
-export type EventPartMetaEncoded = Schema.Codec.Encoded<typeof Session.EventPartMeta>;
-
 export const EventPartHeadEncoded = Schema.Struct({
   prompt: Schema.toEncoded(Event.EventPrompt).pipe(Schema.optional, Schema.requiredKey),
   patch: Schema.toEncoded(Prompt.Patch).pipe(Schema.optional, Schema.requiredKey),
@@ -33,7 +31,7 @@ export const EventPart = <Extkit extends EventExtkit.Any>({
   eventExtkit: Extkit;
 }): Schema.Codec<
   Session.EventPart<Extkit>,
-  EventPartMetaEncoded & EventPartHeadEncoded & EventPartBodyEncoded,
+  Session.EventPartMetaEncoded & EventPartHeadEncoded & EventPartBodyEncoded,
   EventExtkit.DecodingServices<Extkit>,
   EventExtkit.EncodingServices<Extkit>
 > => {
@@ -74,8 +72,6 @@ export const EventPart = <Extkit extends EventExtkit.Any>({
   );
 };
 
-export type MetricPartMetaEncoded = Schema.Codec.Encoded<typeof Session.MetricPartMeta>;
-
 export const MetricPartHeadEncoded = Schema.Struct({
   attach: Schema.NonEmptyArray(Schema.String).pipe(Schema.optional, Schema.requiredKey),
 });
@@ -94,7 +90,7 @@ export const MetricPart = <Extkit extends MetricExtkit.Any>({
   metricExtkit: Extkit;
 }): Schema.Codec<
   Session.MetricPart<Extkit>,
-  MetricPartMetaEncoded & MetricPartHeadEncoded & MetricPartBodyEncoded,
+  Session.MetricPartMetaEncoded & MetricPartHeadEncoded & MetricPartBodyEncoded,
   MetricExtkit.DecodingServices<Extkit>,
   MetricExtkit.EncodingServices<Extkit>
 > => {
@@ -129,8 +125,6 @@ export const MetricPart = <Extkit extends MetricExtkit.Any>({
   );
 };
 
-export type ResponsePartMetaEncoded = Schema.Codec.Encoded<typeof Session.ResponsePartMeta>;
-
 export const ResponsePartHeadEncoded = Schema.Struct({});
 
 export type ResponsePartHeadEncoded = Schema.Schema.Type<typeof ResponsePartHeadEncoded>;
@@ -148,12 +142,10 @@ export const ResponsePart = <T extends Toolkit.Any, K extends ExtraExtkit.Any>(k
   extraExtkit: K;
 }): Schema.Codec<
   Session.ResponsePart<T, K>,
-  ResponsePartMetaEncoded & ResponsePartHeadEncoded & ResponsePartBodyEncoded,
+  Session.ResponsePartMetaEncoded & ResponsePartHeadEncoded & ResponsePartBodyEncoded,
   ReturnType<typeof Session.ResponsePart<T, K>>["DecodingServices"],
   ReturnType<typeof Session.ResponsePart<T, K>>["EncodingServices"]
 > => Session.ResponsePart(kits);
-
-export type SessionPartMetaEncoded = Schema.Codec.Encoded<typeof Trajectory.SessionPartMeta>;
 
 export const SessionPartHeadEncoded = Schema.Struct({
   toolkit: Schema.toEncoded(Toolkit.ToolkitRepresentationPatch),
@@ -171,7 +163,7 @@ export const SessionPart = <K extends ExtraExtkit.Any>(
   extraExtkit: K,
 ): Schema.Codec<
   Trajectory.SessionPart<K>,
-  SessionPartMetaEncoded & SessionPartHeadEncoded & SessionPartBodyEncoded,
+  Trajectory.SessionPartMetaEncoded & SessionPartHeadEncoded & SessionPartBodyEncoded,
   ReturnType<typeof Trajectory.SessionPart<K>>["DecodingServices"],
   ReturnType<typeof Trajectory.SessionPart<K>>["EncodingServices"]
 > => {

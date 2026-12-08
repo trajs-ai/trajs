@@ -28,6 +28,10 @@ export const ResponsePartMeta = Schema.TaggedStruct("Response", {
   startTimestamp: Schema.requiredKey(Schema.optional(TimestampInt)),
 });
 
+export type ResponsePartMeta = Schema.Schema.Type<typeof ResponsePartMeta>;
+
+export type ResponsePartMetaEncoded = Schema.Codec.Encoded<typeof ResponsePartMeta>;
+
 export const ResponsePart = <T extends Toolkit.Any, K extends ExtraExtkit.Any>(kits: {
   toolkit: T;
   extraExtkit: K;
@@ -52,6 +56,10 @@ export const MetricPartMeta = Schema.TaggedStruct("Metric", {
   startTimestamp: Schema.requiredKey(Schema.optional(TimestampInt)),
 });
 
+export type MetricPartMeta = Schema.Schema.Type<typeof MetricPartMeta>;
+
+export type MetricPartMetaEncoded = Schema.Codec.Encoded<typeof MetricPartMeta>;
+
 export const MetricPart = <K extends MetricExtkit.Any>({ metricExtkit }: { metricExtkit: K }) =>
   Schema.Struct({
     ...MetricPartMeta.fields,
@@ -73,6 +81,10 @@ export const EventPartMeta = Schema.TaggedStruct("Event", {
   startTimestamp: Schema.requiredKey(Schema.optional(TimestampInt)),
 });
 
+export type EventPartMeta = Schema.Schema.Type<typeof EventPartMeta>;
+
+export type EventPartMetaEncoded = Schema.Codec.Encoded<typeof EventPartMeta>;
+
 export const EventPart = <EventExtkit extends EventExtkit.Any>({
   eventExtkit,
 }: {
@@ -89,7 +101,7 @@ export type EventPart<EventExtkit extends EventExtkit.Any> = Schema.Schema.Type<
 
 export type EventPartEncoded = Schema.Codec.Encoded<ReturnType<typeof EventPart<EventExtkit.Any>>>;
 
-export const SessionPart = <E extends Extkits.Any>(extkits: E) =>
+export const SessionParts = <E extends Extkits.Any>(extkits: E) =>
   Schema.Union([
     ResponsePart<E["toolkit"], E["extraExtkit"]>({
       toolkit: extkits.toolkit,
@@ -99,13 +111,15 @@ export const SessionPart = <E extends Extkits.Any>(extkits: E) =>
     EventPart<E["eventExtkit"]>(extkits),
   ]);
 
-export type SessionPart<Extkits extends Extkits.Any> = Schema.Schema.Type<
-  ReturnType<typeof SessionPart<Extkits>>
+export type SessionParts<Extkits extends Extkits.Any> = Schema.Schema.Type<
+  ReturnType<typeof SessionParts<Extkits>>
 >;
 
 export const SessionPartMeta = Schema.Union([ResponsePartMeta, MetricPartMeta, EventPartMeta]);
 
 export type SessionPartMeta = Schema.Schema.Type<typeof SessionPartMeta>;
+
+export type SessionPartMetaEncoded = Schema.Codec.Encoded<typeof SessionPartMeta>;
 
 export const parts = <Extkits extends Extkits.Any>(extkits: Extkits) => {
   const respSchema = ResponsePart<Extkits["toolkit"], Extkits["extraExtkit"]>({
@@ -144,14 +158,14 @@ export const parts = <Extkits extends Extkits.Any>(extkits: Extkits) => {
 };
 
 export type SessionStream<Extkits extends Extkits.Any, E = never, R = never> = Stream.Stream<
-  SessionPart<Extkits>,
+  SessionParts<Extkits>,
   TrajectoryError | E,
   R
 >;
 
 export const foldSink = <Extkits extends Extkits.Any>(): Sink.Sink<
   Event.EventPrompt,
-  SessionPart<Extkits>,
+  SessionParts<Extkits>,
   TrajectoryError
 > => {
   throw new Error("Not implemented");
