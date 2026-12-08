@@ -24,6 +24,7 @@
         "name": "@effect/language-service",
         "allowedUnstableApis": [
           "effect/ai",
+          "effect/Bytes",
           "effect/ByteSize",
           "effect/crypto/CryptoError",
           "effect/encoding/SchemaBinary"

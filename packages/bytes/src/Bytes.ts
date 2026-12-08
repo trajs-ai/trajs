@@ -48,14 +48,15 @@ export const make = <E = never, R = never>(bytes: {
     Effect.suspend(() => {
       const buffer = new Uint8Array(ByteSize.toNumberUnsafe(toByteSize(size)));
 
-      return bytes.read(buffer, options).pipe(
-        // A read that takes nothing has reached the end of the sequence, which is none.
-        Effect.map((read) =>
-          read === 0
-            ? Option.none()
-            : Option.some(read === buffer.length ? buffer : buffer.subarray(0, read)),
-        ),
-      );
+      return bytes
+        .read(buffer, options)
+        .pipe(
+          Effect.map((read) =>
+            read === 0
+              ? Option.none()
+              : Option.some(read === buffer.length ? buffer : buffer.subarray(0, read)),
+          ),
+        );
     });
 
   const stream = ({ offset, bytesToRead, chunkSize = defaultChunkSize }: StreamOptions = {}) => {
@@ -100,6 +101,30 @@ export const make = <E = never, R = never>(bytes: {
 
   return { [BytesTypeId]: BytesTypeId, ...bytes, readAlloc, stream };
 };
+
+export const readExactly = <E, R>(
+  source: Bytes<E, R>,
+  size: ByteSize.Input,
+  options?: ReadOptions,
+): Effect.Effect<Option.Option<Uint8Array<ArrayBuffer>>, E, R> =>
+  Effect.gen(function* () {
+    const position =
+      options?.position === undefined ? 0n : ByteSize.toBigInt(toByteSize(options.position));
+
+    const buffer = new Uint8Array(ByteSize.toNumberUnsafe(toByteSize(size)));
+    let offset = 0;
+
+    while (offset < buffer.length) {
+      const count = yield* source.read(buffer.subarray(offset), {
+        position: position + BigInt(offset),
+      });
+
+      if (count === 0) return Option.none();
+      offset += count;
+    }
+
+    return Option.some(buffer);
+  });
 
 export const makeFromBuffer = (buffer: Uint8Array<ArrayBufferLike>): Bytes =>
   make({

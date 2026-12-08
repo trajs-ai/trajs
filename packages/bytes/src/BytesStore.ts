@@ -1,4 +1,14 @@
-import { Context, Data, Effect, Formatter, Layer, PlatformError, FileSystem, Sink } from "effect";
+import {
+  Bytes as ByteArray,
+  Context,
+  Data,
+  Effect,
+  Formatter,
+  Layer,
+  PlatformError,
+  FileSystem,
+  Sink,
+} from "effect";
 
 import { type Bytes, type BytesSink, make, makeFromFile, makeFromUint8Array } from "#/Bytes.ts";
 
@@ -43,19 +53,6 @@ export class ByteStoreError extends Data.TaggedError("ByteStoreError")<{
 const notFound = (key: string): ByteStoreError =>
   ByteStoreError.from(key)(new Error("No bytes are stored at this key"));
 
-const concatChunks = (chunks: ReadonlyArray<Uint8Array>): Uint8Array => {
-  const bytes = new Uint8Array(chunks.reduce((total, chunk) => total + chunk.length, 0));
-
-  let offset = 0;
-
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.length;
-  }
-
-  return bytes;
-};
-
 export const layerMemory: Layer.Layer<ByteStore> = Layer.sync(ByteStore)(() => {
   const store = new Map<string, Uint8Array>();
 
@@ -68,13 +65,11 @@ export const layerMemory: Layer.Layer<ByteStore> = Layer.sync(ByteStore)(() => {
           ? Effect.fail(notFound(key))
           : Effect.succeed(makeFromUint8Array(value));
       }),
-    // A key holds one buffer, so the sink collects the chunks it is written and
-    // joins them once.
     write: (key) =>
       Sink.collect<Uint8Array>().pipe(
         Sink.mapEffect((chunks) =>
           Effect.sync(() => {
-            const value = concatChunks(chunks);
+            const value = ByteArray.concat(chunks);
 
             store.set(key, value);
 

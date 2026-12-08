@@ -1,10 +1,12 @@
 import {
   Array as Arr,
+  Bytes,
   Effect,
   Function,
   Match,
   Predicate,
   Record as Records,
+  Result,
   Schema,
   SchemaAST,
   SchemaGetter,
@@ -12,6 +14,7 @@ import {
 } from "effect";
 
 import type { BinaryInfo, BinaryValue, LengthSpec } from "#/BinaryLayout.ts";
+import { frameLength as schemaFrameLength } from "#/SchemaBinary.ts";
 
 export const LayoutKey = "~trajs/bytes/BinaryLayout/layout";
 
@@ -275,16 +278,6 @@ function bytes(length: Length): Field {
   };
 }
 
-function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
-  if (left.length !== right.length) return false;
-
-  for (let i = 0; i < left.length; i++) {
-    if (left[i] !== right[i]) return false;
-  }
-
-  return true;
-}
-
 function formatBytes(bytes: Uint8Array): string {
   let out = "";
 
@@ -304,14 +297,14 @@ function literal(expected: Uint8Array): Field {
       const start = reader.takeBytes(value.length);
       const actual = reader.bytes.subarray(start, start + value.length);
 
-      if (!sameBytes(actual, value)) {
+      if (!Bytes.Equivalence(actual, value)) {
         return reader.fail(`Expected literal ${formatBytes(value)}`, actual);
       }
 
       return value.slice();
     },
     write(writer, input) {
-      if (!Predicate.isUint8Array(input) || !sameBytes(input, value)) {
+      if (!Predicate.isUint8Array(input) || !Bytes.Equivalence(input, value)) {
         return writer.fail(`Expected literal ${formatBytes(value)}`, input);
       }
 
@@ -321,39 +314,16 @@ function literal(expected: Uint8Array): Field {
   };
 }
 
-// A SchemaBinary frame is a uvarint length followed by that many bytes, so the
-// header alone says where the frame ends. `SchemaBinary.parser` reads frames
-// the same way.
-function frameHeader(reader: Reader) {
-  if (reader.position % 8 !== 0) reader.fail("Expected a byte boundary");
-
-  const start = reader.position / 8;
-  let length = 0;
-
-  for (let i = 0; i < 10; i++) {
-    reader.ensure(start + i + 1);
-    const byte = reader.bytes[start + i];
-    length += (byte & 0x7f) * 128 ** i;
-
-    if ((byte & 0x80) !== 0) continue;
-
-    if (length === 0) reader.fail("Expected a nonzero frame length");
-
-    if (!Number.isSafeInteger(length)) reader.fail("Expected a frame length within 2^53 - 1");
-
-    return { header: i + 1, length };
-  }
-
-  return reader.fail("Expected a uvarint frame length");
-}
-
 function schemaField(): Field {
   return {
     read(reader) {
-      const { header, length } = frameHeader(reader);
-      const offset = reader.takeBytes(header + length);
+      const start = reader.takeBytes(0);
+      const frame = schemaFrameLength(reader.bytes, start);
 
-      return new Uint8Array(reader.bytes.subarray(offset, offset + header + length));
+      if (Result.isFailure(frame)) return reader.fail(frame.failure.message);
+      reader.takeBytes(frame.success);
+
+      return new Uint8Array(reader.bytes.subarray(start, start + frame.success));
     },
     write(writer, value) {
       if (!Predicate.isUint8Array(value)) {

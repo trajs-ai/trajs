@@ -1,4 +1,4 @@
-import { BytesLayout } from "@trajs/bytes";
+import { type Bytes, BytesLayout } from "@trajs/bytes";
 import { Digest } from "@trajs/utils";
 import { type ByteSize, Data, Schema, type Stream } from "effect";
 import type * as CryptoError from "effect/crypto/CryptoError";
@@ -9,6 +9,7 @@ import { TimestampInt, UuidFromByte } from "#/internal/schema.ts";
 import * as Session from "#/Session.ts";
 import * as Trajectory from "#/Trajectory.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
+import type * as TrajectoryFile from "#/TrajectoryFile.ts";
 
 export type ResponsePartMetaEncoded = Readonly<{
   _tag: "Response";
@@ -253,13 +254,29 @@ export interface EncodeOptions {
   digestAlgorithm?: Digest.Algorithm;
 }
 
-export const encode: <K extends Extkits.Any>(
-  extkits: K,
+export const encode: <Extkits extends Extkits.Any>(
+  extkits: Extkits,
 ) => <E, R>(
-  stream: Trajectory.TrajectoryStream<K, E, R>,
+  stream: Trajectory.TrajectoryStream<Extkits, E, R>,
   options?: EncodeOptions,
 ) => Stream.Stream<
   Chunk,
   TrajectoryError | E | End | CryptoError.CryptoError | Schema.SchemaError,
-  R | Extkits.EncodingServices<K> | Digest.Digest
+  R | Extkits.EncodingServices<Extkits> | Digest.Digest
 > = internal.makeEncoder({ PartMeta, FooterCodec, DigestLen, End }, eofMagic);
+
+export interface DecodeOptions {
+  chunkCacheCapacity?: number;
+  digestAlgorithm?: Digest.Algorithm;
+}
+
+export const decode: <Extkits extends Extkits.Any>(
+  extkits: Extkits,
+) => <E, R>(
+  bytes: Bytes.Bytes<E, R>,
+  options?: DecodeOptions,
+) => TrajectoryFile.TrajectoryFile<
+  Extkits,
+  E | CryptoError.CryptoError | Schema.SchemaError,
+  R | Extkits.DecodingServices<Extkits> | Digest.Digest
+> = internal.makeDecoder({ EofCodec, EofLen, FooterCodec, ChunkCodec, DigestLen });

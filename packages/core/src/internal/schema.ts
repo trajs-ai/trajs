@@ -1,4 +1,4 @@
-import { DateTime, Effect, Schema, SchemaTransformation } from "effect";
+import { DateTime, Effect, Schema, SchemaIssue, SchemaTransformation } from "effect";
 import * as uuid from "uuid";
 
 export const Uuid = Schema.String.pipe(Schema.withConstructorDefault(Effect.sync(() => uuid.v7())));
@@ -12,9 +12,18 @@ export const UuidByte = bytes(16).pipe(
 export const UuidFromByte = UuidByte.pipe(
   Schema.decodeTo(
     Uuid,
-    SchemaTransformation.transform<string, Uint8Array>({
-      decode: uuid.stringify,
-      encode: uuid.parse,
+    SchemaTransformation.transformEffect<string, Uint8Array>({
+      decode: (bytes, options) =>
+        Effect.try({
+          try: () => uuid.stringify(bytes),
+          catch: () =>
+            new SchemaIssue.InvalidValue({ expected: "valid UUID bytes" }, bytes, options),
+        }),
+      encode: (id, options) =>
+        Effect.try({
+          try: () => uuid.parse(id),
+          catch: () => new SchemaIssue.InvalidValue({ expected: "a valid UUID" }, id, options),
+        }),
     }),
   ),
 );

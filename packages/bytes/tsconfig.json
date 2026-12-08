@@ -23,6 +23,7 @@
       {
         "name": "@effect/language-service",
         "allowedUnstableApis": [
+          "effect/Bytes",
           "effect/ByteSize",
           "effect/encoding/SchemaBinary",
           "effect/FileSystem",

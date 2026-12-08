@@ -1,35 +1,49 @@
+import { Bytes } from "@trajs/bytes";
+import { frameLength, frameOffsets } from "@trajs/bytes/SchemaBinary";
 import { Digest } from "@trajs/utils";
-import { ByteSize, Effect, Match, Predicate, Schema, Stream } from "effect";
+import {
+  Array as Arr,
+  Bytes as ByteArray,
+  ByteSize,
+  Cache,
+  Effect,
+  Equal,
+  Exit,
+  Match,
+  Option,
+  Predicate,
+  Schema,
+  SchemaIssue,
+  Stream,
+  Struct,
+} from "effect";
+import * as SchemaBinary from "effect/encoding/SchemaBinary";
 
 import type * as Exchange from "#/Exchange.ts";
 import type * as Extkits from "#/Extkits.ts";
-import * as SchemaBinary from "#/SchemaBinary.ts";
 import * as Session from "#/Session.ts";
 import * as Trajectory from "#/Trajectory.ts";
-
-function bodyBytes(bodies: ReadonlyArray<Uint8Array>, length: number): Uint8Array {
-  if (bodies.length === 1) return bodies[0];
-
-  const bytes = new Uint8Array(length);
-  let offset = 0;
-
-  for (const body of bodies) {
-    bytes.set(body, offset);
-    offset += body.length;
-  }
-
-  return bytes;
-}
 
 const checksum = (bytes: Uint8Array) =>
   Digest.Digest.use((service) => service.digest(Digest.crc32, bytes)).pipe(
     Effect.map((crc) => new DataView(crc.buffer, crc.byteOffset, crc.byteLength).getUint32(0)),
   );
 
+const chainDigest = (algorithm: Digest.Algorithm, previous: Uint8Array, bodies: Uint8Array) =>
+  Effect.gen(function* () {
+    const hasher = yield* Digest.Digest.use((service) => service.hasher(algorithm));
+    yield* hasher.update(previous);
+    yield* hasher.update(bodies);
+
+    return yield* hasher.digest;
+  });
+
+const firstDigest = (algorithm: Digest.Algorithm) =>
+  Digest.Digest.use((service) => service.digest(algorithm, new Uint8Array(0)));
+
 const encodeBinary = <S extends Schema.Constraint>(schema: S) =>
   Schema.encodeEffect(SchemaBinary.toCodec(schema));
 
-// The encoder writes the parts as they are, so a chunk states no compression.
 const compressionNone = 0;
 
 const makeBodyEncoder = <K extends Extkits.Any>(extkits: K) =>
@@ -99,25 +113,18 @@ export const makeEncoder = (
 
         // The chain starts at the digest of no bytes, so a trajectory of no parts states one too.
         const chainHead = Effect.suspend(() =>
-          digest === undefined
-            ? Digest.Digest.use((service) => service.digest(digestAlgorithm, new Uint8Array(0)))
-            : Effect.succeed(digest),
+          digest === undefined ? firstDigest(digestAlgorithm) : Effect.succeed(digest),
         );
 
         const flush = Effect.gen(function* () {
-          const partBodies = bodyBytes(bodies, bufferedBytes);
+          const partBodies = bodies.length === 1 ? bodies[0] : ByteArray.concat(bodies);
           const count = bodies.length;
           bodies.length = 0;
           bufferedBytes = 0;
 
           const crc = yield* checksum(partBodies);
           const previous = yield* chainHead;
-          const hasher = yield* Digest.Digest.use((service) => service.hasher(digestAlgorithm));
-
-          // A link covers the previous digest, so a chunk that moves breaks the link after it.
-          yield* hasher.update(previous);
-          yield* hasher.update(partBodies);
-          digest = yield* hasher.digest;
+          digest = yield* chainDigest(digestAlgorithm, previous, partBodies);
 
           const len = partBodies.length;
           chunks.push({ len, count });
@@ -165,4 +172,230 @@ export const makeEncoder = (
         );
       });
     };
+};
+
+const invalidFile = (message: string) =>
+  Effect.fail(new Schema.SchemaError(new SchemaIssue.InvalidValue({ message })));
+
+const read = <E, R>(source: Bytes.Bytes<E, R>, position: bigint, length: number) =>
+  Bytes.readExactly(source, length, { position }).pipe(
+    Effect.flatMap(
+      Option.match({
+        onNone: () => invalidFile("Unexpected end of exchange file"),
+        onSome: Effect.succeed,
+      }),
+    ),
+  );
+
+interface IndexedChunk extends Exchange.ChunkEntry {
+  readonly position: bigint;
+  readonly first: number;
+}
+
+const chunkAt = (chunks: ReadonlyArray<IndexedChunk>, part: number) => {
+  let low = 0;
+  let high = chunks.length;
+
+  while (low < high) {
+    const mid = low + Math.floor((high - low) / 2);
+
+    if (chunks[mid].first + chunks[mid].count <= part) low = mid + 1;
+    else high = mid;
+  }
+
+  return low;
+};
+
+const decodeBinary = <S extends Schema.Constraint>(schema: S) =>
+  Schema.decodeUnknownEffect(SchemaBinary.toCodec(schema));
+
+const makeBodyDecoder = <K extends Extkits.Any>(extkits: K) => {
+  const response = decodeBinary(Session.ResponsePartBody<K["toolkit"], K["extraExtkit"]>(extkits));
+  const metric = decodeBinary(Session.MetricPartBody<K["metricExtkit"]>(extkits));
+  const event = decodeBinary(Session.EventPartBody<K["eventExtkit"]>(extkits));
+  const session = decodeBinary(Trajectory.SessionPartBody<K["extraExtkit"]>(extkits.extraExtkit));
+
+  return Match.fn((_frame: Uint8Array, meta: Exchange.PartMeta) => meta).pipe(
+    Match.tagsExhaustive({
+      Response: (meta, frame) => response(frame).pipe(Effect.map((body) => ({ ...meta, ...body }))),
+      Metric: (meta, frame) => metric(frame).pipe(Effect.map((body) => ({ ...meta, ...body }))),
+      Event: (meta, frame) => event(frame).pipe(Effect.map((body) => ({ ...meta, ...body }))),
+      Session: (meta, frame) =>
+        session(frame).pipe(
+          Effect.flatMap((body) =>
+            Equal.equals(Struct.omit(body.session, ["toolkitPatch"]), meta.session)
+              ? Effect.succeed({ ...meta, ...body })
+              : invalidFile("Session body disagrees with its footer metadata"),
+          ),
+        ),
+    }),
+  );
+};
+
+export const makeDecoder = (
+  format: Pick<typeof Exchange, "EofCodec" | "EofLen" | "FooterCodec" | "ChunkCodec" | "DigestLen">,
+) => {
+  const decodeEof = Schema.decodeEffect(format.EofCodec);
+  const decodeFooter = Schema.decodeEffect(format.FooterCodec);
+  const decodeChunk = Schema.decodeEffect(format.ChunkCodec);
+  const chunkOverhead = 2 * Uint32Array.BYTES_PER_ELEMENT + 1 + format.DigestLen;
+
+  const readChunk = <E, R>(
+    source: Bytes.Bytes<E, R>,
+    entry: IndexedChunk,
+    algorithm: Digest.Algorithm,
+    footerDigest: Uint8Array | undefined,
+  ) =>
+    Effect.gen(function* () {
+      const prefix = entry.position === 0n ? 0 : format.DigestLen;
+
+      const bytes = yield* read(
+        source,
+        entry.position - BigInt(prefix),
+        prefix + entry.len + chunkOverhead,
+      );
+
+      const chunk = yield* decodeChunk(bytes.subarray(prefix));
+
+      if (chunk.len !== entry.len)
+        return yield* invalidFile("Chunk length disagrees with its footer entry");
+
+      if (chunk.compression !== compressionNone)
+        return yield* invalidFile(`Unsupported chunk compression ${chunk.compression}`);
+
+      if ((yield* checksum(chunk.partBodies)) !== chunk.crc)
+        return yield* invalidFile("Invalid chunk CRC");
+
+      const seed = prefix === 0 ? yield* firstDigest(algorithm) : bytes.subarray(0, prefix);
+      const digest = yield* chainDigest(algorithm, seed, chunk.partBodies);
+
+      if (
+        !ByteArray.Equivalence(digest, chunk.digest) ||
+        (footerDigest !== undefined && !ByteArray.Equivalence(digest, footerDigest))
+      )
+        return yield* invalidFile("Invalid chunk digest");
+
+      const offsets = yield* Effect.fromResult(frameOffsets(chunk.partBodies, entry.count));
+
+      return { bodies: chunk.partBodies, offsets, seed: seed.slice(), digest };
+    });
+
+  const readIndex = <E, R>(
+    source: Bytes.Bytes<E, R>,
+    algorithm: Digest.Algorithm,
+    capacity: number,
+  ) =>
+    Effect.gen(function* () {
+      if (algorithm.outputLength !== format.DigestLen) {
+        return yield* invalidFile(`Expected a ${format.DigestLen}-byte digest algorithm`);
+      }
+
+      if (!Number.isSafeInteger(capacity) || capacity < 0)
+        return yield* invalidFile("Expected a nonnegative integer chunk cache capacity");
+
+      const eofAt = ByteSize.toBigInt(yield* source.length) - BigInt(format.EofLen);
+
+      if (eofAt < 0n) return yield* invalidFile("Missing exchange EOF");
+      const eof = yield* read(source, eofAt, format.EofLen).pipe(Effect.flatMap(decodeEof));
+      const footerAt = eofAt - BigInt(eof.footerLen);
+
+      if (footerAt < 0n) return yield* invalidFile("Footer length exceeds file size");
+      const bytes = yield* read(source, footerAt, eof.footerLen);
+      const { crc, chunks: entries, metas, digest } = yield* decodeFooter(bytes);
+      const payload = bytes.subarray(2 * Uint32Array.BYTES_PER_ELEMENT, -format.DigestLen);
+
+      if ((yield* checksum(payload)) !== crc) return yield* invalidFile("Invalid footer CRC");
+      const metasFrame = payload.subarray(entries.length * 2 * Uint32Array.BYTES_PER_ELEMENT);
+
+      if ((yield* Effect.fromResult(frameLength(metasFrame))) !== metasFrame.length)
+        return yield* invalidFile("Unexpected bytes after footer metadata");
+      const chunks: Array<IndexedChunk> = [];
+      let position = 0n;
+      let first = 0;
+
+      for (const entry of entries) {
+        if (entry.count === 0 || entry.len === 0)
+          return yield* invalidFile("Empty chunk in footer");
+        chunks.push({ ...entry, position, first });
+        position += BigInt(entry.len + chunkOverhead);
+        first += entry.count;
+      }
+
+      if (position !== footerAt || first !== metas.length)
+        return yield* invalidFile("Chunk index disagrees with file size or metadata count");
+
+      if (chunks.length === 0 && !ByteArray.Equivalence(digest, yield* firstDigest(algorithm)))
+        return yield* invalidFile("Invalid empty trajectory digest");
+
+      const load = (i: number) =>
+        readChunk(source, chunks[i], algorithm, i === chunks.length - 1 ? digest : undefined);
+
+      if (capacity === 0) return { chunks, metas, load };
+
+      const cache = yield* Cache.makeWith(load, {
+        capacity,
+        timeToLive: (exit) => (Exit.isSuccess(exit) ? Infinity : 0),
+        requireServicesAt: "lookup",
+      });
+
+      return { chunks, metas, load: (i: number) => Cache.get(cache, i) };
+    });
+
+  return <K extends Extkits.Any>(extkits: K) => {
+    const decodeBody = makeBodyDecoder(extkits);
+
+    return <E, R>(
+      source: Bytes.Bytes<E, R>,
+      {
+        digestAlgorithm: algorithm = Digest.md5,
+        chunkCacheCapacity = 0,
+      }: Exchange.DecodeOptions = {},
+    ) => {
+      const index = readIndex(source, algorithm, chunkCacheCapacity).pipe(
+        Effect.cachedWithTTL((exit) => (Exit.isSuccess(exit) ? Infinity : 0)),
+        Effect.runSync,
+      );
+
+      const atRange = (start: number, end: number) =>
+        Effect.gen(function* () {
+          const { chunks, metas, load } = yield* index;
+          const from = Math.max(0, Math.trunc(start));
+          const until = Math.min(metas.length, Math.trunc(end));
+          const parts: Array<Trajectory.TrajectoryPart<K>> = [];
+
+          if (!(from < until)) return parts;
+          let previous: Uint8Array | undefined;
+
+          for (let i = chunkAt(chunks, from); i < chunks.length && chunks[i].first < until; i++) {
+            const chunk = yield* load(i);
+
+            if (previous !== undefined && !ByteArray.Equivalence(previous, chunk.seed))
+              return yield* invalidFile("Invalid chunk digest chain");
+            previous = chunk.digest;
+
+            const { first, count } = chunks[i];
+            const stop = Math.min(count, until - first);
+
+            for (let j = Math.max(0, from - first); j < stop; j++) {
+              const frame = chunk.bodies.subarray(chunk.offsets[j], chunk.offsets[j + 1]);
+              parts.push(yield* decodeBody(frame, metas[first + j]));
+            }
+          }
+
+          return parts;
+        });
+
+      const metas = index.pipe(Effect.map((index) => index.metas));
+
+      return {
+        length: metas.pipe(Effect.map((metas) => metas.length)),
+        metas,
+        atRange,
+        at: (i: number) =>
+          Number.isInteger(i) && i >= 0
+            ? atRange(i, i + 1).pipe(Effect.map(Arr.head))
+            : Effect.succeedNone,
+      };
+    };
+  };
 };
