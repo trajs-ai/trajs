@@ -1,7 +1,6 @@
 import { Schema } from "effect";
 
 import * as EventExt from "#/EventExt.ts";
-import { Empty } from "#/internal/schema.ts";
 import { Message, Patch, type PatchEncoded } from "#/Prompt.ts";
 
 export const EventPrompt = Schema.Struct({
@@ -13,13 +12,11 @@ export type EventPrompt = Schema.Schema.Type<typeof EventPrompt>;
 
 export type EventPromptEncoded = Schema.Codec.Encoded<typeof EventPrompt>;
 
-export const UnknownEvent = Schema.TaggedStruct("Unknown", {
-  prompt: Schema.optional(EventPrompt),
-  patch: Schema.optional(Patch),
-  data: Empty,
-});
-
-export type UnknownEvent = Schema.Schema.Type<typeof UnknownEvent>;
+export type UnknownEvent = Readonly<{
+  _tag: string;
+  prompt?: EventPrompt;
+  patch?: Patch;
+}>;
 
 // Distributes over a union of extensions: the `extends` check raises one member
 // per extension, so every event keeps its own tag and data.

@@ -1,5 +1,4 @@
 import { Data, Effect, Fiber, Match, Queue, Ref, Schema, Stream, type Cause } from "effect";
-import * as uuid from "uuid";
 
 import * as Event from "#/Event.ts";
 import * as EventExt from "#/EventExt.ts";
@@ -136,7 +135,7 @@ const rewrite = (prompt: Prompt.Prompt, history?: Event.EventPrompt): Prompt.Pat
 };
 
 export interface Produce<E extends Extkits.Any> {
-  readonly sessionId: string;
+  readonly sessionId: number;
 
   readonly extkits: E;
 
@@ -170,7 +169,12 @@ export interface Produce<E extends Extkits.Any> {
 export const make = <E extends Extkits.Any>(
   extkits: E,
   metricProduce: MetricProduce.MetricProduce<E["metricExtkit"]>,
-): Effect.Effect<Produce<E>> => makeProduce(extkits, metricProduce, Trajectory.mainSessionId, []);
+): Effect.Effect<Produce<E>> =>
+  Ref.make(Trajectory.mainSessionId + 1).pipe(
+    Effect.flatMap((nextSessionId) =>
+      makeProduce(extkits, metricProduce, Trajectory.mainSessionId, nextSessionId, []),
+    ),
+  );
 
 export const asStream = <Extkits extends Extkits.Any>(
   _produce: Produce<Extkits>,
@@ -178,10 +182,13 @@ export const asStream = <Extkits extends Extkits.Any>(
   throw new Error("Not implemented");
 };
 
+// A fork names a new session, and a trajectory holds every fork of one session,
+// so the family shares one counter.
 const makeProduce = <E extends Extkits.Any>(
   extkits: E,
   metricProduce: MetricProduce.MetricProduce<E["metricExtkit"]>,
-  sessionId: string,
+  sessionId: number,
+  nextSessionId: Ref.Ref<number>,
   inherited: ReadonlyArray<Session.SessionParts<E>>,
 ): Effect.Effect<Produce<E>> =>
   Effect.gen(function* () {
@@ -241,6 +248,14 @@ const makeProduce = <E extends Extkits.Any>(
       return yield* Queue.end(queue);
     });
 
+    // A fork writes its parts into a new session of this trajectory's family.
+    const fork = (entries: ReadonlyArray<Session.SessionParts<E>>) =>
+      Effect.gen(function* () {
+        const child = yield* Ref.getAndUpdate(nextSessionId, (id) => id + 1);
+
+        return yield* makeProduce(extkits, metricProduce, child, nextSessionId, entries);
+      });
+
     // A kit keys its extensions by tag, so the name a caller passes is the tag
     // the part carries.
     const produce: Produce<E> = {
@@ -292,10 +307,8 @@ const makeProduce = <E extends Extkits.Any>(
         );
       },
       end,
-      forkFromScratch: Effect.suspend(() => makeProduce(extkits, metricProduce, uuid.v7(), [])),
-      forkFromLatest: Ref.get(log).pipe(
-        Effect.flatMap((entries) => makeProduce(extkits, metricProduce, uuid.v7(), entries)),
-      ),
+      forkFromScratch: fork([]),
+      forkFromLatest: Ref.get(log).pipe(Effect.flatMap(fork)),
       forkFrom: (forkUuid) =>
         Effect.gen(function* () {
           const entries = yield* Ref.get(log);
@@ -303,7 +316,7 @@ const makeProduce = <E extends Extkits.Any>(
 
           if (index < 0) return yield* ProduceError.notFound(forkUuid);
 
-          return yield* makeProduce(extkits, metricProduce, uuid.v7(), entries.slice(0, index + 1));
+          return yield* fork(entries.slice(0, index + 1));
         }),
     };
 

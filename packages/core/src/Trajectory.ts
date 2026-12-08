@@ -8,7 +8,7 @@ import * as Session from "#/Session.ts";
 import * as Toolkit from "#/Toolkit.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
 
-export const mainSessionId = "main";
+export const mainSessionId = 0;
 
 export const MainSession = Schema.TaggedStruct("main", {
   id: Schema.Literal(mainSessionId),
@@ -16,18 +16,18 @@ export const MainSession = Schema.TaggedStruct("main", {
 });
 
 export type MainSession = Readonly<{
-  id: "main";
+  id: 0;
   toolkit: Toolkit.ToolkitRepresentationPatch;
 }>;
 
 export const SubSession = Schema.TaggedStruct("sub", {
-  id: Schema.String,
+  id: Schema.Finite,
   fork: Uuid,
   toolkit: Toolkit.ToolkitRepresentationPatch,
 });
 
 export type SubSession = Readonly<{
-  id: string;
+  id: number;
   fork: string;
   toolkit: Toolkit.ToolkitRepresentationPatch;
 }>;

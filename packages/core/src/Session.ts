@@ -6,7 +6,7 @@ import * as EventExtkit from "#/EventExtkit.ts";
 import * as Extkits from "#/Extkits.ts";
 import * as ExtraExtkit from "#/ExtraExtkit.ts";
 import * as Extra from "#/internal/extra.ts";
-import { TimestampInt, UuidFromByte } from "#/internal/schema.ts";
+import { Uuid, TimestampString } from "#/internal/schema.ts";
 import * as MetricExtkit from "#/MetricExtkit.ts";
 import * as Response from "#/Response.ts";
 import * as Toolkit from "#/Toolkit.ts";
@@ -16,16 +16,16 @@ export class SessionMetadata extends Schema.Class<
   SessionMetadata,
   { readonly brand: unique symbol }
 >("SessionMetadata")({
-  sessionId: Schema.String,
+  sessionId: Schema.Finite,
   name: Schema.optional(Schema.String),
   description: Schema.optional(Schema.String),
 }) {}
 
 export const ResponsePartMeta = Schema.TaggedStruct("Response", {
-  uuid: UuidFromByte,
-  sessionId: Schema.requiredKey(Schema.optional(Schema.String)),
-  timestamp: TimestampInt,
-  startTimestamp: Schema.requiredKey(Schema.optional(TimestampInt)),
+  uuid: Uuid,
+  sessionId: Schema.Finite,
+  timestamp: TimestampString,
+  startTimestamp: Schema.optional(TimestampString),
 });
 
 export type ResponsePartMeta = Schema.Schema.Type<typeof ResponsePartMeta>;
@@ -51,9 +51,9 @@ export type ResponsePartEncoded = Schema.Codec.Encoded<
 >;
 
 export const MetricPartMeta = Schema.TaggedStruct("Metric", {
-  uuid: UuidFromByte,
-  timestamp: TimestampInt,
-  startTimestamp: Schema.requiredKey(Schema.optional(TimestampInt)),
+  uuid: Uuid,
+  timestamp: TimestampString,
+  startTimestamp: Schema.optional(TimestampString),
 });
 
 export type MetricPartMeta = Schema.Schema.Type<typeof MetricPartMeta>;
@@ -75,10 +75,10 @@ export type MetricPartEncoded = Schema.Codec.Encoded<
 >;
 
 export const EventPartMeta = Schema.TaggedStruct("Event", {
-  uuid: UuidFromByte,
-  sessionId: Schema.requiredKey(Schema.optional(Schema.String)),
-  timestamp: TimestampInt,
-  startTimestamp: Schema.requiredKey(Schema.optional(TimestampInt)),
+  uuid: Uuid,
+  sessionId: Schema.optional(Schema.Finite),
+  timestamp: TimestampString,
+  startTimestamp: Schema.optional(TimestampString),
 });
 
 export type EventPartMeta = Schema.Schema.Type<typeof EventPartMeta>;
