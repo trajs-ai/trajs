@@ -51,10 +51,9 @@ export type ResponsePartBody<
   ExtraExtkit extends ExtraExtkit.Any,
 > = Schema.Schema.Type<ReturnType<typeof ResponsePartBody<Toolkit, ExtraExtkit>>>;
 
-export type ResponsePartBodyEncoded<
-  Toolkit extends Toolkit.Any,
-  ExtraExtkit extends ExtraExtkit.Any,
-> = Schema.Codec.Encoded<ReturnType<typeof ResponsePartBody<Toolkit, ExtraExtkit>>>;
+export type ResponsePartBodyEncoded = Schema.Codec.Encoded<
+  ReturnType<typeof ResponsePartBody<Toolkit.Any, ExtraExtkit.Any>>
+>;
 
 export const ResponsePart = <Toolkit extends Toolkit.Any, ExtraExtkit extends ExtraExtkit.Any>({
   toolkit,
@@ -101,8 +100,8 @@ export type MetricPartBody<MetricExtkit extends MetricExtkit.Any> = Schema.Schem
   ReturnType<typeof MetricPartBody<MetricExtkit>>
 >;
 
-export type MetricPartBodyEncoded<MetricExtkit extends MetricExtkit.Any> = Schema.Codec.Encoded<
-  ReturnType<typeof MetricPartBody<MetricExtkit>>
+export type MetricPartBodyEncoded = Schema.Codec.Encoded<
+  ReturnType<typeof MetricPartBody<MetricExtkit.Any>>
 >;
 
 export const MetricPart = <MetricExtkit extends MetricExtkit.Any>({
@@ -147,8 +146,8 @@ export type EventPartBody<EventExtkit extends EventExtkit.Any> = Schema.Schema.T
   ReturnType<typeof EventPartBody<EventExtkit>>
 >;
 
-export type EventPartBodyEncoded<EventExtkit extends EventExtkit.Any> = Schema.Codec.Encoded<
-  ReturnType<typeof EventPartBody<EventExtkit>>
+export type EventPartBodyEncoded = Schema.Codec.Encoded<
+  ReturnType<typeof EventPartBody<EventExtkit.Any>>
 >;
 
 export const EventPart = <EventExtkit extends EventExtkit.Any>({
@@ -181,8 +180,8 @@ export type SessionParts<Extkits extends Extkits.Any> = Schema.Schema.Type<
   ReturnType<typeof SessionParts<Extkits>>
 >;
 
-export type SessionPartsEncoded<Extkits extends Extkits.Any> = Schema.Codec.Encoded<
-  ReturnType<typeof SessionParts<Extkits>>
+export type SessionPartsEncoded = Schema.Codec.Encoded<
+  ReturnType<typeof SessionParts<Extkits.Any>>
 >;
 
 export const SessionPartMetas = Schema.Union([ResponsePartMeta, MetricPartMeta, EventPartMeta]);

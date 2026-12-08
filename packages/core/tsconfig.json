@@ -22,7 +22,12 @@
     "plugins": [
       {
         "name": "@effect/language-service",
-        "allowedUnstableApis": ["effect/ai", "effect/encoding/SchemaBinary"]
+        "allowedUnstableApis": [
+          "effect/ai",
+          "effect/ByteSize",
+          "effect/crypto/CryptoError",
+          "effect/encoding/SchemaBinary"
+        ]
       }
     ]
   }

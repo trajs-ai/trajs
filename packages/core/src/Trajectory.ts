@@ -3,7 +3,7 @@ import { Schema, type Stream } from "effect";
 import * as Extkits from "#/Extkits.ts";
 import * as ExtraExtkit from "#/ExtraExtkit.ts";
 import * as Extra from "#/internal/extra.ts";
-import { Uuid } from "#/internal/schema.ts";
+import { Uuid, UuidFromByte } from "#/internal/schema.ts";
 import * as Session from "#/Session.ts";
 import * as Toolkit from "#/Toolkit.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
@@ -20,7 +20,7 @@ export type MainSessionMetaEncoded = Schema.Codec.Encoded<typeof MainSessionMeta
 
 export const MainSession = Schema.Struct({
   ...MainSessionMeta.fields,
-  toolkit: Toolkit.ToolkitRepresentationPatch,
+  toolkitPatch: Toolkit.ToolkitRepresentationPatch,
 });
 
 export type MainSession = Schema.Schema.Type<typeof MainSession>;
@@ -29,7 +29,7 @@ export type MainSessionEncoded = Schema.Codec.Encoded<typeof MainSession>;
 
 export const SubSessionMeta = Schema.TaggedStruct("sub", {
   id: Schema.Finite,
-  fork: Uuid,
+  fork: UuidFromByte,
 });
 
 export type SubSessionMeta = Schema.Schema.Type<typeof SubSessionMeta>;
@@ -38,7 +38,7 @@ export type SubSessionMetaEncoded = Schema.Codec.Encoded<typeof SubSessionMeta>;
 
 export const SubSession = Schema.Struct({
   ...SubSessionMeta.fields,
-  toolkit: Toolkit.ToolkitRepresentationPatch,
+  toolkitPatch: Toolkit.ToolkitRepresentationPatch,
 });
 
 export type SubSession = Schema.Schema.Type<typeof SubSession>;
@@ -46,7 +46,7 @@ export type SubSession = Schema.Schema.Type<typeof SubSession>;
 export type SubSessionEncoded = Schema.Codec.Encoded<typeof SubSession>;
 
 export const ResumeSessionMeta = Schema.TaggedStruct("resume", {
-  resume: Uuid,
+  resume: UuidFromByte,
 });
 
 export type ResumeSessionMeta = Schema.Schema.Type<typeof ResumeSessionMeta>;
@@ -55,7 +55,7 @@ export type ResumeSessionMetaEncoded = Schema.Codec.Encoded<typeof ResumeSession
 
 export const ResumeSession = Schema.Struct({
   ...ResumeSessionMeta.fields,
-  toolkit: Toolkit.ToolkitRepresentationPatch,
+  toolkitPatch: Toolkit.ToolkitRepresentationPatch,
 });
 
 export type ResumeSession = Schema.Schema.Type<typeof ResumeSession>;
@@ -81,8 +81,8 @@ export type SessionPartBody<ExtraExtkit extends ExtraExtkit.Any> = Schema.Schema
   ReturnType<typeof SessionPartBody<ExtraExtkit>>
 >;
 
-export type SessionPartBodyEncoded<ExtraExtkit extends ExtraExtkit.Any> = Schema.Codec.Encoded<
-  ReturnType<typeof SessionPartBody<ExtraExtkit>>
+export type SessionPartBodyEncoded = Schema.Codec.Encoded<
+  ReturnType<typeof SessionPartBody<ExtraExtkit.Any>>
 >;
 
 const sessionPart = <K extends ExtraExtkit.Any>(extraExtkit: K) =>
