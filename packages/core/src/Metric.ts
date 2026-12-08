@@ -6,15 +6,30 @@ type MetricData<Ext extends MetricExt.Any> =
   | Schema.Schema.Type<Schema.TaggedStruct<"Success", Ext["successFields"]>>
   | Schema.Schema.Type<Schema.TaggedStruct<"Failure", Ext["failureFields"]>>;
 
+export const MetricAttach = Schema.Struct({
+  attach: Schema.optional(Schema.NonEmptyArray(Schema.String)),
+});
+
+export type MetricAttach = Schema.Schema.Type<typeof MetricAttach>;
+
+export type MetricAttachEncoded = Schema.Codec.Encoded<typeof MetricAttach>;
+
+export const UnknownMetric = Schema.Struct({
+  _tag: Schema.String,
+  data: Schema.Unknown,
+});
+
+export type UnknownMetric = Schema.Schema.Type<typeof UnknownMetric>;
+
+export type UnknownMetricEncoded = Schema.Codec.Encoded<typeof UnknownMetric>;
+
 export interface Metric<Ext extends MetricExt.Any> {
   readonly _tag: Ext["tag"];
-  readonly attach?: readonly [string, ...Array<string>];
   readonly data: MetricData<Ext>;
 }
 
 export interface MetricEncoded {
   readonly _tag: string;
-  readonly attach?: readonly [string, ...Array<string>];
   readonly data: unknown;
 }
 
@@ -28,7 +43,6 @@ export type MetricSchema<Ext extends MetricExt.Any> = Ext extends MetricExt.Any
 // `Schema.Codec`.
 export const Metric = <Ext extends MetricExt.Any>(ext: Ext): MetricSchema<Ext> =>
   Schema.TaggedStruct(ext.tag, {
-    attach: Schema.optional(Schema.NonEmptyArray(Schema.String)),
     data: Schema.TaggedUnion({
       Success: ext.successFields,
       Failure: ext.failureFields,

@@ -7,7 +7,9 @@ import * as Extkits from "#/Extkits.ts";
 import * as ExtraExtkit from "#/ExtraExtkit.ts";
 import * as Extra from "#/internal/extra.ts";
 import { Uuid, TimestampString } from "#/internal/schema.ts";
+import * as Metric from "#/Metric.ts";
 import * as MetricExtkit from "#/MetricExtkit.ts";
+import * as Prompt from "#/Prompt.ts";
 import * as Response from "#/Response.ts";
 import * as Toolkit from "#/Toolkit.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
@@ -32,14 +34,17 @@ export type ResponsePartMeta = Schema.Schema.Type<typeof ResponsePartMeta>;
 
 export type ResponsePartMetaEncoded = Schema.Codec.Encoded<typeof ResponsePartMeta>;
 
-export const ResponsePart = <T extends Toolkit.Any, K extends ExtraExtkit.Any>(kits: {
+export const ResponsePart = <T extends Toolkit.Any, K extends ExtraExtkit.Any>({
+  toolkit,
+  extraExtkit,
+}: {
   toolkit: T;
   extraExtkit: K;
 }) =>
   Schema.Struct({
     ...ResponsePartMeta.fields,
-    response: Response.Response<T>({ toolkit: kits.toolkit }),
-    ...Extra.partFields<K, "response">(kits.extraExtkit, "response"),
+    response: Response.Response<T>({ toolkit }),
+    ...Extra.partFields<K, "response">(extraExtkit, "response"),
   });
 
 export type ResponsePart<T extends Toolkit.Any, K extends ExtraExtkit.Any> = Schema.Schema.Type<
@@ -54,6 +59,7 @@ export const MetricPartMeta = Schema.TaggedStruct("Metric", {
   uuid: Uuid,
   timestamp: TimestampString,
   startTimestamp: Schema.optional(TimestampString),
+  ...Metric.MetricAttach.fields,
 });
 
 export type MetricPartMeta = Schema.Schema.Type<typeof MetricPartMeta>;
@@ -115,11 +121,15 @@ export type SessionParts<Extkits extends Extkits.Any> = Schema.Schema.Type<
   ReturnType<typeof SessionParts<Extkits>>
 >;
 
-export const SessionPartMeta = Schema.Union([ResponsePartMeta, MetricPartMeta, EventPartMeta]);
+export type SessionPartsEncoded<Extkits extends Extkits.Any> = Schema.Codec.Encoded<
+  ReturnType<typeof SessionParts<Extkits>>
+>;
 
-export type SessionPartMeta = Schema.Schema.Type<typeof SessionPartMeta>;
+export const SessionPartMetas = Schema.Union([ResponsePartMeta, MetricPartMeta, EventPartMeta]);
 
-export type SessionPartMetaEncoded = Schema.Codec.Encoded<typeof SessionPartMeta>;
+export type SessionPartMetas = Schema.Schema.Type<typeof SessionPartMetas>;
+
+export type SessionPartMetasEncoded = Schema.Codec.Encoded<typeof SessionPartMetas>;
 
 export const parts = <Extkits extends Extkits.Any>(extkits: Extkits) => {
   const respSchema = ResponsePart<Extkits["toolkit"], Extkits["extraExtkit"]>({
@@ -163,16 +173,16 @@ export type SessionStream<Extkits extends Extkits.Any, E = never, R = never> = S
   R
 >;
 
-export const foldSink = <Extkits extends Extkits.Any>(): Sink.Sink<
-  Event.EventPrompt,
-  SessionParts<Extkits>,
-  TrajectoryError
-> => {
+export const toPrompt = <Extkits extends Extkits.Any, E = never, R = never>(
+  _stream: SessionStream<Extkits, E, R>,
+): Effect.Effect<Prompt.Prompt, TrajectoryError | E, R> => {
   throw new Error("Not implemented");
 };
 
-export const fold = <Extkits extends Extkits.Any, E = never, R = never>(
-  _stream: SessionStream<Extkits, E, R>,
-): Effect.Effect<Event.EventPrompt, TrajectoryError | E, R> => {
+export const promptSink = <Extkits extends Extkits.Any>(): Sink.Sink<
+  Prompt.Prompt,
+  SessionParts<Extkits>,
+  TrajectoryError
+> => {
   throw new Error("Not implemented");
 };

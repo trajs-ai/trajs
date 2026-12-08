@@ -3,55 +3,64 @@ import { Schema, type Stream } from "effect";
 import * as Extkits from "#/Extkits.ts";
 import * as ExtraExtkit from "#/ExtraExtkit.ts";
 import * as Extra from "#/internal/extra.ts";
-import { Uuid, UuidFromByte } from "#/internal/schema.ts";
+import { Uuid } from "#/internal/schema.ts";
 import * as Session from "#/Session.ts";
 import * as Toolkit from "#/Toolkit.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
 
 export const mainSessionId = 0;
 
-export const MainSession = Schema.TaggedStruct("main", {
+export const MainSessionMeta = Schema.TaggedStruct("main", {
   id: Schema.Literal(mainSessionId),
+});
+
+export type MainSessionMeta = Schema.Schema.Type<typeof MainSessionMeta>;
+
+export type MainSessionMetaEncoded = Schema.Codec.Encoded<typeof MainSessionMeta>;
+
+export const MainSession = Schema.Struct({
+  ...MainSessionMeta.fields,
   toolkit: Toolkit.ToolkitRepresentationPatch,
 });
 
-export type MainSession = Readonly<{
-  id: 0;
-  toolkit: Toolkit.ToolkitRepresentationPatch;
-}>;
+export type MainSession = Schema.Schema.Type<typeof MainSession>;
 
-export const SubSession = Schema.TaggedStruct("sub", {
+export type MainSessionEncoded = Schema.Codec.Encoded<typeof MainSession>;
+
+export const SubSessionMeta = Schema.TaggedStruct("sub", {
   id: Schema.Finite,
   fork: Uuid,
+});
+
+export const SubSession = Schema.Struct({
+  ...SubSessionMeta.fields,
   toolkit: Toolkit.ToolkitRepresentationPatch,
 });
 
-export type SubSession = Readonly<{
-  id: number;
-  fork: string;
-  toolkit: Toolkit.ToolkitRepresentationPatch;
-}>;
+export type SubSession = Schema.Schema.Type<typeof SubSession>;
 
-export const ResumeSession = Schema.TaggedStruct("resume", {
+export type SubSessionEncoded = Schema.Codec.Encoded<typeof SubSession>;
+
+export const ResumeSessionMeta = Schema.TaggedStruct("resume", {
   resume: Uuid,
+});
+
+export type ResumeSessionMeta = Schema.Schema.Type<typeof ResumeSessionMeta>;
+
+export type ResumeSessionMetaEncoded = Schema.Codec.Encoded<typeof ResumeSessionMeta>;
+
+export const ResumeSession = Schema.Struct({
+  ...ResumeSessionMeta.fields,
   toolkit: Toolkit.ToolkitRepresentationPatch,
 });
 
-export type ResumeSession = Readonly<{
-  resume: string;
-  toolkit: Toolkit.ToolkitRepresentationPatch;
-}>;
+export type ResumeSession = Schema.Schema.Type<typeof ResumeSession>;
 
-// A Session part's meta names the session without its toolkit, which only the
-// part carries.
-const SessionIdentity = Schema.Union([MainSession, SubSession, ResumeSession]).mapMembers(
-  (members) =>
-    members.map((member) => member.mapFields(({ toolkit: _toolkit, ...identity }) => identity)),
-);
+export type ResumeSessionEncoded = Schema.Codec.Encoded<typeof ResumeSession>;
 
 export const SessionPartMeta = Schema.TaggedStruct("Session", {
-  uuid: UuidFromByte,
-  session: SessionIdentity,
+  uuid: Uuid,
+  session: Schema.Union([MainSessionMeta, SubSessionMeta, ResumeSessionMeta]),
 });
 
 export type SessionPartMeta = Schema.Schema.Type<typeof SessionPartMeta>;
@@ -60,8 +69,8 @@ export type SessionPartMetaEncoded = Schema.Codec.Encoded<typeof SessionPartMeta
 
 const sessionPart = <K extends ExtraExtkit.Any>(extraExtkit: K) =>
   Schema.TaggedStruct("Session", {
-    session: Schema.Union([MainSession, SubSession, ResumeSession]),
     uuid: Uuid,
+    session: Schema.Union([MainSession, SubSession, ResumeSession]),
     ...Extra.partFields<K, "session">(extraExtkit, "session"),
   });
 
@@ -82,7 +91,7 @@ export type TrajectoryPart<Extkits extends Extkits.Any> = Schema.Schema.Type<
   ReturnType<typeof TrajectoryPart<Extkits>>
 >;
 
-export const TrajectoryPartMeta = Schema.Union([Session.SessionPartMeta, SessionPartMeta]);
+export const TrajectoryPartMeta = Schema.Union([Session.SessionPartMetas, SessionPartMeta]);
 
 export type TrajectoryPartMeta = Schema.Schema.Type<typeof TrajectoryPartMeta>;
 

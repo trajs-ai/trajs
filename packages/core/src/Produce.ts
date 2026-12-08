@@ -40,7 +40,7 @@ export class ProduceError extends Data.TaggedError("ProduceError")<{
 }
 
 // A part schema defaults each of these, so a caller may leave any out.
-export type Meta = Partial<Pick<Session.SessionPartMeta, "uuid" | "timestamp" | "startTimestamp">>;
+export type Meta = Partial<Pick<Session.SessionPartMetas, "uuid" | "timestamp" | "startTimestamp">>;
 
 // A part requires every key `Meta` names, and `undefined` still takes the
 // constructor default.

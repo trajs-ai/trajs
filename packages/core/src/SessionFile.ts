@@ -17,7 +17,7 @@ export interface SessionFile<Extkits extends Extkits.Any, E = never, R = never> 
     end: number,
   ) => Effect.Effect<ReadonlyArray<Session.SessionParts<Extkits>>, TrajectoryError | E, R>;
 
-  readonly metas: Effect.Effect<ReadonlyArray<Session.SessionPartMeta>, E, R>;
+  readonly metas: Effect.Effect<ReadonlyArray<Session.SessionPartMetas>, E, R>;
 }
 
 export const map: {

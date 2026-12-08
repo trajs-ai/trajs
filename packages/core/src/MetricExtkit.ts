@@ -33,25 +33,27 @@ export type Empty = typeof empty;
 export type Exts<K> = K extends MetricExtkit<infer Exts> ? Exts : never;
 
 type MetricSchemaUnion<K extends Any> = Schema.Union<
-  readonly Metric.MetricSchema<ValuesOf<K["exts"]>>[]
+  readonly (Metric.MetricSchema<ValuesOf<K["exts"]>> | typeof Metric.UnknownMetric)[]
 >;
 
 export type DecodingServices<K extends Any> = MetricSchemaUnion<K>["DecodingServices"];
 
 export type EncodingServices<K extends Any> = MetricSchemaUnion<K>["EncodingServices"];
 
-export type Metrics<K extends Any> = MetricSchemaUnion<K>["Type"];
+// Every metric the kit can carry, one per extension plus the unknown fallback.
+export type Metrics<K extends Any> = Metric.Metric<ValuesOf<K["exts"]>> | Metric.UnknownMetric;
 
-export const Metrics = <K extends Any>(kit: K): MetricSchemaUnion<K> => {
-  // SAFETY: every extension of the kit becomes one member of the union, exactly
-  // as `MetricSchemaUnion<K>` names. `Object.values` erases the per-tag extension
-  // type, so each member is widened to the schema the kit names for its tag.
-  const members: ReadonlyArray<Metric.MetricSchema<ValuesOf<K["exts"]>>> = Object.values(
-    kit.exts,
-  ).map((ext) => Metric.Metric(ext) as any);
-
-  return Schema.Union(members);
-};
+export const Metrics = <K extends Any>(
+  kit: K,
+): Schema.Codec<Metrics<K>, Metric.MetricEncoded, DecodingServices<K>, EncodingServices<K>> =>
+  // SAFETY: every extension of the kit becomes one member of the union, and
+  // `UnknownMetric` is the fallback member, so the schema's type is exactly the
+  // union `Metrics` names. TypeScript leaves the union's own `Type` unresolved
+  // while `K` is generic, so it cannot relate the two.
+  Schema.Union([
+    ...Object.values(kit.exts).map((ext) => Metric.Metric(ext)),
+    Metric.UnknownMetric,
+  ]) as Schema.Codec<Metrics<K>, Metric.MetricEncoded, DecodingServices<K>, EncodingServices<K>>;
 
 type ExtsMerged<Ks extends ReadonlyArray<Any>> = Ks extends readonly [
   infer Head extends Any,

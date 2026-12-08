@@ -105,6 +105,10 @@ export default defineConfig({
     ],
     rules: {
       "vite-plus/prefer-vite-plus-imports": "error",
+      // Only safe fixes reach `vp check --fix` and the editor's fix-all, so
+      // marking the unused-import fix safe is what lets both drop it. The
+      // dangerous level would drag every other rule's suggestions along.
+      "no-unused-vars": ["warn", { fix: { imports: "safe-fix" } }],
       ...antiSlopRules,
     },
     overrides: [{ files: testFilePatterns, rules: antiSlopRulesOffInTests }],

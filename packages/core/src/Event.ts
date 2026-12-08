@@ -12,11 +12,16 @@ export type EventPrompt = Schema.Schema.Type<typeof EventPrompt>;
 
 export type EventPromptEncoded = Schema.Codec.Encoded<typeof EventPrompt>;
 
-export type UnknownEvent = Readonly<{
-  _tag: string;
-  prompt?: EventPrompt;
-  patch?: Patch;
-}>;
+export const UnknownEvent = Schema.Struct({
+  _tag: Schema.String,
+  prompt: Schema.optional(EventPrompt),
+  patch: Schema.optional(Patch),
+  data: Schema.Unknown,
+});
+
+export type UnknownEvent = Schema.Schema.Type<typeof UnknownEvent>;
+
+export type UnknownEventEncoded = Schema.Codec.Encoded<typeof UnknownEvent>;
 
 // Distributes over a union of extensions: the `extends` check raises one member
 // per extension, so every event keeps its own tag and data.
