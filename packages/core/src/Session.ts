@@ -1,4 +1,4 @@
-import { Effect, Schema, Sink, type Stream } from "effect";
+import { Effect, Schema, Sink, Stream } from "effect";
 
 import * as Event from "#/Event.ts";
 import * as EventExt from "#/EventExt.ts";
@@ -6,6 +6,7 @@ import * as EventExtkit from "#/EventExtkit.ts";
 import * as Extkits from "#/Extkits.ts";
 import * as ExtraExtkit from "#/ExtraExtkit.ts";
 import * as Extra from "#/internal/extra.ts";
+import { advance } from "#/internal/prompt.ts";
 import { Uuid, TimestampString } from "#/internal/schema.ts";
 import * as Metric from "#/Metric.ts";
 import * as MetricExtkit from "#/MetricExtkit.ts";
@@ -238,15 +239,13 @@ export type SessionStream<Extkits extends Extkits.Any, E = never, R = never> = S
 >;
 
 export const toPrompt = <Extkits extends Extkits.Any, E = never, R = never>(
-  _stream: SessionStream<Extkits, E, R>,
-): Effect.Effect<Prompt.Prompt, TrajectoryError | E, R> => {
-  throw new Error("Not implemented");
-};
+  stream: SessionStream<Extkits, E, R>,
+): Effect.Effect<Prompt.Prompt, TrajectoryError | E, R> =>
+  Stream.runFoldEffect(stream, () => Prompt.empty, advance);
 
 export const promptSink = <Extkits extends Extkits.Any>(): Sink.Sink<
   Prompt.Prompt,
   SessionParts<Extkits>,
+  never,
   TrajectoryError
-> => {
-  throw new Error("Not implemented");
-};
+> => Sink.reduceEffect(() => Prompt.empty, advance);
