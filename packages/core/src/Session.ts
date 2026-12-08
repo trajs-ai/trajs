@@ -34,22 +34,44 @@ export type ResponsePartMeta = Schema.Schema.Type<typeof ResponsePartMeta>;
 
 export type ResponsePartMetaEncoded = Schema.Codec.Encoded<typeof ResponsePartMeta>;
 
-export const ResponsePart = <T extends Toolkit.Any, K extends ExtraExtkit.Any>({
+export const ResponsePartBody = <Toolkit extends Toolkit.Any, ExtraExtkit extends ExtraExtkit.Any>({
   toolkit,
   extraExtkit,
 }: {
-  toolkit: T;
-  extraExtkit: K;
+  toolkit: Toolkit;
+  extraExtkit: ExtraExtkit;
+}) =>
+  Schema.Struct({
+    response: Response.Response<Toolkit>({ toolkit }),
+    extra: Extra.fields(extraExtkit, "response"),
+  });
+
+export type ResponsePartBody<
+  Toolkit extends Toolkit.Any,
+  ExtraExtkit extends ExtraExtkit.Any,
+> = Schema.Schema.Type<ReturnType<typeof ResponsePartBody<Toolkit, ExtraExtkit>>>;
+
+export type ResponsePartBodyEncoded<
+  Toolkit extends Toolkit.Any,
+  ExtraExtkit extends ExtraExtkit.Any,
+> = Schema.Codec.Encoded<ReturnType<typeof ResponsePartBody<Toolkit, ExtraExtkit>>>;
+
+export const ResponsePart = <Toolkit extends Toolkit.Any, ExtraExtkit extends ExtraExtkit.Any>({
+  toolkit,
+  extraExtkit,
+}: {
+  toolkit: Toolkit;
+  extraExtkit: ExtraExtkit;
 }) =>
   Schema.Struct({
     ...ResponsePartMeta.fields,
-    response: Response.Response<T>({ toolkit }),
-    ...Extra.partFields<K, "response">(extraExtkit, "response"),
+    ...ResponsePartBody({ toolkit, extraExtkit }).fields,
   });
 
-export type ResponsePart<T extends Toolkit.Any, K extends ExtraExtkit.Any> = Schema.Schema.Type<
-  ReturnType<typeof ResponsePart<T, K>>
->;
+export type ResponsePart<
+  Toolkit extends Toolkit.Any,
+  ExtraExtkit extends ExtraExtkit.Any,
+> = Schema.Schema.Type<ReturnType<typeof ResponsePart<Toolkit, ExtraExtkit>>>;
 
 export type ResponsePartEncoded = Schema.Codec.Encoded<
   ReturnType<typeof ResponsePart<Toolkit.Any, ExtraExtkit.Any>>
@@ -66,14 +88,35 @@ export type MetricPartMeta = Schema.Schema.Type<typeof MetricPartMeta>;
 
 export type MetricPartMetaEncoded = Schema.Codec.Encoded<typeof MetricPartMeta>;
 
-export const MetricPart = <K extends MetricExtkit.Any>({ metricExtkit }: { metricExtkit: K }) =>
+export const MetricPartBody = <MetricExtkit extends MetricExtkit.Any>({
+  metricExtkit,
+}: {
+  metricExtkit: MetricExtkit;
+}) =>
   Schema.Struct({
-    ...MetricPartMeta.fields,
     metric: MetricExtkit.Metrics(metricExtkit),
   });
 
-export type MetricPart<K extends MetricExtkit.Any> = Schema.Schema.Type<
-  ReturnType<typeof MetricPart<K>>
+export type MetricPartBody<MetricExtkit extends MetricExtkit.Any> = Schema.Schema.Type<
+  ReturnType<typeof MetricPartBody<MetricExtkit>>
+>;
+
+export type MetricPartBodyEncoded<MetricExtkit extends MetricExtkit.Any> = Schema.Codec.Encoded<
+  ReturnType<typeof MetricPartBody<MetricExtkit>>
+>;
+
+export const MetricPart = <MetricExtkit extends MetricExtkit.Any>({
+  metricExtkit,
+}: {
+  metricExtkit: MetricExtkit;
+}) =>
+  Schema.Struct({
+    ...MetricPartMeta.fields,
+    ...MetricPartBody({ metricExtkit }).fields,
+  });
+
+export type MetricPart<MetricExtkit extends MetricExtkit.Any> = Schema.Schema.Type<
+  ReturnType<typeof MetricPart<MetricExtkit>>
 >;
 
 export type MetricPartEncoded = Schema.Codec.Encoded<
@@ -91,6 +134,23 @@ export type EventPartMeta = Schema.Schema.Type<typeof EventPartMeta>;
 
 export type EventPartMetaEncoded = Schema.Codec.Encoded<typeof EventPartMeta>;
 
+export const EventPartBody = <EventExtkit extends EventExtkit.Any>({
+  eventExtkit,
+}: {
+  eventExtkit: EventExtkit;
+}) =>
+  Schema.Struct({
+    event: EventExtkit.Events(eventExtkit),
+  });
+
+export type EventPartBody<EventExtkit extends EventExtkit.Any> = Schema.Schema.Type<
+  ReturnType<typeof EventPartBody<EventExtkit>>
+>;
+
+export type EventPartBodyEncoded<EventExtkit extends EventExtkit.Any> = Schema.Codec.Encoded<
+  ReturnType<typeof EventPartBody<EventExtkit>>
+>;
+
 export const EventPart = <EventExtkit extends EventExtkit.Any>({
   eventExtkit,
 }: {
@@ -98,7 +158,7 @@ export const EventPart = <EventExtkit extends EventExtkit.Any>({
 }) =>
   Schema.Struct({
     ...EventPartMeta.fields,
-    event: EventExtkit.Events(eventExtkit),
+    ...EventPartBody({ eventExtkit }).fields,
   });
 
 export type EventPart<EventExtkit extends EventExtkit.Any> = Schema.Schema.Type<
@@ -107,14 +167,14 @@ export type EventPart<EventExtkit extends EventExtkit.Any> = Schema.Schema.Type<
 
 export type EventPartEncoded = Schema.Codec.Encoded<ReturnType<typeof EventPart<EventExtkit.Any>>>;
 
-export const SessionParts = <E extends Extkits.Any>(extkits: E) =>
+export const SessionParts = <Extkits extends Extkits.Any>(extkits: Extkits) =>
   Schema.Union([
-    ResponsePart<E["toolkit"], E["extraExtkit"]>({
+    ResponsePart<Extkits["toolkit"], Extkits["extraExtkit"]>({
       toolkit: extkits.toolkit,
       extraExtkit: extkits.extraExtkit,
     }),
-    MetricPart<E["metricExtkit"]>(extkits),
-    EventPart<E["eventExtkit"]>(extkits),
+    MetricPart<Extkits["metricExtkit"]>(extkits),
+    EventPart<Extkits["eventExtkit"]>(extkits),
   ]);
 
 export type SessionParts<Extkits extends Extkits.Any> = Schema.Schema.Type<
@@ -143,13 +203,18 @@ export const parts = <Extkits extends Extkits.Any>(extkits: Extkits) => {
 
   type ResponsePartInput = (typeof respSchema)["~type.make.in"];
 
-  type MetricPartInput<K extends MetricExtkit.Any> = ReturnType<
-    typeof MetricPart<K>
+  type MetricPartInput<MetricExtkit extends MetricExtkit.Any> = ReturnType<
+    typeof MetricPart<MetricExtkit>
   >["~type.make.in"];
 
-  type EventPartInput<K extends EventExtkit.Any> = ReturnType<typeof EventPart<K>>["~type.make.in"];
+  type EventPartInput<EventExtkit extends EventExtkit.Any> = ReturnType<
+    typeof EventPart<EventExtkit>
+  >["~type.make.in"];
 
-  type PromptPartInput<K extends EventExtkit.Any> = Omit<EventPartInput<K>, "event"> &
+  type PromptPartInput<EventExtkit extends EventExtkit.Any> = Omit<
+    EventPartInput<EventExtkit>,
+    "event"
+  > &
     Event.EventPrompt;
 
   return {

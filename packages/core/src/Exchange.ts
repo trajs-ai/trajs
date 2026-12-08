@@ -1,63 +1,104 @@
 import { BytesLayout } from "@trajs/bytes";
 import { Schema } from "effect";
 
+import * as Extkits from "#/Extkits.ts";
 import { TimestampInt, UuidFromByte } from "#/internal/schema.ts";
+import * as Session from "#/Session.ts";
 import * as Trajectory from "#/Trajectory.ts";
 
-export const ResponsePartMeta = Schema.TaggedStruct("Response", {
-  uuid: UuidFromByte,
-  sessionId: Schema.optional(Schema.Finite),
-  timestamp: TimestampInt,
-  startTimestamp: Schema.optional(TimestampInt),
-});
+export type ResponsePartMetaEncoded = Readonly<{
+  _tag: "Response";
+  uuid: Uint8Array;
+  sessionId: number;
+  timestamp: number;
+  startTimestamp?: number;
+}>;
 
-export type ResponsePartMeta = Schema.Schema.Type<typeof ResponsePartMeta>;
+export const ResponsePartMeta: Schema.Codec<Session.ResponsePartMeta, ResponsePartMetaEncoded> =
+  Schema.TaggedStruct("Response", {
+    uuid: UuidFromByte,
+    sessionId: Schema.Finite,
+    timestamp: TimestampInt,
+    startTimestamp: Schema.optional(TimestampInt),
+  });
 
-export type ResponsePartMetaEncoded = Schema.Codec.Encoded<typeof ResponsePartMeta>;
+export type MetricPartMetaEncoded = Readonly<{
+  _tag: "Metric";
+  uuid: Uint8Array;
+  timestamp: number;
+  startTimestamp?: number;
+  attach?: readonly [Uint8Array, ...Array<Uint8Array>];
+}>;
 
-export const MetricPartMeta = Schema.TaggedStruct("Metric", {
-  uuid: UuidFromByte,
-  timestamp: TimestampInt,
-  startTimestamp: Schema.optional(TimestampInt),
-  attach: Schema.optional(Schema.NonEmptyArray(UuidFromByte)),
-});
+export const MetricPartMeta: Schema.Codec<Session.MetricPartMeta, MetricPartMetaEncoded> =
+  Schema.TaggedStruct("Metric", {
+    uuid: UuidFromByte,
+    timestamp: TimestampInt,
+    startTimestamp: Schema.optional(TimestampInt),
+    attach: Schema.optional(Schema.NonEmptyArray(UuidFromByte)),
+  });
 
-export type MetricPartMeta = Schema.Schema.Type<typeof MetricPartMeta>;
+export type EventPartMetaEncoded = Readonly<{
+  _tag: "Event";
+  uuid: Uint8Array;
+  sessionId?: number;
+  timestamp: number;
+  startTimestamp?: number;
+}>;
 
-export type MetricPartMetaEncoded = Schema.Codec.Encoded<typeof MetricPartMeta>;
+export const EventPartMeta: Schema.Codec<Session.EventPartMeta, EventPartMetaEncoded> =
+  Schema.TaggedStruct("Event", {
+    uuid: UuidFromByte,
+    sessionId: Schema.optional(Schema.Finite),
+    timestamp: TimestampInt,
+    startTimestamp: Schema.optional(TimestampInt),
+  });
 
-export const EventPartMeta = Schema.TaggedStruct("Event", {
-  uuid: UuidFromByte,
-  sessionId: Schema.optional(Schema.Finite),
-  timestamp: TimestampInt,
-  startTimestamp: Schema.optional(TimestampInt),
-});
+export type MainSessionMetaEncoded = Readonly<{
+  _tag: "main";
+  id: typeof Trajectory.mainSessionId;
+}>;
 
-export type EventPartMeta = Schema.Schema.Type<typeof EventPartMeta>;
+export const MainSessionMeta: Schema.Codec<Trajectory.MainSessionMeta, MainSessionMetaEncoded> =
+  Schema.TaggedStruct("main", {
+    id: Schema.Literal(Trajectory.mainSessionId),
+  });
 
-export type EventPartMetaEncoded = Schema.Codec.Encoded<typeof EventPartMeta>;
+export type SubSessionMetaEncoded = Readonly<{
+  _tag: "sub";
+  id: number;
+  fork: Uint8Array;
+}>;
 
-export const MainSessionMeta = Schema.TaggedStruct("main", {
-  id: Schema.Literal(Trajectory.mainSessionId),
-});
+export const SubSessionMeta: Schema.Codec<Trajectory.SubSessionMeta, SubSessionMetaEncoded> =
+  Schema.TaggedStruct("sub", {
+    id: Schema.Finite,
+    fork: UuidFromByte,
+  });
 
-export const SubSessionMeta = Schema.TaggedStruct("sub", {
-  id: Schema.Finite,
-  fork: UuidFromByte,
-});
+export type ResumeSessionMetaEncoded = Readonly<{
+  _tag: "resume";
+  resume: Uint8Array;
+}>;
 
-export const ResumeSessionMeta = Schema.TaggedStruct("resume", {
+export const ResumeSessionMeta: Schema.Codec<
+  Trajectory.ResumeSessionMeta,
+  ResumeSessionMetaEncoded
+> = Schema.TaggedStruct("resume", {
   resume: UuidFromByte,
 });
 
-export const SessionPartMeta = Schema.TaggedStruct("Session", {
-  uuid: UuidFromByte,
-  session: Schema.Union([MainSessionMeta, SubSessionMeta, ResumeSessionMeta]),
-});
+export type SessionPartMetaEncoded = Readonly<{
+  _tag: "Session";
+  uuid: Uint8Array;
+  session: MainSessionMetaEncoded | SubSessionMetaEncoded | ResumeSessionMetaEncoded;
+}>;
 
-export type SessionPartMeta = Schema.Schema.Type<typeof SessionPartMeta>;
-
-export type SessionPartMetaEncoded = Schema.Codec.Encoded<typeof SessionPartMeta>;
+export const SessionPartMeta: Schema.Codec<Trajectory.SessionPartMeta, SessionPartMetaEncoded> =
+  Schema.TaggedStruct("Session", {
+    uuid: UuidFromByte,
+    session: Schema.Union([MainSessionMeta, SubSessionMeta, ResumeSessionMeta]),
+  });
 
 export const PartMeta = Schema.Union([
   ResponsePartMeta,
@@ -72,14 +113,27 @@ export const PartMetaArray = Schema.Array(PartMeta);
 
 export type PartMetaArray = Schema.Schema.Type<typeof PartMetaArray>;
 
+export const PartBody = <Extkits extends Extkits.Any>({
+  toolkit,
+  eventExtkit,
+  metricExtkit,
+  extraExtkit,
+}: Extkits) =>
+  Schema.Union([
+    Session.ResponsePartBody({ toolkit, extraExtkit }),
+    Session.MetricPartBody({ metricExtkit }),
+    Session.EventPartBody({ eventExtkit }),
+    Trajectory.SessionPartBody(extraExtkit),
+  ]);
+
+export const DigestLen = 8;
+
 export const Chunk = BytesLayout.Struct({
   crc: BytesLayout.Uint32,
-  headLen: BytesLayout.Uint32,
-  bodyLen: BytesLayout.Uint32,
+  len: BytesLayout.Uint32,
+  partBodies: BytesLayout.Bytes("len"),
   compression: BytesLayout.Uint8,
-  head: BytesLayout.Bytes("headLen"),
-  body: BytesLayout.Bytes("bodyLen"),
-  chain: BytesLayout.Bytes(8),
+  digest: BytesLayout.Bytes(DigestLen),
 });
 
 export type Chunk = Schema.Schema.Type<typeof Chunk>;
@@ -98,10 +152,10 @@ export const ChunkEntryCodec: Schema.Codec<ChunkEntry, Uint8Array> =
 
 export const Footer = BytesLayout.Struct({
   crc: BytesLayout.Uint32,
-  chain: BytesLayout.Bytes(8),
   chunkCount: BytesLayout.Uint32,
   chunks: BytesLayout.Array(ChunkEntry, "chunkCount"),
   metas: BytesLayout.SchemaField(PartMetaArray),
+  digest: BytesLayout.Bytes(DigestLen),
 });
 
 export type Footer = Schema.Schema.Type<typeof Footer>;

@@ -13,22 +13,18 @@ type Fields<E extends Exts, P extends Target> = {
   >;
 };
 
-type PartFields<K extends ExtraExtkit.Any, P extends Target> = {
-  readonly extra: Schema.Struct<Fields<K["exts"], P>>;
-};
-
-export const partFields = <K extends ExtraExtkit.Any, P extends Target>(
+export const fields = <K extends ExtraExtkit.Any, P extends Target>(
   kit: K,
   target: P,
-): PartFields<K, P> => {
-  const fields: Record<string, Schema.Constraint> = {};
+): Schema.Struct<Fields<K["exts"], P>> => {
+  const schemas: Record<string, Schema.Constraint> = {};
 
   for (const [tag, ext] of Object.entries(kit.exts)) {
     const schema = ext[target];
 
-    if (schema !== undefined) fields[tag] = schema;
+    if (schema !== undefined) schemas[tag] = schema;
   }
 
   // SAFETY: the struct contains exactly the schemas declared for this target, including their field modifiers.
-  return { extra: Schema.Struct(fields) } as PartFields<K, P>;
+  return Schema.Struct(schemas) as Schema.Struct<Fields<K["exts"], P>>;
 };

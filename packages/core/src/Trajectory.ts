@@ -32,6 +32,10 @@ export const SubSessionMeta = Schema.TaggedStruct("sub", {
   fork: Uuid,
 });
 
+export type SubSessionMeta = Schema.Schema.Type<typeof SubSessionMeta>;
+
+export type SubSessionMetaEncoded = Schema.Codec.Encoded<typeof SubSessionMeta>;
+
 export const SubSession = Schema.Struct({
   ...SubSessionMeta.fields,
   toolkit: Toolkit.ToolkitRepresentationPatch,
@@ -67,11 +71,24 @@ export type SessionPartMeta = Schema.Schema.Type<typeof SessionPartMeta>;
 
 export type SessionPartMetaEncoded = Schema.Codec.Encoded<typeof SessionPartMeta>;
 
+export const SessionPartBody = <ExtraExtkit extends ExtraExtkit.Any>(extraExtkit: ExtraExtkit) =>
+  Schema.Struct({
+    session: Schema.Union([MainSession, SubSession, ResumeSession]),
+    extra: Extra.fields(extraExtkit, "session"),
+  });
+
+export type SessionPartBody<ExtraExtkit extends ExtraExtkit.Any> = Schema.Schema.Type<
+  ReturnType<typeof SessionPartBody<ExtraExtkit>>
+>;
+
+export type SessionPartBodyEncoded<ExtraExtkit extends ExtraExtkit.Any> = Schema.Codec.Encoded<
+  ReturnType<typeof SessionPartBody<ExtraExtkit>>
+>;
+
 const sessionPart = <K extends ExtraExtkit.Any>(extraExtkit: K) =>
   Schema.TaggedStruct("Session", {
     uuid: Uuid,
-    session: Schema.Union([MainSession, SubSession, ResumeSession]),
-    ...Extra.partFields<K, "session">(extraExtkit, "session"),
+    ...SessionPartBody(extraExtkit).fields,
   });
 
 export const SessionPart = <K extends ExtraExtkit.Any>(extraExtkit: K) => sessionPart(extraExtkit);
