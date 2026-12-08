@@ -13,11 +13,11 @@ catalog:
   "@changesets/changelog-github": ^1.0.1
   "@changesets/cli": ^3.0.3
   "@effect-aws/client-s3": ^2.0.0
-  "@effect/ai-anthropic": ^4.1.1
-  "@effect/ai-openai-compat": ^4.1.1
-  "@effect/platform-node": ^4.1.1
-  "@effect/vitest": ^4.1.1
-  "@effect/sql-clickhouse": ^4.1.1
+  "@effect/ai-anthropic": ^4.2.1
+  "@effect/ai-openai-compat": ^4.2.1
+  "@effect/platform-node": ^4.2.1
+  "@effect/vitest": ^4.2.1
+  "@effect/sql-clickhouse": ^4.2.1
   "@effect/tsgo": ^0.74.4
   "@fontsource-variable/geist": ^5.3.0
   "@fontsource/ibm-plex-mono": ^5.3.0
@@ -36,7 +36,7 @@ catalog:
   class-variance-authority: ^0.7.1
   cmdk: ^1.1.1
   cn: ^0.5.0
-  effect: ^4.1.1
+  effect: ^4.2.1
   gpt-tokenizer: ^4.1.0
   lucide-react: ^1.64.0
   next-themes: ^0.4.6
