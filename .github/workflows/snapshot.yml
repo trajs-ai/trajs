@@ -57,4 +57,4 @@ jobs:
       # pull request, so a URL keeps naming the build it was made for.
       - run: >-
           pnpm exec pkg-pr-new publish --pnpm --previewVersion
-          --packageManager=pnpm --commentWithSha ./packages/*
+          --packageManager=pnpm --commentWithSha ./packages/* ./bytes/*
