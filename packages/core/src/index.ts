@@ -18,11 +18,7 @@ export * as MetricExt from "#/MetricExt.ts";
 
 export * as MetricExtkit from "#/MetricExtkit.ts";
 
-export * as MetricProducer from "#/MetricProducer.ts";
-
-export * as MetricProducerKit from "#/MetricProducerKit.ts";
-
-export * as Produce from "#/Produce.ts";
+export * as Produce from "#/produce/index.ts";
 
 export * as Prompt from "#/Prompt.ts";
 
@@ -43,3 +39,5 @@ export * as TrajectoryFile from "#/TrajectoryFile.ts";
 export * as TrajectoryStore from "#/TrajectoryStore.ts";
 
 export * from "#/TrajectoryError.ts";
+
+export * from "#/produce/ProduceError.ts";
