@@ -38,6 +38,8 @@ export * as TrajectoryFile from "#/TrajectoryFile.ts";
 
 export * as TrajectoryStore from "#/TrajectoryStore.ts";
 
+export * as View from "#/view/index.ts";
+
 export * from "#/TrajectoryError.ts";
 
 export * from "#/produce/ProduceError.ts";
