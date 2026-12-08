@@ -2,6 +2,7 @@ import { Effect, Option, Predicate, Stream } from "effect";
 import { dual } from "effect/Function";
 
 import * as Extkits from "#/Extkits.ts";
+import * as internal from "#/internal/cache.ts";
 import * as Session from "#/Session.ts";
 import * as Trajectory from "#/Trajectory.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
@@ -217,3 +218,8 @@ export const asStream = <Extkits extends Extkits.Any, E = never, R = never>(
         );
     });
   }).pipe(Stream.unwrap);
+
+export const cache = <Extkits extends Extkits.Any, E, R>(
+  self: SessionFile<Extkits, E, R>,
+  { capacity }: { readonly capacity?: number } = {},
+): SessionFile<Extkits, E, R> => internal.make(self, capacity);

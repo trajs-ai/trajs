@@ -2,6 +2,7 @@ import { Effect, Option } from "effect";
 import { dual } from "effect/Function";
 
 import * as Extkits from "#/Extkits.ts";
+import * as internal from "#/internal/cache.ts";
 import * as Trajectory from "#/Trajectory.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
 
@@ -49,3 +50,8 @@ export const toStream = <Extkits extends Extkits.Any, E = never, R = never>(
 ): Trajectory.TrajectoryStream<Extkits, E, R> => {
   throw new Error("Not implemented");
 };
+
+export const cache = <Extkits extends Extkits.Any, E, R>(
+  self: TrajectoryFile<Extkits, E, R>,
+  { capacity }: { readonly capacity?: number } = {},
+): TrajectoryFile<Extkits, E, R> => internal.make(self, capacity);
