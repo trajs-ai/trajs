@@ -24,12 +24,15 @@ type Reads<A, B, R = never> = <ETrajectory>(
   source: Stream.Stream<A, TrajectoryError | ETrajectory, never>,
 ) => Stream.Stream<B, ProduceError | TrajectoryError | ETrajectory, R>;
 
-type MetricsOf<Extkits extends Extkits.Any> = MetricExtkit.Metrics<Extkits["metricExtkit"]> &
+// `attach` names the parts the metric was derived from.
+export type MetricResult<Extkits extends Extkits.Any> = MetricExtkit.Metrics<
+  Extkits["metricExtkit"]
+> &
   Metric.MetricAttach;
 
 export type MetricProducer<Extkits extends Extkits.Any, R = never> = Reads<
   Trajectory.TrajectoryPart<Extkits>,
-  MetricsOf<Extkits>,
+  MetricResult<Extkits>,
   R
 >;
 
@@ -41,7 +44,7 @@ export type MetricProducerOf<
 
 export type SessionMetricProducer<Extkits extends Extkits.Any, R = never> = Reads<
   Session.SessionParts<Extkits>,
-  MetricsOf<Extkits>,
+  MetricResult<Extkits>,
   R
 >;
 

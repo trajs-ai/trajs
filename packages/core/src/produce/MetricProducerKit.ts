@@ -1,7 +1,6 @@
 import { Data, Effect, Stream } from "effect";
 
 import * as Extkits from "#/Extkits.ts";
-import * as Metric from "#/Metric.ts";
 import * as MetricExtkit from "#/MetricExtkit.ts";
 import * as Session from "#/Session.ts";
 import * as Trajectory from "#/Trajectory.ts";
@@ -87,7 +86,7 @@ const sessionMetrics = <Extkits extends Extkits.Any, ETrajectory, R>(
   session: Session.SessionStream<Extkits, ETrajectory>,
   registrations: ReadonlyArray<SessionRegistration<Extkits, R>>,
 ): Stream.Stream<
-  MetricExtkit.Metrics<Extkits["metricExtkit"]> & Metric.MetricAttach,
+  MetricProducer.MetricResult<Extkits>,
   ProduceError | TrajectoryError | ETrajectory,
   R
 > =>
@@ -110,7 +109,7 @@ export const run =
   <ETrajectory, RTrajectory>(
     trajectory: Trajectory.TrajectoryStream<Extkits, ETrajectory, RTrajectory>,
   ): Stream.Stream<
-    MetricExtkit.Metrics<Extkits["metricExtkit"]> & Metric.MetricAttach,
+    MetricProducer.MetricResult<Extkits>,
     ProduceError | TrajectoryError | ETrajectory,
     R | RTrajectory
   > =>
