@@ -18,10 +18,10 @@ export interface Harness<Kit extends PluginKit.Any, RoleKeys extends Roles> {
 
 export const make = <Kit extends PluginKit.Any, const RoleKeys extends Roles>(
   pluginKit: Kit,
-  behavior: {
+  options: {
     readonly models: RoleKeys;
   },
-): Harness<Kit, RoleKeys> => ({ pluginKit, ...behavior });
+): Harness<Kit, RoleKeys> => ({ pluginKit, ...options });
 
 // `run` answers with `Default` when a turn names no model, so its binding is a
 // requirement too.

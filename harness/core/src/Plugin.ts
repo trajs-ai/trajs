@@ -37,7 +37,7 @@ export const make = <
   packageName: Pkg,
   id: Id,
   extkits: Extkits,
-  behavior: {
+  options: {
     readonly onResponse?: Effect.Effect<OnResponse<Extkits>, PluginError, R>;
     readonly metricProducerKit?: MetricProducerKit.MetricProducerKit<Extkits, never>;
   } = {},
@@ -46,9 +46,8 @@ export const make = <
     packageName,
     id,
     extkits,
-    metricProducerKit: behavior.metricProducerKit ?? MetricProducerKit.make(extkits),
-    onResponse:
-      behavior.onResponse ?? Effect.succeed<OnResponse<Extkits>>(() => Effect.succeed([])),
+    metricProducerKit: options.metricProducerKit ?? MetricProducerKit.make(extkits),
+    onResponse: options.onResponse ?? Effect.succeed<OnResponse<Extkits>>(() => Effect.succeed([])),
   });
 
 export type Any = Plugin<string, string, any, any>;
