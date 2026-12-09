@@ -3,7 +3,7 @@ import { Effect, Stream } from "effect";
 import * as Hex from "effect/encoding/Hex";
 import { describe, expect, it } from "vite-plus/test";
 
-import { layer } from "#/Digest.ts";
+import { layer } from "#/NodeDigest.ts";
 
 const abc = new TextEncoder().encode("abc");
 

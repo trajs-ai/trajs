@@ -21,7 +21,8 @@
         "name": "@effect/language-service",
         // `effect/crypto` states its stability as unstable, and this package
         // takes its `CryptoError` as the error of every digest on purpose.
-        "allowedUnstableApis": ["effect/crypto/CryptoError"]
+        // `effect/Bytes` joins the chunks a codec produced into one buffer.
+        "allowedUnstableApis": ["effect/Bytes", "effect/crypto/CryptoError"]
       }
     ]
   }

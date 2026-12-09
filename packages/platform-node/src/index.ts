@@ -1,3 +1,5 @@
-export * as Digest from "#/Digest.ts";
+export * as NodeCompress from "#/NodeCompress.ts";
 
-export * as FileSystem from "#/FileSystem.ts";
+export * as NodeDigest from "#/NodeDigest.ts";
+
+export * as NodeFileSystem from "#/NodeFileSystem.ts";
