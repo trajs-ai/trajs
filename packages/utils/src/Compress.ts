@@ -9,6 +9,11 @@ export const deflateRaw: Algorithm = "deflate-raw";
 
 export const gzip: Algorithm = "gzip";
 
+// A body kept as it is.
+export const none = "none";
+
+export type Codec = Algorithm | typeof none;
+
 export type Direction = "compress" | "decompress";
 
 export class CompressUnsupported extends Data.TaggedError("CompressUnsupported")<{
@@ -76,30 +81,34 @@ const channel = (direction: Direction, algorithm: Algorithm) =>
     Channel.unwrap,
   );
 
+// A codec of `none` is resolved here, so a platform states one codec per
+// algorithm and nothing else.
 const stream =
-  (direction: Direction, algorithm: Algorithm) =>
+  (direction: Direction, codec: Codec) =>
   (self: Stream.Stream<Uint8Array>): Stream.Stream<Uint8Array, CompressError, Compress> =>
-    self.pipe(Stream.pipeThroughChannel(channel(direction, algorithm)));
+    codec === none ? self : self.pipe(Stream.pipeThroughChannel(channel(direction, codec)));
 
 export const compressStream =
-  (algorithm: Algorithm) =>
+  (codec: Codec) =>
   (self: Stream.Stream<Uint8Array>): Stream.Stream<Uint8Array, CompressError, Compress> =>
-    stream("compress", algorithm)(self);
+    stream("compress", codec)(self);
 
 export const decompressStream =
-  (algorithm: Algorithm) =>
+  (codec: Codec) =>
   (self: Stream.Stream<Uint8Array>): Stream.Stream<Uint8Array, CompressError, Compress> =>
-    stream("decompress", algorithm)(self);
+    stream("decompress", codec)(self);
 
 const once =
   (direction: Direction) =>
-  (algorithm: Algorithm) =>
+  (codec: Codec) =>
   (data: Uint8Array): Effect.Effect<Uint8Array, CompressError, Compress> =>
-    Stream.make(data).pipe(
-      stream(direction, algorithm),
-      Stream.runCollect,
-      Effect.map(Bytes.concat),
-    );
+    codec === none
+      ? Effect.succeed(data)
+      : Stream.make(data).pipe(
+          stream(direction, codec),
+          Stream.runCollect,
+          Effect.map(Bytes.concat),
+        );
 
 // A direct read writes its bytes as one chunk of the same codec a stream writes.
 export const compress = once("compress");

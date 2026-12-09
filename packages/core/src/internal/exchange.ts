@@ -1,6 +1,6 @@
 import { Bytes } from "@trajs/bytes";
 import { frameLength, frameOffsets } from "@trajs/bytes/SchemaBinary";
-import { Digest } from "@trajs/utils";
+import { Compress, Digest } from "@trajs/utils";
 import {
   Array as Arr,
   Bytes as ByteArray,
@@ -46,7 +46,19 @@ const firstDigest = (algorithm: Digest.Algorithm) =>
 const encodeBinary = <S extends Schema.Constraint>(schema: S) =>
   Schema.encodeEffect(SchemaBinary.toCodec(schema));
 
-const compressionNone = 0;
+// A chunk states a compression by the index of the codec here, so an algorithm
+// is appended, never inserted.
+const compressions: ReadonlyArray<Compress.Codec> = [
+  Compress.none,
+  Compress.deflate,
+  Compress.deflateRaw,
+  Compress.gzip,
+];
+
+const compressionId = (codec: Compress.Codec): number => compressions.indexOf(codec);
+
+const compressionOf = (id: number): Compress.Codec | undefined =>
+  id < compressions.length ? compressions[id] : undefined;
 
 const makeBodyEncoder = <K extends Extkits.Any>(extkits: K) =>
   Match.typeTags<
@@ -92,6 +104,7 @@ export const makeEncoder = (
       stream: Trajectory.TrajectoryStream<K, E, R>,
       {
         chunkSize = ByteSize.mebibytes(4),
+        compression = Compress.none,
         digestAlgorithm = Digest.md5,
       }: Exchange.EncodeOptions = {},
     ) => {
@@ -119,14 +132,22 @@ export const makeEncoder = (
         );
 
         const flush = Effect.gen(function* () {
-          const partBodies = bodies.length === 1 ? bodies[0] : ByteArray.concat(bodies);
+          const body = bodies.length === 1 ? bodies[0] : ByteArray.concat(bodies);
           const count = bodies.length;
           bodies.length = 0;
           bufferedBytes = 0;
 
-          const crc = yield* checksum(partBodies);
+          // The digest names the parts, so it is read before compression. The
+          // checksum states the block as stored, so a reader checks it before it
+          // decompresses.
           const previous = yield* chainHead;
-          digest = yield* chainDigest(digestAlgorithm, previous, partBodies);
+          digest = yield* chainDigest(digestAlgorithm, previous, body);
+
+          const compressed = yield* Compress.compress(compression)(body);
+          // A block that does not shrink is stored as it is.
+          const codec = compressed.length < body.length ? compression : Compress.none;
+          const partBodies = codec === Compress.none ? body : compressed;
+          const crc = yield* checksum(partBodies);
 
           const len = partBodies.length;
           chunks.push({ len, count });
@@ -135,7 +156,7 @@ export const makeEncoder = (
             crc,
             len,
             partBodies,
-            compression: compressionNone,
+            compression: compressionId(codec),
             digest,
           } satisfies Exchange.Chunk;
         });
@@ -178,6 +199,17 @@ export const makeEncoder = (
 
 const invalidFile = (message: string) =>
   Effect.fail(new Schema.SchemaError(new SchemaIssue.InvalidValue({ message })));
+
+// A chunk states the compression its parts are stored in.
+const partsOf = (compression: number, stored: Uint8Array) =>
+  Effect.gen(function* () {
+    const codec = compressionOf(compression);
+
+    if (codec === undefined)
+      return yield* invalidFile(`Unsupported chunk compression ${compression}`);
+
+    return yield* Compress.decompress(codec)(stored);
+  });
 
 const read = <E, R>(source: Bytes.Bytes<E, R>, position: bigint, length: number) =>
   Bytes.readExactly(source, length, { position }).pipe(
@@ -312,14 +344,14 @@ export const makeDecoder = (
       if (chunk.len !== entry.len)
         return yield* invalidFile("Chunk length disagrees with its footer entry");
 
-      if (chunk.compression !== compressionNone)
-        return yield* invalidFile(`Unsupported chunk compression ${chunk.compression}`);
-
+      // A torn block fails before it is decompressed.
       if ((yield* checksum(chunk.partBodies)) !== chunk.crc)
         return yield* invalidFile("Invalid chunk CRC");
 
+      const partBodies = yield* partsOf(chunk.compression, chunk.partBodies);
+
       const seed = prefix === 0 ? yield* firstDigest(algorithm) : bytes.subarray(0, prefix);
-      const digest = yield* chainDigest(algorithm, seed, chunk.partBodies);
+      const digest = yield* chainDigest(algorithm, seed, partBodies);
 
       if (
         !ByteArray.Equivalence(digest, chunk.digest) ||
@@ -327,9 +359,9 @@ export const makeDecoder = (
       )
         return yield* invalidFile("Invalid chunk digest");
 
-      const offsets = yield* Effect.fromResult(frameOffsets(chunk.partBodies, entry.count));
+      const offsets = yield* Effect.fromResult(frameOffsets(partBodies, entry.count));
 
-      return { bodies: chunk.partBodies, offsets, seed: seed.slice(), digest };
+      return { bodies: partBodies, offsets, seed: seed.slice(), digest };
     });
 
   const readIndex = <E, R>(

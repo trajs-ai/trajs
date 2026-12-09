@@ -1,5 +1,5 @@
 import { type Bytes, BytesStore } from "@trajs/bytes";
-import { Digest } from "@trajs/utils";
+import { Compress, Digest } from "@trajs/utils";
 import {
   Bytes as ByteArray,
   Context,
@@ -146,16 +146,22 @@ const encodeBytes =
 
 const make = (
   options: TrajectoryStoreOptions,
-): Effect.Effect<TrajectoryStore, never, BytesStore.ByteStore | Digest.Digest> =>
+): Effect.Effect<
+  TrajectoryStore,
+  never,
+  BytesStore.ByteStore | Compress.Compress | Digest.Digest
+> =>
   Effect.gen(function* () {
     const store = yield* BytesStore.ByteStore;
+    const compress = yield* Compress.Compress;
     const digest = yield* Digest.Digest;
 
     const asStoreError = (key: string | undefined) =>
       Effect.mapError(TrajectoryStoreError.from(key));
 
-    // The file reads its parts lazily, so it carries both the services a read
-    // needs and the digest the file states its checksums with.
+    // The file reads its parts lazily, so it carries the services a read needs:
+    // the digest it states its checks with, and the compression it holds its
+    // parts in.
     const file = <K extends Extkits.Any>(
       extkits: K,
       key: string,
@@ -164,9 +170,14 @@ const make = (
       const decoded = Exchange.decode(extkits)(bytes, options);
 
       const read = <A, E>(
-        effect: Effect.Effect<A, E, Extkits.DecodingServices<K> | Digest.Digest>,
+        effect: Effect.Effect<
+          A,
+          E,
+          Extkits.DecodingServices<K> | Compress.Compress | Digest.Digest
+        >,
       ): Effect.Effect<A, TrajectoryStoreError, Extkits.DecodingServices<K>> =>
         effect.pipe(
+          Effect.provideService(Compress.Compress, compress),
           Effect.provideService(Digest.Digest, digest),
           Effect.mapError(TrajectoryStoreError.from(key)),
         );
@@ -202,6 +213,7 @@ const make = (
 
           return toBytes(trajectory).pipe(
             Stream.run(store.write(key)),
+            Effect.provideService(Compress.Compress, compress),
             Effect.provideService(Digest.Digest, digest),
             asStoreError(key),
             Effect.map((bytes) => [file(extkits, key, bytes)] as const),
@@ -233,5 +245,5 @@ const make = (
 
 export const layer = (
   options: TrajectoryStoreOptions = {},
-): Layer.Layer<TrajectoryStore, never, BytesStore.ByteStore | Digest.Digest> =>
+): Layer.Layer<TrajectoryStore, never, BytesStore.ByteStore | Compress.Compress | Digest.Digest> =>
   Layer.effect(TrajectoryStore, make(options));

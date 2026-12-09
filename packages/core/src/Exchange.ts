@@ -1,5 +1,5 @@
 import { type Bytes, BytesLayout } from "@trajs/bytes";
-import { Digest } from "@trajs/utils";
+import { Compress, Digest } from "@trajs/utils";
 import { type ByteSize, Data, Schema, type Stream } from "effect";
 import type * as CryptoError from "effect/crypto/CryptoError";
 
@@ -263,6 +263,7 @@ export class End extends Data.TaggedError("End")<{
 
 export interface EncodeOptions {
   chunkSize?: ByteSize.ByteSize;
+  compression?: Compress.Codec;
   digestAlgorithm?: Digest.Algorithm;
 }
 
@@ -273,8 +274,8 @@ export const encode: <Extkits extends Extkits.Any>(
   options?: EncodeOptions,
 ) => Stream.Stream<
   Chunk,
-  TrajectoryError | E | End | CryptoError.CryptoError | Schema.SchemaError,
-  R | Extkits.EncodingServices<Extkits> | Digest.Digest
+  TrajectoryError | E | End | Compress.CompressError | CryptoError.CryptoError | Schema.SchemaError,
+  R | Extkits.EncodingServices<Extkits> | Compress.Compress | Digest.Digest
 > = internal.makeEncoder({ PartMeta, FooterCodec, DigestLen, End }, eofMagic);
 
 export interface DecodeOptions {
@@ -289,6 +290,6 @@ export const decode: <Extkits extends Extkits.Any>(
   options?: DecodeOptions,
 ) => TrajectoryFile.TrajectoryFile<
   Extkits,
-  E | CryptoError.CryptoError | Schema.SchemaError,
-  R | Extkits.DecodingServices<Extkits> | Digest.Digest
+  E | Compress.CompressError | CryptoError.CryptoError | Schema.SchemaError,
+  R | Extkits.DecodingServices<Extkits> | Compress.Compress | Digest.Digest
 > = internal.makeDecoder({ EofCodec, EofLen, FooterCodec, ChunkCodec, DigestLen });
