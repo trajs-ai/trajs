@@ -114,8 +114,6 @@ export class TrajectoryStoreError extends Data.TaggedError("TrajectoryStoreError
   }
 }
 
-type DigestService = Effect.Success<typeof Digest.Digest>;
-
 // A store both writes and reads its own files, so one set of options states the
 // format for both directions.
 export type TrajectoryStoreOptions = Exchange.EncodeOptions & Exchange.DecodeOptions;
@@ -146,103 +144,94 @@ const encodeBytes =
       ),
     );
 
-// The file reads its parts lazily, so it carries both the services a read needs
-// and the digest the file states its checksums with.
-const file =
-  (digest: DigestService, options: Exchange.DecodeOptions) =>
-  <K extends Extkits.Any>(
-    extkits: K,
-    key: string,
-    bytes: Bytes.Bytes<BytesStore.ByteStoreError>,
-  ): TrajectoryFile.TrajectoryFile<K, TrajectoryStoreError, Extkits.DecodingServices<K>> => {
-    const decoded = Exchange.decode(extkits)(bytes, options);
+const make = (
+  options: TrajectoryStoreOptions,
+): Effect.Effect<TrajectoryStore, never, BytesStore.ByteStore | Digest.Digest> =>
+  Effect.gen(function* () {
+    const store = yield* BytesStore.ByteStore;
+    const digest = yield* Digest.Digest;
 
-    const read = <A, E>(
-      effect: Effect.Effect<A, E, Extkits.DecodingServices<K> | Digest.Digest>,
-    ): Effect.Effect<A, TrajectoryStoreError, Extkits.DecodingServices<K>> =>
-      effect.pipe(
-        Effect.provideService(Digest.Digest, digest),
-        Effect.mapError(TrajectoryStoreError.from(key)),
+    const asStoreError = (key: string | undefined) =>
+      Effect.mapError(TrajectoryStoreError.from(key));
+
+    // The file reads its parts lazily, so it carries both the services a read
+    // needs and the digest the file states its checksums with.
+    const file = <K extends Extkits.Any>(
+      extkits: K,
+      key: string,
+      bytes: Bytes.Bytes<BytesStore.ByteStoreError>,
+    ): TrajectoryFile.TrajectoryFile<K, TrajectoryStoreError, Extkits.DecodingServices<K>> => {
+      const decoded = Exchange.decode(extkits)(bytes, options);
+
+      const read = <A, E>(
+        effect: Effect.Effect<A, E, Extkits.DecodingServices<K> | Digest.Digest>,
+      ): Effect.Effect<A, TrajectoryStoreError, Extkits.DecodingServices<K>> =>
+        effect.pipe(
+          Effect.provideService(Digest.Digest, digest),
+          Effect.mapError(TrajectoryStoreError.from(key)),
+        );
+
+      return {
+        [FileTypeId]: FileTypeId,
+        length: read(decoded.length),
+        metas: read(decoded.metas),
+        at: (index) => read(decoded.at(index)),
+        atRange: (start, end) => read(decoded.atRange(start, end)),
+      };
+    };
+
+    const get: TrajectoryStore["get"] = (extkits) => (key) =>
+      store.has(key).pipe(
+        asStoreError(key),
+        Effect.flatMap((found) =>
+          found
+            ? store.get(key).pipe(
+                asStoreError(key),
+                Effect.map((bytes) => file(extkits, key, bytes)),
+              )
+            : Effect.fail(TrajectoryStoreError.notFound(key)),
+        ),
+      );
+
+    const write: TrajectoryStore["write"] = (extkits) => (key) => {
+      const toBytes = encodeBytes(extkits, options);
+
+      return Effect.succeed(
+        Sink.fromTransform((upstream) => {
+          const trajectory = Stream.fromPull(Effect.succeed(upstream));
+
+          return toBytes(trajectory).pipe(
+            Stream.run(store.write(key)),
+            Effect.provideService(Digest.Digest, digest),
+            asStoreError(key),
+            Effect.map((bytes) => [file(extkits, key, bytes)] as const),
+          );
+        }),
+      );
+    };
+
+    const set: TrajectoryStore["set"] = (extkits) => (key, trajectory) =>
+      write(extkits)(key).pipe(
+        Effect.flatMap((sink) =>
+          Stream.run(Stream.mapError(trajectory, TrajectoryStoreError.from(key)), sink),
+        ),
       );
 
     return {
-      [FileTypeId]: FileTypeId,
-      length: read(decoded.length),
-      metas: read(decoded.metas),
-      at: (index) => read(decoded.at(index)),
-      atRange: (start, end) => read(decoded.atRange(start, end)),
+      get,
+      set,
+      write,
+      remove: (key) => store.remove(key).pipe(asStoreError(key)),
+      clear: store.clear.pipe(asStoreError(undefined)),
+      clearPrefix: (prefix) => store.clearPrefix(prefix).pipe(asStoreError(undefined)),
+      size: store.size.pipe(asStoreError(undefined)),
+      keys: store.keys.pipe(asStoreError(undefined)),
+      has: (key) => store.has(key).pipe(asStoreError(key)),
+      isEmpty: store.isEmpty.pipe(asStoreError(undefined)),
     };
-  };
-
-const make = (
-  store: BytesStore.ByteStore,
-  digest: DigestService,
-  options: TrajectoryStoreOptions,
-): TrajectoryStore => {
-  const asStoreError = (key: string | undefined) => Effect.mapError(TrajectoryStoreError.from(key));
-
-  const toFile = file(digest, options);
-
-  const get: TrajectoryStore["get"] = (extkits) => (key) =>
-    store.has(key).pipe(
-      asStoreError(key),
-      Effect.flatMap((found) =>
-        found
-          ? store.get(key).pipe(
-              asStoreError(key),
-              Effect.map((bytes) => toFile(extkits, key, bytes)),
-            )
-          : Effect.fail(TrajectoryStoreError.notFound(key)),
-      ),
-    );
-
-  const write: TrajectoryStore["write"] = (extkits) => (key) => {
-    const toBytes = encodeBytes(extkits, options);
-
-    return Effect.succeed(
-      Sink.fromTransform((upstream) => {
-        const trajectory = Stream.fromPull(Effect.succeed(upstream));
-
-        return toBytes(trajectory).pipe(
-          Stream.run(store.write(key)),
-          Effect.provideService(Digest.Digest, digest),
-          asStoreError(key),
-          Effect.map((bytes) => [toFile(extkits, key, bytes)] as const),
-        );
-      }),
-    );
-  };
-
-  const set: TrajectoryStore["set"] = (extkits) => (key, trajectory) =>
-    write(extkits)(key).pipe(
-      Effect.flatMap((sink) =>
-        Stream.run(Stream.mapError(trajectory, TrajectoryStoreError.from(key)), sink),
-      ),
-    );
-
-  return {
-    get,
-    set,
-    write,
-    remove: (key) => store.remove(key).pipe(asStoreError(key)),
-    clear: store.clear.pipe(asStoreError(undefined)),
-    clearPrefix: (prefix) => store.clearPrefix(prefix).pipe(asStoreError(undefined)),
-    size: store.size.pipe(asStoreError(undefined)),
-    keys: store.keys.pipe(asStoreError(undefined)),
-    has: (key) => store.has(key).pipe(asStoreError(key)),
-    isEmpty: store.isEmpty.pipe(asStoreError(undefined)),
-  };
-};
+  });
 
 export const layer = (
   options: TrajectoryStoreOptions = {},
 ): Layer.Layer<TrajectoryStore, never, BytesStore.ByteStore | Digest.Digest> =>
-  Layer.effect(
-    TrajectoryStore,
-    Effect.gen(function* () {
-      const store = yield* BytesStore.ByteStore;
-      const digest = yield* Digest.Digest;
-
-      return make(store, digest, options);
-    }),
-  );
+  Layer.effect(TrajectoryStore, make(options));
