@@ -3,12 +3,15 @@ import { dual } from "effect/Function";
 
 import * as Extkits from "#/Extkits.ts";
 import * as internal from "#/internal/cache.ts";
+import { FileTypeId, isFile } from "#/internal/file.ts";
 import * as Session from "#/Session.ts";
 import * as Trajectory from "#/Trajectory.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
 import type * as TrajectoryFile from "#/TrajectoryFile.ts";
 
 export interface SessionFile<Extkits extends Extkits.Any, E = never, R = never> {
+  readonly [FileTypeId]: typeof FileTypeId;
+
   readonly length: Effect.Effect<number, E, R>;
 
   readonly at: (
@@ -22,9 +25,6 @@ export interface SessionFile<Extkits extends Extkits.Any, E = never, R = never> 
 
   readonly metas: Effect.Effect<ReadonlyArray<Session.SessionPartMetas>, E, R>;
 }
-
-// A file answers `at`, so an options object is never read as one.
-const isFile = (args: IArguments): boolean => args[0] !== undefined && "at" in args[0];
 
 // A session part states what a session did; a session declaration only names or forks one.
 const isSessionPart = <Extkits extends Extkits.Any>(
@@ -41,6 +41,7 @@ const fromSelection = <Extkits extends Extkits.Any, E, E2, R>(
   const getSelection = selection.pipe(Effect.cached, Effect.runSync);
 
   return {
+    [FileTypeId]: FileTypeId,
     get length() {
       return getSelection.pipe(Effect.map((items) => items.length));
     },
@@ -212,7 +213,7 @@ export const asStream: {
     options?: { readonly chunkSize?: number },
   ): Session.SessionStream<Extkits, E, R>;
 } = dual(
-  isFile,
+  (args) => isFile(args[0]),
   <Extkits extends Extkits.Any, E = never, R = never>(
     file: SessionFile<Extkits, E, R>,
     { chunkSize = 64 }: { readonly chunkSize?: number } = {},
@@ -246,7 +247,7 @@ export const cache: {
     options?: { readonly capacity?: number },
   ): SessionFile<Extkits, E, R>;
 } = dual(
-  isFile,
+  (args) => isFile(args[0]),
   <Extkits extends Extkits.Any, E, R>(
     self: SessionFile<Extkits, E, R>,
     { capacity }: { readonly capacity?: number } = {},

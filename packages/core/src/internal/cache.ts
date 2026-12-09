@@ -1,19 +1,6 @@
 import { Cache, Effect, Exit, Option } from "effect";
 
-import type { TrajectoryError } from "#/TrajectoryError.ts";
-
-export interface PartsFile<A, Meta, E, R> {
-  readonly length: Effect.Effect<number, E, R>;
-
-  readonly at: (index: number) => Effect.Effect<Option.Option<A>, TrajectoryError | E, R>;
-
-  readonly atRange: (
-    start: number,
-    end: number,
-  ) => Effect.Effect<ReadonlyArray<A>, TrajectoryError | E, R>;
-
-  readonly metas: Effect.Effect<ReadonlyArray<Meta>, E, R>;
-}
+import { FileTypeId, type PartsFile } from "#/internal/file.ts";
 
 const defaultCapacity = 1024;
 
@@ -69,6 +56,7 @@ export const make = <A, Meta, E, R>(
     });
 
   return {
+    [FileTypeId]: FileTypeId,
     length: self.length,
     metas: self.metas,
     at: (index) => Cache.get(cache, index),

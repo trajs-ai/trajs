@@ -14,6 +14,7 @@ import {
 
 import * as Exchange from "#/Exchange.ts";
 import * as Extkits from "#/Extkits.ts";
+import { FileTypeId } from "#/internal/file.ts";
 import * as Trajectory from "#/Trajectory.ts";
 import * as TrajectoryFile from "#/TrajectoryFile.ts";
 
@@ -165,6 +166,7 @@ const file =
       );
 
     return {
+      [FileTypeId]: FileTypeId,
       length: read(decoded.length),
       metas: read(decoded.metas),
       at: (index) => read(decoded.at(index)),

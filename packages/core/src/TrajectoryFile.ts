@@ -3,10 +3,13 @@ import { dual } from "effect/Function";
 
 import * as Extkits from "#/Extkits.ts";
 import * as internal from "#/internal/cache.ts";
+import { FileTypeId, isFile } from "#/internal/file.ts";
 import * as Trajectory from "#/Trajectory.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
 
 export interface TrajectoryFile<Extkits extends Extkits.Any, E = never, R = never> {
+  readonly [FileTypeId]: typeof FileTypeId;
+
   readonly length: Effect.Effect<number, E, R>;
 
   readonly at: (
@@ -21,9 +24,6 @@ export interface TrajectoryFile<Extkits extends Extkits.Any, E = never, R = neve
   readonly metas: Effect.Effect<ReadonlyArray<Trajectory.TrajectoryPartMeta>, E, R>;
 }
 
-// A file answers `at`, so an options object is never read as one.
-const isFile = (args: IArguments): boolean => args[0] !== undefined && "at" in args[0];
-
 // A part sits at a position, so a reader that walks the whole file reads ranges
 // rather than parts.
 export const toStream: {
@@ -37,7 +37,7 @@ export const toStream: {
     options?: { readonly chunkSize?: number },
   ): Trajectory.TrajectoryStream<Extkits, E, R>;
 } = dual(
-  isFile,
+  (args) => isFile(args[0]),
   <Extkits extends Extkits.Any, E, R>(
     self: TrajectoryFile<Extkits, E, R>,
     { chunkSize = 64 }: { readonly chunkSize?: number } = {},
@@ -146,7 +146,7 @@ export const cache: {
     options?: { readonly capacity?: number },
   ): TrajectoryFile<Extkits, E, R>;
 } = dual(
-  isFile,
+  (args) => isFile(args[0]),
   <Extkits extends Extkits.Any, E, R>(
     self: TrajectoryFile<Extkits, E, R>,
     { capacity }: { readonly capacity?: number } = {},
@@ -161,6 +161,7 @@ const fromSelection = <Extkits extends Extkits.Any, E, E2, R>(
   const getSelection = selection.pipe(Effect.cached, Effect.runSync);
 
   return {
+    [FileTypeId]: FileTypeId,
     get length() {
       return getSelection.pipe(Effect.map((items) => items.length));
     },

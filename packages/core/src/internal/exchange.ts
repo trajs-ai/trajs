@@ -22,6 +22,7 @@ import * as SchemaBinary from "effect/encoding/SchemaBinary";
 import * as Event from "#/Event.ts";
 import type * as Exchange from "#/Exchange.ts";
 import type * as Extkits from "#/Extkits.ts";
+import { FileTypeId } from "#/internal/file.ts";
 import * as Session from "#/Session.ts";
 import * as Trajectory from "#/Trajectory.ts";
 
@@ -439,6 +440,7 @@ export const makeDecoder = (
       const metas = index.pipe(Effect.map((index) => index.metas));
 
       return {
+        [FileTypeId]: FileTypeId,
         length: metas.pipe(Effect.map((metas) => metas.length)),
         metas,
         atRange,
