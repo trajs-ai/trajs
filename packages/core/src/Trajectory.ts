@@ -1,4 +1,5 @@
-import { Schema, type Stream } from "effect";
+import { Array as Arr, Effect, HashMap, Match, Option, Schema, Stream } from "effect";
+import { dual } from "effect/Function";
 
 import * as Extkits from "#/Extkits.ts";
 import * as ExtraExtkit from "#/ExtraExtkit.ts";
@@ -119,3 +120,163 @@ export type TrajectoryStream<Extkits extends Extkits.Any, E = never, R = never> 
 >;
 
 export type TrajectoryArray<Extkits extends Extkits.Any> = ReadonlyArray<TrajectoryPart<Extkits>>;
+
+export type SessionStreams<Extkits extends Extkits.Any, E = never, R = never> = Stream.Stream<
+  readonly [SessionPartMeta, Session.SessionStream<Extkits, E, R>],
+  TrajectoryError | E,
+  R
+>;
+
+// `groupByKey` holds 4096 parts per session by default.
+export interface SessionsOptions {
+  readonly bufferSize?: number;
+}
+
+type SessionContent<Extkits extends Extkits.Any> =
+  | Session.ResponsePart<Extkits["toolkit"], Extkits["extraExtkit"]>
+  | Session.EventPart<Extkits["eventExtkit"]>;
+
+// A session's identity is the meta of its declaration, not the declared body.
+// The meta states the same fields without the toolkit patch.
+const declarationMeta = (declaration: {
+  readonly uuid: string;
+  readonly session: MainSession | SubSession | ResumeSession;
+}): SessionPartMeta =>
+  SessionPartMeta.make({
+    uuid: declaration.uuid,
+    session: Match.value(declaration.session).pipe(
+      Match.tag("main", (session) => MainSessionMeta.make({ id: session.id })),
+      Match.tag("sub", (session) => SubSessionMeta.make({ id: session.id, fork: session.fork })),
+      Match.tag("resume", (session) => ResumeSessionMeta.make({ resume: session.resume })),
+      Match.exhaustive,
+    ),
+  });
+
+// Session ids and part uuids share one table, so a part resolves to every
+// session that owns it. A metric that names several parts joins all of them.
+type RouteKey = readonly ["session", number] | readonly ["part", string];
+
+type Routing = HashMap.HashMap<RouteKey, ReadonlyArray<SessionPartMeta>>;
+
+// A part together with a session that owns it, ready to be grouped.
+type Routed<Extkits extends Extkits.Any> = readonly [
+  SessionPartMeta,
+  Session.SessionParts<Extkits>,
+];
+
+type RoutedEffect<Extkits extends Extkits.Any> = Effect.Effect<
+  readonly [Routing, ReadonlyArray<Routed<Extkits>>],
+  TrajectoryError
+>;
+
+const sessionKey = (sessionId: number): RouteKey => ["session", sessionId];
+
+const partKey = (uuid: string): RouteKey => ["part", uuid];
+
+const ownersOf = (routing: Routing, uuids: ReadonlyArray<string>): ReadonlyArray<SessionPartMeta> =>
+  Arr.dedupe(
+    Arr.flatMap(uuids, (uuid) => Option.getOrElse(HashMap.get(routing, partKey(uuid)), Arr.empty)),
+  );
+
+// A declaration states a session; it holds no part the session stated, so it only
+// extends the routing.
+const declare = (routing: Routing, declaration: SessionPartMeta): Effect.Effect<Routing> =>
+  Match.value(declaration.session).pipe(
+    Match.tag("main", "sub", (session) => {
+      const owners: ReadonlyArray<SessionPartMeta> = [declaration];
+
+      return Effect.succeed(
+        routing.pipe(
+          HashMap.set(sessionKey(session.id), owners),
+          HashMap.set(partKey(declaration.uuid), owners),
+        ),
+      );
+    }),
+    // A resume inherits every owner of the part it names.
+    Match.tag("resume", (session) =>
+      Effect.succeed(
+        HashMap.set(routing, partKey(declaration.uuid), ownersOf(routing, [session.resume])),
+      ),
+    ),
+    Match.exhaustive,
+  );
+
+const routeContent = <Extkits extends Extkits.Any>(
+  routing: Routing,
+  part: SessionContent<Extkits>,
+): RoutedEffect<Extkits> =>
+  Effect.fromOption(HashMap.get(routing, sessionKey(part.sessionId)), () =>
+    TrajectoryError.sessionNotDeclared(part.sessionId),
+  ).pipe(
+    Effect.map(
+      (owners) =>
+        [
+          HashMap.set(routing, partKey(part.uuid), owners),
+          Arr.map(owners, (owner): Routed<Extkits> => [owner, part]),
+        ] as const,
+    ),
+  );
+
+// A metric inherits the union of the owners of its attached parts. Saving those
+// owners under its UUID supports metrics that attach to earlier metrics.
+const routeMetric = <Extkits extends Extkits.Any>(
+  routing: Routing,
+  metric: Session.MetricPart<Extkits["metricExtkit"]>,
+): RoutedEffect<Extkits> => {
+  const owners = ownersOf(routing, metric.attach ?? []);
+
+  return Effect.succeed([
+    HashMap.set(routing, partKey(metric.uuid), owners),
+    Arr.map(owners, (owner): Routed<Extkits> => [owner, metric]),
+  ] as const);
+};
+
+const route = <Extkits extends Extkits.Any>(
+  routing: Routing,
+  part: TrajectoryPart<Extkits>,
+): RoutedEffect<Extkits> =>
+  Match.value(part).pipe(
+    Match.tag("Session", (declaration) =>
+      declare(routing, declarationMeta(declaration)).pipe(
+        Effect.map((next) => [next, []] as const),
+      ),
+    ),
+    Match.tag("Response", (part) => routeContent(routing, part)),
+    Match.tag("Event", (part) => routeContent(routing, part)),
+    Match.tag("Metric", (part) => routeMetric(routing, part)),
+    Match.exhaustive,
+  );
+
+// A session stream is filled by a queue `groupByKey` writes to, so a reader
+// drains each session it takes while it reads this stream. A session left
+// undrained stalls the trajectory once the queue is full.
+export const sessions: {
+  (
+    options?: SessionsOptions,
+  ): <Extkits extends Extkits.Any, E, R>(
+    self: TrajectoryStream<Extkits, E, R>,
+  ) => SessionStreams<Extkits, E, R>;
+  <Extkits extends Extkits.Any, E, R>(
+    self: TrajectoryStream<Extkits, E, R>,
+    options?: SessionsOptions,
+  ): SessionStreams<Extkits, E, R>;
+} = dual(
+  (args) => Stream.isStream(args[0]),
+  <Extkits extends Extkits.Any, E, R>(
+    self: TrajectoryStream<Extkits, E, R>,
+    options?: SessionsOptions,
+  ): SessionStreams<Extkits, E, R> =>
+    Stream.suspend(() =>
+      self.pipe(
+        Stream.mapAccumEffect(
+          () => HashMap.empty<RouteKey, ReadonlyArray<SessionPartMeta>>(),
+          route,
+        ),
+        Stream.groupByKey(([declaration]) => declaration, options),
+        Stream.map(
+          ([declaration, parts]) =>
+            [declaration, parts.pipe(Stream.map(([, part]) => part))] as const,
+        ),
+      ),
+    ),
+);
