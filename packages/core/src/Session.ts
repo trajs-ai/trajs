@@ -195,6 +195,10 @@ export type SessionPartMetas = Schema.Schema.Type<typeof SessionPartMetas>;
 
 export type SessionPartMetasEncoded = Schema.Codec.Encoded<typeof SessionPartMetas>;
 
+// A prompt sits outside an extension's data, so the core tag states it and a
+// reader needs no declared extension to read it.
+export const PromptPart = EventPart({ eventExtkit: EventExtkit.core });
+
 export const parts = <Extkits extends Extkits.Any>(extkits: Extkits) => {
   const respSchema = ResponsePart<Extkits["toolkit"], Extkits["extraExtkit"]>({
     toolkit: extkits.toolkit,
@@ -203,7 +207,6 @@ export const parts = <Extkits extends Extkits.Any>(extkits: Extkits) => {
 
   const metricSchema = MetricPart<Extkits["metricExtkit"]>(extkits);
   const eventSchema = EventPart<Extkits["eventExtkit"]>(extkits);
-  const promptSchema = EventPart({ eventExtkit: EventExtkit.core });
 
   type ResponsePartInput = (typeof respSchema)["~type.make.in"];
 
@@ -225,7 +228,7 @@ export const parts = <Extkits extends Extkits.Any>(extkits: Extkits) => {
     prompt: (input: PromptPartInput<Extkits["eventExtkit"]>) => {
       const { content, modelId, ...rest } = input;
 
-      return promptSchema.make({
+      return PromptPart.make({
         ...rest,
         extTag: EventExt.UserInput.tag,
         event: Event.Event(EventExt.UserInput).make({ prompt: { content, modelId } }),

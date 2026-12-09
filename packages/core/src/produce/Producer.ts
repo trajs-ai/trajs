@@ -1,8 +1,8 @@
 import { Array as Arr, Effect, Predicate, Queue, Schema, Sink, Stream, type Cause } from "effect";
 import { validate as isUuid } from "uuid";
 
-import type * as Event from "#/Event.ts";
-import type * as EventExt from "#/EventExt.ts";
+import * as Event from "#/Event.ts";
+import * as EventExt from "#/EventExt.ts";
 import type * as Extkits from "#/Extkits.ts";
 import * as Metric from "#/Metric.ts";
 import type * as MetricExt from "#/MetricExt.ts";
@@ -78,7 +78,13 @@ export interface MetricWriter<Ext extends MetricExt.Any, E extends Extkits.Any> 
   ) => Effect.Effect<MetricPart<E>, ProduceError>;
 }
 
-type SessionOptions<E extends Extkits.Any> = ExtraInput<SessionExtra<E>>;
+// A session states its name and description in its declaration, so a reader
+// has them without decoding any part body.
+type SessionOptions<E extends Extkits.Any> = ExtraInput<SessionExtra<E>> &
+  Readonly<{
+    readonly name?: string;
+    readonly description?: string;
+  }>;
 
 type ForkOptions<E extends Extkits.Any> = SessionOptions<E> & { readonly from?: string };
 
@@ -87,6 +93,10 @@ type Args<T> = {} extends T ? [options?: T] : [options: T];
 export interface SessionWriter<E extends Extkits.Any> {
   readonly sessionId: number;
   readonly declaration: Declaration<E>;
+  readonly producePrompt: (
+    input: Event.EventPrompt,
+    meta?: Meta,
+  ) => Effect.Effect<EventPart<E>, ProduceError>;
   readonly produceResponse: (
     input: ResponseInput<E>,
     meta?: Meta,
@@ -125,6 +135,8 @@ export const make = <E extends Extkits.Any>(
       .makeEffect({
         session: Trajectory.MainSession.make({
           id: Trajectory.mainSessionId,
+          name: options?.name,
+          description: options?.description,
           toolkitPatch: Toolkit.toRepresentation(extkits.toolkit),
         }),
         extra: extraOf<SessionExtra<E>>(options?.extra),
@@ -177,6 +189,21 @@ export const make = <E extends Extkits.Any>(
       return {
         sessionId,
         declaration: start,
+        producePrompt: (input, meta) =>
+          Effect.gen(function* () {
+            const prompt = yield* Event.EventPrompt.makeEffect(input).pipe(
+              Effect.mapError(ProduceError.invalidPart),
+            );
+
+            const part = yield* Session.PromptPart.makeEffect({
+              ...canonicalMeta(meta),
+              sessionId,
+              extTag: EventExt.UserInput.tag,
+              event: Event.Event(EventExt.UserInput).make({ prompt }),
+            }).pipe(Effect.mapError(ProduceError.invalidPart));
+
+            return yield* content(part);
+          }),
         produceResponse: (input, meta) =>
           Effect.gen(function* () {
             const part = yield* responsePartSchema
@@ -271,7 +298,13 @@ export const make = <E extends Extkits.Any>(
 
             const part = yield* declarationSchema
               .makeEffect({
-                session: Trajectory.SubSession.make({ id, fork: from, toolkitPatch: {} }),
+                session: Trajectory.SubSession.make({
+                  id,
+                  fork: from,
+                  name: options?.name,
+                  description: options?.description,
+                  toolkitPatch: {},
+                }),
                 extra: extraOf<SessionExtra<E>>(options?.extra),
               })
               .pipe(

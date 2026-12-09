@@ -65,11 +65,21 @@ export const make = <Extkits extends Extkits.Any, E, R>(
     const base = SessionFile.fromIndexes(trajectory, contentIndexes);
     const contentMetas = yield* base.metas;
     const sessionIds = new Set([rootId]);
+    const metadataBySession = new Map<number, Session.SessionMetadata>();
 
     for (const declaration of declarations) {
       Match.value(declaration.session).pipe(
-        Match.tag("main", (session) => sessionIds.add(session.id)),
-        Match.tag("sub", (session) => sessionIds.add(session.id)),
+        Match.tag("main", "sub", (session) => {
+          sessionIds.add(session.id);
+          metadataBySession.set(
+            session.id,
+            new Session.SessionMetadata({
+              sessionId: session.id,
+              name: session.name,
+              description: session.description,
+            }),
+          );
+        }),
         Match.tag("resume", () => undefined),
         Match.exhaustive,
       );
@@ -151,7 +161,7 @@ export const make = <Extkits extends Extkits.Any, E, R>(
 
       const node: SessionTree<Extkits, E | TrajectoryError, R> = {
         ...SessionFile.fromIndexes(base, positionsFor(sessionId)),
-        metadata: new Session.SessionMetadata({ sessionId }),
+        metadata: metadataBySession.get(sessionId) ?? new Session.SessionMetadata({ sessionId }),
         forkFrom,
         forkBy,
       };

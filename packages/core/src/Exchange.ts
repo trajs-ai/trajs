@@ -63,23 +63,31 @@ export const EventPartMeta = Schema.TaggedStruct("Event", {
 export type MainSessionMetaEncoded = Readonly<{
   _tag: "main";
   id: typeof Trajectory.mainSessionId;
+  name?: string;
+  description?: string;
 }>;
 
 export const MainSessionMeta: Schema.Codec<Trajectory.MainSessionMeta, MainSessionMetaEncoded> =
   Schema.TaggedStruct("main", {
     id: Schema.Literal(Trajectory.mainSessionId),
+    name: Schema.optional(Schema.String),
+    description: Schema.optional(Schema.String),
   });
 
 export type SubSessionMetaEncoded = Readonly<{
   _tag: "sub";
   id: number;
   fork: Uint8Array;
+  name?: string;
+  description?: string;
 }>;
 
 export const SubSessionMeta: Schema.Codec<Trajectory.SubSessionMeta, SubSessionMetaEncoded> =
   Schema.TaggedStruct("sub", {
     id: Schema.Finite,
     fork: UuidFromByte,
+    name: Schema.optional(Schema.String),
+    description: Schema.optional(Schema.String),
   });
 
 export type ResumeSessionMetaEncoded = Readonly<{

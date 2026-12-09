@@ -13,6 +13,8 @@ export const mainSessionId = 0;
 
 export const MainSessionMeta = Schema.TaggedStruct("main", {
   id: Schema.Literal(mainSessionId),
+  name: Schema.optional(Schema.String),
+  description: Schema.optional(Schema.String),
 });
 
 export type MainSessionMeta = Schema.Schema.Type<typeof MainSessionMeta>;
@@ -31,6 +33,8 @@ export type MainSessionEncoded = Schema.Codec.Encoded<typeof MainSession>;
 export const SubSessionMeta = Schema.TaggedStruct("sub", {
   id: Schema.Finite,
   fork: UuidFromByte,
+  name: Schema.optional(Schema.String),
+  description: Schema.optional(Schema.String),
 });
 
 export type SubSessionMeta = Schema.Schema.Type<typeof SubSessionMeta>;
@@ -145,8 +149,21 @@ const declarationMeta = (declaration: {
   SessionPartMeta.make({
     uuid: declaration.uuid,
     session: Match.value(declaration.session).pipe(
-      Match.tag("main", (session) => MainSessionMeta.make({ id: session.id })),
-      Match.tag("sub", (session) => SubSessionMeta.make({ id: session.id, fork: session.fork })),
+      Match.tag("main", (session) =>
+        MainSessionMeta.make({
+          id: session.id,
+          name: session.name,
+          description: session.description,
+        }),
+      ),
+      Match.tag("sub", (session) =>
+        SubSessionMeta.make({
+          id: session.id,
+          fork: session.fork,
+          name: session.name,
+          description: session.description,
+        }),
+      ),
       Match.tag("resume", (session) => ResumeSessionMeta.make({ resume: session.resume })),
       Match.exhaustive,
     ),
