@@ -81,6 +81,8 @@ export const MetricPartMeta = Schema.TaggedStruct("Metric", {
   uuid: Uuid,
   timestamp: TimestampString,
   startTimestamp: Schema.optional(TimestampString),
+  // A reader without the extension cannot decode the body's member, so the tag sits in the meta.
+  extTag: Schema.String,
   ...Metric.MetricAttach.fields,
 });
 
@@ -128,6 +130,8 @@ export const EventPartMeta = Schema.TaggedStruct("Event", {
   sessionId: Schema.Finite,
   timestamp: TimestampString,
   startTimestamp: Schema.optional(TimestampString),
+  // A reader without the extension cannot decode the body's member, so the tag sits in the meta.
+  extTag: Schema.String,
 });
 
 export type EventPartMeta = Schema.Schema.Type<typeof EventPartMeta>;
@@ -213,7 +217,7 @@ export const parts = <Extkits extends Extkits.Any>(extkits: Extkits) => {
 
   type PromptPartInput<EventExtkit extends EventExtkit.Any> = Omit<
     EventPartInput<EventExtkit>,
-    "event"
+    "event" | "extTag"
   > &
     Event.EventPrompt;
 
@@ -223,6 +227,7 @@ export const parts = <Extkits extends Extkits.Any>(extkits: Extkits) => {
 
       return promptSchema.make({
         ...rest,
+        extTag: EventExt.UserInput.tag,
         event: Event.Event(EventExt.UserInput).make({ prompt: { content, modelId } }),
       });
     },

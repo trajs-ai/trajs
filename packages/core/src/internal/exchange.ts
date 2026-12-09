@@ -58,16 +58,6 @@ const makeBodyEncoder = <K extends Extkits.Any>(extkits: K) =>
     Session: encodeBinary(Trajectory.SessionPartBody(extkits.extraExtkit)),
   });
 
-// The footer states which member the body holds. A reader without the extension
-// reads no tag from the body.
-const makeMetaSource = <K extends Extkits.Any>() =>
-  Match.typeTags<Trajectory.TrajectoryPart<K>, Exchange.PartMeta>()({
-    Response: (part) => part,
-    Metric: (part) => ({ ...part, metric: { _tag: part.metric._tag } }),
-    Event: (part) => ({ ...part, event: { _tag: part.event._tag } }),
-    Session: (part) => part,
-  });
-
 export const makeEncoder = (
   format: Pick<typeof Exchange, "PartMeta" | "FooterCodec" | "DigestLen" | "End">,
   eofMagic: Uint8Array,
@@ -105,7 +95,6 @@ export const makeEncoder = (
       }: Exchange.EncodeOptions = {},
     ) => {
       const encodeBody = makeBodyEncoder(extkits);
-      const metaSource = makeMetaSource<K>();
       const capacity = Math.max(1, ByteSize.toNumberUnsafe(chunkSize));
 
       if (digestAlgorithm.outputLength !== format.DigestLen) {
@@ -164,7 +153,7 @@ export const makeEncoder = (
             Effect.gen(function* () {
               const body = yield* encodeBody(part);
               // The round trip strips the body fields before the footer retains the meta.
-              const meta = yield* encodeMeta(metaSource(part)).pipe(Effect.flatMap(decodeMeta));
+              const meta = yield* encodeMeta(part).pipe(Effect.flatMap(decodeMeta));
               metas.push(meta);
 
               const chunk =
@@ -262,22 +251,22 @@ const makeBodyDecoder = <K extends Extkits.Any>(extkits: K) => {
   return Match.fn((_frame: Uint8Array, meta: Exchange.PartMeta) => meta).pipe(
     Match.tagsExhaustive({
       Response: (meta, frame) => response(frame).pipe(Effect.map((body) => ({ ...meta, ...body }))),
-      Metric: ({ metric: member, ...meta }, frame) =>
-        extkits.metricExtkit.exts[member._tag] === undefined
-          ? unreadMetric(member._tag)(frame).pipe(Effect.map((body) => ({ ...meta, ...body })))
+      Metric: (meta, frame) =>
+        extkits.metricExtkit.exts[meta.extTag] === undefined
+          ? unreadMetric(meta.extTag)(frame).pipe(Effect.map((body) => ({ ...meta, ...body })))
           : metric(frame).pipe(
               Effect.flatMap((body) =>
-                body.metric._tag === member._tag
+                body.metric._tag === meta.extTag
                   ? Effect.succeed({ ...meta, ...body })
                   : invalidFile("Metric body disagrees with its footer metadata"),
               ),
             ),
-      Event: ({ event: member, ...meta }, frame) =>
-        extkits.eventExtkit.exts[member._tag] === undefined
-          ? unreadEvent(member._tag)(frame).pipe(Effect.map((body) => ({ ...meta, ...body })))
+      Event: (meta, frame) =>
+        extkits.eventExtkit.exts[meta.extTag] === undefined
+          ? unreadEvent(meta.extTag)(frame).pipe(Effect.map((body) => ({ ...meta, ...body })))
           : event(frame).pipe(
               Effect.flatMap((body) =>
-                body.event._tag === member._tag
+                body.event._tag === meta.extTag
                   ? Effect.succeed({ ...meta, ...body })
                   : invalidFile("Event body disagrees with its footer metadata"),
               ),

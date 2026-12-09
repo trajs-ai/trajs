@@ -1,6 +1,6 @@
 import { type Bytes, BytesLayout } from "@trajs/bytes";
 import { Digest } from "@trajs/utils";
-import { type ByteSize, Data, Schema, Struct, type Stream } from "effect";
+import { type ByteSize, Data, Schema, type Stream } from "effect";
 import type * as CryptoError from "effect/crypto/CryptoError";
 
 import * as Extkits from "#/Extkits.ts";
@@ -31,23 +31,17 @@ export type MetricPartMetaEncoded = Readonly<{
   uuid: Uint8Array;
   timestamp: number;
   startTimestamp?: number;
+  extTag: string;
   attach?: readonly [Uint8Array, ...Array<Uint8Array>];
-  metric: Readonly<{ _tag: string }>;
 }>;
 
-// A body states its extension only inside that extension's schema, which a
-// reader without it cannot read. The footer states the tag instead, and a
-// reader rebuilds the member from that tag.
 export const MetricPartMeta = Schema.TaggedStruct("Metric", {
   uuid: UuidFromByte,
   timestamp: TimestampInt,
   startTimestamp: Schema.optional(TimestampInt),
+  extTag: Schema.String,
   attach: Schema.optional(Schema.NonEmptyArray(UuidFromByte)),
-  metric: Schema.Struct({ _tag: Schema.String }),
-}) satisfies Schema.Codec<
-  Session.MetricPartMeta & { readonly metric: Readonly<{ readonly _tag: string }> },
-  MetricPartMetaEncoded
->;
+}) satisfies Schema.Codec<Session.MetricPartMeta, MetricPartMetaEncoded>;
 
 export type EventPartMetaEncoded = Readonly<{
   _tag: "Event";
@@ -55,7 +49,7 @@ export type EventPartMetaEncoded = Readonly<{
   sessionId: number;
   timestamp: number;
   startTimestamp?: number;
-  event: Readonly<{ _tag: string }>;
+  extTag: string;
 }>;
 
 export const EventPartMeta = Schema.TaggedStruct("Event", {
@@ -63,11 +57,8 @@ export const EventPartMeta = Schema.TaggedStruct("Event", {
   sessionId: Schema.Finite,
   timestamp: TimestampInt,
   startTimestamp: Schema.optional(TimestampInt),
-  event: Schema.Struct({ _tag: Schema.String }),
-}) satisfies Schema.Codec<
-  Session.EventPartMeta & { readonly event: Readonly<{ readonly _tag: string }> },
-  EventPartMetaEncoded
->;
+  extTag: Schema.String,
+}) satisfies Schema.Codec<Session.EventPartMeta, EventPartMetaEncoded>;
 
 export type MainSessionMetaEncoded = Readonly<{
   _tag: "main";
@@ -166,13 +157,12 @@ export const MetricPart = <Extkits extends Extkits.Any>(
   extkits: Extkits,
 ): Schema.Codec<
   Session.MetricPart<Extkits["metricExtkit"]>,
-  Omit<MetricPartMetaEncoded, "metric"> & Session.MetricPartBodyEncoded,
+  MetricPartMetaEncoded & Session.MetricPartBodyEncoded,
   Extkits.DecodingServices<Extkits>,
   Extkits.EncodingServices<Extkits>
 > =>
   Schema.Struct({
-    // A part states the member's tag in its body, so the footer's member stays out.
-    ...Struct.omit(MetricPartMeta.fields, ["metric"]),
+    ...MetricPartMeta.fields,
     ...Session.MetricPartBody<Extkits["metricExtkit"]>({ metricExtkit: extkits.metricExtkit })
       .fields,
   });
@@ -181,13 +171,12 @@ export const EventPart = <Extkits extends Extkits.Any>(
   extkits: Extkits,
 ): Schema.Codec<
   Session.EventPart<Extkits["eventExtkit"]>,
-  Omit<EventPartMetaEncoded, "event"> & Session.EventPartBodyEncoded,
+  EventPartMetaEncoded & Session.EventPartBodyEncoded,
   Extkits.DecodingServices<Extkits>,
   Extkits.EncodingServices<Extkits>
 > =>
   Schema.Struct({
-    // A part states the member's tag in its body, so the footer's member stays out.
-    ...Struct.omit(EventPartMeta.fields, ["event"]),
+    ...EventPartMeta.fields,
     ...Session.EventPartBody<Extkits["eventExtkit"]>({ eventExtkit: extkits.eventExtkit }).fields,
   });
 

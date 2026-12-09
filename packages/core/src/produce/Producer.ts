@@ -185,6 +185,7 @@ export const make = <E extends Extkits.Any>(
                 event.makeEffect({
                   ...canonicalMeta(meta),
                   sessionId,
+                  extTag: tag,
                   event: {
                     ...input,
                     _tag: tag,
@@ -214,7 +215,7 @@ export const make = <E extends Extkits.Any>(
           ) =>
             schema.makeEffect({ _tag: tag, data: { ...fields, _tag: outcome } }).pipe(
               Effect.flatMap((value) =>
-                metric.makeEffect({ ...canonicalMeta(meta), metric: value }),
+                metric.makeEffect({ ...canonicalMeta(meta), extTag: tag, metric: value }),
               ),
               Effect.mapError(ProduceError.invalidPart),
               Effect.flatMap((part) => write(part)),
@@ -307,7 +308,7 @@ export const asStream = <E extends Extkits.Any, R = never>(
                 .pipe(Effect.mapError(ProduceError.invalidPart));
 
               const part = yield* schema
-                .makeEffect({ ...canonicalMeta({ attach }), metric })
+                .makeEffect({ ...canonicalMeta({ attach }), extTag: result._tag, metric })
                 .pipe(Effect.mapError(ProduceError.invalidPart));
 
               yield* emit(part);
