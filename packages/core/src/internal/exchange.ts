@@ -103,7 +103,7 @@ export const makeEncoder = (
     <E, R>(
       stream: Trajectory.TrajectoryStream<K, E, R>,
       {
-        chunkSize = ByteSize.mebibytes(4),
+        chunkSize = ByteSize.mebibytes(1),
         compression = Compress.none,
         digestAlgorithm = Digest.md5,
       }: Exchange.EncodeOptions = {},
