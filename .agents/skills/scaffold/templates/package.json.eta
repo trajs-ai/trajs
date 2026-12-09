@@ -37,7 +37,7 @@
     "build": "vp pack",
     "dev": "vp pack --watch",
     "test": "vp test",
-    "check": "vp check",
+    "check": "effect-tsgo vp check",
     "prepublishOnly": "vp run build"
   },
   "dependencies": {},

@@ -16,7 +16,7 @@ Scaffold new `@trajs` packages, or sync existing ones, to the templates in `temp
    - `templates/tsconfig.json`, `templates/vite.config.ts` → copy verbatim (no placeholders)
 3. Add `src/index.ts` and `tests/index.test.ts`.
 4. Add dependencies; use `"catalog:"` for anything already in `pnpm-workspace.yaml`. Tests import `expect`/`it` from `vite-plus/test`, which the template's `vite-plus` already provides, so a package adds no test runner of its own.
-5. Run `vp install` at the repo root, then `vp check` and `vp test` in the package.
+5. Run `vp install` at the repo root, then `effect-tsgo vp check` and `vp test` in the package.
 
 ## Layout
 
@@ -52,5 +52,5 @@ tests/
 After changing any template or convention here, immediately audit every `packages/*` package (and `tools/*` when applicable) and update the divergent `package.json`, `tsconfig.json`, `vite.config.ts`, and `README.md`, ignoring package-specific values like `name`, `description`, and declared dependencies.
 `homepage`, `license`, `author`, and `repository` default to the top-level `package.json`; never overwrite a value a package has intentionally set (e.g. an independent author) with that default.
 If the new template conflicts with information a package already has, stop and ask the user before changing it.
-Then run `vp install`, `vp check`, and `vp run -r test` across the affected packages.
+Then run `vp install`, `effect-tsgo vp check`, and `vp run -r test` across the affected packages.
 Report intentional deviations (e.g. an extra `test` block in `vite.config.ts`) instead of skipping them silently.
