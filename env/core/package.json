@@ -40,7 +40,10 @@
     "check": "effect-tsgo vp check",
     "prepublishOnly": "vp run build"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@trajs/bytes": "workspace:*",
+    "effect": "catalog:"
+  },
   "devDependencies": {
     "@types/node": "catalog:",
     "typescript": "catalog:",

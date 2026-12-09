@@ -294,6 +294,13 @@ importers:
         version: 1.7.0(@types/node@26.6.6)(@vitest/ui@5.1.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@7.0.2)(yaml@2.9.1)
 
   env/core:
+    dependencies:
+      '@trajs/bytes':
+        specifier: workspace:*
+        version: link:../../bytes/core
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
