@@ -1,4 +1,5 @@
-import { MetricProducerKit, type Extkits, type Trajectory, type TrajectoryFile } from "@trajs/core";
+import { type Extkits, type Trajectory, type TrajectoryFile } from "@trajs/core";
+import { MetricProducerKit } from "@trajs/core/produce";
 import { Data, Effect } from "effect";
 
 import type { PluginError } from "#/PluginError.ts";
@@ -17,7 +18,7 @@ export class Plugin<
   packageName: Pkg;
   id: Id;
   extkits: Extkits;
-  metricProducerKit: MetricProducerKit.MetricProducerKit<Extkits["metricExtkit"], never>;
+  metricProducerKit: MetricProducerKit.MetricProducerKit<Extkits, never>;
   // A handler resolves its roles once, when the face is run, and closes over
   // them, so the outer effect is where `R` is discharged.
   onResponse: Effect.Effect<OnResponse<Extkits>, PluginError, R>;
@@ -38,17 +39,14 @@ export const make = <
   extkits: Extkits,
   behavior: {
     readonly onResponse?: Effect.Effect<OnResponse<Extkits>, PluginError, R>;
-    readonly metricProducerKit?: MetricProducerKit.MetricProducerKit<
-      Extkits["metricExtkit"],
-      never
-    >;
+    readonly metricProducerKit?: MetricProducerKit.MetricProducerKit<Extkits, never>;
   } = {},
 ): Plugin<Pkg, Id, Extkits, R> =>
   new Plugin<Pkg, Id, Extkits, R>({
     packageName,
     id,
     extkits,
-    metricProducerKit: behavior.metricProducerKit ?? MetricProducerKit.make(extkits.metricExtkit),
+    metricProducerKit: behavior.metricProducerKit ?? MetricProducerKit.make(extkits),
     onResponse:
       behavior.onResponse ?? Effect.succeed<OnResponse<Extkits>>(() => Effect.succeed([])),
   });

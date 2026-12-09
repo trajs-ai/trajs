@@ -108,7 +108,16 @@ export default defineConfig({
       // Only safe fixes reach `vp check --fix` and the editor's fix-all, so
       // marking the unused-import fix safe is what lets both drop it. The
       // dangerous level would drag every other rule's suggestions along.
-      "no-unused-vars": ["warn", { fix: { imports: "safe-fix" } }],
+      // An options object resets the rule's `^_` ignore defaults to none, so they
+      // are restated here to keep a stub's unused parameters under `_`.
+      "no-unused-vars": [
+        "warn",
+        {
+          argsIgnorePattern: "^_",
+          fix: { imports: "safe-fix" },
+          varsIgnorePattern: "^_",
+        },
+      ],
       ...antiSlopRules,
     },
     overrides: [{ files: testFilePatterns, rules: antiSlopRulesOffInTests }],

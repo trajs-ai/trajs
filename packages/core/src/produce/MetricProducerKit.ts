@@ -125,7 +125,7 @@ export const run =
           // A split nobody reads stalls once a session's buffer fills, so a kit
           // without session producers drains its copy instead.
           sessionRegistrations.length === 0
-            ? Stream.drain(forSessions)
+            ? forSessions.pipe(Stream.drain)
             : forSessions.pipe(
                 Trajectory.sessions(),
                 Stream.flatMap(([, session]) => sessionMetrics(session, sessionRegistrations), {

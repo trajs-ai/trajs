@@ -60,7 +60,7 @@ export class Producer<E extends Extkits.Any, R = never> extends Data.Class<{
   readonly metricProducerKit: MetricProducerKit.MetricProducerKit<E, R>;
 }> {
   produceEvent<ExtName extends keyof Extkits.EventExtkitOf<E>["exts"]>(
-    extName: ExtName,
+    _extName: ExtName,
   ): (
     event: EventInput<Extkits.EventExtOf<E, ExtName>>,
     meta?: Meta,
@@ -69,14 +69,14 @@ export class Producer<E extends Extkits.Any, R = never> extends Data.Class<{
   }
 
   produceMetric<ExtName extends keyof Extkits.MetricExtkitOf<E>["exts"]>(
-    extName: ExtName,
+    _extName: ExtName,
   ): MetricWriter<Extkits.MetricExtOf<E, ExtName>, E> {
     throw new Error("Not implemented");
   }
 
   produceResponse(
-    input: ResponseInput<E>,
-    meta?: Meta,
+    _input: ResponseInput<E>,
+    _meta?: Meta,
   ): Effect.Effect<Session.SessionParts<E>, ProduceError> {
     throw new Error("Not implemented");
   }
@@ -93,12 +93,12 @@ export class Producer<E extends Extkits.Any, R = never> extends Data.Class<{
     throw new Error("Not implemented");
   }
 
-  forkFrom(uuid: string): Effect.Effect<Producer<E, R>, ProduceError> {
+  forkFrom(_uuid: string): Effect.Effect<Producer<E, R>, ProduceError> {
     throw new Error("Not implemented");
   }
 }
 
-export const make = <E extends Extkits.Any>(extkits: E): Effect.Effect<Producer<E>> => {
+export const make = <E extends Extkits.Any>(_extkits: E): Effect.Effect<Producer<E>> => {
   throw new Error("Not implemented");
 };
 
@@ -151,7 +151,7 @@ export const registerSessionMetricProducer =
 // Reading a produce runs the producers registered on it, so the services they
 // need are needed here.
 export const asStream = <E extends Extkits.Any, R>(
-  producer: Producer<E, R>,
+  _producer: Producer<E, R>,
 ): Session.SessionStream<E, never, R> => {
   throw new Error("Not implemented");
 };

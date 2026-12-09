@@ -150,8 +150,8 @@ export const make = <Extkits extends Extkits.Any, E, R>(
   });
 
 export const findBySessionId = <Extkits extends Extkits.Any, E, R>(
-  tree: SessionTree<Extkits, E, R>,
-  sessionId: number,
+  _tree: SessionTree<Extkits, E, R>,
+  _sessionId: number,
 ): Option.Option<SessionTree<Extkits, E, R>> => {
   throw new Error("Not implemented yet");
 };
