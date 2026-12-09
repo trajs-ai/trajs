@@ -1,7 +1,9 @@
 import { Context, Effect, Layer } from "effect";
 import * as AiDecisionModel from "effect/ai/DecisionModel";
+import * as AiEmbeddingModel from "effect/ai/EmbeddingModel";
 import * as AiLanguageModel from "effect/ai/LanguageModel";
 import * as AiModel from "effect/ai/Model";
+import * as AiTranscriptionModel from "effect/ai/TranscriptionModel";
 
 declare const RoleTypeId: unique symbol;
 
@@ -27,9 +29,11 @@ export interface Kind<Service> {
     name: Name,
   ) => Context.Service<Role<Service, `${Pkg}/${Name}`>, Model<Service>>;
 
-  readonly layer: <Self, Provider extends string, R>(
+  // A model may also provide services its kind does not name, like the
+  // `EmbeddingModel.Dimensions` every embedding model is built with.
+  readonly layer: <Self, Provider extends string, Extra, R>(
     key: Context.Key<Self, Model<Service>>,
-    aiModel: AiModel.Model<Provider, Service, R>,
+    aiModel: AiModel.Model<Provider, Service | Extra, R>,
   ) => Layer.Layer<Self, never, R>;
 }
 
@@ -52,6 +56,14 @@ const kind = <Service>(service: Context.Key<Service, Service>): Kind<Service> =>
 export const language: Kind<AiLanguageModel.LanguageModel> = kind(AiLanguageModel.LanguageModel);
 
 export const decision: Kind<AiDecisionModel.DecisionModel> = kind(AiDecisionModel.DecisionModel);
+
+export const embedding: Kind<AiEmbeddingModel.EmbeddingModel> = kind(
+  AiEmbeddingModel.EmbeddingModel,
+);
+
+export const transcription: Kind<AiTranscriptionModel.TranscriptionModel> = kind(
+  AiTranscriptionModel.TranscriptionModel,
+);
 
 // The official role a `Harness` answers with when a turn declares no `modelId`.
 export const Default = language.role("@trajs/harness", "Default");

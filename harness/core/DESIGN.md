@@ -21,8 +21,9 @@ Harness 运行时的需求是 `models` 里的角色、`Default`，以及所有�
 漏绑一个角色是编译期错误，而不是运行期才暴露；代价是角色名必须是静态字面量。
 Layer 只管绑定，不预先创建：没被需要的角色不会建出 Client。
 
-模型种类由角色绑定的 AI 服务区分：`ModelRole.ts` 的 `language`、`decision` 两个 kind 分别绑定语言模型与决策模型。
-两种 kind 的角色类型互不相容，绑错种类是编译期错误；
+模型种类由角色绑定的 AI 服务区分：`ModelRole.ts` 的 `language`、`decision`、`embedding`、`transcription` 四个 kind
+分别绑定语言模型、决策模型、嵌入模型与转写模型。
+不同 kind 的角色类型互不相容，绑错种类是编译期错误；
 同一个 `pkg/name` 只能属于一种种类，否则两个角色会共用同一个运行时 key。
 
 一个角色绑定的是一个已经绑好身份与 Client 的 Model 服务实例，而不是一份配置；
