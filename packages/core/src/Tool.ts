@@ -3,6 +3,31 @@ import * as Tool from "effect/ai/Tool";
 
 export * from "effect/ai/Tool";
 
+// These fields have no JSON data type, and `SchemaBinary` encodes each declaration natively.
+export const Uint8Array = Schema.Uint8Array;
+
+export const Date = Schema.Date;
+
+export const DateTimeUtc = Schema.DateTimeUtc;
+
+export const DateTimeZoned = Schema.DateTimeZoned;
+
+export const Duration = Schema.Duration;
+
+export const BigDecimal = Schema.BigDecimal;
+
+// effect installs no reviver implicitly, so these cover the fields above plus the common containers.
+export const defaultRevivers: ReadonlyArray<SchemaRepresentation.AnyReviver> = [
+  SchemaRepresentation.Uint8ArrayReviver,
+  SchemaRepresentation.DateReviver,
+  SchemaRepresentation.DateTimeUtcReviver,
+  SchemaRepresentation.DateTimeZonedReviver,
+  SchemaRepresentation.DurationReviver,
+  SchemaRepresentation.BigDecimalReviver,
+  SchemaRepresentation.OptionReviver,
+  SchemaRepresentation.ResultReviver,
+];
+
 export const ToolRepresentation = Schema.Struct({
   name: Schema.String,
   description: Schema.optional(Schema.String),
@@ -26,7 +51,9 @@ const fromJson = (
   json: Schema.Json,
   revivers: ReadonlyArray<SchemaRepresentation.AnyReviver>,
 ): Schema.Top =>
-  SchemaRepresentation.fromRepresentation(SchemaRepresentation.fromJson(json), { revivers });
+  SchemaRepresentation.fromRepresentation(SchemaRepresentation.fromJson(json), {
+    revivers: [...defaultRevivers, ...revivers],
+  });
 
 export const toRepresentation = ({
   name,
