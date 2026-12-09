@@ -112,29 +112,8 @@ export const TrajectoryPartMeta = Schema.Union([Session.SessionPartMetas, Sessio
 
 export type TrajectoryPartMeta = Schema.Schema.Type<typeof TrajectoryPartMeta>;
 
-const sourceTags = ["Response", "Event", "Session"] as const;
-
-type SourceTag = (typeof sourceTags)[number];
-
-const sourceTagSet: ReadonlySet<string> = new Set(sourceTags);
-
-export type SourcePart<Extkits extends Extkits.Any> = Extract<
-  TrajectoryPart<Extkits>,
-  Readonly<{ _tag: SourceTag }>
->;
-
-export const isSourcePart = <Extkits extends Extkits.Any>(
-  part: TrajectoryPart<Extkits>,
-): part is SourcePart<Extkits> => sourceTagSet.has(part._tag);
-
 export type TrajectoryStream<Extkits extends Extkits.Any, E = never, R = never> = Stream.Stream<
   TrajectoryPart<Extkits>,
-  TrajectoryError | E,
-  R
->;
-
-export type SourceStream<Extkits extends Extkits.Any, E = never, R = never> = Stream.Stream<
-  SourcePart<Extkits>,
   TrajectoryError | E,
   R
 >;

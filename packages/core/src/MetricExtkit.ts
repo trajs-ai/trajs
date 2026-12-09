@@ -32,6 +32,8 @@ export type Empty = typeof empty;
 
 export type Exts<K> = K extends MetricExtkit<infer Exts> ? Exts : never;
 
+export type Tags<K> = K extends MetricExtkit<infer Exts> ? keyof Exts : never;
+
 type MetricSchemaUnion<K extends Any> = Schema.Union<
   readonly (Metric.MetricSchema<ValuesOf<K["exts"]>> | typeof Metric.UnknownMetric)[]
 >;
