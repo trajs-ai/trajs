@@ -14,9 +14,9 @@ export type MetricAttach = Schema.Schema.Type<typeof MetricAttach>;
 
 export type MetricAttachEncoded = Schema.Codec.Encoded<typeof MetricAttach>;
 
+// A metric of an extension the reader does not declare holds the tag alone.
 export const UnknownMetric = Schema.Struct({
   _tag: Schema.String,
-  data: Schema.Unknown,
 });
 
 export type UnknownMetric = Schema.Schema.Type<typeof UnknownMetric>;

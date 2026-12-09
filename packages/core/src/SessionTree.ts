@@ -1,4 +1,5 @@
 import { Effect, Match, Option, Predicate } from "effect";
+import { dual } from "effect/Function";
 
 import * as Extkits from "#/Extkits.ts";
 import * as Session from "#/Session.ts";
@@ -29,7 +30,11 @@ export const make = <Extkits extends Extkits.Any, E, R>(
     const rootId = Trajectory.mainSessionId;
 
     const sessionIdsFor = (uuid: string): ReadonlyArray<number> => {
-      const meta = metasByUuid.get(uuid)!;
+      const meta = metasByUuid.get(uuid);
+
+      // A reader may hold a file narrowed to some of its parts, so a part the
+      // file leaves out owns no session.
+      if (meta === undefined) return [];
 
       return Match.value(meta).pipe(
         Match.tag("Response", (part) => [part.sessionId]),
@@ -85,12 +90,18 @@ export const make = <Extkits extends Extkits.Any, E, R>(
     for (const declaration of declarations) {
       Match.value(declaration.session).pipe(
         Match.tag("sub", (session) => {
-          const [sessionId] = sessionIdsFor(session.fork);
+          const [parent] = sessionIdsFor(session.fork);
+          const boundary = boundaryByUuid.get(session.fork);
 
-          parentBySession.set(session.id, {
-            sessionId,
-            boundary: boundaryByUuid.get(session.fork)!,
-          });
+          // A fork may name a part or session the file no longer holds, so the
+          // sub has no node to attach to. Its own parts are still there, so it
+          // hangs off the root rather than leaving the tree.
+          parentBySession.set(
+            session.id,
+            parent === undefined || boundary === undefined || !sessionIds.has(parent)
+              ? { sessionId: rootId, boundary: 0 }
+              : { sessionId: parent, boundary },
+          );
         }),
         Match.tag("main", () => undefined),
         Match.tag("resume", () => undefined),
@@ -121,37 +132,58 @@ export const make = <Extkits extends Extkits.Any, E, R>(
       return positions;
     };
 
-    const nodes = new Map<number, SessionTree<Extkits, E | TrajectoryError, R>>();
-    const children = new Map<number, Array<SessionTree<Extkits, E | TrajectoryError, R>>>();
-
-    for (const sessionId of sessionIds) {
-      nodes.set(sessionId, {
-        ...SessionFile.fromIndexes(base, positionsFor(sessionId)),
-        metadata: new Session.SessionMetadata({ sessionId }),
-        forkFrom: Option.none(),
-        forkBy: [],
-      });
-      children.set(sessionId, []);
-    }
+    const children = new Map<number, Array<number>>();
 
     for (const [sessionId, parent] of parentBySession) {
-      const child = nodes.get(sessionId)!;
-      const parentNode = nodes.get(parent.sessionId)!;
+      const siblings = children.get(parent.sessionId);
 
-      child.forkFrom = Option.some(parentNode);
-      children.get(parent.sessionId)!.push(child);
+      if (siblings === undefined) children.set(parent.sessionId, [sessionId]);
+      else siblings.push(sessionId);
     }
 
-    for (const [sessionId, node] of nodes) {
-      node.forkBy = children.get(sessionId)!;
-    }
+    // A node states its forks, and a fork states the node it forked from, so the
+    // build walks down from the root and each node exists before its forks.
+    const build = (
+      sessionId: number,
+      forkFrom: Option.Option<SessionTree<Extkits, E | TrajectoryError, R>>,
+    ): SessionTree<Extkits, E | TrajectoryError, R> => {
+      const forkBy: Array<SessionTree<Extkits, E | TrajectoryError, R>> = [];
 
-    return nodes.get(rootId)!;
+      const node: SessionTree<Extkits, E | TrajectoryError, R> = {
+        ...SessionFile.fromIndexes(base, positionsFor(sessionId)),
+        metadata: new Session.SessionMetadata({ sessionId }),
+        forkFrom,
+        forkBy,
+      };
+
+      for (const childId of children.get(sessionId) ?? []) {
+        forkBy.push(build(childId, Option.some(node)));
+      }
+
+      return node;
+    };
+
+    return build(rootId, Option.none());
   });
 
-export const findBySessionId = <Extkits extends Extkits.Any, E, R>(
-  _tree: SessionTree<Extkits, E, R>,
-  _sessionId: number,
-): Option.Option<SessionTree<Extkits, E, R>> => {
-  throw new Error("Not implemented yet");
-};
+// A tree is read from its root, so walking it visits every session it holds.
+export const sessions = <Extkits extends Extkits.Any, E, R>(
+  tree: SessionTree<Extkits, E, R>,
+): ReadonlyArray<SessionTree<Extkits, E, R>> => [
+  tree,
+  ...tree.forkBy.flatMap((child) => sessions(child)),
+];
+
+export const findBySessionId: {
+  (
+    sessionId: number,
+  ): <Extkits extends Extkits.Any, E, R>(
+    tree: SessionTree<Extkits, E, R>,
+  ) => Option.Option<SessionTree<Extkits, E, R>>;
+  <Extkits extends Extkits.Any, E, R>(
+    tree: SessionTree<Extkits, E, R>,
+    sessionId: number,
+  ): Option.Option<SessionTree<Extkits, E, R>>;
+} = dual(2, (tree, sessionId) =>
+  Option.fromNullishOr(sessions(tree).find((node) => node.metadata.sessionId === sessionId)),
+);

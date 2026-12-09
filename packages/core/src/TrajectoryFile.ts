@@ -1,4 +1,4 @@
-import { Effect, Option } from "effect";
+import { Effect, Option, Stream } from "effect";
 import { dual } from "effect/Function";
 
 import * as Extkits from "#/Extkits.ts";
@@ -21,37 +21,195 @@ export interface TrajectoryFile<Extkits extends Extkits.Any, E = never, R = neve
   readonly metas: Effect.Effect<ReadonlyArray<Trajectory.TrajectoryPartMeta>, E, R>;
 }
 
-export const map: {
-  <Extkits extends Extkits.Any, E, R, E2, R2>(
-    f: (
-      stream: Trajectory.TrajectoryStream<Extkits, E, R>,
-    ) => Trajectory.TrajectoryStream<Extkits, E2, R2>,
-  ): (self: TrajectoryFile<Extkits, E, R>) => TrajectoryFile<Extkits, E2, R2>;
-  <Extkits extends Extkits.Any, E, R, E2, R2>(
+// A file answers `at`, so an options object is never read as one.
+const isFile = (args: IArguments): boolean => args[0] !== undefined && "at" in args[0];
+
+// A part sits at a position, so a reader that walks the whole file reads ranges
+// rather than parts.
+export const toStream: {
+  (options?: {
+    readonly chunkSize?: number;
+  }): <Extkits extends Extkits.Any, E, R>(
     self: TrajectoryFile<Extkits, E, R>,
-    f: (
-      stream: Trajectory.TrajectoryStream<Extkits, E, R>,
-    ) => Trajectory.TrajectoryStream<Extkits, E2, R2>,
-  ): TrajectoryFile<Extkits, E2, R2>;
+  ) => Trajectory.TrajectoryStream<Extkits, E, R>;
+  <Extkits extends Extkits.Any, E, R>(
+    self: TrajectoryFile<Extkits, E, R>,
+    options?: { readonly chunkSize?: number },
+  ): Trajectory.TrajectoryStream<Extkits, E, R>;
 } = dual(
-  2,
-  <Extkits extends Extkits.Any, E, R, E2, R2>(
-    _self: TrajectoryFile<Extkits, E, R>,
-    _f: (
-      stream: Trajectory.TrajectoryStream<Extkits, E, R>,
-    ) => Trajectory.TrajectoryStream<Extkits, E2, R2>,
-  ): TrajectoryFile<Extkits, E2, R2> => {
-    throw new Error("Not implemented");
-  },
+  isFile,
+  <Extkits extends Extkits.Any, E, R>(
+    self: TrajectoryFile<Extkits, E, R>,
+    { chunkSize = 64 }: { readonly chunkSize?: number } = {},
+  ): Trajectory.TrajectoryStream<Extkits, E, R> =>
+    Effect.gen(function* () {
+      const length = yield* self.length;
+      const size = Math.max(1, Math.floor(chunkSize) || 0);
+
+      return Stream.paginate(0, (start) => {
+        const end = Math.min(start + size, length);
+
+        return self
+          .atRange(start, end)
+          .pipe(
+            Effect.map(
+              (parts) => [parts, end < length ? Option.some(end) : Option.none<number>()] as const,
+            ),
+          );
+      });
+    }).pipe(Stream.unwrap),
 );
 
-export const toStream = <Extkits extends Extkits.Any, E = never, R = never>(
-  _file: TrajectoryFile<Extkits, E, R>,
-): Trajectory.TrajectoryStream<Extkits, E, R> => {
-  throw new Error("Not implemented");
-};
+export const filterByMeta: {
+  <Extkits extends Extkits.Any>(
+    predicate: (meta: Trajectory.TrajectoryPartMeta) => boolean,
+  ): <E, R>(self: TrajectoryFile<Extkits, E, R>) => TrajectoryFile<Extkits, E, R>;
+  <Extkits extends Extkits.Any, E, R>(
+    self: TrajectoryFile<Extkits, E, R>,
+    predicate: (meta: Trajectory.TrajectoryPartMeta) => boolean,
+  ): TrajectoryFile<Extkits, E, R>;
+} = dual(
+  2,
+  <Extkits extends Extkits.Any, E, R>(
+    self: TrajectoryFile<Extkits, E, R>,
+    predicate: (meta: Trajectory.TrajectoryPartMeta) => boolean,
+  ): TrajectoryFile<Extkits, E, R> =>
+    fromSelection(
+      self,
+      // A meta states what a part is without its body, so this selection decodes
+      // no part.
+      self.metas.pipe(
+        Effect.map((metas) => {
+          const selected: Array<readonly [number, Trajectory.TrajectoryPartMeta]> = [];
 
-export const cache = <Extkits extends Extkits.Any, E, R>(
-  self: TrajectoryFile<Extkits, E, R>,
-  { capacity }: { readonly capacity?: number } = {},
-): TrajectoryFile<Extkits, E, R> => internal.make(self, capacity);
+          for (let i = 0; i < metas.length; i++) {
+            const meta = metas[i];
+
+            if (meta !== undefined && predicate(meta)) selected.push([i, meta]);
+          }
+
+          return selected;
+        }),
+      ),
+    ),
+);
+
+export const filter: {
+  <Extkits extends Extkits.Any>(
+    predicate: (part: Trajectory.TrajectoryPart<Extkits>) => boolean,
+  ): <E, R>(self: TrajectoryFile<Extkits, E, R>) => TrajectoryFile<Extkits, E | TrajectoryError, R>;
+  <Extkits extends Extkits.Any, E, R>(
+    self: TrajectoryFile<Extkits, E, R>,
+    predicate: (part: Trajectory.TrajectoryPart<Extkits>) => boolean,
+  ): TrajectoryFile<Extkits, E | TrajectoryError, R>;
+} = dual(
+  2,
+  <Extkits extends Extkits.Any, E, R>(
+    self: TrajectoryFile<Extkits, E, R>,
+    predicate: (part: Trajectory.TrajectoryPart<Extkits>) => boolean,
+  ): TrajectoryFile<Extkits, E | TrajectoryError, R> =>
+    fromSelection(
+      self,
+      // The predicate reads parts, so the selection reads them in ranges rather
+      // than one at a time.
+      Effect.gen(function* () {
+        const length = yield* self.length;
+        const metas = yield* self.metas;
+        const selected: Array<readonly [number, Trajectory.TrajectoryPartMeta]> = [];
+
+        for (let start = 0; start < length; start += 64) {
+          const chunk = yield* self.atRange(start, Math.min(start + 64, length));
+
+          for (let i = 0; i < chunk.length; i++) {
+            const part = chunk[i];
+            const meta = metas[start + i];
+
+            if (part !== undefined && meta !== undefined && predicate(part)) {
+              selected.push([start + i, meta]);
+            }
+          }
+        }
+
+        return selected;
+      }),
+    ),
+);
+
+export const cache: {
+  (options?: {
+    readonly capacity?: number;
+  }): <Extkits extends Extkits.Any, E, R>(
+    self: TrajectoryFile<Extkits, E, R>,
+  ) => TrajectoryFile<Extkits, E, R>;
+  <Extkits extends Extkits.Any, E, R>(
+    self: TrajectoryFile<Extkits, E, R>,
+    options?: { readonly capacity?: number },
+  ): TrajectoryFile<Extkits, E, R>;
+} = dual(
+  isFile,
+  <Extkits extends Extkits.Any, E, R>(
+    self: TrajectoryFile<Extkits, E, R>,
+    { capacity }: { readonly capacity?: number } = {},
+  ): TrajectoryFile<Extkits, E, R> => internal.make(self, capacity),
+);
+
+// A file over the parts the selection names, in their stored order.
+const fromSelection = <Extkits extends Extkits.Any, E, E2, R>(
+  self: Pick<TrajectoryFile<Extkits, E, R>, "at" | "atRange">,
+  selection: Effect.Effect<ReadonlyArray<readonly [number, Trajectory.TrajectoryPartMeta]>, E2, R>,
+): TrajectoryFile<Extkits, E | E2, R> => {
+  const getSelection = selection.pipe(Effect.cached, Effect.runSync);
+
+  return {
+    get length() {
+      return getSelection.pipe(Effect.map((items) => items.length));
+    },
+    at: (index) =>
+      getSelection.pipe(
+        Effect.flatMap((items) => {
+          const sourceIndex = items[index]?.[0];
+
+          return sourceIndex === undefined ? Effect.succeedNone : self.at(sourceIndex);
+        }),
+      ),
+    atRange: (start, end) =>
+      getSelection.pipe(
+        Effect.flatMap((items) =>
+          Effect.gen(function* () {
+            const from = Math.max(0, Math.trunc(start));
+            const until = Math.min(items.length, Math.trunc(end));
+            const first = items[from]?.[0];
+
+            if (!(from < until) || first === undefined) return [];
+
+            // A selected range holds runs of the source, so it reads one range
+            // per run.
+            const parts: Array<Trajectory.TrajectoryPart<Extkits>> = [];
+            let rangeStart = first;
+            let rangeEnd = first + 1;
+
+            for (let i = from + 1; i < until; i++) {
+              const sourceIndex = items[i]?.[0];
+
+              if (sourceIndex === undefined) continue;
+
+              if (sourceIndex === rangeEnd) {
+                rangeEnd++;
+              } else {
+                parts.push(...(yield* self.atRange(rangeStart, rangeEnd)));
+                rangeStart = sourceIndex;
+                rangeEnd = sourceIndex + 1;
+              }
+            }
+
+            parts.push(...(yield* self.atRange(rangeStart, rangeEnd)));
+
+            return parts;
+          }),
+        ),
+      ),
+    get metas() {
+      return getSelection.pipe(Effect.map((items) => items.map(([, meta]) => meta)));
+    },
+  };
+};

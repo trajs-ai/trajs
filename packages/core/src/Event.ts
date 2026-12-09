@@ -12,11 +12,17 @@ export type EventPrompt = Schema.Schema.Type<typeof EventPrompt>;
 
 export type EventPromptEncoded = Schema.Codec.Encoded<typeof EventPrompt>;
 
-export const UnknownEvent = Schema.Struct({
-  _tag: Schema.String,
+// The fields an event holds outside its extension's data.
+const EventFields = {
   prompt: Schema.optional(EventPrompt),
   patch: Schema.optional(Patch),
-  data: Schema.Unknown,
+};
+
+// An event of an extension the reader does not declare holds the fields outside
+// that extension's data.
+export const UnknownEvent = Schema.Struct({
+  _tag: Schema.String,
+  ...EventFields,
 });
 
 export type UnknownEvent = Schema.Schema.Type<typeof UnknownEvent>;
@@ -50,7 +56,6 @@ export const Event = <Ext extends EventExt.Any>({ tag, dataSchema }: Ext): Event
   // SAFETY: `Event` describes exactly `EventSchema`'s tagged shape; the cast
   // only states the distributivity over the extension union that `Schema` cannot.
   Schema.TaggedStruct(tag, {
-    prompt: Schema.optional(EventPrompt),
-    patch: Schema.optional(Patch),
+    ...EventFields,
     data: dataSchema,
   }) as any;

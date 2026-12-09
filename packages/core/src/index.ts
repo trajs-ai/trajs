@@ -28,6 +28,8 @@ export * as Session from "#/Session.ts";
 
 export * as SessionFile from "#/SessionFile.ts";
 
+export * as SessionTree from "#/SessionTree.ts";
+
 export * as Tool from "#/Tool.ts";
 
 export * as Toolkit from "#/Toolkit.ts";

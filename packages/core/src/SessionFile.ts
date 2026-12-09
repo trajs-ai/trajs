@@ -23,6 +23,9 @@ export interface SessionFile<Extkits extends Extkits.Any, E = never, R = never> 
   readonly metas: Effect.Effect<ReadonlyArray<Session.SessionPartMetas>, E, R>;
 }
 
+// A file answers `at`, so an options object is never read as one.
+const isFile = (args: IArguments): boolean => args[0] !== undefined && "at" in args[0];
+
 // A session part states what a session did; a session declaration only names or forks one.
 const isSessionPart = <Extkits extends Extkits.Any>(
   part: Trajectory.TrajectoryPart<Extkits>,
@@ -198,28 +201,54 @@ export const filter: {
     ),
 );
 
-export const asStream = <Extkits extends Extkits.Any, E = never, R = never>(
-  file: SessionFile<Extkits, E, R>,
-  { chunkSize = 64 }: { chunkSize?: number } = {},
-): Session.SessionStream<Extkits, E, R> =>
-  Effect.gen(function* () {
-    const length = yield* file.length;
-    const size = Math.max(1, Math.floor(chunkSize) || 0);
+export const asStream: {
+  (options?: {
+    readonly chunkSize?: number;
+  }): <Extkits extends Extkits.Any, E, R>(
+    file: SessionFile<Extkits, E, R>,
+  ) => Session.SessionStream<Extkits, E, R>;
+  <Extkits extends Extkits.Any, E = never, R = never>(
+    file: SessionFile<Extkits, E, R>,
+    options?: { readonly chunkSize?: number },
+  ): Session.SessionStream<Extkits, E, R>;
+} = dual(
+  isFile,
+  <Extkits extends Extkits.Any, E = never, R = never>(
+    file: SessionFile<Extkits, E, R>,
+    { chunkSize = 64 }: { readonly chunkSize?: number } = {},
+  ): Session.SessionStream<Extkits, E, R> =>
+    Effect.gen(function* () {
+      const length = yield* file.length;
+      const size = Math.max(1, Math.floor(chunkSize) || 0);
 
-    return Stream.paginate(0, (start) => {
-      const end = Math.min(start + size, length);
+      return Stream.paginate(0, (start) => {
+        const end = Math.min(start + size, length);
 
-      return file
-        .atRange(start, end)
-        .pipe(
-          Effect.map(
-            (parts) => [parts, end < length ? Option.some(end) : Option.none<number>()] as const,
-          ),
-        );
-    });
-  }).pipe(Stream.unwrap);
+        return file
+          .atRange(start, end)
+          .pipe(
+            Effect.map(
+              (parts) => [parts, end < length ? Option.some(end) : Option.none<number>()] as const,
+            ),
+          );
+      });
+    }).pipe(Stream.unwrap),
+);
 
-export const cache = <Extkits extends Extkits.Any, E, R>(
-  self: SessionFile<Extkits, E, R>,
-  { capacity }: { readonly capacity?: number } = {},
-): SessionFile<Extkits, E, R> => internal.make(self, capacity);
+export const cache: {
+  (options?: {
+    readonly capacity?: number;
+  }): <Extkits extends Extkits.Any, E, R>(
+    self: SessionFile<Extkits, E, R>,
+  ) => SessionFile<Extkits, E, R>;
+  <Extkits extends Extkits.Any, E, R>(
+    self: SessionFile<Extkits, E, R>,
+    options?: { readonly capacity?: number },
+  ): SessionFile<Extkits, E, R>;
+} = dual(
+  isFile,
+  <Extkits extends Extkits.Any, E, R>(
+    self: SessionFile<Extkits, E, R>,
+    { capacity }: { readonly capacity?: number } = {},
+  ): SessionFile<Extkits, E, R> => internal.make(self, capacity),
+);
