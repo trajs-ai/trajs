@@ -6,35 +6,33 @@ import type * as ModelRole from "#/ModelRole.ts";
 import type { PluginError } from "#/PluginError.ts";
 import type * as PluginKit from "#/PluginKit.ts";
 
-export interface Harness<
-  Kit extends PluginKit.Any,
-  Roles extends ReadonlyArray<ModelRole.Key<AiLanguageModel.LanguageModel>>,
-> {
+// The roles a `Harness` registers as models.
+export type Roles = ReadonlyArray<ModelRole.Key<AiLanguageModel.LanguageModel>>;
+
+export interface Harness<Kit extends PluginKit.Any, RoleKeys extends Roles> {
   readonly pluginKit: Kit;
 
   // The roles registered in addition to the official `ModelRole.Default`.
-  readonly models: Roles;
+  readonly models: RoleKeys;
 }
 
-export const make = <
-  Kit extends PluginKit.Any,
-  const Roles extends ReadonlyArray<ModelRole.Key<AiLanguageModel.LanguageModel>>,
->(
+export const make = <Kit extends PluginKit.Any, const RoleKeys extends Roles>(
   pluginKit: Kit,
   behavior: {
-    readonly models: Roles;
+    readonly models: RoleKeys;
   },
-): Harness<Kit, Roles> => ({ pluginKit, ...behavior });
+): Harness<Kit, RoleKeys> => ({ pluginKit, ...behavior });
 
-export const run = <
-  Kit extends PluginKit.Any,
-  Roles extends ReadonlyArray<ModelRole.Key<AiLanguageModel.LanguageModel>>,
->(
-  _harness: Harness<Kit, Roles>,
-): Effect.Effect<
-  TrajectoryFile.TrajectoryFile<any>,
-  PluginError,
+// `run` answers with `Default` when a turn names no model, so its binding is a
+// requirement too.
+export type Requirements<Kit extends PluginKit.Any, RoleKeys extends Roles> =
   | PluginKit.Requirements<Kit>
-  | Roles[number]["Identifier"]
-  | (typeof ModelRole.Default)["Identifier"]
+  | ModelRole.Requirements<[...RoleKeys, typeof ModelRole.Default]>;
+
+export const run = <Kit extends PluginKit.Any, RoleKeys extends Roles>(
+  _harness: Harness<Kit, RoleKeys>,
+): Effect.Effect<
+  TrajectoryFile.TrajectoryFile<PluginKit.ExtkitsOf<Kit>>,
+  PluginError,
+  Requirements<Kit, RoleKeys>
 > => Effect.die("Not implemented");

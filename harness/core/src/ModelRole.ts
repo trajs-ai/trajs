@@ -17,6 +17,9 @@ export interface Model<Service> {
 
 export type Key<Service> = Context.Key<Role<Service, string>, Model<Service>>;
 
+// A role is required by its identity, not by the instance bound to it.
+export type Requirements<Roles extends ReadonlyArray<Key<unknown>>> = Roles[number]["Identifier"];
+
 // A kind is one AI service; roles of a kind bind that service and nothing else.
 export interface Kind<Service> {
   readonly role: <const Pkg extends string, const Name extends string>(

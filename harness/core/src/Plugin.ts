@@ -53,5 +53,8 @@ export const make = <
 
 export type Any = Plugin<string, string, any, any>;
 
+export type ExtkitsOf<P> =
+  P extends Plugin<infer _Pkg, infer _Id, infer Extkits, infer _R> ? Extkits : never;
+
 export type RequirementsOf<P> =
   P extends Plugin<infer _Pkg, infer _Id, infer _Extkits, infer R> ? R : never;

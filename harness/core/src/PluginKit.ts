@@ -1,12 +1,22 @@
+import * as Extkits from "@trajs/core/Extkits";
+
 import type * as Plugin from "#/Plugin.ts";
 
-export interface PluginKit<Plugins extends Record<string, Plugin.Any>> {
+export interface PluginKit<
+  Plugins extends Record<string, Plugin.Any>,
+  PluginExtkits extends Extkits.Any,
+> {
   readonly plugins: Plugins;
+
+  // The extkits of every registered plugin, merged.
+  readonly extkits: PluginExtkits;
 }
 
-export type Any = PluginKit<Record<string, Plugin.Any>>;
+export type Any = PluginKit<Record<string, Plugin.Any>, Extkits.Any>;
 
 export type Plugins<Kit extends Any> = Kit["plugins"];
+
+export type ExtkitsOf<Kit extends Any> = Kit["extkits"];
 
 export type Requirements<Kit extends Any> = {
   [Tag in keyof Plugins<Kit>]: Plugin.RequirementsOf<Plugins<Kit>[Tag]>;
@@ -26,16 +36,29 @@ type Merge<
   ? Merge<Tail, Omit<Acc, keyof Head> & Head>
   : Acc;
 
-export type Merged<Plugins extends ReadonlyArray<Plugin.Any>> = PluginKit<Merge<ByTag<Plugins>>>;
+type PluginExtkitsOf<Plugins extends ReadonlyArray<Plugin.Any>> = {
+  [I in keyof Plugins]: Plugin.ExtkitsOf<Plugins[I]>;
+};
+
+export type Merged<Plugins extends ReadonlyArray<Plugin.Any>> = PluginKit<
+  Merge<ByTag<Plugins>>,
+  Extkits.Merge<PluginExtkitsOf<Plugins>>
+>;
 
 export const make = <Plugins extends ReadonlyArray<Plugin.Any>>(
   ...plugins: Plugins
 ): Merged<Plugins> => {
   const keyed = Object.fromEntries(plugins.map((plugin) => [plugin.tag, plugin]));
 
+  // SAFETY: `map` keeps the order and length of `Plugins`, so the array holds one
+  // extkits per plugin, in the tuple positions `PluginExtkitsOf` names.
+  const extkits = Extkits.merge(
+    ...(plugins.map((plugin) => plugin.extkits) as PluginExtkitsOf<Plugins>),
+  );
+
   // SAFETY: each entry uses its plugin's tag, and `fromEntries` keeps the last
   // entry for each tag; `ByTag` reads the plugins in registration order.
-  return { plugins: keyed as Merge<ByTag<Plugins>> };
+  return { plugins: keyed as Merge<ByTag<Plugins>>, extkits };
 };
 
 export const empty = make();
