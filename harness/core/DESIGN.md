@@ -12,10 +12,12 @@ Model 负责根据当前最新的 Prompt.Prompt 来生产新的 Response Part �
 同一个 Harness 应当可以注册多个 Model（需要自带相应协议的 Client），通过 modelId 区分。
 
 Model 的用途不按具体模型区分，而按语义角色区分，比如主模型、subagent、标题、review。
-角色由 Plugin 声明：Plugin 在自己的类型里带上所需角色，不需要一份全局的角色表。
+角色由 Plugin 声明：Plugin 在自己的类型里带上所需角色，不需要一份全局的角色表；
+唯一的例外是 `Default`，Harness 自己需要它，所以由官方提供。
 
 角色是 effect 的 `Context.Service` key；
-Harness 运行时的需求是所有已注册 Plugin 所需角色的并集，由调用方用 Layer 提供。
+Harness 运行时的需求是 `models` 里的角色、`Default`，以及所有已注册 Plugin 所需角色的并集，
+由调用方用 Layer 提供。
 漏绑一个角色是编译期错误，而不是运行期才暴露；代价是角色名必须是静态字面量。
 Layer 只管绑定，不预先创建：没被需要的角色不会建出 Client。
 
@@ -33,13 +35,16 @@ Trajectory 里只记 modelId，不记角色名：
 Plugin 在 Event 的 prompt 上声明下一轮由哪个 modelId 响应；
 Harness 读 Event Part 的 modelId 查表取实例。
 Model 实例本身不能进 Part：Part 要编码持久化，能记的只有字符串。
-Harness 注册的是角色，启动时把每个角色的实例按 modelId 建成表；
+Harness 注册的是 `models` 里的角色加上 `Default`，
+启动时把每个角色的实例按 modelId 建成表；
 同一个 modelId 只能绑一个实例，两个角色绑到同一 modelId 是配置错误，
 否则历史指不回唯一的实例。
 一轮里多个 Event 各自声明了 modelId 时，按 Event 顺序最后一个赢。
-Harness 必须显式给出 default 模型，
-用于没有任何 Event 声明 modelId 的轮次，包括第一轮；
-default 必须来自已注册的角色。
+没有任何 Event 声明 modelId 的轮次（包括第一轮）由 `Default` 响应。
+`Default` 不是配置项，而是 `run` 恒定的一项需求：
+调用方只提供一个绑定，漏绑是编译期错误；
+需要「与默认模型相同」的模型时声明 `Default`，
+而不是另建一个绑到同一 modelId 的角色。
 
 ## Plugin
 

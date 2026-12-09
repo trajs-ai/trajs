@@ -49,3 +49,6 @@ const kind = <Service>(service: Context.Key<Service, Service>): Kind<Service> =>
 export const language: Kind<AiLanguageModel.LanguageModel> = kind(AiLanguageModel.LanguageModel);
 
 export const decision: Kind<AiDecisionModel.DecisionModel> = kind(AiDecisionModel.DecisionModel);
+
+// The official role a `Harness` answers with when a turn declares no `modelId`.
+export const Default = language.role("@trajs/harness", "Default");

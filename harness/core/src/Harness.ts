@@ -12,9 +12,8 @@ export interface Harness<
 > {
   readonly pluginKit: Kit;
 
+  // The roles registered in addition to the official `ModelRole.Default`.
   readonly models: Roles;
-
-  readonly defaultModel: Roles[number];
 }
 
 export const make = <
@@ -24,7 +23,6 @@ export const make = <
   pluginKit: Kit,
   behavior: {
     readonly models: Roles;
-    readonly defaultModel: Roles[number];
   },
 ): Harness<Kit, Roles> => ({ pluginKit, ...behavior });
 
@@ -36,5 +34,7 @@ export const run = <
 ): Effect.Effect<
   TrajectoryFile.TrajectoryFile<any>,
   PluginError,
-  PluginKit.Requirements<Kit> | Roles[number]
+  | PluginKit.Requirements<Kit>
+  | Roles[number]["Identifier"]
+  | (typeof ModelRole.Default)["Identifier"]
 > => Effect.die("Not implemented");
