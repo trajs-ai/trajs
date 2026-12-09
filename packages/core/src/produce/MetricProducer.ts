@@ -1,4 +1,4 @@
-import { type Stream } from "effect";
+import { Schema, type Stream } from "effect";
 
 import * as Extkits from "#/Extkits.ts";
 import * as Metric from "#/Metric.ts";
@@ -10,26 +10,38 @@ import type { TrajectoryError } from "#/TrajectoryError.ts";
 
 import type { ProduceError } from "./ProduceError.ts";
 
-// A producer declares only the requirements it adds; the trajectory's own
-// error and requirements are carried by `run`, which is where they are known.
-export type MetricProducer<Extkits extends Extkits.Any, R = never> = (
-  trajectory: Trajectory.TrajectoryStream<Extkits>,
-) => Stream.Stream<
-  MetricExtkit.Metrics<Extkits["metricExtkit"]> & Metric.MetricAttach,
-  ProduceError | TrajectoryError,
+export class MetricProducerMetadata extends Schema.Class<
+  MetricProducerMetadata,
+  { readonly brand: unique symbol }
+>("MetricProducerMetadata")({
+  name: Schema.optional(Schema.String),
+  description: Schema.optional(Schema.String),
+}) {}
+
+// A producer reads a stream of one kind of part and emits one metric; the
+// parts' own error passes on to what it emits, so a producer only adds its own.
+type Reads<A, B, R = never> = <ETrajectory>(
+  source: Stream.Stream<A, TrajectoryError | ETrajectory, never>,
+) => Stream.Stream<B, ProduceError | TrajectoryError | ETrajectory, R>;
+
+type MetricsOf<Extkits extends Extkits.Any> = MetricExtkit.Metrics<Extkits["metricExtkit"]> &
+  Metric.MetricAttach;
+
+export type MetricProducer<Extkits extends Extkits.Any, R = never> = Reads<
+  Trajectory.TrajectoryPart<Extkits>,
+  MetricsOf<Extkits>,
   R
 >;
 
-export type MetricProducerOf<Extkits extends Extkits.Any, Ext extends MetricExt.Any, R = never> = (
-  trajectory: Trajectory.TrajectoryStream<Extkits>,
-) => Stream.Stream<Metric.Metric<Ext> & Metric.MetricAttach, ProduceError | TrajectoryError, R>;
+export type MetricProducerOf<
+  Extkits extends Extkits.Any,
+  Ext extends MetricExt.Any,
+  R = never,
+> = Reads<Trajectory.TrajectoryPart<Extkits>, Metric.Metric<Ext> & Metric.MetricAttach, R>;
 
-// The `SessionStream` counterpart of `MetricProducer`.
-export type SessionMetricProducer<Extkits extends Extkits.Any, R = never> = (
-  session: Session.SessionStream<Extkits>,
-) => Stream.Stream<
-  MetricExtkit.Metrics<Extkits["metricExtkit"]> & Metric.MetricAttach,
-  ProduceError | TrajectoryError,
+export type SessionMetricProducer<Extkits extends Extkits.Any, R = never> = Reads<
+  Session.SessionParts<Extkits>,
+  MetricsOf<Extkits>,
   R
 >;
 
@@ -37,6 +49,4 @@ export type SessionMetricProducerOf<
   Extkits extends Extkits.Any,
   Ext extends MetricExt.Any,
   R = never,
-> = (
-  session: Session.SessionStream<Extkits>,
-) => Stream.Stream<Metric.Metric<Ext> & Metric.MetricAttach, ProduceError | TrajectoryError, R>;
+> = Reads<Session.SessionParts<Extkits>, Metric.Metric<Ext> & Metric.MetricAttach, R>;
