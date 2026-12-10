@@ -60,6 +60,10 @@ export type PluginHandlers<Extkits extends Extkits.Any> = Readonly<{
   readonly mapMetric: MapMetric<Extkits>;
 }>;
 
+// A toolkit only runs once its handlers are provided, so a plugin declares them
+// as a requirement the same way the toolkit itself does.
+type ToolkitHandlers<Extkits extends Extkits.Any> = Effect.Services<Extkits["toolkit"]>;
+
 // Until it is yielded a plugin is the registry of what it will run: producers
 // are added to it, and yielding turns the kit into the stream function that
 // reads a trajectory.
@@ -68,7 +72,7 @@ export class Plugin<
   Id extends string,
   Extkits extends Extkits.Any,
   R = never,
-> extends Effectable.Class<PluginHandlers<Extkits>, PluginError, R> {
+> extends Effectable.Class<PluginHandlers<Extkits>, PluginError, R | ToolkitHandlers<Extkits>> {
   readonly packageName: Pkg;
   readonly id: Id;
   readonly extkits: Extkits;
@@ -95,7 +99,7 @@ export class Plugin<
     return `${this.packageName}/${this.id}`;
   }
 
-  asEffect(): Effect.Effect<PluginHandlers<Extkits>, PluginError, R> {
+  asEffect(): Effect.Effect<PluginHandlers<Extkits>, PluginError, R | ToolkitHandlers<Extkits>> {
     const kit = this.metricProducerKit;
     const onResponse = this.onResponse;
 
