@@ -272,7 +272,7 @@ export const encode: <Extkits extends Extkits.Any>(
   eofMagic,
 );
 
-export type Decoded<
+export type TrajectoryStreamDecoded<
   Extkits extends Extkits.Any,
   E = never,
   R = never,
@@ -283,7 +283,7 @@ export const decode: <Extkits extends Extkits.Any>(
 ) => <E, R>(
   bytes: Bytes.Bytes<E, R>,
 ) => Effect.Effect<
-  Decoded<
+  TrajectoryStreamDecoded<
     Extkits,
     E | Compress.CompressError | CryptoError.CryptoError | Schema.SchemaError,
     R | Extkits.DecodingServices<Extkits> | Compress.Compress | Digest.Digest

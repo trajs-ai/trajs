@@ -16,11 +16,17 @@ import * as Exchange from "#/Exchange.ts";
 import * as Extkits from "#/Extkits.ts";
 import * as Trajectory from "#/Trajectory.ts";
 
-export type TrajectoryStoreDecoded<Extkits extends Extkits.Any> = Exchange.Decoded<
-  Extkits,
-  TrajectoryStoreError,
-  Extkits.DecodingServices<Extkits>
->;
+// A stored trajectory reads as its parts and the metadata that states them. The
+// algorithms a footer indexes and the bytes it checks stay with the exchange.
+export interface TrajectoryStoreDecoded<Extkits extends Extkits.Any> {
+  readonly trajectory: Trajectory.TrajectoryStream<
+    Extkits,
+    TrajectoryStoreError,
+    Extkits.DecodingServices<Extkits>
+  >;
+
+  readonly metas: ReadonlyArray<Trajectory.TrajectoryPartMeta>;
+}
 
 export interface TrajectoryStore {
   get: <Extkits extends Extkits.Any>(
@@ -162,24 +168,14 @@ const make = (
         Effect.provideService(Compress.Compress, compress),
         Effect.provideService(Digest.Digest, digest),
         Effect.mapError(TrajectoryStoreError.from(key)),
-        Effect.map((value) =>
-          // A pipe returns a new stream, so the footer fields are attached again.
-          Object.assign(
-            value.pipe(
-              Stream.provideService(Compress.Compress, compress),
-              Stream.provideService(Digest.Digest, digest),
-              Stream.mapError(TrajectoryStoreError.from(key)),
-            ),
-            {
-              crc: value.crc,
-              compressionAlgorithm: value.compressionAlgorithm,
-              digestAlgorithm: value.digestAlgorithm,
-              digestLen: value.digestLen,
-              metas: value.metas,
-              digest: value.digest,
-            } satisfies Exchange.Footer,
+        Effect.map((value) => ({
+          trajectory: value.pipe(
+            Stream.provideService(Compress.Compress, compress),
+            Stream.provideService(Digest.Digest, digest),
+            Stream.mapError(TrajectoryStoreError.from(key)),
           ),
-        ),
+          metas: value.metas,
+        })),
       );
 
     const get: TrajectoryStore["get"] = (extkits) => (key) =>
@@ -208,7 +204,7 @@ const make = (
             Effect.provideService(Digest.Digest, digest),
             asStoreError(key),
             Effect.flatMap((bytes) => decoded(extkits, key, bytes)),
-            Effect.map((decoded) => [decoded] as const),
+            Effect.map((content) => [content] as const),
           );
         }),
       );
