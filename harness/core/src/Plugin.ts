@@ -4,6 +4,8 @@ import { Effect, Effectable } from "effect";
 
 import type { PluginError } from "#/PluginError.ts";
 
+export const PluginTypeId = "~trajs/harness/Plugin";
+
 export type OnResponse<Extkits extends Extkits.Any> = (
   trajectory: TrajectoryFile.TrajectoryFile<Extkits>,
   turn: Trajectory.TrajectoryArray<Extkits>,
@@ -30,6 +32,8 @@ export class Plugin<
   PluginError,
   R | ToolkitHandlers<Extkits> | MetricProducerKit.ProducersFor<Extkits>
 > {
+  readonly [PluginTypeId]: typeof PluginTypeId = PluginTypeId;
+
   readonly packageName: Pkg;
   readonly id: Id;
   readonly extkits: Extkits;
@@ -39,14 +43,15 @@ export class Plugin<
     readonly packageName: Pkg;
     readonly id: Id;
     readonly extkits: Extkits;
-    readonly onResponse: Effect.Effect<OnResponse<Extkits>, PluginError, R>;
+    readonly onResponse?: Effect.Effect<OnResponse<Extkits>, PluginError, R>;
   }) {
     super();
 
     this.packageName = options.packageName;
     this.id = options.id;
     this.extkits = options.extkits;
-    this.onResponse = options.onResponse;
+    this.onResponse =
+      options.onResponse ?? Effect.succeed<OnResponse<Extkits>>(() => Effect.succeed([]));
   }
 
   get tag(): `${Pkg}/${Id}` {
@@ -79,9 +84,4 @@ export const make = <
     readonly onResponse?: Effect.Effect<OnResponse<Extkits>, PluginError, RHandler>;
   } = {},
 ): Plugin<Pkg, Id, Extkits, RHandler> =>
-  new Plugin({
-    packageName,
-    id,
-    extkits,
-    onResponse: options.onResponse ?? Effect.succeed<OnResponse<Extkits>>(() => Effect.succeed([])),
-  });
+  new Plugin<Pkg, Id, Extkits, RHandler>({ packageName, id, extkits, ...options });

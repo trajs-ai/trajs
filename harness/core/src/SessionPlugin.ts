@@ -11,6 +11,8 @@ import { Effect, Predicate } from "effect";
 import * as Plugin from "#/Plugin.ts";
 import type { PluginError } from "#/PluginError.ts";
 
+export const SessionPluginTypeId = "~trajs/harness/SessionPlugin";
+
 // Reading the view decodes the parts it holds, so it fails with
 // `TrajectoryError`, which a plugin already reports as part of `PluginError`.
 export type OnResponse<Extkits extends Extkits.Any> = (
@@ -45,6 +47,16 @@ const adapt =
       Effect.flatMap((session) => onResponse(session, turn.filter(isSessionPart))),
     );
 
+// The extra brand marks the session face, which the plugin type alone does not.
+export class SessionPlugin<
+  Pkg extends string,
+  Id extends string,
+  Extkits extends Extkits.Any,
+  R = never,
+> extends Plugin.Plugin<Pkg, Id, Extkits, R> {
+  readonly [SessionPluginTypeId]: typeof SessionPluginTypeId = SessionPluginTypeId;
+}
+
 export const make = <
   const Pkg extends string,
   const Id extends string,
@@ -57,7 +69,10 @@ export const make = <
   options: {
     readonly onResponse?: Effect.Effect<OnResponse<Extkits>, PluginError, RHandler>;
   } = {},
-): Plugin.Plugin<Pkg, Id, Extkits, RHandler> =>
-  Plugin.make(packageName, id, extkits, {
+): SessionPlugin<Pkg, Id, Extkits, RHandler> =>
+  new SessionPlugin<Pkg, Id, Extkits, RHandler>({
+    packageName,
+    id,
+    extkits,
     onResponse: options.onResponse?.pipe(Effect.map(adapt<Extkits>)),
   });
