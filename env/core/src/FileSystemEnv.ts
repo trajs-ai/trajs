@@ -1,4 +1,4 @@
-import { Bytes, Context, Data, Effect, Formatter, Option, Sink, Stream } from "effect";
+import { Bytes, Context, Data, Effect, Formatter, Layer, Option, Sink, Stream } from "effect";
 import type { Scope } from "effect/Scope";
 
 // A path names a file or a directory, and the abstraction has no other kinds.
@@ -71,6 +71,12 @@ export interface FileSystem {
 }
 
 export const FileSystem = Context.Service<FileSystem, FileSystem>()("@trajs/env/FileSystem");
+
+// The host carries the file system, so its layer comes from a platform.
+export const layer: Layer.Layer<FileSystem> = Layer.effect(
+  FileSystem,
+  Effect.die("Not implemented"),
+);
 
 export class FileSystemNotFound extends Data.TaggedError("FileSystemNotFound")<{
   readonly path: string;

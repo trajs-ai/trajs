@@ -1,5 +1,7 @@
-import { Bytes, Context, Data, Effect, Formatter, Sink, Stream } from "effect";
+import { Bytes, Context, Data, Effect, Formatter, Layer, Sink, Stream } from "effect";
 import type { Scope } from "effect/Scope";
+
+import * as FileSystemEnv from "#/FileSystemEnv.ts";
 
 // A program reads the window of its pty and lays its output out to fit it.
 export interface Pty {
@@ -54,6 +56,12 @@ export interface Terminal {
 }
 
 export const Terminal = Context.Service<Terminal, Terminal>("@trajs/env/Terminal");
+
+// A host runs the terminal and carries a file system, so its layer provides both.
+export const layer: Layer.Layer<Terminal | FileSystemEnv.FileSystem> = Layer.merge(
+  Layer.effect(Terminal, Effect.die("Not implemented")),
+  FileSystemEnv.layer,
+);
 
 export class TerminalNotFound extends Data.TaggedError("TerminalNotFound")<{
   readonly program: string;

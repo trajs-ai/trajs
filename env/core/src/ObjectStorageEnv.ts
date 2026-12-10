@@ -1,5 +1,5 @@
 import { type Bytes } from "@trajs/bytes";
-import { ByteSize, Context, Data, Effect, Formatter, Stream } from "effect";
+import { ByteSize, Context, Data, Effect, Formatter, Layer, Stream } from "effect";
 
 export interface Info {
   readonly size: ByteSize.ByteSize;
@@ -31,6 +31,12 @@ export interface ObjectStorage {
 
 export const ObjectStorage = Context.Service<ObjectStorage, ObjectStorage>()(
   "@trajs/env/ObjectStorage",
+);
+
+// The host holds the objects, so its layer comes from a platform.
+export const layer: Layer.Layer<ObjectStorage> = Layer.effect(
+  ObjectStorage,
+  Effect.die("Not implemented"),
 );
 
 export class ObjectStorageNotFound extends Data.TaggedError("ObjectStorageNotFound")<{
