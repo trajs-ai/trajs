@@ -6,7 +6,7 @@ import * as EventExt from "#/EventExt.ts";
 import type * as Extkits from "#/Extkits.ts";
 import * as Metric from "#/Metric.ts";
 import type * as MetricExt from "#/MetricExt.ts";
-import * as MetricProducerKit from "#/produce/MetricProducerKit.ts";
+import * as MetricProducer from "#/produce/MetricProducer.ts";
 import { ProduceError } from "#/produce/ProduceError.ts";
 import * as Session from "#/Session.ts";
 import * as Toolkit from "#/Toolkit.ts";
@@ -103,6 +103,7 @@ export interface SessionWriter<E extends Extkits.Any> {
 }
 
 export interface Producer<E extends Extkits.Any> extends SessionWriter<E> {
+  readonly extkits: E;
   readonly end: Effect.Effect<boolean>;
   readonly stream: Stream.Stream<Trajectory.TrajectoryPart<E>, ProduceError>;
 }
@@ -319,6 +320,7 @@ export const make = <E extends Extkits.Any>(
     };
 
     return {
+      extkits,
       ...writer(Trajectory.mainSessionId, main),
       end: Queue.end(queue),
       stream: Stream.suspend(() => {
@@ -331,17 +333,13 @@ export const make = <E extends Extkits.Any>(
     };
   });
 
-export const asStream = <E extends Extkits.Any, R = never>(
+export const asStream = <E extends Extkits.Any>(
   producer: Producer<E>,
-  kit?: MetricProducerKit.MetricProducerKit<NoInfer<E>, R>,
-): Trajectory.TrajectoryStream<E, ProduceError, R> => {
-  if (
-    kit === undefined ||
-    (kit.registrations.length === 0 && kit.sessionRegistrations.length === 0)
-  )
-    return producer.stream;
+  execute?: MetricProducer.MetricProducer<E>,
+): Trajectory.TrajectoryStream<E, ProduceError> => {
+  if (execute === undefined) return producer.stream;
 
-  const metricPartSchema = Session.MetricPart<E["metricExtkit"]>(kit.extkits);
+  const metricPartSchema = Session.MetricPart<E["metricExtkit"]>(producer.extkits);
 
   return Stream.callback(
     (output) =>
@@ -367,16 +365,15 @@ export const asStream = <E extends Extkits.Any, R = never>(
           Stream.filter((part) => !Predicate.isTagged(part, "Metric")),
         );
 
-        yield* MetricProducerKit.run(kit)(parts).pipe(
+        yield* execute(parts).pipe(
           Stream.runForEach(({ attach, ...result }) =>
             Effect.gen(function* () {
               const missing = (attach ?? []).find((uuid) => !published.has(uuid));
 
               if (missing !== undefined) return yield* ProduceError.notFound(missing);
 
-              const ext = Object.hasOwn(kit.extkits.metricExtkit.exts, result._tag)
-                ? kit.extkits.metricExtkit.exts[result._tag]
-                : undefined;
+              const exts = producer.extkits.metricExtkit.exts;
+              const ext = Object.hasOwn(exts, result._tag) ? exts[result._tag] : undefined;
 
               if (ext === undefined)
                 return yield* ProduceError.invalidPart(`Unknown metric '${result._tag}'`);

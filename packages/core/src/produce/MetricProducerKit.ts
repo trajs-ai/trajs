@@ -1,4 +1,4 @@
-import { Data, Effect, Stream } from "effect";
+import { Context, Effect, Effectable, Layer, Stream } from "effect";
 
 import * as Extkits from "#/Extkits.ts";
 import * as MetricExtkit from "#/MetricExtkit.ts";
@@ -9,81 +9,169 @@ import type { TrajectoryError } from "#/TrajectoryError.ts";
 import * as MetricProducer from "./MetricProducer.ts";
 import type { ProduceError } from "./ProduceError.ts";
 
-export interface Registration<Extkits extends Extkits.Any, R = never> {
-  readonly tag: MetricExtkit.Tags<Extkits["metricExtkit"]>;
-  readonly metadata?: MetricProducer.MetricProducerMetadata;
-  readonly producer: MetricProducer.MetricProducer<Extkits, R>;
-}
+// The producers a kit is given, keyed by the metric tag they derive.
+export type Producers<Extkits extends Extkits.Any, R = never> = {
+  readonly [Tag in MetricExtkit.Tags<Extkits["metricExtkit"]>]?: ReadonlyArray<
+    MetricProducer.MetricProducerOf<Extkits, MetricExtkit.Exts<Extkits["metricExtkit"]>[Tag], R>
+  >;
+};
 
-export interface SessionRegistration<Extkits extends Extkits.Any, R = never> {
-  readonly tag: MetricExtkit.Tags<Extkits["metricExtkit"]>;
-  readonly metadata?: MetricProducer.MetricProducerMetadata;
-  readonly producer: MetricProducer.SessionMetricProducer<Extkits, R>;
-}
+export type SessionProducers<Extkits extends Extkits.Any, R = never> = {
+  readonly [Tag in MetricExtkit.Tags<Extkits["metricExtkit"]>]?: ReadonlyArray<
+    MetricProducer.SessionMetricProducerOf<
+      Extkits,
+      MetricExtkit.Exts<Extkits["metricExtkit"]>[Tag],
+      R
+    >
+  >;
+};
 
-export class MetricProducerKit<Extkits extends Extkits.Any, R = never> extends Data.Class<{
+// The records name what a caller supplies; what a kit runs once its layer is
+// provided is the same producers flattened, with their own requirements captured.
+// One string key per record, so a context holds one kit's producers.
+const producersKey = <Extkits extends Extkits.Any>(): Context.Service<
+  Producers<Extkits>,
+  ReadonlyArray<MetricProducer.MetricProducer<Extkits>>
+> =>
+  Context.Service<Producers<Extkits>, ReadonlyArray<MetricProducer.MetricProducer<Extkits>>>(
+    "trajs/produce/MetricProducerKit/producers",
+  );
+
+const sessionProducersKey = <Extkits extends Extkits.Any>(): Context.Service<
+  SessionProducers<Extkits>,
+  ReadonlyArray<MetricProducer.SessionMetricProducer<Extkits>>
+> =>
+  Context.Service<
+    SessionProducers<Extkits>,
+    ReadonlyArray<MetricProducer.SessionMetricProducer<Extkits>>
+  >("trajs/produce/MetricProducerKit/sessionProducers");
+
+export class MetricProducerKit<Extkits extends Extkits.Any> extends Effectable.Class<
+  MetricProducer.MetricProducer<Extkits>,
+  never,
+  Producers<Extkits> | SessionProducers<Extkits>
+> {
   readonly extkits: Extkits;
-  readonly registrations: ReadonlyArray<Registration<Extkits, R>>;
-  readonly sessionRegistrations: ReadonlyArray<SessionRegistration<Extkits, R>>;
-}> {}
 
-export type Any = MetricProducerKit<Extkits.Any, any>;
+  constructor(extkits: Extkits) {
+    super();
+    this.extkits = extkits;
+  }
+
+  toLayer<R>(
+    producers: Producers<Extkits, R>,
+    sessionProducers: SessionProducers<Extkits, R> = {},
+  ): Layer.Layer<Producers<Extkits> | SessionProducers<Extkits>, never, R> {
+    const provided = Effect.context<R>().pipe(
+      Effect.map((context) =>
+        Context.make(producersKey<Extkits>(), resolve(producers, context)).pipe(
+          Context.add(sessionProducersKey<Extkits>(), resolveSession(sessionProducers, context)),
+        ),
+      ),
+    );
+
+    return Layer.effectContext(provided);
+  }
+
+  asEffect(): Effect.Effect<
+    MetricProducer.MetricProducer<Extkits>,
+    never,
+    Producers<Extkits> | SessionProducers<Extkits>
+  > {
+    return Effect.map(
+      Effect.all([producersKey<Extkits>(), sessionProducersKey<Extkits>()]),
+      ([producers, sessionProducers]) =>
+        <ETrajectory, RSource>(
+          trajectory: Trajectory.TrajectoryStream<Extkits, ETrajectory, RSource>,
+        ): Stream.Stream<
+          MetricProducer.MetricResult<Extkits>,
+          ProduceError | TrajectoryError | ETrajectory,
+          RSource
+        > =>
+          Effect.gen(function* () {
+            // One copy for the session split and one per trajectory producer.
+            const [forSessions, ...forProducers] = yield* trajectory.pipe(
+              Stream.broadcastN({ n: producers.length + 1, capacity: 16 }),
+            );
+
+            return Stream.mergeAll(
+              [
+                ...producers.map((producer, index) => runCopy(forProducers[index], producer)),
+                // A split nobody reads stalls once a session's buffer fills, so a
+                // kit without session producers drains its copy instead.
+                sessionProducers.length === 0
+                  ? forSessions.pipe(Stream.drain)
+                  : forSessions.pipe(
+                      Trajectory.sessions(),
+                      Stream.flatMap(([, session]) => sessionMetrics(session, sessionProducers), {
+                        concurrency: "unbounded",
+                      }),
+                    ),
+              ],
+              { concurrency: "unbounded" },
+            );
+          }).pipe(Stream.unwrap),
+    );
+  }
+}
+
+export type Any = MetricProducerKit<Extkits.Any>;
 
 export const make = <Extkits extends Extkits.Any>(extkits: Extkits): MetricProducerKit<Extkits> =>
-  new MetricProducerKit<Extkits, never>({ extkits, registrations: [], sessionRegistrations: [] });
+  new MetricProducerKit(extkits);
 
-export const register =
-  <Extkits extends Extkits.Any, Tag extends MetricExtkit.Tags<Extkits["metricExtkit"]>, RProducer>(
-    tag: Tag,
-    producer: MetricProducer.MetricProducerOf<
-      Extkits,
-      MetricExtkit.Exts<Extkits["metricExtkit"]>[Tag],
-      RProducer
-    >,
-    metadata?: MetricProducer.MetricProducerMetadata,
-  ) =>
-  <RKit>(kit: MetricProducerKit<Extkits, RKit>): MetricProducerKit<Extkits, RKit | RProducer> =>
-    new MetricProducerKit<Extkits, RKit | RProducer>({
-      extkits: kit.extkits,
-      registrations: [...kit.registrations, { tag, metadata, producer }],
-      sessionRegistrations: kit.sessionRegistrations,
-    });
+const resolve = <Extkits extends Extkits.Any, R>(
+  producers: Producers<Extkits, R>,
+  context: Context.Context<R>,
+): ReadonlyArray<MetricProducer.MetricProducer<Extkits>> =>
+  flatten<MetricProducer.MetricProducer<Extkits, R>>(producers).map((producer) =>
+    bind(producer, context),
+  );
 
-export const registerSession =
-  <Extkits extends Extkits.Any, Tag extends MetricExtkit.Tags<Extkits["metricExtkit"]>, RProducer>(
-    tag: Tag,
-    producer: MetricProducer.SessionMetricProducerOf<
-      Extkits,
-      MetricExtkit.Exts<Extkits["metricExtkit"]>[Tag],
-      RProducer
-    >,
-    metadata?: MetricProducer.MetricProducerMetadata,
-  ) =>
-  <RKit>(kit: MetricProducerKit<Extkits, RKit>): MetricProducerKit<Extkits, RKit | RProducer> =>
-    new MetricProducerKit<Extkits, RKit | RProducer>({
-      extkits: kit.extkits,
-      registrations: kit.registrations,
-      sessionRegistrations: [...kit.sessionRegistrations, { tag, metadata, producer }],
-    });
+const resolveSession = <Extkits extends Extkits.Any, R>(
+  producers: SessionProducers<Extkits, R>,
+  context: Context.Context<R>,
+): ReadonlyArray<MetricProducer.SessionMetricProducer<Extkits>> =>
+  flatten<MetricProducer.SessionMetricProducer<Extkits, R>>(producers).map((producer) =>
+    bindSession(producer, context),
+  );
 
-// The producers a kit registered under one tag, in registration order.
-export const producersFor = <Extkits extends Extkits.Any, R>(
-  kit: MetricProducerKit<Extkits, R>,
-  tag: MetricExtkit.Tags<Extkits["metricExtkit"]>,
-): ReadonlyArray<Registration<Extkits, R>> =>
-  kit.registrations.filter((registration) => registration.tag === tag);
+// A producer keeps the requirements it had while the context is in hand, so what
+// a resolved kit holds needs nothing.
+const bind =
+  <Extkits extends Extkits.Any, R>(
+    producer: MetricProducer.MetricProducer<Extkits, R>,
+    context: Context.Context<R>,
+  ): MetricProducer.MetricProducer<Extkits> =>
+  (source) =>
+    Stream.provideContext(producer(source), context);
 
-export const sessionProducersFor = <Extkits extends Extkits.Any, R>(
-  kit: MetricProducerKit<Extkits, R>,
-  tag: MetricExtkit.Tags<Extkits["metricExtkit"]>,
-): ReadonlyArray<SessionRegistration<Extkits, R>> =>
-  kit.sessionRegistrations.filter((registration) => registration.tag === tag);
+const bindSession =
+  <Extkits extends Extkits.Any, R>(
+    producer: MetricProducer.SessionMetricProducer<Extkits, R>,
+    context: Context.Context<R>,
+  ): MetricProducer.SessionMetricProducer<Extkits> =>
+  (source) =>
+    Stream.provideContext(producer(source), context);
 
-// Opening each subscription in its producer's scope releases it even if the producer ignores its input.
-const runCopy = <A, B, E, E2, R>(
-  source: Stream.Stream<A, E>,
-  producer: (source: Stream.Stream<A, E>) => Stream.Stream<B, E2, R>,
-): Stream.Stream<B, E2, R> =>
+const flatten = <A>(record: {
+  readonly [tag: string]: ReadonlyArray<A> | undefined;
+}): ReadonlyArray<A> => {
+  const output: Array<A> = [];
+
+  for (const list of Object.values(record)) {
+    if (list !== undefined) output.push(...list);
+  }
+
+  return output;
+};
+
+// Opening each subscription in its producer's scope releases it even if the
+// producer ignores its input.
+const runCopy = <A, B, E, E2, R, RSource>(
+  source: Stream.Stream<A, E, RSource>,
+  producer: (source: Stream.Stream<A, E, RSource>) => Stream.Stream<B, E2, R>,
+): Stream.Stream<B, E2, R | RSource> =>
   source.pipe(
     Stream.toPull,
     Effect.map((pull) => Effect.succeed(pull).pipe(Stream.fromPull, producer)),
@@ -93,57 +181,19 @@ const runCopy = <A, B, E, E2, R>(
 // Each session producer reads a whole session, so a session is split the same
 // way the trajectory is. `broadcastN` subscribes every copy before the source
 // starts, so none of them misses a part.
-const sessionMetrics = <Extkits extends Extkits.Any, ETrajectory, R>(
-  session: Session.SessionStream<Extkits, ETrajectory>,
-  registrations: ReadonlyArray<SessionRegistration<Extkits, R>>,
+const sessionMetrics = <Extkits extends Extkits.Any, ETrajectory, RSource>(
+  session: Session.SessionStream<Extkits, ETrajectory, RSource>,
+  producers: ReadonlyArray<MetricProducer.SessionMetricProducer<Extkits>>,
 ): Stream.Stream<
   MetricProducer.MetricResult<Extkits>,
   ProduceError | TrajectoryError | ETrajectory,
-  R
+  RSource
 > =>
   Effect.gen(function* () {
-    const copies = yield* session.pipe(
-      Stream.broadcastN({ n: registrations.length, capacity: 16 }),
-    );
+    const copies = yield* session.pipe(Stream.broadcastN({ n: producers.length, capacity: 16 }));
 
     return Stream.mergeAll(
-      registrations.map(({ producer }, index) => runCopy(copies[index], producer)),
+      producers.map((producer, index) => runCopy(copies[index], producer)),
       { concurrency: "unbounded" },
     );
   }).pipe(Stream.unwrap);
-
-export const run =
-  <Extkits extends Extkits.Any, R>({
-    registrations,
-    sessionRegistrations,
-  }: MetricProducerKit<Extkits, R>) =>
-  <ETrajectory, RTrajectory>(
-    trajectory: Trajectory.TrajectoryStream<Extkits, ETrajectory, RTrajectory>,
-  ): Stream.Stream<
-    MetricProducer.MetricResult<Extkits>,
-    ProduceError | TrajectoryError | ETrajectory,
-    R | RTrajectory
-  > =>
-    Effect.gen(function* () {
-      // One copy for the session split and one per trajectory producer.
-      const [forSessions, ...forProducers] = yield* trajectory.pipe(
-        Stream.broadcastN({ n: registrations.length + 1, capacity: 16 }),
-      );
-
-      return Stream.mergeAll(
-        [
-          ...registrations.map(({ producer }, index) => runCopy(forProducers[index], producer)),
-          // A split nobody reads stalls once a session's buffer fills, so a kit
-          // without session producers drains its copy instead.
-          sessionRegistrations.length === 0
-            ? forSessions.pipe(Stream.drain)
-            : forSessions.pipe(
-                Trajectory.sessions(),
-                Stream.flatMap(([, session]) => sessionMetrics(session, sessionRegistrations), {
-                  concurrency: "unbounded",
-                }),
-              ),
-        ],
-        { concurrency: "unbounded" },
-      );
-    }).pipe(Stream.unwrap);
