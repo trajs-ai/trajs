@@ -1,7 +1,22 @@
-import { Bytes, Context, Data, Effect, Formatter, Layer, Option, Sink, Stream } from "effect";
+import {
+  ByteSize,
+  Bytes,
+  Context,
+  Data,
+  Effect,
+  FileSystem as EffectFileSystem,
+  Formatter,
+  Layer,
+  Match,
+  Option,
+  type PlatformError,
+  Sink,
+  Stream,
+} from "effect";
 import type { Scope } from "effect/Scope";
 
-// A path names a file or a directory, and the abstraction has no other kinds.
+// A path names a file or a directory, and the abstraction has no other kinds, so
+// a link or a device states a file.
 export type EntryType = "file" | "directory";
 
 export interface Entry {
@@ -57,7 +72,8 @@ export interface FileSystem {
 
   readonly rename: (from: string, to: string) => Effect.Effect<void, FileSystemError>;
 
-  // The handle closes with the scope that opened it.
+  // The handle closes with the scope that opened it, and without an access it
+  // only reads. Opening needs an existing path, since a write sink creates one.
   readonly open: (
     path: string,
     options?: {
@@ -67,16 +83,11 @@ export interface FileSystem {
 
   readonly read: (path: string) => Stream.Stream<Uint8Array, FileSystemError>;
 
+  // A write replaces whatever the path held.
   readonly write: (path: string) => Sink.Sink<void, Uint8Array, never, FileSystemError>;
 }
 
 export const FileSystem = Context.Service<FileSystem, FileSystem>()("@trajs/env/FileSystem");
-
-// The host carries the file system, so its layer comes from a platform.
-export const layer: Layer.Layer<FileSystem> = Layer.effect(
-  FileSystem,
-  Effect.die("Not implemented"),
-);
 
 export class FileSystemNotFound extends Data.TaggedError("FileSystemNotFound")<{
   readonly path: string;
@@ -177,6 +188,85 @@ export class FileSystemError extends Data.TaggedError("FileSystemError")<{
     return this.reason.message;
   }
 }
+
+const errorOf =
+  (path: string) =>
+  (error: PlatformError.PlatformError): FileSystemError =>
+    Match.value(error.reason).pipe(
+      Match.tag("NotFound", () => FileSystemError.notFound(path)),
+      Match.tag("AlreadyExists", () => FileSystemError.alreadyExists(path)),
+      Match.tag("DirectoryNotEmpty", () => FileSystemError.directoryNotEmpty(path)),
+      Match.tag("PermissionDenied", () => FileSystemError.permissionDenied(path)),
+      Match.orElse(() => FileSystemError.failed(path, error)),
+    );
+
+const entryTypeOf = (type: EffectFileSystem.File.Type): EntryType =>
+  type === "Directory" ? "directory" : "file";
+
+// A handle keeps the bytes it finds, since emptying a file is `truncate`. POSIX
+// has no flag for writing without truncating, so a writable handle opens the
+// file read-write.
+const flagOf = (access: Access | undefined): EffectFileSystem.OpenFlag =>
+  access === undefined || access === "read" ? "r" : "r+";
+
+// A handle states the path that opened it, so its failures name that path.
+const handleOf =
+  (path: string) =>
+  (file: EffectFileSystem.File): File => ({
+    seek: (offset, from) =>
+      file.seek(BigInt(offset), from).pipe(Effect.asVoid, Effect.mapError(errorOf(path))),
+    read: (size) => file.readAlloc(size).pipe(Effect.mapError(errorOf(path))),
+    write: (data) => file.writeAll(data).pipe(Effect.mapError(errorOf(path))),
+    truncate: (length) => file.truncate(length).pipe(Effect.mapError(errorOf(path))),
+  });
+
+// A host provides effect's `FileSystem`, and this layer adapts it to the
+// abstraction.
+export const layer: Layer.Layer<FileSystem, never, EffectFileSystem.FileSystem> = Layer.effect(
+  FileSystem,
+  Effect.gen(function* () {
+    const host = yield* EffectFileSystem.FileSystem;
+
+    return {
+      stat: (path) =>
+        host.stat(path).pipe(
+          Effect.mapError(errorOf(path)),
+          Effect.map((info) => {
+            const type = entryTypeOf(info.type);
+
+            return {
+              type,
+              size: type === "directory" ? 0 : ByteSize.toNumberUnsafe(info.size),
+              modifiedAt: Option.getOrThrowWith(
+                info.mtime,
+                () => new Error(`The platform reports no modification time: '${path}'`),
+              ),
+            };
+          }),
+        ),
+      readDirectory: (path) =>
+        host.readDirectoryEntries(path).pipe(
+          Effect.mapError(errorOf(path)),
+          Effect.map((entries) =>
+            entries.map((entry) => ({ name: entry.name, type: entryTypeOf(entry.type) })),
+          ),
+        ),
+      makeDirectory: (path, options) =>
+        host.makeDirectory(path, options).pipe(Effect.mapError(errorOf(path))),
+      remove: (path, options) => host.remove(path, options).pipe(Effect.mapError(errorOf(path))),
+      // A rename failure can name either path, so it stays unnamed and keeps the
+      // platform error.
+      rename: (from, to) =>
+        host.rename(from, to).pipe(Effect.mapError((error) => FileSystemError.failed(from, error))),
+      open: (path, options) =>
+        host
+          .open(path, { flag: flagOf(options?.access) })
+          .pipe(Effect.mapError(errorOf(path)), Effect.map(handleOf(path))),
+      read: (path) => host.stream(path).pipe(Stream.mapError(errorOf(path))),
+      write: (path) => host.sink(path).pipe(Sink.mapError(errorOf(path))),
+    };
+  }),
+);
 
 // An absent path answers `false`, and every other failure still fails.
 export const exists = (path: string): Effect.Effect<boolean, FileSystemError, FileSystem> =>

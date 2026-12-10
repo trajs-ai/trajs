@@ -22,7 +22,12 @@
     "plugins": [
       {
         "name": "@effect/language-service",
-        "allowedUnstableApis": ["effect/Bytes", "effect/ByteSize"]
+        "allowedUnstableApis": [
+          "effect/Bytes",
+          "effect/ByteSize",
+          "effect/FileSystem",
+          "effect/PlatformError"
+        ]
       }
     ]
   }
