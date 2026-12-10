@@ -16,6 +16,14 @@ export type OnResponse<Extkits extends Extkits.Any> = (
   turn: Trajectory.TrajectoryArray<Extkits>,
 ) => Effect.Effect<Trajectory.TrajectoryArray<Extkits>, PluginError>;
 
+export type MapMetric<Extkits extends Extkits.Any> = <ETrajectory, RTrajectory>(
+  trajectory: Trajectory.TrajectoryStream<Extkits, ETrajectory, RTrajectory>,
+) => Stream.Stream<
+  MetricProducer.MetricResult<Extkits>,
+  ProduceError | TrajectoryError | ETrajectory,
+  RTrajectory
+>;
+
 type ExtOf<
   E extends Extkits.Any,
   Tag extends MetricExtkit.Tags<E["metricExtkit"]>,
@@ -47,6 +55,11 @@ const provideKit = <Extkits extends Extkits.Any, R>(
   });
 };
 
+export type PluginHandlers<Extkits extends Extkits.Any> = Readonly<{
+  readonly onResponse: OnResponse<Extkits>;
+  readonly mapMetric: MapMetric<Extkits>;
+}>;
+
 // Until it is yielded a plugin is the registry of what it will run: producers
 // are added to it, and yielding turns the kit into the stream function that
 // reads a trajectory.
@@ -55,37 +68,34 @@ export class Plugin<
   Id extends string,
   Extkits extends Extkits.Any,
   R = never,
-> extends Effectable.Class<
-  {
-    readonly metrics: <ETrajectory, RTrajectory>(
-      trajectory: Trajectory.TrajectoryStream<Extkits, ETrajectory, RTrajectory>,
-    ) => Stream.Stream<
-      MetricProducer.MetricResult<Extkits>,
-      ProduceError | TrajectoryError | ETrajectory,
-      RTrajectory
-    >;
-    readonly onResponse: OnResponse<Extkits>;
-  },
-  PluginError,
-  R
-> {
-  constructor(
-    readonly packageName: Pkg,
-    readonly id: Id,
-    readonly extkits: Extkits,
-    readonly metricProducerKit: MetricProducerKit.MetricProducerKit<Extkits, R>,
-    // A handler resolves its roles once, when the face is run, and closes over
-    // them, so the outer effect is where its requirement is discharged.
-    readonly onResponse: Effect.Effect<OnResponse<Extkits>, PluginError, R>,
-  ) {
+> extends Effectable.Class<PluginHandlers<Extkits>, PluginError, R> {
+  readonly packageName: Pkg;
+  readonly id: Id;
+  readonly extkits: Extkits;
+  readonly onResponse: Effect.Effect<OnResponse<Extkits>, PluginError, R>;
+  readonly metricProducerKit: MetricProducerKit.MetricProducerKit<Extkits, R>;
+
+  constructor(options: {
+    readonly packageName: Pkg;
+    readonly id: Id;
+    readonly extkits: Extkits;
+    readonly onResponse: Effect.Effect<OnResponse<Extkits>, PluginError, R>;
+    readonly metricProducerKit: MetricProducerKit.MetricProducerKit<Extkits, R>;
+  }) {
     super();
+
+    this.packageName = options.packageName;
+    this.id = options.id;
+    this.extkits = options.extkits;
+    this.onResponse = options.onResponse;
+    this.metricProducerKit = options.metricProducerKit;
   }
 
   get tag(): `${Pkg}/${Id}` {
     return `${this.packageName}/${this.id}`;
   }
 
-  asEffect() {
+  asEffect(): Effect.Effect<PluginHandlers<Extkits>, PluginError, R> {
     const kit = this.metricProducerKit;
     const onResponse = this.onResponse;
 
@@ -94,9 +104,9 @@ export class Plugin<
       const resolved = yield* provideKit(kit);
 
       return {
-        metrics: MetricProducerKit.run(resolved),
+        mapMetric: MetricProducerKit.run(resolved),
         onResponse: yield* Effect.provideContext(onResponse, context),
-      };
+      } satisfies PluginHandlers<Extkits>;
     });
   }
 }
@@ -114,13 +124,13 @@ export const make = <
     readonly onResponse?: Effect.Effect<OnResponse<Extkits>, PluginError, RHandler>;
   } = {},
 ): Plugin<Pkg, Id, Extkits, RHandler> =>
-  new Plugin(
+  new Plugin({
     packageName,
     id,
     extkits,
-    MetricProducerKit.make(extkits),
-    options.onResponse ?? Effect.succeed<OnResponse<Extkits>>(() => Effect.succeed([])),
-  );
+    onResponse: options.onResponse ?? Effect.succeed<OnResponse<Extkits>>(() => Effect.succeed([])),
+    metricProducerKit: MetricProducerKit.make(extkits),
+  });
 
 export type Any = Plugin<string, string, any, any>;
 
@@ -135,15 +145,15 @@ export const register =
   <Pkg extends string, Id extends string, R>(
     plugin: Plugin<Pkg, Id, Extkits, R>,
   ): Plugin<Pkg, Id, Extkits, R | RProducer> =>
-    new Plugin(
-      plugin.packageName,
-      plugin.id,
-      plugin.extkits,
-      plugin.metricProducerKit.pipe(
+    new Plugin({
+      packageName: plugin.packageName,
+      id: plugin.id,
+      extkits: plugin.extkits,
+      onResponse: plugin.onResponse,
+      metricProducerKit: plugin.metricProducerKit.pipe(
         MetricProducerKit.register<Extkits, Tag, RProducer>(tag, producer, metadata),
       ),
-      plugin.onResponse,
-    );
+    });
 
 export const registerSession =
   <Extkits extends Extkits.Any, Tag extends MetricExtkit.Tags<Extkits["metricExtkit"]>, RProducer>(
@@ -154,12 +164,12 @@ export const registerSession =
   <Pkg extends string, Id extends string, R>(
     plugin: Plugin<Pkg, Id, Extkits, R>,
   ): Plugin<Pkg, Id, Extkits, R | RProducer> =>
-    new Plugin(
-      plugin.packageName,
-      plugin.id,
-      plugin.extkits,
-      plugin.metricProducerKit.pipe(
+    new Plugin({
+      packageName: plugin.packageName,
+      id: plugin.id,
+      extkits: plugin.extkits,
+      onResponse: plugin.onResponse,
+      metricProducerKit: plugin.metricProducerKit.pipe(
         MetricProducerKit.registerSession<Extkits, Tag, RProducer>(tag, producer, metadata),
       ),
-      plugin.onResponse,
-    );
+    });
