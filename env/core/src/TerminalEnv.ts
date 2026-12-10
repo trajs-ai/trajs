@@ -9,6 +9,7 @@ import {
   Sink,
   Stream,
 } from "effect";
+import type { ChildProcess, ChildProcessSpawner } from "effect/process";
 import type { Scope } from "effect/Scope";
 
 import * as FileSystemEnv from "#/FileSystemEnv.ts";
@@ -36,11 +37,8 @@ export interface Command {
   readonly pty?: Pty | undefined;
 }
 
-// A process ended by a signal reports 128 plus the signal number, as a shell
-// does.
-export interface Exit {
-  readonly code: number;
-}
+// A process ends on its own with a code, or a signal ends it.
+export type Exit = ChildProcessSpawner.ExitStatus;
 
 // The handle of a running program, whether pipes or a terminal device carry its
 // bytes.
@@ -56,8 +54,9 @@ export interface Process {
 
   readonly exit: Effect.Effect<Exit, TerminalError>;
 
-  // Killing is immediate, so the program gets no chance to end on its own terms.
-  readonly kill: Effect.Effect<void, TerminalError>;
+  // A kill sends `SIGTERM` unless the caller names another signal, and waits
+  // the stated time before it sends `SIGKILL`.
+  readonly kill: (options?: ChildProcess.KillOptions) => Effect.Effect<void, TerminalError>;
 }
 
 export interface Terminal {
