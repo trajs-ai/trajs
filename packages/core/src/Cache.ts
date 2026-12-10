@@ -87,3 +87,19 @@ export const cache =
         }),
       });
     });
+
+// The file closes over the store, so providing it here covers every read.
+export const cacheInMemory =
+  <Extkits extends Extkits.Any>(extkits: Extkits) =>
+  <E, R>(
+    stream: Trajectory.TrajectoryStream<Extkits, E, R>,
+  ): Effect.Effect<
+    TrajectoryFile.TrajectoryFile<
+      Extkits,
+      KeyValueStore.KeyValueStoreError | Schema.SchemaError,
+      Extkits.DecodingServices<Extkits>
+    >,
+    TrajectoryError | E | KeyValueStore.KeyValueStoreError | Schema.SchemaError,
+    R | Extkits.EncodingServices<Extkits>
+  > =>
+    cache(extkits)(stream).pipe(Effect.provide(KeyValueStore.layerMemory));
