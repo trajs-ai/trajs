@@ -1,4 +1,4 @@
-import { Array as Arr, Effect, Predicate, Queue, Schema, Sink, Stream, type Cause } from "effect";
+import { Effect, Predicate, Queue, Schema, Sink, Stream, type Cause } from "effect";
 import { validate as isUuid } from "uuid";
 
 import * as Event from "#/Event.ts";
@@ -15,20 +15,6 @@ import * as Trajectory from "#/Trajectory.ts";
 export type Meta = Partial<Pick<Session.SessionPartMetas, "uuid" | "timestamp" | "startTimestamp">>;
 
 export type MetricMeta = Meta & Metric.MetricAttach;
-
-// A uuid is case-insensitive, so parts record it lowercase and lookups compare it that way.
-const canonicalMeta = (meta: MetricMeta | undefined): MetricMeta | undefined => {
-  if (meta === undefined) return undefined;
-
-  const canonical = { ...meta };
-
-  if (canonical.uuid !== undefined) canonical.uuid = canonical.uuid.toLowerCase();
-
-  if (canonical.attach !== undefined)
-    canonical.attach = Arr.map(canonical.attach, (uuid) => uuid.toLowerCase());
-
-  return canonical;
-};
 
 type ResponsePart<E extends Extkits.Any> = Session.ResponsePart<E["toolkit"], E["extraExtkit"]>;
 
@@ -196,7 +182,7 @@ export const make = <E extends Extkits.Any>(
             );
 
             const part = yield* Session.PromptPart.makeEffect({
-              ...canonicalMeta(meta),
+              ...meta,
               sessionId,
               extTag: EventExt.UserInput.tag,
               event: Event.Event(EventExt.UserInput).make({ prompt }),
@@ -208,7 +194,7 @@ export const make = <E extends Extkits.Any>(
           Effect.gen(function* () {
             const part = yield* responsePartSchema
               .makeEffect({
-                ...canonicalMeta(meta),
+                ...meta,
                 sessionId,
                 response: input.response,
                 extra: extraOf<ResponseExtra<E>>(input.extra),
@@ -237,7 +223,7 @@ export const make = <E extends Extkits.Any>(
 
               const part = yield* eventPartSchema
                 .makeEffect({
-                  ...canonicalMeta(meta),
+                  ...meta,
                   sessionId,
                   extTag: tag,
                   event: {
@@ -275,7 +261,7 @@ export const make = <E extends Extkits.Any>(
                 .pipe(Effect.mapError(ProduceError.invalidPart));
 
               const part = yield* metricPartSchema
-                .makeEffect({ ...canonicalMeta(meta), extTag: tag, metric })
+                .makeEffect({ ...meta, extTag: tag, metric })
                 .pipe(Effect.mapError(ProduceError.invalidPart));
 
               return yield* write(part);
@@ -290,7 +276,7 @@ export const make = <E extends Extkits.Any>(
           Effect.gen(function* () {
             yield* ensureOpen();
 
-            const from = (options?.from ?? latest).toLowerCase();
+            const from = options?.from ?? latest;
 
             if (owners.get(from) !== sessionId) return yield* ProduceError.notFound(from);
 
@@ -369,7 +355,7 @@ export const asStream = <E extends Extkits.Any, R = never>(
         yield* MetricProducerKit.run(kit)(parts).pipe(
           Stream.runForEach(({ attach, ...result }) =>
             Effect.gen(function* () {
-              const missing = (attach ?? []).find((uuid) => !published.has(uuid.toLowerCase()));
+              const missing = (attach ?? []).find((uuid) => !published.has(uuid));
 
               if (missing !== undefined) return yield* ProduceError.notFound(missing);
 
@@ -385,7 +371,7 @@ export const asStream = <E extends Extkits.Any, R = never>(
                 .pipe(Effect.mapError(ProduceError.invalidPart));
 
               const part = yield* metricPartSchema
-                .makeEffect({ ...canonicalMeta({ attach }), extTag: result._tag, metric })
+                .makeEffect({ attach, extTag: result._tag, metric })
                 .pipe(Effect.mapError(ProduceError.invalidPart));
 
               yield* emit(part);
