@@ -1,6 +1,7 @@
 import { Cache, Effect, Exit, Option } from "effect";
 
-import { FileTypeId, type PartsFile } from "#/internal/file.ts";
+import * as internal from "#/internal/file.ts";
+import type { PartsFile } from "#/internal/file.ts";
 
 const defaultCapacity = 1024;
 
@@ -55,11 +56,10 @@ export const make = <A, Meta, E, R>(
       return parts;
     });
 
-  return {
-    [FileTypeId]: FileTypeId,
+  return internal.make({
     length: self.length,
     metas: self.metas,
     at: (index) => Cache.get(cache, index),
     atRange,
-  };
+  });
 };

@@ -3,7 +3,7 @@ import { dual } from "effect/Function";
 
 import * as Extkits from "#/Extkits.ts";
 import * as internal from "#/internal/cache.ts";
-import { FileTypeId, isFile } from "#/internal/file.ts";
+import { FileTypeId, isFile, make as makeFile } from "#/internal/file.ts";
 import * as Trajectory from "#/Trajectory.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
 
@@ -23,6 +23,20 @@ export interface TrajectoryFile<Extkits extends Extkits.Any, E = never, R = neve
 
   readonly metas: Effect.Effect<ReadonlyArray<Trajectory.TrajectoryPartMeta>, E, R>;
 }
+
+// A file over the parts a reader holds: the parts sit at positions, so the range
+// defaults to reading them through `at`.
+export const make = <Extkits extends Extkits.Any, E = never, R = never>(file: {
+  readonly length: Effect.Effect<number, E, R>;
+  readonly at: (
+    index: number,
+  ) => Effect.Effect<Option.Option<Trajectory.TrajectoryPart<Extkits>>, TrajectoryError | E, R>;
+  readonly atRange?: (
+    start: number,
+    end: number,
+  ) => Effect.Effect<Trajectory.TrajectoryArray<Extkits>, TrajectoryError | E, R>;
+  readonly metas: Effect.Effect<ReadonlyArray<Trajectory.TrajectoryPartMeta>, E, R>;
+}): TrajectoryFile<Extkits, E, R> => makeFile(file);
 
 // A part sits at a position, so a reader that walks the whole file reads ranges
 // rather than parts.
@@ -160,11 +174,8 @@ const fromSelection = <Extkits extends Extkits.Any, E, E2, R>(
 ): TrajectoryFile<Extkits, E | E2, R> => {
   const getSelection = selection.pipe(Effect.cached, Effect.runSync);
 
-  return {
-    [FileTypeId]: FileTypeId,
-    get length() {
-      return getSelection.pipe(Effect.map((items) => items.length));
-    },
+  return make({
+    length: getSelection.pipe(Effect.map((items) => items.length)),
     at: (index) =>
       getSelection.pipe(
         Effect.flatMap((items) => {
@@ -209,8 +220,6 @@ const fromSelection = <Extkits extends Extkits.Any, E, E2, R>(
           }),
         ),
       ),
-    get metas() {
-      return getSelection.pipe(Effect.map((items) => items.map(([, meta]) => meta)));
-    },
-  };
+    metas: getSelection.pipe(Effect.map((items) => items.map(([, meta]) => meta))),
+  });
 };

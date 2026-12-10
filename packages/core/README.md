@@ -25,3 +25,32 @@ A cached file reads `length` and `metas` through to the source, and a failed par
 read is retried rather than retained. A part that the cache evicts costs one
 source read on its next access, so size the capacity to the number of parts the
 reader revisits.
+
+## Building a file
+
+`TrajectoryFile.make` and `SessionFile.make` state a file over parts a reader
+already holds. `length`, `at`, and `metas` are required; `atRange` reads the
+positions through `at` when the reader states no range of its own, so a source
+that reads one part at a time needs no range implementation. Both brand the
+file, which is what the combinators of the module dispatch on, so a file built
+this way takes `cache`, `filterByMeta`, and `toStream` like any other.
+
+## From stream to file
+
+`Cache.cache(extkits)(stream)` reads a trajectory stream once and returns a
+`TrajectoryFile` over the parts it read, so a trajectory a harness runs becomes
+a file that any reader walks in any order. The parts are stored in the
+`KeyValueStore` in context, one body under each part's `uuid`, and an index
+states the position each uuid holds, which is what `at`, `atRange`, and `metas`
+read.
+
+The store keeps a part through the JSON codec of the schema that declares it, so
+a field with no JSON data type is stated as the JSON value its schema names. A
+`DateTime` is written as an ISO string and a `Uint8Array` as base64, and both
+read back equal to the part that was written. A declaration whose values have no
+JSON form fails the write instead of dropping fields.
+
+A conversion over a store that already holds parts continues after the last
+position, and a uuid written twice keeps one body, so replaying parts extends
+the file. Give each trajectory its own store, or prefix the one in context, to
+keep two files apart.

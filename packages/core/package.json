@@ -18,6 +18,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./Cache": "./src/Cache.ts",
     "./Event": "./src/Event.ts",
     "./EventExt": "./src/EventExt.ts",
     "./EventExtkit": "./src/EventExtkit.ts",
@@ -56,6 +57,7 @@
   "publishConfig": {
     "exports": {
       ".": "./dist/index.mjs",
+      "./Cache": "./dist/Cache.mjs",
       "./Event": "./dist/Event.mjs",
       "./EventExt": "./dist/EventExt.mjs",
       "./EventExtkit": "./dist/EventExtkit.mjs",

@@ -27,7 +27,8 @@
           "effect/Bytes",
           "effect/ByteSize",
           "effect/crypto/CryptoError",
-          "effect/encoding/SchemaBinary"
+          "effect/encoding/SchemaBinary",
+          "effect/persistence"
         ]
       }
     ]

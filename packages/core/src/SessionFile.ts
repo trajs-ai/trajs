@@ -3,7 +3,7 @@ import { dual } from "effect/Function";
 
 import * as Extkits from "#/Extkits.ts";
 import * as internal from "#/internal/cache.ts";
-import { FileTypeId, isFile } from "#/internal/file.ts";
+import { FileTypeId, isFile, make as makeFile } from "#/internal/file.ts";
 import * as Session from "#/Session.ts";
 import * as Trajectory from "#/Trajectory.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
@@ -26,6 +26,20 @@ export interface SessionFile<Extkits extends Extkits.Any, E = never, R = never> 
   readonly metas: Effect.Effect<ReadonlyArray<Session.SessionPartMetas>, E, R>;
 }
 
+// A file over the session parts a reader holds: the parts sit at positions, so
+// the range defaults to reading them through `at`.
+export const make = <Extkits extends Extkits.Any, E = never, R = never>(file: {
+  readonly length: Effect.Effect<number, E, R>;
+  readonly at: (
+    index: number,
+  ) => Effect.Effect<Option.Option<Session.SessionParts<Extkits>>, TrajectoryError | E, R>;
+  readonly atRange?: (
+    start: number,
+    end: number,
+  ) => Effect.Effect<ReadonlyArray<Session.SessionParts<Extkits>>, TrajectoryError | E, R>;
+  readonly metas: Effect.Effect<ReadonlyArray<Session.SessionPartMetas>, E, R>;
+}): SessionFile<Extkits, E, R> => makeFile(file);
+
 // A session part states what a session did; a session declaration only names or forks one.
 const isSessionPart = <Extkits extends Extkits.Any>(
   part: Trajectory.TrajectoryPart<Extkits>,
@@ -40,11 +54,8 @@ const fromSelection = <Extkits extends Extkits.Any, E, E2, R>(
 ): SessionFile<Extkits, E | E2, R> => {
   const getSelection = selection.pipe(Effect.cached, Effect.runSync);
 
-  return {
-    [FileTypeId]: FileTypeId,
-    get length() {
-      return getSelection.pipe(Effect.map((items) => items.length));
-    },
+  return make({
+    length: getSelection.pipe(Effect.map((items) => items.length)),
     at: (index) =>
       getSelection.pipe(
         Effect.flatMap((items) => {
@@ -94,10 +105,8 @@ const fromSelection = <Extkits extends Extkits.Any, E, E2, R>(
           }),
         ),
       ),
-    get metas() {
-      return getSelection.pipe(Effect.map((items) => items.map(([, meta]) => meta)));
-    },
-  };
+    metas: getSelection.pipe(Effect.map((items) => items.map(([, meta]) => meta))),
+  });
 };
 
 // A file over the session parts a trajectory-shaped source holds at the given positions, in that order.
