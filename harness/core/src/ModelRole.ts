@@ -23,11 +23,13 @@ export type Key<Service> = Context.Key<Role<Service, string>, Model<Service>>;
 export type Requirements<Roles extends ReadonlyArray<Key<unknown>>> = Roles[number]["Identifier"];
 
 // A kind is one AI service; roles of a kind bind that service and nothing else.
-export interface Kind<Service> {
+export interface Kind<Service, KindName extends string> {
+  // The runtime key carries the kind, so the same `pkg/name` in two kinds
+  // cannot share a slot.
   readonly role: <const Pkg extends string, const Name extends string>(
     pkg: Pkg,
     name: Name,
-  ) => Context.Service<Role<Service, `${Pkg}/${Name}`>, Model<Service>>;
+  ) => Context.Service<Role<Service, `${Pkg}/${KindName}/${Name}`>, Model<Service>>;
 
   // A model may also provide services its kind does not name, like the
   // `EmbeddingModel.Dimensions` every embedding model is built with.
@@ -37,9 +39,14 @@ export interface Kind<Service> {
   ) => Layer.Layer<Self, never, R>;
 }
 
-const kind = <Service>(service: Context.Key<Service, Service>): Kind<Service> => ({
+const kind = <Service, const KindName extends string>(
+  kindName: KindName,
+  service: Context.Key<Service, Service>,
+): Kind<Service, KindName> => ({
   role: <const Pkg extends string, const Name extends string>(pkg: Pkg, name: Name) =>
-    Context.Service<Role<Service, `${Pkg}/${Name}`>, Model<Service>>()(`${pkg}/${name}`),
+    Context.Service<Role<Service, `${Pkg}/${KindName}/${Name}`>, Model<Service>>()(
+      `${pkg}/${kindName}/${name}`,
+    ),
 
   layer: (key, aiModel) =>
     Layer.effect(
@@ -53,17 +60,13 @@ const kind = <Service>(service: Context.Key<Service, Service>): Kind<Service> =>
     ).pipe(Layer.provide(aiModel)),
 });
 
-export const language: Kind<AiLanguageModel.LanguageModel> = kind(AiLanguageModel.LanguageModel);
+export const language = kind("language", AiLanguageModel.LanguageModel);
 
-export const decision: Kind<AiDecisionModel.DecisionModel> = kind(AiDecisionModel.DecisionModel);
+export const decision = kind("decision", AiDecisionModel.DecisionModel);
 
-export const embedding: Kind<AiEmbeddingModel.EmbeddingModel> = kind(
-  AiEmbeddingModel.EmbeddingModel,
-);
+export const embedding = kind("embedding", AiEmbeddingModel.EmbeddingModel);
 
-export const transcription: Kind<AiTranscriptionModel.TranscriptionModel> = kind(
-  AiTranscriptionModel.TranscriptionModel,
-);
+export const transcription = kind("transcription", AiTranscriptionModel.TranscriptionModel);
 
 // The official role a `Harness` answers with when a turn declares no `modelId`.
 export const Default = language.role("@trajs/harness", "Default");

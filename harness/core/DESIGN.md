@@ -24,7 +24,7 @@ Layer 只管绑定，不预先创建：没被需要的角色不会建出 Client�
 模型种类由角色绑定的 AI 服务区分：`ModelRole.ts` 的 `language`、`decision`、`embedding`、`transcription` 四个 kind
 分别绑定语言模型、决策模型、嵌入模型与转写模型。
 不同 kind 的角色类型互不相容，绑错种类是编译期错误；
-同一个 `pkg/name` 只能属于一种种类，否则两个角色会共用同一个运行时 key。
+角色的运行时 key 是 `pkg/kind/name`，所以不同 kind 下的同名角色不会占用同一个槽。
 
 一个角色绑定的是一个已经绑好身份与 Client 的 Model 服务实例，而不是一份配置；
 单次调用的 temperature、toolChoice 属于方法参数，不属于绑定。
