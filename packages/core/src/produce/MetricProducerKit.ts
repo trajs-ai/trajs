@@ -26,6 +26,11 @@ export type SessionProducers<Extkits extends Extkits.Any, R = never> = {
   >;
 };
 
+// What a layer supplies, named the way `Tool.HandlersFor` names a toolkit's.
+export type ProducersFor<Extkits extends Extkits.Any> =
+  | Producers<Extkits>
+  | SessionProducers<Extkits>;
+
 // The records name what a caller supplies; what a kit runs once its layer is
 // provided is the same producers flattened, with their own requirements captured.
 // One string key per record, so a context holds one kit's producers.
@@ -49,7 +54,7 @@ const sessionProducersKey = <Extkits extends Extkits.Any>(): Context.Service<
 export class MetricProducerKit<Extkits extends Extkits.Any> extends Effectable.Class<
   MetricProducer.MetricProducer<Extkits>,
   never,
-  Producers<Extkits> | SessionProducers<Extkits>
+  ProducersFor<Extkits>
 > {
   readonly extkits: Extkits;
 
@@ -61,7 +66,7 @@ export class MetricProducerKit<Extkits extends Extkits.Any> extends Effectable.C
   toLayer<R>(
     producers: Producers<Extkits, R>,
     sessionProducers: SessionProducers<Extkits, R> = {},
-  ): Layer.Layer<Producers<Extkits> | SessionProducers<Extkits>, never, R> {
+  ): Layer.Layer<ProducersFor<Extkits>, never, R> {
     const provided = Effect.context<R>().pipe(
       Effect.map((context) =>
         Context.make(producersKey<Extkits>(), resolve(producers, context)).pipe(
@@ -73,11 +78,7 @@ export class MetricProducerKit<Extkits extends Extkits.Any> extends Effectable.C
     return Layer.effectContext(provided);
   }
 
-  asEffect(): Effect.Effect<
-    MetricProducer.MetricProducer<Extkits>,
-    never,
-    Producers<Extkits> | SessionProducers<Extkits>
-  > {
+  asEffect(): Effect.Effect<MetricProducer.MetricProducer<Extkits>, never, ProducersFor<Extkits>> {
     return Effect.map(
       Effect.all([producersKey<Extkits>(), sessionProducersKey<Extkits>()]),
       ([producers, sessionProducers]) =>
