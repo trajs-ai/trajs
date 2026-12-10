@@ -70,10 +70,10 @@ const open = (direction: Direction) => (algorithm: Algorithm) =>
 
 // The codec is written a chunk at a time and read as it produces, so a stream
 // is compressed without being collected first.
-const channel = (direction: Direction, algorithm: Algorithm) =>
+const channel = <E>(direction: Direction, algorithm: Algorithm) =>
   open(direction)(algorithm).pipe(
     Effect.map((codec) =>
-      Channel.fromTransformStream<never, Uint8Array, Uint8Array, CompressError>({
+      Channel.fromTransformStream<E, Uint8Array, Uint8Array, CompressError>({
         evaluate: () => codec,
         onError: (cause) => CompressError.failed(direction, cause),
       }),
@@ -85,17 +85,25 @@ const channel = (direction: Direction, algorithm: Algorithm) =>
 // algorithm and nothing else.
 const stream =
   (direction: Direction, codec: Codec) =>
-  (self: Stream.Stream<Uint8Array>): Stream.Stream<Uint8Array, CompressError, Compress> =>
-    codec === none ? self : self.pipe(Stream.pipeThroughChannel(channel(direction, codec)));
+  <E, R>(
+    self: Stream.Stream<Uint8Array, E, R>,
+  ): Stream.Stream<Uint8Array, E | CompressError, R | Compress> =>
+    codec === none
+      ? self
+      : self.pipe(Stream.pipeThroughChannelOrFail(channel<E>(direction, codec)));
 
 export const compressStream =
   (codec: Codec) =>
-  (self: Stream.Stream<Uint8Array>): Stream.Stream<Uint8Array, CompressError, Compress> =>
+  <E, R>(
+    self: Stream.Stream<Uint8Array, E, R>,
+  ): Stream.Stream<Uint8Array, E | CompressError, R | Compress> =>
     stream("compress", codec)(self);
 
 export const decompressStream =
   (codec: Codec) =>
-  (self: Stream.Stream<Uint8Array>): Stream.Stream<Uint8Array, CompressError, Compress> =>
+  <E, R>(
+    self: Stream.Stream<Uint8Array, E, R>,
+  ): Stream.Stream<Uint8Array, E | CompressError, R | Compress> =>
     stream("decompress", codec)(self);
 
 const once =

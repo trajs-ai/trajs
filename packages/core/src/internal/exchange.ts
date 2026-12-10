@@ -1,17 +1,14 @@
 import { Bytes } from "@trajs/bytes";
-import { frameLength, frameOffsets } from "@trajs/bytes/SchemaBinary";
+import { frameLength } from "@trajs/bytes/SchemaBinary";
 import { Compress, Digest } from "@trajs/utils";
 import {
-  Array as Arr,
   Bytes as ByteArray,
   ByteSize,
-  Cache,
   Effect,
   Equal,
-  Exit,
   Match,
   Option,
-  Predicate,
+  Result,
   Schema,
   SchemaIssue,
   Stream,
@@ -22,7 +19,6 @@ import * as SchemaBinary from "effect/encoding/SchemaBinary";
 import * as Event from "#/Event.ts";
 import type * as Exchange from "#/Exchange.ts";
 import type * as Extkits from "#/Extkits.ts";
-import { FileTypeId } from "#/internal/file.ts";
 import * as Session from "#/Session.ts";
 import * as Trajectory from "#/Trajectory.ts";
 
@@ -31,34 +27,8 @@ const checksum = (bytes: Uint8Array) =>
     Effect.map((crc) => new DataView(crc.buffer, crc.byteOffset, crc.byteLength).getUint32(0)),
   );
 
-const chainDigest = (algorithm: Digest.Algorithm, previous: Uint8Array, bodies: Uint8Array) =>
-  Effect.gen(function* () {
-    const hasher = yield* Digest.Digest.use((service) => service.hasher(algorithm));
-    yield* hasher.update(previous);
-    yield* hasher.update(bodies);
-
-    return yield* hasher.digest;
-  });
-
-const firstDigest = (algorithm: Digest.Algorithm) =>
-  Digest.Digest.use((service) => service.digest(algorithm, new Uint8Array(0)));
-
 const encodeBinary = <S extends Schema.Constraint>(schema: S) =>
   Schema.encodeEffect(SchemaBinary.toCodec(schema));
-
-// A chunk states a compression by the index of the codec here, so an algorithm
-// is appended, never inserted.
-const compressions: ReadonlyArray<Compress.Codec> = [
-  Compress.none,
-  Compress.deflate,
-  Compress.deflateRaw,
-  Compress.gzip,
-];
-
-const compressionId = (codec: Compress.Codec): number => compressions.indexOf(codec);
-
-const compressionOf = (id: number): Compress.Codec | undefined =>
-  id < compressions.length ? compressions[id] : undefined;
 
 const makeBodyEncoder = <K extends Extkits.Any>(extkits: K) =>
   Match.typeTags<
@@ -72,7 +42,10 @@ const makeBodyEncoder = <K extends Extkits.Any>(extkits: K) =>
   });
 
 export const makeEncoder = (
-  format: Pick<typeof Exchange, "PartMeta" | "FooterCodec" | "DigestLen" | "End">,
+  format: Pick<
+    typeof Exchange,
+    "PartMeta" | "FooterCodec" | "End" | "CompressionAlgorithms" | "DigestAlgorithms"
+  >,
   eofMagic: Uint8Array,
 ) => {
   const encodeMeta = Schema.encodeEffect(format.PartMeta);
@@ -80,17 +53,28 @@ export const makeEncoder = (
   const encodeFooter = Schema.encodeEffect(format.FooterCodec);
 
   const end = (
-    chunks: Array<Exchange.ChunkEntry>,
+    compressionAlgorithm: Compress.Codec,
+    digestAlgorithm: Digest.Algorithm,
     metas: Array<Exchange.PartMeta>,
     digest: Uint8Array,
   ) =>
     Effect.gen(function* () {
-      const footer = { crc: 0, chunkCount: chunks.length, chunks, metas, digest };
+      const footer = {
+        crc: 0,
+        compressionAlgorithm: format.CompressionAlgorithms.indexOf(compressionAlgorithm),
+        digestAlgorithm: format.DigestAlgorithms.findIndex(
+          (algorithm) => algorithm.name === digestAlgorithm.name,
+        ),
+        digestLen: digest.length,
+        metas,
+        digest,
+      };
+
       const bytes = yield* encodeFooter(footer);
 
-      // The CRC covers the chunk entries and metas, not the two uint32 fields or the digest.
+      // The CRC covers the fields before the digest, not the crc field itself.
       footer.crc = yield* checksum(
-        bytes.subarray(2 * Uint32Array.BYTES_PER_ELEMENT, -format.DigestLen),
+        bytes.subarray(Uint32Array.BYTES_PER_ELEMENT, -footer.digestLen),
       );
 
       return yield* new format.End({
@@ -102,114 +86,45 @@ export const makeEncoder = (
   return <K extends Extkits.Any>(extkits: K) =>
     <E, R>(
       stream: Trajectory.TrajectoryStream<K, E, R>,
-      {
-        chunkSize = ByteSize.mebibytes(1),
-        compression = Compress.none,
-        digestAlgorithm = Digest.md5,
-      }: Exchange.EncodeOptions = {},
+      { compressionAlgorithm, digestAlgorithm = Digest.md5 }: Exchange.EncodeOptions = {},
     ) => {
       const encodeBody = makeBodyEncoder(extkits);
-      const capacity = Math.max(1, ByteSize.toNumberUnsafe(chunkSize));
+      const codec = compressionAlgorithm ?? Compress.none;
 
-      if (digestAlgorithm.outputLength !== format.DigestLen) {
-        return Stream.die(
-          new RangeError(
-            `A chunk states a ${format.DigestLen}-byte digest, and ${digestAlgorithm.name} reads ${digestAlgorithm.outputLength}`,
-          ),
-        );
-      }
-
-      return Stream.suspend(() => {
+      return Effect.gen(function* () {
+        const hasher = yield* Digest.Digest.use((service) => service.hasher(digestAlgorithm));
         const metas: Array<Exchange.PartMeta> = [];
-        const chunks: Array<Exchange.ChunkEntry> = [];
-        const bodies: Array<Uint8Array> = [];
-        let bufferedBytes = 0;
-        let digest: Uint8Array | undefined;
 
-        // The chain starts at the digest of no bytes, so a trajectory of no parts states one too.
-        const chainHead = Effect.suspend(() =>
-          digest === undefined ? firstDigest(digestAlgorithm) : Effect.succeed(digest),
+        const encoded = Stream.mapEffect(stream, (part) =>
+          Effect.gen(function* () {
+            const body = yield* encodeBody(part);
+            // The round trip strips the body fields before the footer retains the meta.
+            metas.push(yield* encodeMeta(part).pipe(Effect.flatMap(decodeMeta)));
+
+            return body;
+          }),
         );
 
-        const flush = Effect.gen(function* () {
-          const body = bodies.length === 1 ? bodies[0] : ByteArray.concat(bodies);
-          const count = bodies.length;
-          bodies.length = 0;
-          bufferedBytes = 0;
+        // The digest names the bytes as stored, so a reader verifies it before it
+        // decompresses.
+        const compressed = Compress.compressStream(codec)(encoded);
+        const bodies = Stream.tap(compressed, (bytes) => hasher.update(bytes));
 
-          // The digest names the parts, so it is read before compression. The
-          // checksum states the block as stored, so a reader checks it before it
-          // decompresses.
-          const previous = yield* chainHead;
-          digest = yield* chainDigest(digestAlgorithm, previous, body);
-
-          const compressed = yield* Compress.compress(compression)(body);
-          // A block that does not shrink is stored as it is.
-          const codec = compressed.length < body.length ? compression : Compress.none;
-          const partBodies = codec === Compress.none ? body : compressed;
-          const crc = yield* checksum(partBodies);
-
-          const len = partBodies.length;
-          chunks.push({ len, count });
-
-          return {
-            crc,
-            len,
-            partBodies,
-            compression: compressionId(codec),
-            digest,
-          } satisfies Exchange.Chunk;
-        });
-
-        const lastChunk = Stream.suspend(() =>
-          bodies.length > 0 ? Stream.fromEffect(flush) : Stream.empty,
-        );
-
-        const footer = chainHead.pipe(
-          Effect.flatMap((head) => end(chunks, metas, head)),
-          Stream.fromEffect,
-        );
-
-        return stream.pipe(
-          Stream.mapEffect((part) =>
-            Effect.gen(function* () {
-              const body = yield* encodeBody(part);
-              // The round trip strips the body fields before the footer retains the meta.
-              const meta = yield* encodeMeta(part).pipe(Effect.flatMap(decodeMeta));
-              metas.push(meta);
-
-              const chunk =
-                bodies.length > 0 && bufferedBytes + body.length > capacity
-                  ? yield* flush
-                  : undefined;
-
-              bodies.push(body);
-              bufferedBytes += body.length;
-
-              return chunk;
-            }),
+        // The footer states the digest of every body byte, so it is read once the
+        // bodies end.
+        const footer = Stream.fromEffect(
+          hasher.digest.pipe(
+            Effect.flatMap((digest) => end(codec, digestAlgorithm, metas, digest)),
           ),
-          Stream.filter(Predicate.isNotUndefined),
-          Stream.concat(lastChunk),
-          Stream.concat(footer),
         );
-      });
+
+        return Stream.concat(bodies, footer);
+      }).pipe(Stream.unwrap);
     };
 };
 
 const invalidFile = (message: string) =>
   Effect.fail(new Schema.SchemaError(new SchemaIssue.InvalidValue({ message })));
-
-// A chunk states the compression its parts are stored in.
-const partsOf = (compression: number, stored: Uint8Array) =>
-  Effect.gen(function* () {
-    const codec = compressionOf(compression);
-
-    if (codec === undefined)
-      return yield* invalidFile(`Unsupported chunk compression ${compression}`);
-
-    return yield* Compress.decompress(codec)(stored);
-  });
 
 const read = <E, R>(source: Bytes.Bytes<E, R>, position: bigint, length: number) =>
   Bytes.readExactly(source, length, { position }).pipe(
@@ -221,23 +136,31 @@ const read = <E, R>(source: Bytes.Bytes<E, R>, position: bigint, length: number)
     ),
   );
 
-interface IndexedChunk extends Exchange.ChunkEntry {
-  readonly position: bigint;
-  readonly first: number;
+// Bodies arrive in chunks, so a body spans several of them and its bytes are
+// kept until it is complete.
+interface BodyBuffer {
+  bytes: Uint8Array;
+  filled: number;
 }
 
-const chunkAt = (chunks: ReadonlyArray<IndexedChunk>, part: number) => {
-  let low = 0;
-  let high = chunks.length;
-
-  while (low < high) {
-    const mid = low + Math.floor((high - low) / 2);
-
-    if (chunks[mid].first + chunks[mid].count <= part) low = mid + 1;
-    else high = mid;
+const appendBody = (state: BodyBuffer, bytes: Uint8Array): void => {
+  if (state.filled === 0) {
+    state.bytes = bytes;
+  } else if (state.filled + bytes.length > state.bytes.length) {
+    const grown = new Uint8Array(Math.max(2 * state.bytes.length, state.filled + bytes.length));
+    grown.set(state.bytes.subarray(0, state.filled));
+    grown.set(bytes, state.filled);
+    state.bytes = grown;
+  } else {
+    state.bytes.set(bytes, state.filled);
   }
 
-  return low;
+  state.filled += bytes.length;
+};
+
+const dropBody = (state: BodyBuffer, count: number): void => {
+  state.bytes.copyWithin(0, count, state.filled);
+  state.filled -= count;
 };
 
 const decodeBinary = <S extends Schema.Constraint>(schema: S) =>
@@ -317,66 +240,16 @@ const makeBodyDecoder = <K extends Extkits.Any>(extkits: K) => {
 };
 
 export const makeDecoder = (
-  format: Pick<typeof Exchange, "EofCodec" | "EofLen" | "FooterCodec" | "ChunkCodec" | "DigestLen">,
+  format: Pick<
+    typeof Exchange,
+    "EofCodec" | "EofLen" | "FooterCodec" | "CompressionAlgorithms" | "DigestAlgorithms"
+  >,
 ) => {
   const decodeEof = Schema.decodeEffect(format.EofCodec);
   const decodeFooter = Schema.decodeEffect(format.FooterCodec);
-  const decodeChunk = Schema.decodeEffect(format.ChunkCodec);
-  const chunkOverhead = 2 * Uint32Array.BYTES_PER_ELEMENT + 1 + format.DigestLen;
 
-  const readChunk = <E, R>(
-    source: Bytes.Bytes<E, R>,
-    entry: IndexedChunk,
-    algorithm: Digest.Algorithm,
-    footerDigest: Uint8Array | undefined,
-  ) =>
+  const readFooter = <E, R>(source: Bytes.Bytes<E, R>) =>
     Effect.gen(function* () {
-      const prefix = entry.position === 0n ? 0 : format.DigestLen;
-
-      const bytes = yield* read(
-        source,
-        entry.position - BigInt(prefix),
-        prefix + entry.len + chunkOverhead,
-      );
-
-      const chunk = yield* decodeChunk(bytes.subarray(prefix));
-
-      if (chunk.len !== entry.len)
-        return yield* invalidFile("Chunk length disagrees with its footer entry");
-
-      // A torn block fails before it is decompressed.
-      if ((yield* checksum(chunk.partBodies)) !== chunk.crc)
-        return yield* invalidFile("Invalid chunk CRC");
-
-      const partBodies = yield* partsOf(chunk.compression, chunk.partBodies);
-
-      const seed = prefix === 0 ? yield* firstDigest(algorithm) : bytes.subarray(0, prefix);
-      const digest = yield* chainDigest(algorithm, seed, partBodies);
-
-      if (
-        !ByteArray.Equivalence(digest, chunk.digest) ||
-        (footerDigest !== undefined && !ByteArray.Equivalence(digest, footerDigest))
-      )
-        return yield* invalidFile("Invalid chunk digest");
-
-      const offsets = yield* Effect.fromResult(frameOffsets(partBodies, entry.count));
-
-      return { bodies: partBodies, offsets, seed: seed.slice(), digest };
-    });
-
-  const readIndex = <E, R>(
-    source: Bytes.Bytes<E, R>,
-    algorithm: Digest.Algorithm,
-    capacity: number,
-  ) =>
-    Effect.gen(function* () {
-      if (algorithm.outputLength !== format.DigestLen) {
-        return yield* invalidFile(`Expected a ${format.DigestLen}-byte digest algorithm`);
-      }
-
-      if (!Number.isSafeInteger(capacity) || capacity < 0)
-        return yield* invalidFile("Expected a nonnegative integer chunk cache capacity");
-
       const eofAt = ByteSize.toBigInt(yield* source.length) - BigInt(format.EofLen);
 
       if (eofAt < 0n) return yield* invalidFile("Missing exchange EOF");
@@ -385,102 +258,109 @@ export const makeDecoder = (
 
       if (footerAt < 0n) return yield* invalidFile("Footer length exceeds file size");
       const bytes = yield* read(source, footerAt, eof.footerLen);
-      const { crc, chunks: entries, metas, digest } = yield* decodeFooter(bytes);
-      const payload = bytes.subarray(2 * Uint32Array.BYTES_PER_ELEMENT, -format.DigestLen);
+      const footer = yield* decodeFooter(bytes);
+      const algorithm = format.DigestAlgorithms[footer.digestAlgorithm];
+      const codec = format.CompressionAlgorithms[footer.compressionAlgorithm];
 
-      if ((yield* checksum(payload)) !== crc) return yield* invalidFile("Invalid footer CRC");
-      const metasFrame = payload.subarray(entries.length * 2 * Uint32Array.BYTES_PER_ELEMENT);
+      if (algorithm === undefined)
+        return yield* invalidFile(`Unsupported digest algorithm ${footer.digestAlgorithm}`);
+
+      if (codec === undefined)
+        return yield* invalidFile(
+          `Unsupported compression algorithm ${footer.compressionAlgorithm}`,
+        );
+
+      if (algorithm.outputLength !== footer.digestLen)
+        return yield* invalidFile("Digest length disagrees with its algorithm");
+
+      // The CRC covers the fields before the digest, not the crc field itself.
+      const payload = bytes.subarray(Uint32Array.BYTES_PER_ELEMENT, -footer.digestLen);
+
+      if ((yield* checksum(payload)) !== footer.crc)
+        return yield* invalidFile("Invalid footer CRC");
+      // The compression algorithm, digest algorithm and digest length precede
+      // the metas.
+      const metasFrame = payload.subarray(3 * Uint8Array.BYTES_PER_ELEMENT);
 
       if ((yield* Effect.fromResult(frameLength(metasFrame))) !== metasFrame.length)
         return yield* invalidFile("Unexpected bytes after footer metadata");
-      const chunks: Array<IndexedChunk> = [];
-      let position = 0n;
-      let first = 0;
 
-      for (const entry of entries) {
-        if (entry.count === 0 || entry.len === 0)
-          return yield* invalidFile("Empty chunk in footer");
-        chunks.push({ ...entry, position, first });
-        position += BigInt(entry.len + chunkOverhead);
-        first += entry.count;
-      }
-
-      if (position !== footerAt || first !== metas.length)
-        return yield* invalidFile("Chunk index disagrees with file size or metadata count");
-
-      if (chunks.length === 0 && !ByteArray.Equivalence(digest, yield* firstDigest(algorithm)))
-        return yield* invalidFile("Invalid empty trajectory digest");
-
-      const load = (i: number) =>
-        readChunk(source, chunks[i], algorithm, i === chunks.length - 1 ? digest : undefined);
-
-      if (capacity === 0) return { chunks, metas, load };
-
-      const cache = yield* Cache.makeWith(load, {
-        capacity,
-        timeToLive: (exit) => (Exit.isSuccess(exit) ? Infinity : 0),
-        requireServicesAt: "lookup",
-      });
-
-      return { chunks, metas, load: (i: number) => Cache.get(cache, i) };
+      return { footer, footerAt, codec, algorithm };
     });
 
   return <K extends Extkits.Any>(extkits: K) => {
     const decodeBody = makeBodyDecoder(extkits);
 
-    return <E, R>(
-      source: Bytes.Bytes<E, R>,
-      {
-        digestAlgorithm: algorithm = Digest.md5,
-        chunkCacheCapacity = 0,
-      }: Exchange.DecodeOptions = {},
-    ) => {
-      const index = readIndex(source, algorithm, chunkCacheCapacity).pipe(
-        Effect.cachedWithTTL((exit) => (Exit.isSuccess(exit) ? Infinity : 0)),
-        Effect.runSync,
-      );
+    return <E, R>(source: Bytes.Bytes<E, R>) =>
+      Effect.gen(function* () {
+        const { footer, footerAt, codec, algorithm } = yield* readFooter(source);
+        const { metas } = footer;
 
-      const atRange = (start: number, end: number) =>
-        Effect.gen(function* () {
-          const { chunks, metas, load } = yield* index;
-          const from = Math.max(0, Math.trunc(start));
-          const until = Math.min(metas.length, Math.trunc(end));
-          const parts: Array<Trajectory.TrajectoryPart<K>> = [];
+        // The parts are what the reader consumes, so they are the value the
+        // footer states them with.
+        const stream = Effect.gen(function* () {
+          const hasher = yield* Digest.Digest.use((service) => service.hasher(algorithm));
 
-          if (!(from < until)) return parts;
-          let previous: Uint8Array | undefined;
+          const state: BodyBuffer & { index: number } = {
+            bytes: new Uint8Array(0),
+            filled: 0,
+            index: 0,
+          };
 
-          for (let i = chunkAt(chunks, from); i < chunks.length && chunks[i].first < until; i++) {
-            const chunk = yield* load(i);
+          // The digest names the bytes as stored, so it is checked before a body
+          // is decompressed.
+          const stored = Stream.tap(source.stream({ bytesToRead: footerAt }), (bytes) =>
+            hasher.update(bytes),
+          );
 
-            if (previous !== undefined && !ByteArray.Equivalence(previous, chunk.seed))
-              return yield* invalidFile("Invalid chunk digest chain");
-            previous = chunk.digest;
+          const decompressed = Compress.decompressStream(codec)(stored);
 
-            const { first, count } = chunks[i];
-            const stop = Math.min(count, until - first);
+          const frames = Stream.mapAccumEffect(
+            decompressed,
+            () => state,
+            (state, bytes) =>
+              Effect.gen(function* () {
+                appendBody(state, bytes);
+                const parts: Array<Trajectory.TrajectoryPart<K>> = [];
+                let offset = 0;
 
-            for (let j = Math.max(0, from - first); j < stop; j++) {
-              const frame = chunk.bodies.subarray(chunk.offsets[j], chunk.offsets[j + 1]);
-              parts.push(yield* decodeBody(frame, metas[first + j]));
-            }
-          }
+                while (offset < state.filled) {
+                  const size = frameLength(state.bytes.subarray(0, state.filled), offset);
 
-          return parts;
-        });
+                  if (Result.isFailure(size)) break;
+                  const meta = metas[state.index];
 
-      const metas = index.pipe(Effect.map((index) => index.metas));
+                  if (meta === undefined)
+                    return yield* invalidFile("Part bodies disagree with footer metadata");
+                  const frame = state.bytes.slice(offset, offset + size.success);
 
-      return {
-        [FileTypeId]: FileTypeId,
-        length: metas.pipe(Effect.map((metas) => metas.length)),
-        metas,
-        atRange,
-        at: (i: number) =>
-          Number.isInteger(i) && i >= 0
-            ? atRange(i, i + 1).pipe(Effect.map(Arr.head))
-            : Effect.succeedNone,
-      };
-    };
+                  parts.push(yield* decodeBody(frame, meta));
+                  state.index++;
+                  offset += size.success;
+                }
+
+                dropBody(state, offset);
+
+                return [state, parts] as const;
+              }),
+          );
+
+          // A body left unfinished, a count that disagrees with the footer, and a
+          // digest of other bytes all state a truncated or corrupt exchange.
+          const verified = Effect.suspend(() =>
+            Effect.gen(function* () {
+              if (state.filled !== 0 || state.index !== metas.length)
+                return yield* invalidFile("Part bodies disagree with footer metadata");
+
+              if (!ByteArray.Equivalence(yield* hasher.digest, footer.digest))
+                return yield* invalidFile("Invalid exchange digest");
+            }),
+          );
+
+          return Stream.concat(frames, Stream.fromEffect(verified).pipe(Stream.drain));
+        }).pipe(Stream.unwrap);
+
+        return Object.assign(stream, footer);
+      });
   };
 };

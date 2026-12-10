@@ -14,19 +14,18 @@ import {
 
 import * as Exchange from "#/Exchange.ts";
 import * as Extkits from "#/Extkits.ts";
-import { FileTypeId } from "#/internal/file.ts";
 import * as Trajectory from "#/Trajectory.ts";
-import * as TrajectoryFile from "#/TrajectoryFile.ts";
+
+export type TrajectoryStoreDecoded<Extkits extends Extkits.Any> = Exchange.Decoded<
+  Extkits,
+  TrajectoryStoreError,
+  Extkits.DecodingServices<Extkits>
+>;
 
 export interface TrajectoryStore {
   get: <Extkits extends Extkits.Any>(
     extkits: Extkits,
-  ) => (
-    key: string,
-  ) => Effect.Effect<
-    TrajectoryFile.TrajectoryFile<Extkits, TrajectoryStoreError, Extkits.DecodingServices<Extkits>>,
-    TrajectoryStoreError
-  >;
+  ) => (key: string) => Effect.Effect<TrajectoryStoreDecoded<Extkits>, TrajectoryStoreError>;
 
   set: <Extkits extends Extkits.Any>(
     extkits: Extkits,
@@ -34,7 +33,7 @@ export interface TrajectoryStore {
     key: string,
     trajectory: Trajectory.TrajectoryStream<Extkits, E, R>,
   ) => Effect.Effect<
-    TrajectoryFile.TrajectoryFile<Extkits, TrajectoryStoreError, Extkits.DecodingServices<Extkits>>,
+    TrajectoryStoreDecoded<Extkits>,
     TrajectoryStoreError,
     R | Extkits.EncodingServices<Extkits>
   >;
@@ -45,11 +44,7 @@ export interface TrajectoryStore {
     key: string,
   ) => Effect.Effect<
     Sink.Sink<
-      TrajectoryFile.TrajectoryFile<
-        Extkits,
-        TrajectoryStoreError,
-        Extkits.DecodingServices<Extkits>
-      >,
+      TrajectoryStoreDecoded<Extkits>,
       Trajectory.TrajectoryPart<Extkits>,
       never,
       TrajectoryStoreError,
@@ -114,24 +109,20 @@ export class TrajectoryStoreError extends Data.TaggedError("TrajectoryStoreError
   }
 }
 
-// A store both writes and reads its own files, so one set of options states the
-// format for both directions.
-export type TrajectoryStoreOptions = Exchange.EncodeOptions & Exchange.DecodeOptions;
+// A store writes its files, so its options state the format it writes.
+export type TrajectoryStoreOptions = Exchange.EncodeOptions;
 
-const encodeChunk = Schema.encodeEffect(Exchange.ChunkCodec);
 const encodeFooter = Schema.encodeEffect(Exchange.FooterCodec);
 const encodeEof = Schema.encodeEffect(Exchange.EofCodec);
 
 const isEnd = (error: unknown): error is Exchange.End => error instanceof Exchange.End;
 
-// A stored trajectory is an exchange file: its chunk bytes, then the footer and
+// A stored trajectory is an exchange file: its body bytes, then the footer and
 // EOF bytes the encoder states once the trajectory ends.
 const encodeBytes =
   <K extends Extkits.Any>(extkits: K, options: Exchange.EncodeOptions) =>
   <E, R>(trajectory: Trajectory.TrajectoryStream<K, E, R>) =>
     Exchange.encode(extkits)(trajectory, options).pipe(
-      // `mapEffect` passes the element index, which is not a parse option.
-      Stream.mapEffect((chunk) => encodeChunk(chunk)),
       Stream.catchIf(isEnd, ({ footer, eof }) =>
         Stream.fromEffect(
           Effect.gen(function* () {
@@ -159,37 +150,37 @@ const make = (
     const asStoreError = (key: string | undefined) =>
       Effect.mapError(TrajectoryStoreError.from(key));
 
-    // The file reads its parts lazily, so it carries the services a read needs:
-    // the digest it states its checks with, and the compression it holds its
-    // parts in.
-    const file = <K extends Extkits.Any>(
+    // The decoded parts read lazily, so the stream carries the services a read
+    // needs: the digest it states its checks with, and the compression algorithm
+    // it holds its parts in.
+    const decoded = <K extends Extkits.Any>(
       extkits: K,
       key: string,
       bytes: Bytes.Bytes<BytesStore.ByteStoreError>,
-    ): TrajectoryFile.TrajectoryFile<K, TrajectoryStoreError, Extkits.DecodingServices<K>> => {
-      const decoded = Exchange.decode(extkits)(bytes, options);
-
-      const read = <A, E>(
-        effect: Effect.Effect<
-          A,
-          E,
-          Extkits.DecodingServices<K> | Compress.Compress | Digest.Digest
-        >,
-      ): Effect.Effect<A, TrajectoryStoreError, Extkits.DecodingServices<K>> =>
-        effect.pipe(
-          Effect.provideService(Compress.Compress, compress),
-          Effect.provideService(Digest.Digest, digest),
-          Effect.mapError(TrajectoryStoreError.from(key)),
-        );
-
-      return {
-        [FileTypeId]: FileTypeId,
-        length: read(decoded.length),
-        metas: read(decoded.metas),
-        at: (index) => read(decoded.at(index)),
-        atRange: (start, end) => read(decoded.atRange(start, end)),
-      };
-    };
+    ): Effect.Effect<TrajectoryStoreDecoded<K>, TrajectoryStoreError> =>
+      Exchange.decode(extkits)(bytes).pipe(
+        Effect.provideService(Compress.Compress, compress),
+        Effect.provideService(Digest.Digest, digest),
+        Effect.mapError(TrajectoryStoreError.from(key)),
+        Effect.map((value) =>
+          // A pipe returns a new stream, so the footer fields are attached again.
+          Object.assign(
+            value.pipe(
+              Stream.provideService(Compress.Compress, compress),
+              Stream.provideService(Digest.Digest, digest),
+              Stream.mapError(TrajectoryStoreError.from(key)),
+            ),
+            {
+              crc: value.crc,
+              compressionAlgorithm: value.compressionAlgorithm,
+              digestAlgorithm: value.digestAlgorithm,
+              digestLen: value.digestLen,
+              metas: value.metas,
+              digest: value.digest,
+            } satisfies Exchange.Footer,
+          ),
+        ),
+      );
 
     const get: TrajectoryStore["get"] = (extkits) => (key) =>
       store.has(key).pipe(
@@ -198,7 +189,7 @@ const make = (
           found
             ? store.get(key).pipe(
                 asStoreError(key),
-                Effect.map((bytes) => file(extkits, key, bytes)),
+                Effect.flatMap((bytes) => decoded(extkits, key, bytes)),
               )
             : Effect.fail(TrajectoryStoreError.notFound(key)),
         ),
@@ -216,7 +207,8 @@ const make = (
             Effect.provideService(Compress.Compress, compress),
             Effect.provideService(Digest.Digest, digest),
             asStoreError(key),
-            Effect.map((bytes) => [file(extkits, key, bytes)] as const),
+            Effect.flatMap((bytes) => decoded(extkits, key, bytes)),
+            Effect.map((decoded) => [decoded] as const),
           );
         }),
       );

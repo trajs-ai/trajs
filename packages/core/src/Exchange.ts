@@ -1,6 +1,6 @@
 import { type Bytes, BytesLayout } from "@trajs/bytes";
 import { Compress, Digest } from "@trajs/utils";
-import { type ByteSize, Data, Schema, type Stream } from "effect";
+import { Data, Effect, Schema, type Stream } from "effect";
 import type * as CryptoError from "effect/crypto/CryptoError";
 
 import * as Extkits from "#/Extkits.ts";
@@ -9,7 +9,6 @@ import { TimestampInt, UuidFromByte } from "#/internal/schema.ts";
 import * as Session from "#/Session.ts";
 import * as Trajectory from "#/Trajectory.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
-import type * as TrajectoryFile from "#/TrajectoryFile.ts";
 
 export type ResponsePartMetaEncoded = Readonly<{
   _tag: "Response";
@@ -201,40 +200,32 @@ export const SessionPart = <Extkits extends Extkits.Any>(
     ...Trajectory.SessionPartBody<Extkits["extraExtkit"]>(extkits.extraExtkit).fields,
   });
 
-// A chunk and a footer state a digest at one width, so the format fixes the
-// width to the algorithm it is read with.
-// TODO: read the width from the format, once the format states the digest
-// algorithm, so that an algorithm of another width can be written.
-export const DigestLen = Digest.md5.outputLength;
+// A footer states an algorithm by its index in a listed order, so an entry is
+// appended, never inserted.
+export const CompressionAlgorithms: ReadonlyArray<Compress.Codec> = [
+  Compress.none,
+  Compress.deflate,
+  Compress.deflateRaw,
+  Compress.gzip,
+];
 
-export const Chunk = BytesLayout.Struct({
-  crc: BytesLayout.Uint32,
-  len: BytesLayout.Uint32,
-  partBodies: BytesLayout.Bytes("len"),
-  compression: BytesLayout.Uint8,
-  digest: BytesLayout.Bytes(DigestLen),
-});
+export const DigestAlgorithms: ReadonlyArray<Digest.Algorithm> = [
+  Digest.md5,
+  Digest.sha1,
+  Digest.sha256,
+  Digest.sha384,
+  Digest.sha512,
+];
 
-export type Chunk = Schema.Schema.Type<typeof Chunk>;
-
-export const ChunkCodec: Schema.Codec<Chunk, Uint8Array> = BytesLayout.toCodec(Chunk);
-
-export const ChunkEntry = BytesLayout.Struct({
-  len: BytesLayout.Uint32,
-  count: BytesLayout.Uint32,
-});
-
-export type ChunkEntry = Schema.Schema.Type<typeof ChunkEntry>;
-
-export const ChunkEntryCodec: Schema.Codec<ChunkEntry, Uint8Array> =
-  BytesLayout.toCodec(ChunkEntry);
-
+// The digest states its algorithm and its length, so a reader of another width
+// reads the footer without a table of the sizes it may hold.
 export const Footer = BytesLayout.Struct({
   crc: BytesLayout.Uint32,
-  chunkCount: BytesLayout.Uint32,
-  chunks: BytesLayout.Array(ChunkEntry, "chunkCount"),
+  compressionAlgorithm: BytesLayout.Uint8,
+  digestAlgorithm: BytesLayout.Uint8,
+  digestLen: BytesLayout.Uint8,
   metas: BytesLayout.SchemaField(PartMetaArray),
-  digest: BytesLayout.Bytes(DigestLen),
+  digest: BytesLayout.Bytes("digestLen"),
 });
 
 export type Footer = Schema.Schema.Type<typeof Footer>;
@@ -262,8 +253,8 @@ export class End extends Data.TaggedError("End")<{
 }> {}
 
 export interface EncodeOptions {
-  chunkSize?: ByteSize.ByteSize;
-  compression?: Compress.Codec;
+  // Omitting the algorithm stores the bodies as they are, and the footer states `none`.
+  compressionAlgorithm?: Compress.Algorithm;
   digestAlgorithm?: Digest.Algorithm;
 }
 
@@ -273,23 +264,36 @@ export const encode: <Extkits extends Extkits.Any>(
   stream: Trajectory.TrajectoryStream<Extkits, E, R>,
   options?: EncodeOptions,
 ) => Stream.Stream<
-  Chunk,
+  Uint8Array,
   TrajectoryError | E | End | Compress.CompressError | CryptoError.CryptoError | Schema.SchemaError,
   R | Extkits.EncodingServices<Extkits> | Compress.Compress | Digest.Digest
-> = internal.makeEncoder({ PartMeta, FooterCodec, DigestLen, End }, eofMagic);
+> = internal.makeEncoder(
+  { PartMeta, FooterCodec, End, CompressionAlgorithms, DigestAlgorithms },
+  eofMagic,
+);
 
-export interface DecodeOptions {
-  chunkCacheCapacity?: number;
-  digestAlgorithm?: Digest.Algorithm;
-}
+export type Decoded<
+  Extkits extends Extkits.Any,
+  E = never,
+  R = never,
+> = Trajectory.TrajectoryStream<Extkits, E, R> & Footer;
 
 export const decode: <Extkits extends Extkits.Any>(
   extkits: Extkits,
 ) => <E, R>(
   bytes: Bytes.Bytes<E, R>,
-  options?: DecodeOptions,
-) => TrajectoryFile.TrajectoryFile<
-  Extkits,
+) => Effect.Effect<
+  Decoded<
+    Extkits,
+    E | Compress.CompressError | CryptoError.CryptoError | Schema.SchemaError,
+    R | Extkits.DecodingServices<Extkits> | Compress.Compress | Digest.Digest
+  >,
   E | Compress.CompressError | CryptoError.CryptoError | Schema.SchemaError,
-  R | Extkits.DecodingServices<Extkits> | Compress.Compress | Digest.Digest
-> = internal.makeDecoder({ EofCodec, EofLen, FooterCodec, ChunkCodec, DigestLen });
+  R | Compress.Compress | Digest.Digest
+> = internal.makeDecoder({
+  EofCodec,
+  EofLen,
+  FooterCodec,
+  CompressionAlgorithms,
+  DigestAlgorithms,
+});
