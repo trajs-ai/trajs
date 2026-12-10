@@ -9,17 +9,21 @@ import { serve } from "effect/http/HttpRouter";
 import type { ServeError } from "effect/http/HttpServerError";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 
-import { layer as fileSystemServer } from "#/FileSystemRpcServer.ts";
-import { layer as terminalServer } from "#/TerminalRpcServer.ts";
+import { serverLayer as fileSystemServer } from "#/RpcFileSystemEnv.ts";
+import { serverLayer as terminalServer } from "#/RpcTerminalEnv.ts";
 
 // The client opens the same path over a WebSocket.
 const path = "/rpc";
 
 const port = Flag.Int("port").pipe(Flag.withDefault(8484));
 
+// The server answers any caller, so it listens on the loopback address unless
+// another one is asked for.
+const host = Flag.String("host").pipe(Flag.withDefault("127.0.0.1"));
+
 const serveWebsocket = <A, E, R>(
   server: Layer.Layer<A, E, R | RpcServer.Protocol>,
-  port: number,
+  options: { readonly port: number; readonly host: string },
 ) => {
   const app = server.pipe(
     Layer.provide(
@@ -29,27 +33,27 @@ const serveWebsocket = <A, E, R>(
     ),
   );
 
-  return serve(app).pipe(Layer.provide(NodeHttpServer.layer(() => createServer(), { port })));
+  return serve(app).pipe(Layer.provide(NodeHttpServer.layer(() => createServer(), options)));
 };
 
 const fileSystem: Command.Command<
   "file-system",
-  { readonly port: number },
+  { readonly port: number; readonly host: string },
   {},
   ServeError,
   FileSystemEnv.FileSystem
-> = Command.make("file-system", { port }, (config) =>
-  serveWebsocket(fileSystemServer, config.port).pipe(Layer.launch),
+> = Command.make("file-system", { port, host }, (config) =>
+  serveWebsocket(fileSystemServer, config).pipe(Layer.launch),
 );
 
 const terminal: Command.Command<
   "terminal",
-  { readonly port: number },
+  { readonly port: number; readonly host: string },
   {},
   ServeError,
   TerminalEnv.Terminal
-> = Command.make("terminal", { port }, (config) =>
-  serveWebsocket(terminalServer, config.port).pipe(Layer.launch),
+> = Command.make("terminal", { port, host }, (config) =>
+  serveWebsocket(terminalServer, config).pipe(Layer.launch),
 );
 
 export const command: Command.Command<

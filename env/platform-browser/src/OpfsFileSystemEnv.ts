@@ -1,5 +1,6 @@
 import * as FileSystemEnv from "@trajs/env/FileSystemEnv";
 import { FileSystemError } from "@trajs/env/FileSystemError";
+import type * as FileSystemTypes from "@trajs/env/FileSystemTypes";
 import { Effect, Layer, Option, Sink, Stream } from "effect";
 
 // OPFS addresses an entry by handle, so a path resolves from the root handle one
@@ -20,7 +21,7 @@ const nameOf = (cause: unknown): string | undefined =>
 // operation that needs one kind names that kind, since the platform reports both
 // a missing entry and the other kind as failures of its own.
 const errorOf =
-  (path: string, expected?: FileSystemEnv.EntryType) =>
+  (path: string, expected?: FileSystemTypes.EntryType) =>
   (cause: unknown): FileSystemError => {
     switch (nameOf(cause)) {
       case "NotFoundError":
@@ -233,7 +234,7 @@ export const make = (root: FileSystemDirectoryHandle): FileSystemEnv.FileSystem 
 
         return yield* Effect.tryPromise({
           try: async () => {
-            const entries: Array<FileSystemEnv.Entry> = [];
+            const entries: Array<FileSystemTypes.Entry> = [];
 
             for await (const [name, handle] of directory.entries()) {
               entries.push({ name, type: handle.kind });

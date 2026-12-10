@@ -5,30 +5,13 @@ import {
   Effect,
   FileSystem as EffectFileSystem,
   Layer,
-  Option,
   Sink,
   Stream,
 } from "effect";
 
 import { FileSystemError } from "#/FileSystemError.ts";
+import type { Entry, EntryType, Info } from "#/FileSystemTypes.ts";
 import * as internal from "#/internal/file-system-error.ts";
-
-// A path names a file or a directory, and the abstraction has no other kinds, so
-// a link or a device states a file.
-export type EntryType = "file" | "directory";
-
-export interface Entry {
-  readonly name: string;
-  readonly type: EntryType;
-}
-
-// A directory holds no bytes of its own, so it states a size of 0. A platform
-// that reports no modification time states `Option.none()`.
-export interface Info {
-  readonly type: EntryType;
-  readonly size: number;
-  readonly modifiedAt: Option.Option<Date>;
-}
 
 export interface FileSystem {
   readonly stat: (path: string) => Effect.Effect<Info, FileSystemError>;

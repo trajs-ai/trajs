@@ -1,11 +1,11 @@
 import {
   Bytes,
   Context,
-  Data,
   Effect,
   FileSystem as EffectFileSystem,
   Formatter,
   Layer,
+  Schema,
   Sink,
   Stream,
 } from "effect";
@@ -73,42 +73,77 @@ export const layer: Layer.Layer<
   EffectFileSystem.FileSystem
 > = Layer.merge(Layer.effect(Terminal, Effect.die("Not implemented")), FileSystemEnv.layer);
 
-export class TerminalNotFound extends Data.TaggedError("TerminalNotFound")<{
-  readonly program: string;
-}> {
+export class TerminalNotFound extends Schema.TaggedError<
+  TerminalNotFound,
+  { readonly brand: unique symbol }
+>()("TerminalNotFound", {
+  program: Schema.String,
+}) {
   override get message(): string {
     return `No such command: '${this.program}'`;
   }
 }
 
-export class TerminalPermissionDenied extends Data.TaggedError("TerminalPermissionDenied")<{
-  readonly program: string;
-}> {
+export class TerminalPermissionDenied extends Schema.TaggedError<
+  TerminalPermissionDenied,
+  { readonly brand: unique symbol }
+>()("TerminalPermissionDenied", {
+  program: Schema.String,
+}) {
   override get message(): string {
     return `Permission denied: '${this.program}'`;
   }
 }
 
+// The host the terminal lives on could not be reached.
+export class TerminalUnavailable extends Schema.TaggedError<
+  TerminalUnavailable,
+  { readonly brand: unique symbol }
+>()("TerminalUnavailable", {
+  program: Schema.String,
+  cause: Schema.Defect(),
+}) {
+  override get message(): string {
+    return `Terminal unavailable for '${this.program}': ${Formatter.format(this.cause)}`;
+  }
+}
+
 // The terminal failed for a reason the abstraction does not name.
-export class TerminalFailed extends Data.TaggedError("TerminalFailed")<{
-  readonly program: string;
-  readonly cause: unknown;
-}> {
+export class TerminalFailed extends Schema.TaggedError<
+  TerminalFailed,
+  { readonly brand: unique symbol }
+>()("TerminalFailed", {
+  program: Schema.String,
+  cause: Schema.Defect(),
+}) {
   override get message(): string {
     return `Terminal failed on '${this.program}': ${Formatter.format(this.cause)}`;
   }
 }
 
-export type TerminalErrorReason = TerminalNotFound | TerminalPermissionDenied | TerminalFailed;
+export const TerminalErrorReason = Schema.Union([
+  TerminalNotFound,
+  TerminalPermissionDenied,
+  TerminalUnavailable,
+  TerminalFailed,
+]);
 
-export class TerminalError extends Data.TaggedError("TerminalError")<{
-  readonly reason: TerminalErrorReason;
-}> {
+export type TerminalErrorReason = typeof TerminalErrorReason.Type;
+
+export class TerminalError extends Schema.TaggedError<
+  TerminalError,
+  { readonly brand: unique symbol }
+>()("TerminalError", {
+  reason: TerminalErrorReason,
+}) {
   static readonly notFound = (program: string) =>
     new TerminalError({ reason: new TerminalNotFound({ program }) });
 
   static readonly permissionDenied = (program: string) =>
     new TerminalError({ reason: new TerminalPermissionDenied({ program }) });
+
+  static readonly unavailable = (program: string, cause: unknown) =>
+    new TerminalError({ reason: new TerminalUnavailable({ program, cause }) });
 
   static readonly failed = (program: string, cause: unknown) =>
     new TerminalError({ reason: new TerminalFailed({ program, cause }) });
