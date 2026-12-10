@@ -12,6 +12,8 @@ export interface TrajectoryFile<Extkits extends Extkits.Any, E = never, R = neve
 
   readonly length: Effect.Effect<number, E, R>;
 
+  readonly changes: Stream.Stream<number, E, R>;
+
   readonly at: (
     index: number,
   ) => Effect.Effect<Option.Option<Trajectory.TrajectoryPart<Extkits>>, TrajectoryError | E, R>;
@@ -25,9 +27,11 @@ export interface TrajectoryFile<Extkits extends Extkits.Any, E = never, R = neve
 }
 
 // A file over the parts a reader holds: the parts sit at positions, so the range
-// defaults to reading them through `at`.
+// defaults to reading them through `at`. `changes` defaults to the length the
+// file holds, because such a file appends nothing.
 export const make = <Extkits extends Extkits.Any, E = never, R = never>(file: {
   readonly length: Effect.Effect<number, E, R>;
+  readonly changes?: Stream.Stream<number, E, R>;
   readonly at: (
     index: number,
   ) => Effect.Effect<Option.Option<Trajectory.TrajectoryPart<Extkits>>, TrajectoryError | E, R>;

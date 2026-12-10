@@ -14,6 +14,8 @@ export interface SessionFile<Extkits extends Extkits.Any, E = never, R = never> 
 
   readonly length: Effect.Effect<number, E, R>;
 
+  readonly changes: Stream.Stream<number, E, R>;
+
   readonly at: (
     index: number,
   ) => Effect.Effect<Option.Option<Session.SessionParts<Extkits>>, TrajectoryError | E, R>;
@@ -27,9 +29,11 @@ export interface SessionFile<Extkits extends Extkits.Any, E = never, R = never> 
 }
 
 // A file over the session parts a reader holds: the parts sit at positions, so
-// the range defaults to reading them through `at`.
+// the range defaults to reading them through `at`. `changes` defaults to the
+// length the file holds, because such a file appends nothing.
 export const make = <Extkits extends Extkits.Any, E = never, R = never>(file: {
   readonly length: Effect.Effect<number, E, R>;
+  readonly changes?: Stream.Stream<number, E, R>;
   readonly at: (
     index: number,
   ) => Effect.Effect<Option.Option<Session.SessionParts<Extkits>>, TrajectoryError | E, R>;

@@ -35,6 +35,23 @@ that reads one part at a time needs no range implementation. Both brand the
 file, which is what the combinators of the module dispatch on, so a file built
 this way takes `cache`, `filterByMeta`, and `toStream` like any other.
 
+## A file that changes
+
+A part keeps the position it was written at, so the length of a file states
+everything it holds, and a file that changes is one that holds more positions
+than before. Every file states that length as `changes`, a stream that emits
+the length the file holds now and then every later one, the pair
+`SubscriptionRef` states as `value` and `changes`. A reader that appends as a
+session is written remembers the last length it read and takes `atRange` from
+it, and `Stream.changes` drops a length that repeats, so a reader renders once
+per change rather than once per emission.
+
+`make` states a `changes` of the length it holds, because a file over parts a
+reader already holds appends nothing. `cache` reads `length` through to the
+source it wraps, so it forwards `changes` too. A file narrowed to a selection
+of a source freezes that selection on its first read, so it states the length
+it froze rather than the length the source reaches.
+
 ## From stream to file
 
 `Cache.cache(extkits)(stream)` reads a trajectory stream once and returns a

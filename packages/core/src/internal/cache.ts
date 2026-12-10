@@ -58,6 +58,8 @@ export const make = <A, Meta, E, R>(
 
   return internal.make({
     length: self.length,
+    // A cached file reads length through to the source, so it changes with it.
+    changes: self.changes,
     metas: self.metas,
     at: (index) => Cache.get(cache, index),
     atRange,

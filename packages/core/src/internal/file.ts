@@ -1,4 +1,4 @@
-import { Effect, Option, Predicate } from "effect";
+import { Effect, Option, Predicate, Stream } from "effect";
 
 import type { TrajectoryError } from "#/TrajectoryError.ts";
 
@@ -11,6 +11,10 @@ export interface AnyFile {
 
 export interface PartsFile<A, Meta, E, R> extends AnyFile {
   readonly length: Effect.Effect<number, E, R>;
+
+  // A part keeps the position it was written at, so the length states what the
+  // file holds: `changes` states that length now, then every later one.
+  readonly changes: Stream.Stream<number, E, R>;
 
   readonly at: (index: number) => Effect.Effect<Option.Option<A>, TrajectoryError | E, R>;
 
@@ -25,6 +29,7 @@ export interface PartsFile<A, Meta, E, R> extends AnyFile {
 // The brand belongs here, so a module that states a file never names it.
 export const make = <A, Meta, E, R>(file: {
   readonly length: Effect.Effect<number, E, R>;
+  readonly changes?: Stream.Stream<number, E, R>;
   readonly at: (index: number) => Effect.Effect<Option.Option<A>, TrajectoryError | E, R>;
   readonly atRange?: (
     start: number,
@@ -34,6 +39,9 @@ export const make = <A, Meta, E, R>(file: {
 }): PartsFile<A, Meta, E, R> => ({
   [FileTypeId]: FileTypeId,
   length: file.length,
+  // A file over parts a reader holds appends nothing, so it states the length it
+  // holds once.
+  changes: file.changes ?? Stream.fromEffect(file.length),
   at: file.at,
   atRange: file.atRange ?? rangeByPosition(file.length, file.at),
   metas: file.metas,
