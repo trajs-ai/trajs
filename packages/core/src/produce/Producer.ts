@@ -96,6 +96,9 @@ export interface SessionWriter<E extends Extkits.Any> {
   readonly produceMetric: <Tag extends keyof E["metricExtkit"]["exts"] & string>(
     tag: Tag,
   ) => MetricWriter<E["metricExtkit"]["exts"][Tag], E>;
+  readonly produce: (
+    part: Session.SessionParts<E>,
+  ) => Effect.Effect<Session.SessionParts<E>, ProduceError>;
   readonly fork: (...args: Args<ForkOptions<E>>) => Effect.Effect<SessionWriter<E>, ProduceError>;
 }
 
@@ -171,6 +174,17 @@ export const make = <E extends Extkits.Any>(
             }),
           ),
         );
+
+      const produce = (part: Session.SessionParts<E>) =>
+        Predicate.isTagged(part, "Metric")
+          ? write(part)
+          : part.sessionId === sessionId
+            ? content(part)
+            : Effect.fail(
+                ProduceError.invalidPart(
+                  `Session '${sessionId}' cannot produce a part of session '${part.sessionId}'`,
+                ),
+              );
 
       return {
         sessionId,
@@ -272,6 +286,7 @@ export const make = <E extends Extkits.Any>(
             failure: (fields, meta) => record("Failure", fields, meta),
           };
         },
+        produce,
         fork: (...[options]) =>
           Effect.gen(function* () {
             yield* ensureOpen();
