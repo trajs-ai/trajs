@@ -18,7 +18,7 @@ import * as Trajectory from "#/Trajectory.ts";
 
 // A stored trajectory reads as its parts and the metadata that states them. The
 // algorithms a footer indexes and the bytes it checks stay with the exchange.
-export interface TrajectoryStoreDecoded<Extkits extends Extkits.Any> {
+export interface TrajectoryStoreEntry<Extkits extends Extkits.Any> {
   readonly trajectory: Trajectory.TrajectoryStream<
     Extkits,
     TrajectoryStoreError,
@@ -31,7 +31,7 @@ export interface TrajectoryStoreDecoded<Extkits extends Extkits.Any> {
 export interface TrajectoryStore {
   get: <Extkits extends Extkits.Any>(
     extkits: Extkits,
-  ) => (key: string) => Effect.Effect<TrajectoryStoreDecoded<Extkits>, TrajectoryStoreError>;
+  ) => (key: string) => Effect.Effect<TrajectoryStoreEntry<Extkits>, TrajectoryStoreError>;
 
   set: <Extkits extends Extkits.Any>(
     extkits: Extkits,
@@ -39,7 +39,7 @@ export interface TrajectoryStore {
     key: string,
     trajectory: Trajectory.TrajectoryStream<Extkits, E, R>,
   ) => Effect.Effect<
-    TrajectoryStoreDecoded<Extkits>,
+    TrajectoryStoreEntry<Extkits>,
     TrajectoryStoreError,
     R | Extkits.EncodingServices<Extkits>
   >;
@@ -50,7 +50,7 @@ export interface TrajectoryStore {
     key: string,
   ) => Effect.Effect<
     Sink.Sink<
-      TrajectoryStoreDecoded<Extkits>,
+      TrajectoryStoreEntry<Extkits>,
       Trajectory.TrajectoryPart<Extkits>,
       never,
       TrajectoryStoreError,
@@ -141,8 +141,8 @@ const encodeBytes =
       ),
     );
 
-const make = (
-  options: TrajectoryStoreOptions,
+export const make = (
+  options: TrajectoryStoreOptions = {},
 ): Effect.Effect<
   TrajectoryStore,
   never,
@@ -163,7 +163,7 @@ const make = (
       extkits: K,
       key: string,
       bytes: Bytes.Bytes<BytesStore.ByteStoreError>,
-    ): Effect.Effect<TrajectoryStoreDecoded<K>, TrajectoryStoreError> =>
+    ): Effect.Effect<TrajectoryStoreEntry<K>, TrajectoryStoreError> =>
       Exchange.decode(extkits)(bytes).pipe(
         Effect.provideService(Compress.Compress, compress),
         Effect.provideService(Digest.Digest, digest),
