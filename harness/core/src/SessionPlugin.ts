@@ -6,7 +6,6 @@ import {
   type TrajectoryError,
   type TrajectoryFile,
 } from "@trajs/core";
-import { MetricProducerKit } from "@trajs/core/produce";
 import { Effect, Predicate } from "effect";
 
 import * as Plugin from "#/Plugin.ts";
@@ -50,17 +49,15 @@ export const make = <
   const Pkg extends string,
   const Id extends string,
   Extkits extends Extkits.Any,
-  R = never,
+  RHandler = never,
 >(
   packageName: Pkg,
   id: Id,
   extkits: Extkits,
   options: {
-    readonly onResponse?: Effect.Effect<OnResponse<Extkits>, PluginError, R>;
-    readonly metricProducerKit?: MetricProducerKit.MetricProducerKit<Extkits, never>;
+    readonly onResponse?: Effect.Effect<OnResponse<Extkits>, PluginError, RHandler>;
   } = {},
-): Plugin.Plugin<Pkg, Id, Extkits, R> =>
+): Plugin.Plugin<Pkg, Id, Extkits, RHandler> =>
   Plugin.make(packageName, id, extkits, {
     onResponse: options.onResponse?.pipe(Effect.map(adapt<Extkits>)),
-    metricProducerKit: options.metricProducerKit,
   });

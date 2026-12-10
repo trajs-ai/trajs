@@ -1,15 +1,16 @@
 import * as Extkits from "@trajs/core/Extkits";
+import type { Effect } from "effect";
 
 import type * as Plugin from "#/Plugin.ts";
 
 export interface PluginKit<
   Plugins extends Record<string, Plugin.Any>,
-  PluginExtkits extends Extkits.Any,
+  Extkits extends Extkits.Any,
 > {
   readonly plugins: Plugins;
 
   // The extkits of every registered plugin, merged.
-  readonly extkits: PluginExtkits;
+  readonly extkits: Extkits;
 }
 
 export type Any = PluginKit<Record<string, Plugin.Any>, Extkits.Any>;
@@ -19,7 +20,7 @@ export type Plugins<Kit extends Any> = Kit["plugins"];
 export type ExtkitsOf<Kit extends Any> = Kit["extkits"];
 
 export type Requirements<Kit extends Any> = {
-  [Tag in keyof Plugins<Kit>]: Plugin.RequirementsOf<Plugins<Kit>[Tag]>;
+  [Tag in keyof Plugins<Kit>]: Effect.Services<Plugins<Kit>[Tag]>;
 }[keyof Plugins<Kit>];
 
 type ByTag<Plugins extends ReadonlyArray<Plugin.Any>> = {
@@ -37,7 +38,7 @@ type Merge<
   : Acc;
 
 type PluginExtkitsOf<Plugins extends ReadonlyArray<Plugin.Any>> = {
-  [I in keyof Plugins]: Plugin.ExtkitsOf<Plugins[I]>;
+  [I in keyof Plugins]: Plugins[I]["extkits"];
 };
 
 export type Merged<Plugins extends ReadonlyArray<Plugin.Any>> = PluginKit<
