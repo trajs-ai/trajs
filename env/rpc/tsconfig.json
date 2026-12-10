@@ -1,0 +1,38 @@
+{
+  "compilerOptions": {
+    "target": "esnext",
+    "lib": ["es2023"],
+    "moduleDetection": "force",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "resolveJsonModule": true,
+    "types": ["node"],
+    "strict": true,
+    "noUnusedLocals": true,
+    "declaration": true,
+    "declarationMap": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    // The package is built on Effect's RPC, CLI, and process modules, all of
+    // which it marks unstable, so the usage is allowed here instead of being
+    // suppressed one call at a time.
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "allowedUnstableApis": [
+          "@effect/platform-node/NodeHttpServer",
+          "effect/Bytes",
+          "effect/cli",
+          "effect/http/HttpRouter",
+          "effect/http/HttpServerError",
+          "effect/process",
+          "effect/rpc"
+        ]
+      }
+    ]
+  }
+}
