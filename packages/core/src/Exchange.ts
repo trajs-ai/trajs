@@ -59,57 +59,18 @@ export const EventPartMeta = Schema.TaggedStruct("Event", {
   extTag: Schema.String,
 }) satisfies Schema.Codec<Session.EventPartMeta, EventPartMetaEncoded>;
 
-export type MainSessionMetaEncoded = Readonly<{
-  _tag: "main";
-  id: typeof Trajectory.mainSessionId;
-  name?: string;
-  description?: string;
-}>;
-
-export const MainSessionMeta: Schema.Codec<Trajectory.MainSessionMeta, MainSessionMetaEncoded> =
-  Schema.TaggedStruct("main", {
-    id: Schema.Literal(Trajectory.mainSessionId),
-    name: Schema.optional(Schema.String),
-    description: Schema.optional(Schema.String),
-  });
-
-export type SubSessionMetaEncoded = Readonly<{
-  _tag: "sub";
-  id: number;
-  fork: Uint8Array;
-  name?: string;
-  description?: string;
-}>;
-
-export const SubSessionMeta: Schema.Codec<Trajectory.SubSessionMeta, SubSessionMetaEncoded> =
-  Schema.TaggedStruct("sub", {
-    id: Schema.Finite,
-    fork: UuidFromByte,
-    name: Schema.optional(Schema.String),
-    description: Schema.optional(Schema.String),
-  });
-
-export type ResumeSessionMetaEncoded = Readonly<{
-  _tag: "resume";
-  resume: Uint8Array;
-}>;
-
-export const ResumeSessionMeta: Schema.Codec<
-  Trajectory.ResumeSessionMeta,
-  ResumeSessionMetaEncoded
-> = Schema.TaggedStruct("resume", {
-  resume: UuidFromByte,
-});
-
 export type SessionPartMetaEncoded = Readonly<{
   _tag: "Session";
   uuid: Uint8Array;
-  session: MainSessionMetaEncoded | SubSessionMetaEncoded | ResumeSessionMetaEncoded;
+  session:
+    | Trajectory.MainSessionEncoded
+    | Trajectory.SubSessionEncoded
+    | Trajectory.ResumeSessionEncoded;
 }>;
 
 export const SessionPartMeta = Schema.TaggedStruct("Session", {
   uuid: UuidFromByte,
-  session: Schema.Union([MainSessionMeta, SubSessionMeta, ResumeSessionMeta]),
+  session: Schema.Union([Trajectory.MainSession, Trajectory.SubSession, Trajectory.ResumeSession]),
 }) satisfies Schema.Codec<Trajectory.SessionPartMeta, SessionPartMetaEncoded>;
 
 export const PartMeta = Schema.Union([

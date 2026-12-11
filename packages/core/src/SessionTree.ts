@@ -2,6 +2,7 @@ import { Effect, Match, Option, Predicate } from "effect";
 import { dual } from "effect/Function";
 
 import * as ExtensionKits from "#/ExtensionKits.ts";
+import * as Attach from "#/internal/attach.ts";
 import * as Session from "#/Session.ts";
 import * as SessionFile from "#/SessionFile.ts";
 import * as Trajectory from "#/Trajectory.ts";
@@ -28,6 +29,25 @@ export const make = <Extkits extends ExtensionKits.Any, E, R>(
     const boundaryByUuid = new Map<string, number>();
     const declarations: Array<Trajectory.SessionPartMeta> = [];
     const rootId = Trajectory.mainSessionId;
+    // A metric naming no part belongs to every session the file states, so the
+    // ids are stated before the parts that read them.
+    const sessionIds = new Set([rootId]);
+
+    // A metric measures content parts, so only a content part names a session;
+    // a metric or a declaration it names measures nothing.
+    const contentSessionIds = (uuid: string): ReadonlyArray<number> => {
+      const meta = metasByUuid.get(uuid);
+
+      return meta === undefined
+        ? []
+        : Match.value(meta).pipe(
+            Match.tag("Response", (part) => [part.sessionId]),
+            Match.tag("Event", (part) => [part.sessionId]),
+            Match.tag("Metric", () => []),
+            Match.tag("Session", () => []),
+            Match.exhaustive,
+          );
+    };
 
     const sessionIdsFor = (uuid: string): ReadonlyArray<number> => {
       const meta = metasByUuid.get(uuid);
@@ -39,7 +59,11 @@ export const make = <Extkits extends ExtensionKits.Any, E, R>(
       return Match.value(meta).pipe(
         Match.tag("Response", (part) => [part.sessionId]),
         Match.tag("Event", (part) => [part.sessionId]),
-        Match.tag("Metric", (part) => [...new Set((part.attach ?? []).flatMap(sessionIdsFor))]),
+        Match.tag("Metric", (part) =>
+          Attach.targetsOf(part.attach, [...sessionIds], (uuids) => [
+            ...new Set(uuids.flatMap(contentSessionIds)),
+          ]),
+        ),
         Match.tag("Session", (part) =>
           Match.value(part.session).pipe(
             Match.tag("resume", (session) => sessionIdsFor(session.resume)),
@@ -64,7 +88,6 @@ export const make = <Extkits extends ExtensionKits.Any, E, R>(
 
     const base = SessionFile.fromIndexes(trajectory, contentIndexes);
     const contentMetas = yield* base.metas;
-    const sessionIds = new Set([rootId]);
     const metadataBySession = new Map<number, Session.SessionMetadata>();
 
     for (const declaration of declarations) {

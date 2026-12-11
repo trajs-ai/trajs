@@ -5,21 +5,23 @@ import {
   Bytes as ByteArray,
   ByteSize,
   Effect,
-  Equal,
   Match,
   Option,
+  Predicate,
   Result,
   Schema,
   SchemaIssue,
   Stream,
-  Struct,
 } from "effect";
 import * as SchemaBinary from "effect/encoding/SchemaBinary";
 
 import * as Event from "#/Event.ts";
 import type * as Exchange from "#/Exchange.ts";
 import type * as ExtensionKits from "#/ExtensionKits.ts";
+import * as SessionToolkits from "#/internal/toolkits.ts";
 import * as Session from "#/Session.ts";
+import type * as Tool from "#/Tool.ts";
+import * as Toolkit from "#/Toolkit.ts";
 import * as Trajectory from "#/Trajectory.ts";
 
 const checksum = (bytes: Uint8Array) =>
@@ -27,19 +29,49 @@ const checksum = (bytes: Uint8Array) =>
     Effect.map((crc) => new DataView(crc.buffer, crc.byteOffset, crc.byteLength).getUint32(0)),
   );
 
+const invalidFileError = (message: string) =>
+  new Schema.SchemaError(new SchemaIssue.InvalidValue({ message }));
+
+const invalidFile = (message: string) => Effect.fail(invalidFileError(message));
+
 const encodeBinary = <Codec extends Schema.Constraint>(schema: Codec) =>
   Schema.encodeEffect(SchemaBinary.toCodec(schema));
 
-const makeBodyEncoder = <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
-  Match.typeTags<
+// A session states the toolkit it wrote with, so its parts encode with the
+// schema that toolkit holds.
+const makeBodyEncoder = <Extkits extends ExtensionKits.Any>(
+  extkits: Extkits,
+  sessions: SessionToolkits.Toolkits,
+) => {
+  const codecOf = once((declared: Record<string, Tool.Any>) => {
+    // SAFETY: the session's toolkit holds every tool the writer's toolkit does, so
+    // the schema it compiles covers the parts the writer's type names.
+    const writer = {
+      ...extkits,
+      toolkit: Toolkit.make(...Object.values({ ...extkits.toolkit.tools, ...declared })),
+    } as Extkits;
+
+    return encodeBinary(Session.ResponsePartBody<Extkits["toolkit"], Extkits["extra"]>(writer));
+  });
+
+  // A resume amends a session the writer already encoded parts of, so the codec
+  // follows the toolkit the session uses rather than the session alone.
+  const responseOf = (sessionId: number) => codecOf(sessions.tools(sessionId));
+
+  return Match.typeTags<
     Trajectory.TrajectoryPart<Extkits>,
     Effect.Effect<Uint8Array, Schema.SchemaError, ExtensionKits.EncodingServices<Extkits>>
   >()({
-    Response: encodeBinary(Session.ResponsePartBody(extkits)),
+    Response: (part) =>
+      Effect.try({
+        try: () => responseOf(part.sessionId),
+        catch: () => invalidFileError("Unreadable toolkit representation"),
+      }).pipe(Effect.flatMap((encode) => encode(part))),
     Metric: encodeBinary(Session.MetricPartBody(extkits)),
     Event: encodeBinary(Session.EventPartBody(extkits)),
     Session: encodeBinary(Trajectory.SessionPartBody(extkits.extra)),
   });
+};
 
 export const makeEncoder = (
   format: Pick<
@@ -88,15 +120,19 @@ export const makeEncoder = (
       stream: Trajectory.TrajectoryStream<Extkits, E, R>,
       { compressionAlgorithm, digestAlgorithm = Digest.md5 }: Exchange.EncodeOptions = {},
     ) => {
-      const encodeBody = makeBodyEncoder(extkits);
+      const sessions = SessionToolkits.make();
+      const encodeBody = makeBodyEncoder(extkits, sessions);
       const codec = compressionAlgorithm ?? Compress.none;
 
       return Effect.gen(function* () {
         const hasher = yield* Digest.Digest.use((service) => service.hasher(digestAlgorithm));
         const metas: Array<Exchange.PartMeta> = [];
+        const owners: Owners = new Map();
 
         const encoded = Stream.mapEffect(stream, (part) =>
           Effect.gen(function* () {
+            resolve(sessions, owners, part);
+
             const body = yield* encodeBody(part);
             // The round trip strips the body fields before the footer retains the meta.
             metas.push(yield* encodeMeta(part).pipe(Effect.flatMap(decodeMeta)));
@@ -122,9 +158,6 @@ export const makeEncoder = (
       }).pipe(Stream.unwrap);
     };
 };
-
-const invalidFile = (message: string) =>
-  Effect.fail(new Schema.SchemaError(new SchemaIssue.InvalidValue({ message })));
 
 const read = <E, R>(source: Bytes.Bytes<E, R>, position: bigint, length: number) =>
   Bytes.readExactly(source, length, { position }).pipe(
@@ -166,26 +199,77 @@ const dropBody = (state: BodyBuffer, count: number): void => {
 const decodeBinary = <Codec extends Schema.Constraint>(schema: Codec) =>
   Schema.decodeUnknownEffect(SchemaBinary.toCodec(schema));
 
-// A reader of many parts of one undeclared extension compiles that member once
-// rather than per part.
-const once = <Value>(build: (tag: string) => Value) => {
-  const built = new Map<string, Value>();
+// A session reuses one toolkit record, so its codec compiles once rather than
+// per part.
+const once = <Key, Value>(build: (key: Key) => Value) => {
+  const built = new Map<Key, Value>();
 
-  return (tag: string): Value => {
-    const cached = built.get(tag);
+  return (key: Key): Value => {
+    const cached = built.get(key);
 
     if (cached !== undefined) return cached;
-    const value = build(tag);
-    built.set(tag, value);
+    const value = build(key);
+    built.set(key, value);
 
     return value;
   };
 };
 
-const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(extkits: Extkits) => {
-  const response = decodeBinary(
-    Session.ResponsePartBody<Extkits["toolkit"], Extkits["extra"]>(extkits),
+// A part belongs to the session that wrote it, and a metric to the sessions of
+// the parts it attaches to. A declaration continues an earlier part, so it
+// resolves the session it names before it states the toolkit that session uses
+// from that part on.
+type Owners = Map<string, ReadonlyArray<number>>;
+
+const resolve = <Extkits extends ExtensionKits.Any>(
+  sessions: SessionToolkits.Toolkits,
+  owners: Owners,
+  part: Trajectory.TrajectoryPart<Extkits>,
+): void =>
+  Match.value(part).pipe(
+    Match.tag("Response", "Event", (part) => {
+      owners.set(part.uuid, [part.sessionId]);
+    }),
+    Match.tag("Metric", (part) => {
+      owners.set(part.uuid, [
+        ...new Set((part.attach ?? []).flatMap((uuid) => owners.get(uuid) ?? [])),
+      ]);
+    }),
+    Match.tag("Session", (part) => {
+      owners.set(
+        part.uuid,
+        Predicate.isTagged(part.session, "resume")
+          ? (owners.get(part.session.resume) ?? [])
+          : [part.session.id],
+      );
+
+      sessions.declare(part.session, part.toolkitPatch, (uuid) => owners.get(uuid) ?? []);
+    }),
+    Match.exhaustive,
   );
+
+const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(
+  extkits: Extkits,
+  sessions: SessionToolkits.Toolkits,
+) => {
+  // A tool the reader declares keeps the schema the reader states for it, and the
+  // file states the tools the reader leaves out.
+  const codecOf = once((declared: Record<string, Tool.Any>) => {
+    // SAFETY: the resolved toolkit holds every tool the reader's toolkit does, so
+    // the schema it compiles covers the parts the reader's type names. The tools
+    // the session states only reach the reader as a call that carries no parameter
+    // type, which the response schema already holds.
+    const session = {
+      ...extkits,
+      toolkit: Toolkit.make(...Object.values({ ...declared, ...extkits.toolkit.tools })),
+    } as Extkits;
+
+    return decodeBinary(Session.ResponsePartBody<Extkits["toolkit"], Extkits["extra"]>(session));
+  });
+
+  // A resume amends a session the reader already decoded parts of, so the codec
+  // follows the toolkit the session uses rather than the session alone.
+  const responseOf = (sessionId: number) => codecOf(sessions.tools(sessionId));
 
   const metric = decodeBinary(Session.MetricPartBody<Extkits["metric"]>(extkits));
   const event = decodeBinary(Session.EventPartBody<Extkits["event"]>(extkits));
@@ -210,7 +294,14 @@ const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
 
   return Match.fn((_frame: Uint8Array, meta: Exchange.PartMeta) => meta).pipe(
     Match.tagsExhaustive({
-      Response: (meta, frame) => response(frame).pipe(Effect.map((body) => ({ ...meta, ...body }))),
+      Response: (meta, frame) =>
+        Effect.try({
+          try: () => responseOf(meta.sessionId),
+          catch: () => invalidFileError("Unreadable toolkit representation"),
+        }).pipe(
+          Effect.flatMap((decode) => decode(frame)),
+          Effect.map((body) => ({ ...meta, ...body })),
+        ),
       Metric: (meta, frame) =>
         extkits.metric.exts[meta.extTag] === undefined
           ? unreadMetric(meta.extTag)(frame).pipe(Effect.map((body) => ({ ...meta, ...body })))
@@ -231,14 +322,7 @@ const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
                   : invalidFile("Event body disagrees with its footer metadata"),
               ),
             ),
-      Session: (meta, frame) =>
-        session(frame).pipe(
-          Effect.flatMap((body) =>
-            Equal.equals(Struct.omit(body.session, ["toolkitPatch"]), meta.session)
-              ? Effect.succeed({ ...meta, ...body })
-              : invalidFile("Session body disagrees with its footer metadata"),
-          ),
-        ),
+      Session: (meta, frame) => session(frame).pipe(Effect.map((body) => ({ ...meta, ...body }))),
     }),
   );
 };
@@ -292,13 +376,17 @@ export const makeDecoder = (
       return { footer, footerAt, codec, algorithm };
     });
 
-  return <Extkits extends ExtensionKits.Any>(extkits: Extkits) => {
-    const decodeBody = makeBodyDecoder(extkits);
-
-    return <E, R>(source: Bytes.Bytes<E, R>) =>
+  return <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
+    <E, R>(source: Bytes.Bytes<E, R>) =>
       Effect.gen(function* () {
         const { footer, footerAt, codec, algorithm } = yield* readFooter(source);
         const { metas } = footer;
+        const owners: Owners = new Map();
+        const sessions = SessionToolkits.make();
+
+        // A declaration states its toolkit in its body, so a session resolves as
+        // its declaration decodes.
+        const decodeBody = makeBodyDecoder(extkits, sessions);
 
         // The parts are what the reader consumes, so they are the value the
         // footer states them with.
@@ -337,8 +425,10 @@ export const makeDecoder = (
                   if (meta === undefined)
                     return yield* invalidFile("Part bodies disagree with footer metadata");
                   const frame = state.bytes.slice(offset, offset + size.success);
+                  const part = yield* decodeBody(frame, meta);
 
-                  parts.push(yield* decodeBody(frame, meta));
+                  resolve(sessions, owners, part);
+                  parts.push(part);
                   state.index++;
                   offset += size.success;
                 }
@@ -366,5 +456,4 @@ export const makeDecoder = (
 
         return Object.assign(stream, footer);
       });
-  };
 };

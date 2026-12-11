@@ -142,8 +142,8 @@ export const make = <Extkits extends ExtensionKits.Any>(
           id: Trajectory.mainSessionId,
           name: options?.name,
           description: options?.description,
-          toolkitPatch: Toolkit.toRepresentation(extkits.toolkit),
         }),
+        toolkitPatch: Toolkit.toRepresentation(extkits.toolkit),
         extra: extraOf<SessionExtra<Extkits>>(options?.extra),
       })
       .pipe(Effect.mapError(ProduceError.invalidPart));
@@ -318,7 +318,6 @@ export const make = <Extkits extends ExtensionKits.Any>(
                   fork: from,
                   name: options?.name,
                   description: options?.description,
-                  toolkitPatch: {},
                 }),
                 extra: extraOf<SessionExtra<Extkits>>(options?.extra),
               })

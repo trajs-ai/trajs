@@ -13,6 +13,14 @@ checks the footer digest once the bodies end. The footer states the digest
 algorithm it holds, so a read states no algorithm of its own. A truncated or
 corrupt exchange fails while the stream is read, not when `decode` returns.
 
+A declaration states in its body the toolkit that its session's parts were
+written with, so a read decodes a trajectory whose tools it never declared while
+the footer stays an index of the parts. A fork states a patch on the session it
+continues, and a resume states one on the part it names, so a session that ran
+different tools, or changed them midway, decodes each part with the schemas it
+was written with. A tool the reader declares keeps the reader's schema, and the
+file states the tools it leaves out.
+
 ## Part caching
 
 `TrajectoryFile.cache(file)` and `SessionFile.cache(file)` keep the most recently

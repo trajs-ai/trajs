@@ -1,15 +1,17 @@
 import { Array as Arr, Effect, Option, Predicate, Result, Stream } from "effect";
 
 import type * as ExtensionKits from "#/ExtensionKits.ts";
+import * as Attach from "#/internal/attach.ts";
 import type * as MetricExtensionKit from "#/MetricExtensionKit.ts";
 import type * as Session from "#/Session.ts";
 import * as SessionFile from "#/SessionFile.ts";
 import type { TrajectoryError } from "#/TrajectoryError.ts";
 
-// A metric names in `attach` the uuids of the parts it measures, so the view
-// turns that relation around and gives each part the metrics taken from it.
-// The metric parts themselves drop out, since their data now sits on the parts
-// they measure.
+// A metric names in `attach` the parts it measures, so the view turns that
+// relation around and gives each part the metrics taken from it. A metric that
+// names a metric or a session declaration names no part, so it stays off the
+// view. The metric parts themselves drop out, since their data now sits on the
+// parts they measure.
 export type AttachedSessionParts<Extkits extends ExtensionKits.Any> = Exclude<
   Session.SessionParts<Extkits>,
   Session.MetricPart<Extkits["metric"]>
@@ -24,10 +26,18 @@ export type AttachedSessionStream<
   R = never,
 > = Stream.Stream<AttachedSessionParts<Extkits>, TrajectoryError | E, R>;
 
-// The file indexes of the metrics that measure each uuid.
+// The file indexes of the metrics that name each uuid. A metric naming no part
+// names every part the file holds. Only a content part is asked for, so a name
+// that points at a metric or a declaration is never read.
 const indexesByUuid = (
   metas: ReadonlyArray<Session.SessionPartMetas>,
 ): ReadonlyMap<string, ReadonlyArray<number>> => {
+  const held: Array<string> = [];
+
+  for (const meta of metas) {
+    if (meta !== undefined && !Predicate.isTagged(meta, "Metric")) held.push(meta.uuid);
+  }
+
   const indexes = new Map<string, Array<number>>();
 
   for (let index = 0; index < metas.length; index++) {
@@ -35,7 +45,7 @@ const indexesByUuid = (
 
     if (meta === undefined || !Predicate.isTagged(meta, "Metric")) continue;
 
-    for (const uuid of meta.attach ?? []) {
+    for (const uuid of Attach.targetsOf(meta.attach, held, (uuids) => uuids)) {
       const measured = indexes.get(uuid);
 
       if (measured === undefined) indexes.set(uuid, [index]);
