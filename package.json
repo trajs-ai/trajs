@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "check": "effect-tsgo vp check",
     "prepare": "vp config --no-hooks",
     "hooks": "vp config --hooks"
   },

@@ -148,12 +148,11 @@
 
 ### Development
 
-<!-- Clone, install, run the site and the CLI from the workspace root. -->
+<!-- Clone and install from the workspace root. -->
 
 ```bash
 vp install
 vp run hooks
-vp run site
 ```
 
 `vp run hooks` installs the git hook dispatcher. It writes `core.hooksPath`, so
@@ -165,12 +164,13 @@ config alone.
 <!-- The gate every pull request passes, run locally the same way. -->
 
 ```bash
-effect-tsgo vp check
+vp run check
 vp test
 ```
 
-`check` runs through `@effect/tsgo` because the Effect lint rules ship only in
-the Oxlint build it carries; plain `vp check` rejects them.
+`vp run check` runs the root `check` script, which goes through `@effect/tsgo`
+because the Effect lint rules ship only in the Oxlint build it carries; plain
+`vp check` rejects them.
 
 ### Releases
 

@@ -115,8 +115,6 @@ thread started, here and in a parent or subthread worktree: `stop` ends this
 checkout alone, so sweep the rest by pidfile.
 
 ```sh
-ui/scripts/dev-server.sh stop ui/<project>
-ui/scripts/dev-server.sh status ui/<project>   # exits 1 now
 pgrep -af 'portless run --name'                # each server leaves /tmp/<name>.pid
 ```
 

@@ -6,7 +6,7 @@ machinery, or that a barrel line matches the files that exist.
 
 ## Checks
 
-- `effect-tsgo vp check` formats, lints, and typechecks the change. The prefix
+- `vp run check` formats, lints, and typechecks the change. The `check` script
   is required: `@effect/tsgo` carries the Effect lint plugin, and plain
   `vp check` rejects it.
 - Run the tests the change touches, named by file or test name. A bare `vp test`

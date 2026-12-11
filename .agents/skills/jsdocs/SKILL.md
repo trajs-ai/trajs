@@ -15,7 +15,7 @@ description: Use when writing, reviewing, or removing comments and public API do
    - comments inside code: [implementation.md](implementation.md).
 3. Make a focused fix or module refinement. Preserve verified facts and valuable examples rather than rewriting mechanically.
 4. For a module refinement or APIs with close alternatives, audit `@see` links and inspect implementation and tests for concrete **Gotchas**.
-5. Run `vp check`. No test collects examples, so read each changed one against
+5. Run `vp run check`. No test collects examples, so read each changed one against
    the implementation.
 
 `@internal` declarations and modules are outside public JSDoc authoring.
