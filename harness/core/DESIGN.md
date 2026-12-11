@@ -49,14 +49,18 @@ Harness 注册的是 `models` 里的角色加上 `Default`，
 
 ## Plugin
 
-Plugin 有两个运行面，各自的触发时机不同。
+Plugin 只有一个运行面：`onResponse`，在每一轮 Response 结束后按注册顺序串行调用。
 
-Metric 运行面是一条与 Agent 生命周期相同的独立 Fiber，与 agent loop 并行执行；
-随时向 Trajectory 追加 Metric Part，不等 Response。
-Event 运行面在每一轮 Response 结束后按注册顺序串行调用，一次调用就是一次求值。
+一次调用只处理一个 session：输入是这条 session 的 `SessionFile`，不是整条 Trajectory。
 
-代码中的 `EventExtension` / `MetricExtension` / `ExtraExtension`（聚合为
-`ExtensionKits`）是 Plugin 携带的声明，只描述数据结构；行为由这两个运行面提供。
+Plugin 声明两个 `ExtensionKits`：`consume` 是它读的声明，`produce` 是它写的声明。
+输入是两者合并之后的 session 视图，输出只能是 `produce` 的 Part；
+一个 Part 携带所有已注册 kit 的值，所以 Plugin 自己的输入里也有它写的那部分。
+
+`produce` 的 toolkit 里的工具由这个 Plugin 执行。
+作者写 `onResponse` 时先 `yield` 那个 toolkit 拿到可执行的工具，
+而工具 handler 由 harness 在 yield Plugin 时提供；
+Plugin 把这份 context 绑定到返回值上，所以 harness 调 `onResponse` 时它已无额外需求。
 
 Plugin 负责生产 Event Part，代表发生了某种事件。
 
@@ -65,10 +69,10 @@ Plugin 负责生产 Event Part，代表发生了某种事件。
   - 如果只有 prompt、既没有 data 也没有 patch：代表这是用户输入，推入新的 prompt 并触发下一轮 loop；
 
 为了保证并发一致性，所有的 Plugin 采取类似于中间件的形式：
-每一轮 Response 结束后按注册顺序顺次调用 Event 运行面，并追加它返回的 Part；
+每一轮 Response 结束后按注册顺序顺次调用 `onResponse`，并追加它返回的 Part；
 第 k 个 Plugin 看到的是本轮此前所有 Plugin 追加之后的结果。
 
-Event 运行面可以持有状态，但状态必须能从输入视图重建；
+`onResponse` 可以持有状态，但状态必须能从输入视图重建；
 状态只是折叠结果的缓存，所以同一条 Trajectory 重放会得到同样的 Part。
 
 ## Metric
@@ -76,8 +80,8 @@ Event 运行面可以持有状态，但状态必须能从输入视图重建；
 Metric 代表对当前执行的测量。
 推入 metric 数据，不触发 loop。
 
-Metric 运行面看不到 Metric Part，所以它的输出不会回流成它自己的输入。
-Event 运行面看得到 Metric Part：指标要影响行为，只能经由 Event 运行面。
+Metric 的生产者看不到 Metric Part，所以它的输出不会回流成它自己的输入。
+`onResponse` 看得到 Metric Part：指标要影响行为，只能经由 `onResponse`。
 可见范围是本轮开始时的那条截止线，所以本轮落地的指标从下一轮起才生效。
 Metric 的失败记为 Failure 数据，而不是流错误，一个指标失败不中止其余指标。
 
@@ -85,11 +89,11 @@ Metric 的失败记为 Failure 数据，而不是流错误，一个指标失败�
 
 Agent Loop 有一个初始 user-input event；
 Model 生成 response；
-串行调用 Plugin 的 Event 运行面；
+串行调用 Plugin 的 `onResponse`；
 根据是否触发下一轮 loop 决定是否输入给 Model。
 
-整个过程中 Metric 运行面独立运行并向 Trajectory 追加 Metric Part。
+整个过程中 Metric 的生产者独立运行并向 Trajectory 追加 Metric Part。
 
-Event 运行面拿到的是一个冻结的视图：
+`onResponse` 拿到的是一个冻结的视图：
 截止线是本轮 Response，视图是截止线之前的日志，加上本轮此前 Plugin 追加的 Part；
 本轮期间落地的 Metric Part 不在视图里，所以 Metric 何时落地不影响这一轮的输入。
