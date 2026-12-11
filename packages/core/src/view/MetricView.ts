@@ -1,7 +1,7 @@
 import { Array as Arr, Effect, Option, Predicate, Result, Stream } from "effect";
 
-import type * as Extkits from "#/Extkits.ts";
-import type * as MetricExtkit from "#/MetricExtkit.ts";
+import type * as ExtensionKits from "#/ExtensionKits.ts";
+import type * as MetricExtensionKit from "#/MetricExtensionKit.ts";
 import type * as Session from "#/Session.ts";
 import * as SessionFile from "#/SessionFile.ts";
 import type { TrajectoryError } from "#/TrajectoryError.ts";
@@ -10,16 +10,16 @@ import type { TrajectoryError } from "#/TrajectoryError.ts";
 // turns that relation around and gives each part the metrics taken from it.
 // The metric parts themselves drop out, since their data now sits on the parts
 // they measure.
-export type AttachedSessionParts<Extkits extends Extkits.Any> = Exclude<
+export type AttachedSessionParts<Extkits extends ExtensionKits.Any> = Exclude<
   Session.SessionParts<Extkits>,
-  Session.MetricPart<Extkits["metricExtkit"]>
+  Session.MetricPart<Extkits["metricExtensionKit"]>
 > &
   Readonly<{
-    metrics: ReadonlyArray<MetricExtkit.Metrics<Extkits["metricExtkit"]>>;
+    metrics: ReadonlyArray<MetricExtensionKit.Metrics<Extkits["metricExtensionKit"]>>;
   }>;
 
 export type AttachedSessionStream<
-  Extkits extends Extkits.Any,
+  Extkits extends ExtensionKits.Any,
   E = never,
   R = never,
 > = Stream.Stream<AttachedSessionParts<Extkits>, TrajectoryError | E, R>;
@@ -46,11 +46,11 @@ const indexesByUuid = (
   return indexes;
 };
 
-const metricAt = <Extkits extends Extkits.Any, E, R>(
+const metricAt = <Extkits extends ExtensionKits.Any, E, R>(
   file: SessionFile.SessionFile<Extkits, E, R>,
   index: number,
 ): Effect.Effect<
-  Option.Option<MetricExtkit.Metrics<Extkits["metricExtkit"]>>,
+  Option.Option<MetricExtensionKit.Metrics<Extkits["metricExtensionKit"]>>,
   TrajectoryError | E,
   R
 > =>
@@ -64,7 +64,7 @@ const metricAt = <Extkits extends Extkits.Any, E, R>(
       ),
     );
 
-export const makeAttached = <Extkits extends Extkits.Any, E = never, R = never>(
+export const makeAttached = <Extkits extends ExtensionKits.Any, E = never, R = never>(
   file: SessionFile.SessionFile<Extkits, E, R>,
 ): AttachedSessionStream<Extkits, E, R> =>
   Effect.gen(function* () {
@@ -73,7 +73,10 @@ export const makeAttached = <Extkits extends Extkits.Any, E = never, R = never>(
     const attach = (
       part: Session.SessionParts<Extkits>,
     ): Effect.Effect<
-      Result.Result<AttachedSessionParts<Extkits>, Session.MetricPart<Extkits["metricExtkit"]>>,
+      Result.Result<
+        AttachedSessionParts<Extkits>,
+        Session.MetricPart<Extkits["metricExtensionKit"]>
+      >,
       TrajectoryError | E,
       R
     > => {

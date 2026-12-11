@@ -2,22 +2,22 @@ import { Data, Schema } from "effect";
 
 import { Empty } from "#/internal/schema.ts";
 
-export class EventExtMetadata extends Schema.Class<
-  EventExtMetadata,
+export class EventExtensionMetadata extends Schema.Class<
+  EventExtensionMetadata,
   { readonly brand: unique symbol }
->("EventExtMetadata")({
+>("EventExtensionMetadata")({
   name: Schema.optional(Schema.String),
   description: Schema.optional(Schema.String),
 }) {}
 
-export class EventExt<
+export class EventExtension<
   Pkg extends string,
   Id extends string,
   DataSchema extends Schema.Constraint,
 > extends Data.Class<{
   packageName: Pkg;
   id: Id;
-  metadata?: EventExtMetadata;
+  metadata?: EventExtensionMetadata;
   dataSchema: DataSchema;
 }> {
   get tag(): `${Pkg}/${Id}` {
@@ -25,9 +25,9 @@ export class EventExt<
   }
 }
 
-export type Any = EventExt<string, string, Schema.Constraint>;
+export type Any = EventExtension<string, string, Schema.Constraint>;
 
-export const UserInput = new EventExt({
+export const UserInput = new EventExtension({
   packageName: "@trajs/core",
   id: "user-input",
   dataSchema: Empty,

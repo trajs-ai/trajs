@@ -1,8 +1,8 @@
 import { Array as Arr, Effect, HashMap, Match, Option, Schema, Stream } from "effect";
 import { dual } from "effect/Function";
 
-import * as Extkits from "#/Extkits.ts";
-import * as ExtraExtkit from "#/ExtraExtkit.ts";
+import * as ExtensionKits from "#/ExtensionKits.ts";
+import * as ExtraExtensionKit from "#/ExtraExtensionKit.ts";
 import * as Extra from "#/internal/extra.ts";
 import { Uuid, UuidFromByte } from "#/internal/schema.ts";
 import * as Session from "#/Session.ts";
@@ -76,40 +76,46 @@ export type SessionPartMeta = Schema.Schema.Type<typeof SessionPartMeta>;
 
 export type SessionPartMetaEncoded = Schema.Codec.Encoded<typeof SessionPartMeta>;
 
-export const SessionPartBody = <ExtraExtkit extends ExtraExtkit.Any>(extraExtkit: ExtraExtkit) =>
+export const SessionPartBody = <ExtraExtkit extends ExtraExtensionKit.Any>(
+  extraExtensionKit: ExtraExtkit,
+) =>
   Schema.Struct({
     session: Schema.Union([MainSession, SubSession, ResumeSession]),
-    extra: Extra.fields(extraExtkit, "session"),
+    extra: Extra.fields(extraExtensionKit, "session"),
   });
 
-export type SessionPartBody<ExtraExtkit extends ExtraExtkit.Any> = Schema.Schema.Type<
+export type SessionPartBody<ExtraExtkit extends ExtraExtensionKit.Any> = Schema.Schema.Type<
   ReturnType<typeof SessionPartBody<ExtraExtkit>>
 >;
 
 export type SessionPartBodyEncoded = Schema.Codec.Encoded<
-  ReturnType<typeof SessionPartBody<ExtraExtkit.Any>>
+  ReturnType<typeof SessionPartBody<ExtraExtensionKit.Any>>
 >;
 
-const sessionPart = <K extends ExtraExtkit.Any>(extraExtkit: K) =>
+const sessionPart = <Kit extends ExtraExtensionKit.Any>(extraExtensionKit: Kit) =>
   Schema.TaggedStruct("Session", {
     uuid: Uuid,
-    ...SessionPartBody(extraExtkit).fields,
+    ...SessionPartBody(extraExtensionKit).fields,
   });
 
-export const SessionPart = <K extends ExtraExtkit.Any>(extraExtkit: K) => sessionPart(extraExtkit);
+export const SessionPart = <Kit extends ExtraExtensionKit.Any>(extraExtensionKit: Kit) =>
+  sessionPart(extraExtensionKit);
 
-export type SessionPart<K extends ExtraExtkit.Any> = Schema.Schema.Type<
-  ReturnType<typeof sessionPart<K>>
+export type SessionPart<Kit extends ExtraExtensionKit.Any> = Schema.Schema.Type<
+  ReturnType<typeof sessionPart<Kit>>
 >;
 
 export type SessionPartEncoded = Schema.Codec.Encoded<
-  ReturnType<typeof sessionPart<ExtraExtkit.Any>>
+  ReturnType<typeof sessionPart<ExtraExtensionKit.Any>>
 >;
 
-export const TrajectoryPart = <E extends Extkits.Any>(extkits: E) =>
-  Schema.Union([Session.SessionParts(extkits), sessionPart<E["extraExtkit"]>(extkits.extraExtkit)]);
+export const TrajectoryPart = <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
+  Schema.Union([
+    Session.SessionParts(extkits),
+    sessionPart<Extkits["extraExtensionKit"]>(extkits.extraExtensionKit),
+  ]);
 
-export type TrajectoryPart<Extkits extends Extkits.Any> = Schema.Schema.Type<
+export type TrajectoryPart<Extkits extends ExtensionKits.Any> = Schema.Schema.Type<
   ReturnType<typeof TrajectoryPart<Extkits>>
 >;
 
@@ -117,15 +123,17 @@ export const TrajectoryPartMeta = Schema.Union([Session.SessionPartMetas, Sessio
 
 export type TrajectoryPartMeta = Schema.Schema.Type<typeof TrajectoryPartMeta>;
 
-export type TrajectoryStream<Extkits extends Extkits.Any, E = never, R = never> = Stream.Stream<
-  TrajectoryPart<Extkits>,
-  TrajectoryError | E,
-  R
+export type TrajectoryStream<
+  Extkits extends ExtensionKits.Any,
+  E = never,
+  R = never,
+> = Stream.Stream<TrajectoryPart<Extkits>, TrajectoryError | E, R>;
+
+export type TrajectoryArray<Extkits extends ExtensionKits.Any> = ReadonlyArray<
+  TrajectoryPart<Extkits>
 >;
 
-export type TrajectoryArray<Extkits extends Extkits.Any> = ReadonlyArray<TrajectoryPart<Extkits>>;
-
-export type SessionStreams<Extkits extends Extkits.Any, E = never, R = never> = Stream.Stream<
+export type SessionStreams<Extkits extends ExtensionKits.Any, E = never, R = never> = Stream.Stream<
   readonly [SessionPartMeta, Session.SessionStream<Extkits, E, R>],
   TrajectoryError | E,
   R
@@ -136,9 +144,9 @@ export interface SessionsOptions {
   readonly bufferSize?: number;
 }
 
-type SessionContent<Extkits extends Extkits.Any> =
-  | Session.ResponsePart<Extkits["toolkit"], Extkits["extraExtkit"]>
-  | Session.EventPart<Extkits["eventExtkit"]>;
+type SessionContent<Extkits extends ExtensionKits.Any> =
+  | Session.ResponsePart<Extkits["toolkit"], Extkits["extraExtensionKit"]>
+  | Session.EventPart<Extkits["eventExtensionKit"]>;
 
 // A session's identity is the meta of its declaration, not the declared body.
 // The meta states the same fields without the toolkit patch.
@@ -176,12 +184,12 @@ type RouteKey = readonly ["session", number] | readonly ["part", string];
 type Routing = HashMap.HashMap<RouteKey, ReadonlyArray<SessionPartMeta>>;
 
 // A part together with a session that owns it, ready to be grouped.
-type Routed<Extkits extends Extkits.Any> = readonly [
+type Routed<Extkits extends ExtensionKits.Any> = readonly [
   SessionPartMeta,
   Session.SessionParts<Extkits>,
 ];
 
-type RoutedEffect<Extkits extends Extkits.Any> = Effect.Effect<
+type RoutedEffect<Extkits extends ExtensionKits.Any> = Effect.Effect<
   readonly [Routing, ReadonlyArray<Routed<Extkits>>],
   TrajectoryError
 >;
@@ -218,7 +226,7 @@ const declare = (routing: Routing, declaration: SessionPartMeta): Effect.Effect<
     Match.exhaustive,
   );
 
-const routeContent = <Extkits extends Extkits.Any>(
+const routeContent = <Extkits extends ExtensionKits.Any>(
   routing: Routing,
   part: SessionContent<Extkits>,
 ): RoutedEffect<Extkits> =>
@@ -236,9 +244,9 @@ const routeContent = <Extkits extends Extkits.Any>(
 
 // A metric inherits the union of the owners of its attached parts. Saving those
 // owners under its UUID supports metrics that attach to earlier metrics.
-const routeMetric = <Extkits extends Extkits.Any>(
+const routeMetric = <Extkits extends ExtensionKits.Any>(
   routing: Routing,
-  metric: Session.MetricPart<Extkits["metricExtkit"]>,
+  metric: Session.MetricPart<Extkits["metricExtensionKit"]>,
 ): RoutedEffect<Extkits> => {
   const owners = ownersOf(routing, metric.attach ?? []);
 
@@ -248,7 +256,7 @@ const routeMetric = <Extkits extends Extkits.Any>(
   ] as const);
 };
 
-const route = <Extkits extends Extkits.Any>(
+const route = <Extkits extends ExtensionKits.Any>(
   routing: Routing,
   part: TrajectoryPart<Extkits>,
 ): RoutedEffect<Extkits> =>
@@ -270,16 +278,16 @@ const route = <Extkits extends Extkits.Any>(
 export const sessions: {
   (
     options?: SessionsOptions,
-  ): <Extkits extends Extkits.Any, E, R>(
+  ): <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryStream<Extkits, E, R>,
   ) => SessionStreams<Extkits, E, R>;
-  <Extkits extends Extkits.Any, E, R>(
+  <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryStream<Extkits, E, R>,
     options?: SessionsOptions,
   ): SessionStreams<Extkits, E, R>;
 } = dual(
   (args) => Stream.isStream(args[0]),
-  <Extkits extends Extkits.Any, E, R>(
+  <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryStream<Extkits, E, R>,
     options?: SessionsOptions,
   ): SessionStreams<Extkits, E, R> =>

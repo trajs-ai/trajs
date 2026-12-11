@@ -1,5 +1,5 @@
 import {
-  type Extkits,
+  type ExtensionKits,
   type Session,
   SessionFile,
   type Trajectory,
@@ -15,18 +15,18 @@ export const SessionPluginTypeId = "~trajs/harness/SessionPlugin";
 
 // Reading the view decodes the parts it holds, so it fails with
 // `TrajectoryError`, which a plugin already reports as part of `PluginError`.
-export type OnResponse<Extkits extends Extkits.Any> = (
+export type OnResponse<Extkits extends ExtensionKits.Any> = (
   session: SessionFile.SessionFile<Extkits, TrajectoryError>,
   turn: ReadonlyArray<Session.SessionParts<Extkits>>,
 ) => Effect.Effect<ReadonlyArray<Session.SessionParts<Extkits>>, PluginError>;
 
 // A declaration names or forks a session without stating what the session did,
 // so a session face holds only the parts a session states.
-const isSessionPart = <Extkits extends Extkits.Any>(
+const isSessionPart = <Extkits extends ExtensionKits.Any>(
   part: Trajectory.TrajectoryPart<Extkits>,
 ): part is Session.SessionParts<Extkits> => !Predicate.isTagged(part, "Session");
 
-const toSessionFile = <Extkits extends Extkits.Any, E, R>(
+const toSessionFile = <Extkits extends ExtensionKits.Any, E, R>(
   trajectory: TrajectoryFile.TrajectoryFile<Extkits, E, R>,
 ): Effect.Effect<SessionFile.SessionFile<Extkits, E | TrajectoryError, R>, E, R> =>
   trajectory.length.pipe(
@@ -41,7 +41,9 @@ const toSessionFile = <Extkits extends Extkits.Any, E, R>(
   );
 
 const adapt =
-  <Extkits extends Extkits.Any>(onResponse: OnResponse<Extkits>): Plugin.OnResponse<Extkits> =>
+  <Extkits extends ExtensionKits.Any>(
+    onResponse: OnResponse<Extkits>,
+  ): Plugin.OnResponse<Extkits> =>
   (trajectory, turn) =>
     toSessionFile(trajectory).pipe(
       Effect.flatMap((session) => onResponse(session, turn.filter(isSessionPart))),
@@ -51,7 +53,7 @@ const adapt =
 export class SessionPlugin<
   Pkg extends string,
   Id extends string,
-  Extkits extends Extkits.Any,
+  Extkits extends ExtensionKits.Any,
   R = never,
 > extends Plugin.Plugin<Pkg, Id, Extkits, R> {
   readonly [SessionPluginTypeId]: typeof SessionPluginTypeId = SessionPluginTypeId;
@@ -60,7 +62,7 @@ export class SessionPlugin<
 export const make = <
   const Pkg extends string,
   const Id extends string,
-  Extkits extends Extkits.Any,
+  Extkits extends ExtensionKits.Any,
   RHandler = never,
 >(
   packageName: Pkg,

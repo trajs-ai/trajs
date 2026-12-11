@@ -3,7 +3,7 @@ import { Compress, Digest } from "@trajs/utils";
 import { Data, Effect, Schema, type Stream } from "effect";
 import type * as CryptoError from "effect/crypto/CryptoError";
 
-import * as Extkits from "#/Extkits.ts";
+import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as internal from "#/internal/exchange.ts";
 import { TimestampInt, UuidFromByte } from "#/internal/schema.ts";
 import * as Session from "#/Session.ts";
@@ -125,79 +125,82 @@ export const PartMetaArray = Schema.Array(PartMeta);
 
 export type PartMetaArray = Schema.Schema.Type<typeof PartMetaArray>;
 
-export const PartBody = <Extkits extends Extkits.Any>({
+export const PartBody = <Extkits extends ExtensionKits.Any>({
   toolkit,
-  eventExtkit,
-  metricExtkit,
-  extraExtkit,
+  eventExtensionKit,
+  metricExtensionKit,
+  extraExtensionKit,
 }: Extkits) =>
   Schema.Union([
-    Session.ResponsePartBody({ toolkit, extraExtkit }),
-    Session.MetricPartBody({ metricExtkit }),
-    Session.EventPartBody({ eventExtkit }),
-    Trajectory.SessionPartBody(extraExtkit),
+    Session.ResponsePartBody({ toolkit, extraExtensionKit }),
+    Session.MetricPartBody({ metricExtensionKit }),
+    Session.EventPartBody({ eventExtensionKit }),
+    Trajectory.SessionPartBody(extraExtensionKit),
   ]);
 
-export type PartBody<Extkits extends Extkits.Any> = Schema.Schema.Type<
+export type PartBody<Extkits extends ExtensionKits.Any> = Schema.Schema.Type<
   ReturnType<typeof PartBody<Extkits>>
 >;
 
-export type PartBodyEncoded = Schema.Codec.Encoded<PartBody<Extkits.Any>>;
+export type PartBodyEncoded = Schema.Codec.Encoded<PartBody<ExtensionKits.Any>>;
 
-export const ResponsePart = <Extkits extends Extkits.Any>(
+export const ResponsePart = <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
 ): Schema.Codec<
-  Session.ResponsePart<Extkits["toolkit"], Extkits["extraExtkit"]>,
+  Session.ResponsePart<Extkits["toolkit"], Extkits["extraExtensionKit"]>,
   ResponsePartMetaEncoded & Session.ResponsePartBodyEncoded,
-  Extkits.DecodingServices<Extkits>,
-  Extkits.EncodingServices<Extkits>
+  ExtensionKits.DecodingServices<Extkits>,
+  ExtensionKits.EncodingServices<Extkits>
 > =>
   Schema.Struct({
     ...ResponsePartMeta.fields,
-    ...Session.ResponsePartBody<Extkits["toolkit"], Extkits["extraExtkit"]>({
+    ...Session.ResponsePartBody<Extkits["toolkit"], Extkits["extraExtensionKit"]>({
       toolkit: extkits.toolkit,
-      extraExtkit: extkits.extraExtkit,
+      extraExtensionKit: extkits.extraExtensionKit,
     }).fields,
   });
 
-export const MetricPart = <Extkits extends Extkits.Any>(
+export const MetricPart = <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
 ): Schema.Codec<
-  Session.MetricPart<Extkits["metricExtkit"]>,
+  Session.MetricPart<Extkits["metricExtensionKit"]>,
   MetricPartMetaEncoded & Session.MetricPartBodyEncoded,
-  Extkits.DecodingServices<Extkits>,
-  Extkits.EncodingServices<Extkits>
+  ExtensionKits.DecodingServices<Extkits>,
+  ExtensionKits.EncodingServices<Extkits>
 > =>
   Schema.Struct({
     ...MetricPartMeta.fields,
-    ...Session.MetricPartBody<Extkits["metricExtkit"]>({ metricExtkit: extkits.metricExtkit })
-      .fields,
+    ...Session.MetricPartBody<Extkits["metricExtensionKit"]>({
+      metricExtensionKit: extkits.metricExtensionKit,
+    }).fields,
   });
 
-export const EventPart = <Extkits extends Extkits.Any>(
+export const EventPart = <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
 ): Schema.Codec<
-  Session.EventPart<Extkits["eventExtkit"]>,
+  Session.EventPart<Extkits["eventExtensionKit"]>,
   EventPartMetaEncoded & Session.EventPartBodyEncoded,
-  Extkits.DecodingServices<Extkits>,
-  Extkits.EncodingServices<Extkits>
+  ExtensionKits.DecodingServices<Extkits>,
+  ExtensionKits.EncodingServices<Extkits>
 > =>
   Schema.Struct({
     ...EventPartMeta.fields,
-    ...Session.EventPartBody<Extkits["eventExtkit"]>({ eventExtkit: extkits.eventExtkit }).fields,
+    ...Session.EventPartBody<Extkits["eventExtensionKit"]>({
+      eventExtensionKit: extkits.eventExtensionKit,
+    }).fields,
   });
 
-export const SessionPart = <Extkits extends Extkits.Any>(
+export const SessionPart = <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
 ): Schema.Codec<
-  Trajectory.SessionPart<Extkits["extraExtkit"]>,
+  Trajectory.SessionPart<Extkits["extraExtensionKit"]>,
   SessionPartMetaEncoded & Trajectory.SessionPartBodyEncoded,
-  Extkits.DecodingServices<Extkits>,
-  Extkits.EncodingServices<Extkits>
+  ExtensionKits.DecodingServices<Extkits>,
+  ExtensionKits.EncodingServices<Extkits>
 > =>
   Schema.Struct({
     ...SessionPartMeta.fields,
-    ...Trajectory.SessionPartBody<Extkits["extraExtkit"]>(extkits.extraExtkit).fields,
+    ...Trajectory.SessionPartBody<Extkits["extraExtensionKit"]>(extkits.extraExtensionKit).fields,
   });
 
 // A footer states an algorithm by its index in a listed order, so an entry is
@@ -258,7 +261,7 @@ export interface EncodeOptions {
   digestAlgorithm?: Digest.Algorithm;
 }
 
-export const encode: <Extkits extends Extkits.Any>(
+export const encode: <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
 ) => <E, R>(
   stream: Trajectory.TrajectoryStream<Extkits, E, R>,
@@ -266,19 +269,19 @@ export const encode: <Extkits extends Extkits.Any>(
 ) => Stream.Stream<
   Uint8Array,
   TrajectoryError | E | End | Compress.CompressError | CryptoError.CryptoError | Schema.SchemaError,
-  R | Extkits.EncodingServices<Extkits> | Compress.Compress | Digest.Digest
+  R | ExtensionKits.EncodingServices<Extkits> | Compress.Compress | Digest.Digest
 > = internal.makeEncoder(
   { PartMeta, FooterCodec, End, CompressionAlgorithms, DigestAlgorithms },
   eofMagic,
 );
 
 export type TrajectoryStreamDecoded<
-  Extkits extends Extkits.Any,
+  Extkits extends ExtensionKits.Any,
   E = never,
   R = never,
 > = Trajectory.TrajectoryStream<Extkits, E, R> & Footer;
 
-export const decode: <Extkits extends Extkits.Any>(
+export const decode: <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
 ) => <E, R>(
   bytes: Bytes.Bytes<E, R>,
@@ -286,7 +289,7 @@ export const decode: <Extkits extends Extkits.Any>(
   TrajectoryStreamDecoded<
     Extkits,
     E | Compress.CompressError | CryptoError.CryptoError | Schema.SchemaError,
-    R | Extkits.DecodingServices<Extkits> | Compress.Compress | Digest.Digest
+    R | ExtensionKits.DecodingServices<Extkits> | Compress.Compress | Digest.Digest
   >,
   E | Compress.CompressError | CryptoError.CryptoError | Schema.SchemaError,
   R | Compress.Compress | Digest.Digest

@@ -13,27 +13,27 @@ import {
 } from "effect";
 
 import * as Exchange from "#/Exchange.ts";
-import * as Extkits from "#/Extkits.ts";
+import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as Trajectory from "#/Trajectory.ts";
 
 // A stored trajectory reads as its parts and the metadata that states them. The
 // algorithms a footer indexes and the bytes it checks stay with the exchange.
-export interface TrajectoryStoreEntry<Extkits extends Extkits.Any> {
+export interface TrajectoryStoreEntry<Extkits extends ExtensionKits.Any> {
   readonly trajectory: Trajectory.TrajectoryStream<
     Extkits,
     TrajectoryStoreError,
-    Extkits.DecodingServices<Extkits>
+    ExtensionKits.DecodingServices<Extkits>
   >;
 
   readonly metas: ReadonlyArray<Trajectory.TrajectoryPartMeta>;
 }
 
 export interface TrajectoryStore {
-  get: <Extkits extends Extkits.Any>(
+  get: <Extkits extends ExtensionKits.Any>(
     extkits: Extkits,
   ) => (key: string) => Effect.Effect<TrajectoryStoreEntry<Extkits>, TrajectoryStoreError>;
 
-  set: <Extkits extends Extkits.Any>(
+  set: <Extkits extends ExtensionKits.Any>(
     extkits: Extkits,
   ) => <E, R>(
     key: string,
@@ -41,10 +41,10 @@ export interface TrajectoryStore {
   ) => Effect.Effect<
     TrajectoryStoreEntry<Extkits>,
     TrajectoryStoreError,
-    R | Extkits.EncodingServices<Extkits>
+    R | ExtensionKits.EncodingServices<Extkits>
   >;
 
-  write: <Extkits extends Extkits.Any>(
+  write: <Extkits extends ExtensionKits.Any>(
     extkits: Extkits,
   ) => (
     key: string,
@@ -54,7 +54,7 @@ export interface TrajectoryStore {
       Trajectory.TrajectoryPart<Extkits>,
       never,
       TrajectoryStoreError,
-      Extkits.EncodingServices<Extkits>
+      ExtensionKits.EncodingServices<Extkits>
     >,
     TrajectoryStoreError
   >;
@@ -126,8 +126,8 @@ const isEnd = (error: unknown): error is Exchange.End => error instanceof Exchan
 // A stored trajectory is an exchange file: its body bytes, then the footer and
 // EOF bytes the encoder states once the trajectory ends.
 const encodeBytes =
-  <K extends Extkits.Any>(extkits: K, options: Exchange.EncodeOptions) =>
-  <E, R>(trajectory: Trajectory.TrajectoryStream<K, E, R>) =>
+  <Extkits extends ExtensionKits.Any>(extkits: Extkits, options: Exchange.EncodeOptions) =>
+  <E, R>(trajectory: Trajectory.TrajectoryStream<Extkits, E, R>) =>
     Exchange.encode(extkits)(trajectory, options).pipe(
       Stream.catchIf(isEnd, ({ footer, eof }) =>
         Stream.fromEffect(
@@ -159,11 +159,11 @@ export const make = (
     // The decoded parts read lazily, so the stream carries the services a read
     // needs: the digest it states its checks with, and the compression algorithm
     // it holds its parts in.
-    const decoded = <K extends Extkits.Any>(
-      extkits: K,
+    const decoded = <Extkits extends ExtensionKits.Any>(
+      extkits: Extkits,
       key: string,
       bytes: Bytes.Bytes<BytesStore.ByteStoreError>,
-    ): Effect.Effect<TrajectoryStoreEntry<K>, TrajectoryStoreError> =>
+    ): Effect.Effect<TrajectoryStoreEntry<Extkits>, TrajectoryStoreError> =>
       Exchange.decode(extkits)(bytes).pipe(
         Effect.provideService(Compress.Compress, compress),
         Effect.provideService(Digest.Digest, digest),

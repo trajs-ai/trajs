@@ -1,11 +1,11 @@
-import * as Extkits from "@trajs/core/Extkits";
+import * as ExtensionKits from "@trajs/core/ExtensionKits";
 import type { Effect } from "effect";
 
 import type * as Plugin from "#/Plugin.ts";
 
 export interface PluginKit<
   Plugins extends Record<string, Plugin.Any>,
-  Extkits extends Extkits.Any,
+  Extkits extends ExtensionKits.Any,
 > {
   readonly plugins: Plugins;
 
@@ -13,7 +13,7 @@ export interface PluginKit<
   readonly extkits: Extkits;
 }
 
-export type Any = PluginKit<Record<string, Plugin.Any>, Extkits.Any>;
+export type Any = PluginKit<Record<string, Plugin.Any>, ExtensionKits.Any>;
 
 export type Plugins<Kit extends Any> = Kit["plugins"];
 
@@ -43,7 +43,7 @@ type PluginExtkitsOf<Plugins extends ReadonlyArray<Plugin.Any>> = {
 
 export type Merged<Plugins extends ReadonlyArray<Plugin.Any>> = PluginKit<
   Merge<ByTag<Plugins>>,
-  Extkits.Merge<PluginExtkitsOf<Plugins>>
+  ExtensionKits.Merge<PluginExtkitsOf<Plugins>>
 >;
 
 export const make = <Plugins extends ReadonlyArray<Plugin.Any>>(
@@ -53,7 +53,7 @@ export const make = <Plugins extends ReadonlyArray<Plugin.Any>>(
 
   // SAFETY: `map` keeps the order and length of `Plugins`, so the array holds one
   // extkits per plugin, in the tuple positions `PluginExtkitsOf` names.
-  const extkits = Extkits.merge(
+  const extkits = ExtensionKits.merge(
     ...(plugins.map((plugin) => plugin.extkits) as PluginExtkitsOf<Plugins>),
   );
 

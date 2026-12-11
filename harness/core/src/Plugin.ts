@@ -1,4 +1,4 @@
-import { type Extkits, type Trajectory, type TrajectoryFile } from "@trajs/core";
+import { type ExtensionKits, type Trajectory, type TrajectoryFile } from "@trajs/core";
 import { type MetricProducer, MetricProducerKit } from "@trajs/core/produce";
 import { Effect, Effectable } from "effect";
 
@@ -6,26 +6,26 @@ import type { PluginError } from "#/PluginError.ts";
 
 export const PluginTypeId = "~trajs/harness/Plugin";
 
-export type OnResponse<Extkits extends Extkits.Any> = (
+export type OnResponse<Extkits extends ExtensionKits.Any> = (
   trajectory: TrajectoryFile.TrajectoryFile<Extkits>,
   turn: Trajectory.TrajectoryArray<Extkits>,
 ) => Effect.Effect<Trajectory.TrajectoryArray<Extkits>, PluginError>;
 
-export type PluginHandlers<Extkits extends Extkits.Any> = Readonly<{
+export type PluginHandlers<Extkits extends ExtensionKits.Any> = Readonly<{
   readonly onResponse: OnResponse<Extkits>;
   readonly mapMetric: MetricProducer.MetricProducer<Extkits>;
 }>;
 
 // A toolkit only runs once its handlers are provided, so a plugin declares them
 // as a requirement the same way the toolkit itself does.
-type ToolkitHandlers<Extkits extends Extkits.Any> = Effect.Services<Extkits["toolkit"]>;
+type ToolkitHandlers<Extkits extends ExtensionKits.Any> = Effect.Services<Extkits["toolkit"]>;
 
 // Until it is yielded a plugin is what it will run: the producers a layer
 // supplies, and the response handler it applies.
 export class Plugin<
   Pkg extends string,
   Id extends string,
-  Extkits extends Extkits.Any,
+  Extkits extends ExtensionKits.Any,
   R = never,
 > extends Effectable.Class<
   PluginHandlers<Extkits>,
@@ -74,7 +74,7 @@ export type Any = Plugin<string, string, any, any>;
 export const make = <
   const Pkg extends string,
   const Id extends string,
-  Extkits extends Extkits.Any,
+  Extkits extends ExtensionKits.Any,
   RHandler = never,
 >(
   packageName: Pkg,

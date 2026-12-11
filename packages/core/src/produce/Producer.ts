@@ -2,10 +2,10 @@ import { Effect, Predicate, Queue, Schema, Sink, Stream, type Cause } from "effe
 import { validate as isUuid } from "uuid";
 
 import * as Event from "#/Event.ts";
-import * as EventExt from "#/EventExt.ts";
-import type * as Extkits from "#/Extkits.ts";
+import * as EventExtension from "#/EventExtension.ts";
+import type * as ExtensionKits from "#/ExtensionKits.ts";
 import * as Metric from "#/Metric.ts";
-import type * as MetricExt from "#/MetricExt.ts";
+import type * as MetricExtension from "#/MetricExtension.ts";
 import * as MetricProducer from "#/produce/MetricProducer.ts";
 import { ProduceError } from "#/produce/ProduceError.ts";
 import * as Session from "#/Session.ts";
@@ -16,109 +16,133 @@ export type Meta = Partial<Pick<Session.SessionPartMetas, "uuid" | "timestamp" |
 
 export type MetricMeta = Meta & Metric.MetricAttach;
 
-type ResponsePart<E extends Extkits.Any> = Session.ResponsePart<E["toolkit"], E["extraExtkit"]>;
+type ResponsePart<Extkits extends ExtensionKits.Any> = Session.ResponsePart<
+  Extkits["toolkit"],
+  Extkits["extraExtensionKit"]
+>;
 
-type EventPart<E extends Extkits.Any> = Session.EventPart<E["eventExtkit"]>;
+type EventPart<Extkits extends ExtensionKits.Any> = Session.EventPart<Extkits["eventExtensionKit"]>;
 
-type MetricPart<E extends Extkits.Any> = Session.MetricPart<E["metricExtkit"]>;
+type MetricPart<Extkits extends ExtensionKits.Any> = Session.MetricPart<
+  Extkits["metricExtensionKit"]
+>;
 
-type Declaration<E extends Extkits.Any> = Trajectory.SessionPart<E["extraExtkit"]>;
+type Declaration<Extkits extends ExtensionKits.Any> = Trajectory.SessionPart<
+  Extkits["extraExtensionKit"]
+>;
 
-type ResponseExtra<E extends Extkits.Any> = ReturnType<
-  typeof Session.ResponsePart<E["toolkit"], E["extraExtkit"]>
+type ResponseExtra<Extkits extends ExtensionKits.Any> = ReturnType<
+  typeof Session.ResponsePart<Extkits["toolkit"], Extkits["extraExtensionKit"]>
 >["~type.make.in"]["extra"];
 
-type SessionExtra<E extends Extkits.Any> = ReturnType<
-  typeof Trajectory.SessionPart<E["extraExtkit"]>
+type SessionExtra<Extkits extends ExtensionKits.Any> = ReturnType<
+  typeof Trajectory.SessionPart<Extkits["extraExtensionKit"]>
 >["~type.make.in"]["extra"];
 
 // A caller may omit `extra` only when its schema accepts an empty object.
-type ExtraInput<T> = {} extends T ? { readonly extra?: T } : { readonly extra: T };
+type ExtraInput<Extra> = {} extends Extra ? { readonly extra?: Extra } : { readonly extra: Extra };
 
-const extraOf = <T>(extra: T | undefined): T =>
+const extraOf = <Extra>(extra: Extra | undefined): Extra =>
   // SAFETY: callers may omit `extra` only when its schema accepts an empty object.
-  (extra ?? {}) as T;
+  (extra ?? {}) as Extra;
 
-export type ResponseInput<E extends Extkits.Any> = Pick<ResponsePart<E>, "response"> &
-  ExtraInput<ResponseExtra<E>>;
+export type ResponseInput<Extkits extends ExtensionKits.Any> = Pick<
+  ResponsePart<Extkits>,
+  "response"
+> &
+  ExtraInput<ResponseExtra<Extkits>>;
 
-export type EventInput<Ext extends EventExt.Any> = Pick<Event.UnknownEvent, "prompt" | "patch"> &
+export type EventInput<Ext extends EventExtension.Any> = Pick<
+  Event.UnknownEvent,
+  "prompt" | "patch"
+> &
   Schema.Struct<{ readonly data: Ext["dataSchema"] }>["~type.make.in"];
 
 // The fields a metric of `Ext` records for one of its two outcomes.
 type OutcomeFields<
-  Ext extends MetricExt.Any,
+  Ext extends MetricExtension.Any,
   Outcome extends "Success" | "Failure",
 > = Outcome extends "Success"
   ? Metric.SuccessOf<Ext>["~type.make.in"]
   : Metric.FailureOf<Ext>["~type.make.in"];
 
-export interface MetricWriter<Ext extends MetricExt.Any, E extends Extkits.Any> {
+export interface MetricWriter<Ext extends MetricExtension.Any, Extkits extends ExtensionKits.Any> {
   readonly success: (
     fields: OutcomeFields<Ext, "Success">,
     meta?: MetricMeta,
-  ) => Effect.Effect<MetricPart<E>, ProduceError>;
+  ) => Effect.Effect<MetricPart<Extkits>, ProduceError>;
   readonly failure: (
     fields: OutcomeFields<Ext, "Failure">,
     meta?: MetricMeta,
-  ) => Effect.Effect<MetricPart<E>, ProduceError>;
+  ) => Effect.Effect<MetricPart<Extkits>, ProduceError>;
 }
 
 // A session states its name and description in its declaration, so a reader
 // has them without decoding any part body.
-type SessionOptions<E extends Extkits.Any> = ExtraInput<SessionExtra<E>> &
+type SessionOptions<Extkits extends ExtensionKits.Any> = ExtraInput<SessionExtra<Extkits>> &
   Readonly<{
     readonly name?: string;
     readonly description?: string;
   }>;
 
-type ForkOptions<E extends Extkits.Any> = SessionOptions<E> & { readonly from?: string };
+type ForkOptions<Extkits extends ExtensionKits.Any> = SessionOptions<Extkits> & {
+  readonly from?: string;
+};
 
-type Args<T> = {} extends T ? [options?: T] : [options: T];
+type Args<Options> = {} extends Options ? [options?: Options] : [options: Options];
 
-export interface SessionWriter<E extends Extkits.Any> {
+export interface SessionWriter<Extkits extends ExtensionKits.Any> {
   readonly sessionId: number;
-  readonly declaration: Declaration<E>;
+  readonly declaration: Declaration<Extkits>;
   readonly producePrompt: (
     input: Event.EventPrompt,
     meta?: Meta,
-  ) => Effect.Effect<EventPart<E>, ProduceError>;
+  ) => Effect.Effect<EventPart<Extkits>, ProduceError>;
   readonly produceResponse: (
-    input: ResponseInput<E>,
+    input: ResponseInput<Extkits>,
     meta?: Meta,
-  ) => Effect.Effect<ResponsePart<E>, ProduceError>;
-  readonly produceEvent: <Tag extends keyof E["eventExtkit"]["exts"] & string>(
+  ) => Effect.Effect<ResponsePart<Extkits>, ProduceError>;
+  readonly produceEvent: <Tag extends keyof Extkits["eventExtensionKit"]["exts"] & string>(
     tag: Tag,
   ) => (
-    input: EventInput<E["eventExtkit"]["exts"][Tag]>,
+    input: EventInput<Extkits["eventExtensionKit"]["exts"][Tag]>,
     meta?: Meta,
-  ) => Effect.Effect<EventPart<E>, ProduceError>;
-  readonly produceMetric: <Tag extends keyof E["metricExtkit"]["exts"] & string>(
+  ) => Effect.Effect<EventPart<Extkits>, ProduceError>;
+  readonly produceMetric: <Tag extends keyof Extkits["metricExtensionKit"]["exts"] & string>(
     tag: Tag,
-  ) => MetricWriter<E["metricExtkit"]["exts"][Tag], E>;
+  ) => MetricWriter<Extkits["metricExtensionKit"]["exts"][Tag], Extkits>;
   readonly produce: (
-    part: Session.SessionParts<E>,
-  ) => Effect.Effect<Session.SessionParts<E>, ProduceError>;
-  readonly fork: (...args: Args<ForkOptions<E>>) => Effect.Effect<SessionWriter<E>, ProduceError>;
+    part: Session.SessionParts<Extkits>,
+  ) => Effect.Effect<Session.SessionParts<Extkits>, ProduceError>;
+  readonly fork: (
+    ...args: Args<ForkOptions<Extkits>>
+  ) => Effect.Effect<SessionWriter<Extkits>, ProduceError>;
 }
 
-export interface Producer<E extends Extkits.Any> extends SessionWriter<E> {
-  readonly extkits: E;
+export interface Producer<Extkits extends ExtensionKits.Any> extends SessionWriter<Extkits> {
+  readonly extkits: Extkits;
   readonly end: Effect.Effect<boolean>;
-  readonly stream: Stream.Stream<Trajectory.TrajectoryPart<E>, ProduceError>;
+  readonly stream: Stream.Stream<Trajectory.TrajectoryPart<Extkits>, ProduceError>;
 }
 
-export const make = <E extends Extkits.Any>(
-  extkits: E,
-  ...[options]: Args<SessionOptions<E>>
-): Effect.Effect<Producer<E>, ProduceError> =>
+export const make = <Extkits extends ExtensionKits.Any>(
+  extkits: Extkits,
+  ...[options]: Args<SessionOptions<Extkits>>
+): Effect.Effect<Producer<Extkits>, ProduceError> =>
   Effect.gen(function* () {
-    const queue = yield* Queue.unbounded<Trajectory.TrajectoryPart<E>, Cause.Done>();
+    const queue = yield* Queue.unbounded<Trajectory.TrajectoryPart<Extkits>, Cause.Done>();
 
-    const declarationSchema = Trajectory.SessionPart<E["extraExtkit"]>(extkits.extraExtkit);
-    const responsePartSchema = Session.ResponsePart<E["toolkit"], E["extraExtkit"]>(extkits);
-    const eventPartSchema = Session.EventPart<E["eventExtkit"]>(extkits);
-    const metricPartSchema = Session.MetricPart<E["metricExtkit"]>(extkits);
+    const declarationSchema = Trajectory.SessionPart<Extkits["extraExtensionKit"]>(
+      extkits.extraExtensionKit,
+    );
+
+    const responsePartSchema = Session.ResponsePart<
+      Extkits["toolkit"],
+      Extkits["extraExtensionKit"]
+    >(extkits);
+
+    const eventPartSchema = Session.EventPart<Extkits["eventExtensionKit"]>(extkits);
+    const metricPartSchema = Session.MetricPart<Extkits["metricExtensionKit"]>(extkits);
 
     // The main session declares the trajectory, so its declaration opens the stream.
     const main = yield* declarationSchema
@@ -129,7 +153,7 @@ export const make = <E extends Extkits.Any>(
           description: options?.description,
           toolkitPatch: Toolkit.toRepresentation(extkits.toolkit),
         }),
-        extra: extraOf<SessionExtra<E>>(options?.extra),
+        extra: extraOf<SessionExtra<Extkits>>(options?.extra),
       })
       .pipe(Effect.mapError(ProduceError.invalidPart));
 
@@ -144,7 +168,7 @@ export const make = <E extends Extkits.Any>(
     const ensureOpen = (): Effect.Effect<void, ProduceError> =>
       Predicate.isTagged(queue.state, "Open") ? Effect.void : Effect.fail(ProduceError.ended());
 
-    const write = <P extends Trajectory.TrajectoryPart<E>>(part: P, owner?: number) =>
+    const write = <Part extends Trajectory.TrajectoryPart<Extkits>>(part: Part, owner?: number) =>
       Effect.gen(function* () {
         yield* ensureOpen();
 
@@ -163,11 +187,11 @@ export const make = <E extends Extkits.Any>(
         return part;
       });
 
-    const writer = (sessionId: number, start: Declaration<E>): SessionWriter<E> => {
+    const writer = (sessionId: number, start: Declaration<Extkits>): SessionWriter<Extkits> => {
       // A fork that names no part continues the last part this writer wrote.
       let latest = start.uuid;
 
-      const content = <P extends EventPart<E> | ResponsePart<E>>(part: P) =>
+      const content = <Part extends EventPart<Extkits> | ResponsePart<Extkits>>(part: Part) =>
         write(part, sessionId).pipe(
           Effect.tap((written) =>
             Effect.sync(() => {
@@ -176,7 +200,7 @@ export const make = <E extends Extkits.Any>(
           ),
         );
 
-      const produce = (part: Session.SessionParts<E>) =>
+      const produce = (part: Session.SessionParts<Extkits>) =>
         Predicate.isTagged(part, "Metric")
           ? write(part)
           : part.sessionId === sessionId
@@ -199,8 +223,8 @@ export const make = <E extends Extkits.Any>(
             const part = yield* Session.PromptPart.makeEffect({
               ...meta,
               sessionId,
-              extTag: EventExt.UserInput.tag,
-              event: Event.Event(EventExt.UserInput).make({ prompt }),
+              extTag: EventExtension.UserInput.tag,
+              event: Event.Event(EventExtension.UserInput).make({ prompt }),
             }).pipe(Effect.mapError(ProduceError.invalidPart));
 
             return yield* content(part);
@@ -212,22 +236,24 @@ export const make = <E extends Extkits.Any>(
                 ...meta,
                 sessionId,
                 response: input.response,
-                extra: extraOf<ResponseExtra<E>>(input.extra),
+                extra: extraOf<ResponseExtra<Extkits>>(input.extra),
               })
               .pipe(Effect.mapError(ProduceError.invalidPart));
 
             return yield* content(part);
           }),
-        produceEvent: <Tag extends keyof E["eventExtkit"]["exts"] & string>(tag: Tag) => {
-          const ext = Object.hasOwn(extkits.eventExtkit.exts, tag)
-            ? extkits.eventExtkit.exts[tag]
+        produceEvent: <Tag extends keyof Extkits["eventExtensionKit"]["exts"] & string>(
+          tag: Tag,
+        ) => {
+          const ext = Object.hasOwn(extkits.eventExtensionKit.exts, tag)
+            ? extkits.eventExtensionKit.exts[tag]
             : undefined;
 
           if (ext === undefined)
             return () => Effect.fail(ProduceError.invalidPart(`Unknown event '${tag}'`));
 
           const payloadSchema = Schema.Struct<{
-            readonly data: E["eventExtkit"]["exts"][Tag]["dataSchema"];
+            readonly data: Extkits["eventExtensionKit"]["exts"][Tag]["dataSchema"];
           }>({ data: ext.dataSchema });
 
           return (input, meta) =>
@@ -253,8 +279,8 @@ export const make = <E extends Extkits.Any>(
             });
         },
         produceMetric: (tag) => {
-          const ext = Object.hasOwn(extkits.metricExtkit.exts, tag)
-            ? extkits.metricExtkit.exts[tag]
+          const ext = Object.hasOwn(extkits.metricExtensionKit.exts, tag)
+            ? extkits.metricExtensionKit.exts[tag]
             : undefined;
 
           if (ext === undefined) {
@@ -307,7 +333,7 @@ export const make = <E extends Extkits.Any>(
                   description: options?.description,
                   toolkitPatch: {},
                 }),
-                extra: extraOf<SessionExtra<E>>(options?.extra),
+                extra: extraOf<SessionExtra<Extkits>>(options?.extra),
               })
               .pipe(
                 Effect.mapError(ProduceError.invalidPart),
@@ -333,13 +359,13 @@ export const make = <E extends Extkits.Any>(
     };
   });
 
-export const asStream = <E extends Extkits.Any>(
-  producer: Producer<E>,
-  execute?: MetricProducer.MetricProducer<E>,
-): Trajectory.TrajectoryStream<E, ProduceError> => {
+export const asStream = <Extkits extends ExtensionKits.Any>(
+  producer: Producer<Extkits>,
+  execute?: MetricProducer.MetricProducer<Extkits>,
+): Trajectory.TrajectoryStream<Extkits, ProduceError> => {
   if (execute === undefined) return producer.stream;
 
-  const metricPartSchema = Session.MetricPart<E["metricExtkit"]>(producer.extkits);
+  const metricPartSchema = Session.MetricPart<Extkits["metricExtensionKit"]>(producer.extkits);
 
   return Stream.callback(
     (output) =>
@@ -348,7 +374,7 @@ export const asStream = <E extends Extkits.Any>(
         // The uuids already emitted, so an attachment only names a part a reader has.
         const published = new Set<string>();
 
-        const emit = (part: Trajectory.TrajectoryPart<E>) =>
+        const emit = (part: Trajectory.TrajectoryPart<Extkits>) =>
           Effect.gen(function* () {
             if (published.has(part.uuid))
               return yield* ProduceError.invalidPart(`Duplicate UUID '${part.uuid}'`);
@@ -372,7 +398,7 @@ export const asStream = <E extends Extkits.Any>(
 
               if (missing !== undefined) return yield* ProduceError.notFound(missing);
 
-              const exts = producer.extkits.metricExtkit.exts;
+              const exts = producer.extkits.metricExtensionKit.exts;
               const ext = Object.hasOwn(exts, result._tag) ? exts[result._tag] : undefined;
 
               if (ext === undefined)

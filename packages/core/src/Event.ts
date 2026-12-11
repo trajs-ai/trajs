@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-import * as EventExt from "#/EventExt.ts";
+import * as EventExtension from "#/EventExtension.ts";
 import { Message, Patch, type PatchEncoded } from "#/Prompt.ts";
 
 export const EventPrompt = Schema.Struct({
@@ -31,7 +31,7 @@ export type UnknownEventEncoded = Schema.Codec.Encoded<typeof UnknownEvent>;
 
 // Distributes over a union of extensions: the `extends` check raises one member
 // per extension, so every event keeps its own tag and data.
-export type Event<Ext extends EventExt.Any> = Ext extends EventExt.Any
+export type Event<Ext extends EventExtension.Any> = Ext extends EventExtension.Any
   ? {
       readonly _tag: Ext["tag"];
       readonly prompt?: EventPrompt;
@@ -48,11 +48,11 @@ export interface EventEncoded {
 }
 
 // Distributes over a union of extensions, so every event keeps its own tag and data.
-export type EventSchema<Ext extends EventExt.Any> = Ext extends EventExt.Any
+export type EventSchema<Ext extends EventExtension.Any> = Ext extends EventExtension.Any
   ? Schema.Codec<Event<Ext>, EventEncoded>
   : never;
 
-export const Event = <Ext extends EventExt.Any>({ tag, dataSchema }: Ext): EventSchema<Ext> =>
+export const Event = <Ext extends EventExtension.Any>({ tag, dataSchema }: Ext): EventSchema<Ext> =>
   // SAFETY: `Event` describes exactly `EventSchema`'s tagged shape; the cast
   // only states the distributivity over the extension union that `Schema` cannot.
   Schema.TaggedStruct(tag, {

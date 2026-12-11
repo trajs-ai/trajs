@@ -1,7 +1,7 @@
 import { Effect, Option, Predicate, Stream } from "effect";
 import { dual } from "effect/Function";
 
-import * as Extkits from "#/Extkits.ts";
+import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as internal from "#/internal/cache.ts";
 import { FileTypeId, isFile, make as makeFile } from "#/internal/file.ts";
 import * as Session from "#/Session.ts";
@@ -9,7 +9,7 @@ import * as Trajectory from "#/Trajectory.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
 import type * as TrajectoryFile from "#/TrajectoryFile.ts";
 
-export interface SessionFile<Extkits extends Extkits.Any, E = never, R = never> {
+export interface SessionFile<Extkits extends ExtensionKits.Any, E = never, R = never> {
   readonly [FileTypeId]: typeof FileTypeId;
 
   readonly length: Effect.Effect<number, E, R>;
@@ -31,7 +31,7 @@ export interface SessionFile<Extkits extends Extkits.Any, E = never, R = never> 
 // A file over the session parts a reader holds: the parts sit at positions, so
 // the range defaults to reading them through `at`. `changes` defaults to the
 // length the file holds, because such a file appends nothing.
-export const make = <Extkits extends Extkits.Any, E = never, R = never>(file: {
+export const make = <Extkits extends ExtensionKits.Any, E = never, R = never>(file: {
   readonly length: Effect.Effect<number, E, R>;
   readonly changes?: Stream.Stream<number, E, R>;
   readonly at: (
@@ -45,14 +45,14 @@ export const make = <Extkits extends Extkits.Any, E = never, R = never>(file: {
 }): SessionFile<Extkits, E, R> => makeFile(file);
 
 // A session part states what a session did; a session declaration only names or forks one.
-const isSessionPart = <Extkits extends Extkits.Any>(
+const isSessionPart = <Extkits extends ExtensionKits.Any>(
   part: Trajectory.TrajectoryPart<Extkits>,
 ): part is Session.SessionParts<Extkits> => !Predicate.isTagged(part, "Session");
 
 const isSessionPartMeta = (meta: Trajectory.TrajectoryPartMeta): meta is Session.SessionPartMetas =>
   !Predicate.isTagged(meta, "Session");
 
-const fromSelection = <Extkits extends Extkits.Any, E, E2, R>(
+const fromSelection = <Extkits extends ExtensionKits.Any, E, E2, R>(
   self: Pick<TrajectoryFile.TrajectoryFile<Extkits, E, R>, "at" | "atRange">,
   selection: Effect.Effect<ReadonlyArray<readonly [number, Session.SessionPartMetas]>, E2, R>,
 ): SessionFile<Extkits, E | E2, R> => {
@@ -115,18 +115,18 @@ const fromSelection = <Extkits extends Extkits.Any, E, E2, R>(
 
 // A file over the session parts a trajectory-shaped source holds at the given positions, in that order.
 export const fromIndexes: {
-  <Extkits extends Extkits.Any>(
+  <Extkits extends ExtensionKits.Any>(
     indexes: ReadonlyArray<number>,
   ): <E, R>(
     self: TrajectoryFile.TrajectoryFile<Extkits, E, R>,
   ) => SessionFile<Extkits, E | TrajectoryError, R>;
-  <Extkits extends Extkits.Any, E, R>(
+  <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile.TrajectoryFile<Extkits, E, R>,
     indexes: ReadonlyArray<number>,
   ): SessionFile<Extkits, E | TrajectoryError, R>;
 } = dual(
   2,
-  <Extkits extends Extkits.Any, E, R>(
+  <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile.TrajectoryFile<Extkits, E, R>,
     indexes: ReadonlyArray<number>,
   ): SessionFile<Extkits, E | TrajectoryError, R> =>
@@ -145,16 +145,16 @@ export const fromIndexes: {
 );
 
 export const filterByMeta: {
-  <Extkits extends Extkits.Any>(
+  <Extkits extends ExtensionKits.Any>(
     predicate: (meta: Session.SessionPartMetas) => boolean,
   ): <E, R>(self: SessionFile<Extkits, E, R>) => SessionFile<Extkits, E, R>;
-  <Extkits extends Extkits.Any, E, R>(
+  <Extkits extends ExtensionKits.Any, E, R>(
     self: SessionFile<Extkits, E, R>,
     predicate: (meta: Session.SessionPartMetas) => boolean,
   ): SessionFile<Extkits, E, R>;
 } = dual(
   2,
-  <Extkits extends Extkits.Any, E, R>(
+  <Extkits extends ExtensionKits.Any, E, R>(
     self: SessionFile<Extkits, E, R>,
     predicate: (meta: Session.SessionPartMetas) => boolean,
   ): SessionFile<Extkits, E, R> =>
@@ -177,16 +177,16 @@ export const filterByMeta: {
 );
 
 export const filter: {
-  <Extkits extends Extkits.Any>(
+  <Extkits extends ExtensionKits.Any>(
     predicate: (part: Session.SessionParts<Extkits>) => boolean,
   ): <E, R>(self: SessionFile<Extkits, E, R>) => SessionFile<Extkits, E | TrajectoryError, R>;
-  <Extkits extends Extkits.Any, E, R>(
+  <Extkits extends ExtensionKits.Any, E, R>(
     self: SessionFile<Extkits, E, R>,
     predicate: (part: Session.SessionParts<Extkits>) => boolean,
   ): SessionFile<Extkits, E | TrajectoryError, R>;
 } = dual(
   2,
-  <Extkits extends Extkits.Any, E, R>(
+  <Extkits extends ExtensionKits.Any, E, R>(
     self: SessionFile<Extkits, E, R>,
     predicate: (part: Session.SessionParts<Extkits>) => boolean,
   ): SessionFile<Extkits, E | TrajectoryError, R> =>
@@ -218,16 +218,16 @@ export const filter: {
 export const asStream: {
   (options?: {
     readonly chunkSize?: number;
-  }): <Extkits extends Extkits.Any, E, R>(
+  }): <Extkits extends ExtensionKits.Any, E, R>(
     file: SessionFile<Extkits, E, R>,
   ) => Session.SessionStream<Extkits, E, R>;
-  <Extkits extends Extkits.Any, E = never, R = never>(
+  <Extkits extends ExtensionKits.Any, E = never, R = never>(
     file: SessionFile<Extkits, E, R>,
     options?: { readonly chunkSize?: number },
   ): Session.SessionStream<Extkits, E, R>;
 } = dual(
   (args) => isFile(args[0]),
-  <Extkits extends Extkits.Any, E = never, R = never>(
+  <Extkits extends ExtensionKits.Any, E = never, R = never>(
     file: SessionFile<Extkits, E, R>,
     { chunkSize = 64 }: { readonly chunkSize?: number } = {},
   ): Session.SessionStream<Extkits, E, R> =>
@@ -252,16 +252,16 @@ export const asStream: {
 export const cache: {
   (options?: {
     readonly capacity?: number;
-  }): <Extkits extends Extkits.Any, E, R>(
+  }): <Extkits extends ExtensionKits.Any, E, R>(
     self: SessionFile<Extkits, E, R>,
   ) => SessionFile<Extkits, E, R>;
-  <Extkits extends Extkits.Any, E, R>(
+  <Extkits extends ExtensionKits.Any, E, R>(
     self: SessionFile<Extkits, E, R>,
     options?: { readonly capacity?: number },
   ): SessionFile<Extkits, E, R>;
 } = dual(
   (args) => isFile(args[0]),
-  <Extkits extends Extkits.Any, E, R>(
+  <Extkits extends ExtensionKits.Any, E, R>(
     self: SessionFile<Extkits, E, R>,
     { capacity }: { readonly capacity?: number } = {},
   ): SessionFile<Extkits, E, R> => internal.make(self, capacity),

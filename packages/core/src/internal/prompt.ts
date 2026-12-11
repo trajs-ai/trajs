@@ -1,6 +1,6 @@
 import { Effect, Match } from "effect";
 
-import type * as Extkits from "#/Extkits.ts";
+import type * as ExtensionKits from "#/ExtensionKits.ts";
 import * as Prompt from "#/Prompt.ts";
 import type * as Session from "#/Session.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
@@ -17,9 +17,9 @@ const applyPatch = (
 
 // A part advances the prompt a reader holds: a patch rewrites it, and a prompt
 // appends after the rewrite, so both are replayed in that order.
-export const advance = <E extends Extkits.Any>(
+export const advance = <Extkits extends ExtensionKits.Any>(
   prompt: Prompt.Prompt,
-  part: Session.SessionParts<E>,
+  part: Session.SessionParts<Extkits>,
 ): Effect.Effect<Prompt.Prompt, TrajectoryError> =>
   Match.value(part).pipe(
     Match.tag("Metric", () => Effect.succeed(prompt)),

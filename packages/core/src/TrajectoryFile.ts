@@ -1,13 +1,13 @@
 import { Effect, Option, Stream } from "effect";
 import { dual } from "effect/Function";
 
-import * as Extkits from "#/Extkits.ts";
+import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as internal from "#/internal/cache.ts";
 import { FileTypeId, isFile, make as makeFile } from "#/internal/file.ts";
 import * as Trajectory from "#/Trajectory.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
 
-export interface TrajectoryFile<Extkits extends Extkits.Any, E = never, R = never> {
+export interface TrajectoryFile<Extkits extends ExtensionKits.Any, E = never, R = never> {
   readonly [FileTypeId]: typeof FileTypeId;
 
   readonly length: Effect.Effect<number, E, R>;
@@ -29,7 +29,7 @@ export interface TrajectoryFile<Extkits extends Extkits.Any, E = never, R = neve
 // A file over the parts a reader holds: the parts sit at positions, so the range
 // defaults to reading them through `at`. `changes` defaults to the length the
 // file holds, because such a file appends nothing.
-export const make = <Extkits extends Extkits.Any, E = never, R = never>(file: {
+export const make = <Extkits extends ExtensionKits.Any, E = never, R = never>(file: {
   readonly length: Effect.Effect<number, E, R>;
   readonly changes?: Stream.Stream<number, E, R>;
   readonly at: (
@@ -47,16 +47,16 @@ export const make = <Extkits extends Extkits.Any, E = never, R = never>(file: {
 export const toStream: {
   (options?: {
     readonly chunkSize?: number;
-  }): <Extkits extends Extkits.Any, E, R>(
+  }): <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile<Extkits, E, R>,
   ) => Trajectory.TrajectoryStream<Extkits, E, R>;
-  <Extkits extends Extkits.Any, E, R>(
+  <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile<Extkits, E, R>,
     options?: { readonly chunkSize?: number },
   ): Trajectory.TrajectoryStream<Extkits, E, R>;
 } = dual(
   (args) => isFile(args[0]),
-  <Extkits extends Extkits.Any, E, R>(
+  <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile<Extkits, E, R>,
     { chunkSize = 64 }: { readonly chunkSize?: number } = {},
   ): Trajectory.TrajectoryStream<Extkits, E, R> =>
@@ -79,16 +79,16 @@ export const toStream: {
 );
 
 export const filterByMeta: {
-  <Extkits extends Extkits.Any>(
+  <Extkits extends ExtensionKits.Any>(
     predicate: (meta: Trajectory.TrajectoryPartMeta) => boolean,
   ): <E, R>(self: TrajectoryFile<Extkits, E, R>) => TrajectoryFile<Extkits, E, R>;
-  <Extkits extends Extkits.Any, E, R>(
+  <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile<Extkits, E, R>,
     predicate: (meta: Trajectory.TrajectoryPartMeta) => boolean,
   ): TrajectoryFile<Extkits, E, R>;
 } = dual(
   2,
-  <Extkits extends Extkits.Any, E, R>(
+  <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile<Extkits, E, R>,
     predicate: (meta: Trajectory.TrajectoryPartMeta) => boolean,
   ): TrajectoryFile<Extkits, E, R> =>
@@ -113,16 +113,16 @@ export const filterByMeta: {
 );
 
 export const filter: {
-  <Extkits extends Extkits.Any>(
+  <Extkits extends ExtensionKits.Any>(
     predicate: (part: Trajectory.TrajectoryPart<Extkits>) => boolean,
   ): <E, R>(self: TrajectoryFile<Extkits, E, R>) => TrajectoryFile<Extkits, E | TrajectoryError, R>;
-  <Extkits extends Extkits.Any, E, R>(
+  <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile<Extkits, E, R>,
     predicate: (part: Trajectory.TrajectoryPart<Extkits>) => boolean,
   ): TrajectoryFile<Extkits, E | TrajectoryError, R>;
 } = dual(
   2,
-  <Extkits extends Extkits.Any, E, R>(
+  <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile<Extkits, E, R>,
     predicate: (part: Trajectory.TrajectoryPart<Extkits>) => boolean,
   ): TrajectoryFile<Extkits, E | TrajectoryError, R> =>
@@ -156,23 +156,23 @@ export const filter: {
 export const cache: {
   (options?: {
     readonly capacity?: number;
-  }): <Extkits extends Extkits.Any, E, R>(
+  }): <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile<Extkits, E, R>,
   ) => TrajectoryFile<Extkits, E, R>;
-  <Extkits extends Extkits.Any, E, R>(
+  <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile<Extkits, E, R>,
     options?: { readonly capacity?: number },
   ): TrajectoryFile<Extkits, E, R>;
 } = dual(
   (args) => isFile(args[0]),
-  <Extkits extends Extkits.Any, E, R>(
+  <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile<Extkits, E, R>,
     { capacity }: { readonly capacity?: number } = {},
   ): TrajectoryFile<Extkits, E, R> => internal.make(self, capacity),
 );
 
 // A file over the parts the selection names, in their stored order.
-const fromSelection = <Extkits extends Extkits.Any, E, E2, R>(
+const fromSelection = <Extkits extends ExtensionKits.Any, E, E2, R>(
   self: Pick<TrajectoryFile<Extkits, E, R>, "at" | "atRange">,
   selection: Effect.Effect<ReadonlyArray<readonly [number, Trajectory.TrajectoryPartMeta]>, E2, R>,
 ): TrajectoryFile<Extkits, E | E2, R> => {

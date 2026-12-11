@@ -1,7 +1,7 @@
 import { Effect, Option, Schema, Stream } from "effect";
 import { KeyValueStore } from "effect/persistence";
 
-import * as Extkits from "#/Extkits.ts";
+import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as Trajectory from "#/Trajectory.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
 import * as TrajectoryFile from "#/TrajectoryFile.ts";
@@ -19,17 +19,17 @@ const decodeMeta = Schema.decodeEffect(Trajectory.TrajectoryPartMeta);
 // A uuid names one part, so the bodies sit under their uuid and the index keeps
 // the order a reader walks them in.
 export const cache =
-  <Extkits extends Extkits.Any>(extkits: Extkits) =>
+  <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
   <E, R>(
     stream: Trajectory.TrajectoryStream<Extkits, E, R>,
   ): Effect.Effect<
     TrajectoryFile.TrajectoryFile<
       Extkits,
       KeyValueStore.KeyValueStoreError | Schema.SchemaError,
-      Extkits.DecodingServices<Extkits>
+      ExtensionKits.DecodingServices<Extkits>
     >,
     TrajectoryError | E | KeyValueStore.KeyValueStoreError | Schema.SchemaError,
-    R | KeyValueStore.KeyValueStore | Extkits.EncodingServices<Extkits>
+    R | KeyValueStore.KeyValueStore | ExtensionKits.EncodingServices<Extkits>
   > =>
     Effect.gen(function* () {
       const store = yield* KeyValueStore.KeyValueStore;
@@ -90,16 +90,16 @@ export const cache =
 
 // The file closes over the store, so providing it here covers every read.
 export const cacheInMemory =
-  <Extkits extends Extkits.Any>(extkits: Extkits) =>
+  <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
   <E, R>(
     stream: Trajectory.TrajectoryStream<Extkits, E, R>,
   ): Effect.Effect<
     TrajectoryFile.TrajectoryFile<
       Extkits,
       KeyValueStore.KeyValueStoreError | Schema.SchemaError,
-      Extkits.DecodingServices<Extkits>
+      ExtensionKits.DecodingServices<Extkits>
     >,
     TrajectoryError | E | KeyValueStore.KeyValueStoreError | Schema.SchemaError,
-    R | Extkits.EncodingServices<Extkits>
+    R | ExtensionKits.EncodingServices<Extkits>
   > =>
     cache(extkits)(stream).pipe(Effect.provide(KeyValueStore.layerMemory));

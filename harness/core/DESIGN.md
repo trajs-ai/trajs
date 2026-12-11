@@ -55,7 +55,8 @@ Metric 运行面是一条与 Agent 生命周期相同的独立 Fiber，与 agent
 随时向 Trajectory 追加 Metric Part，不等 Response。
 Event 运行面在每一轮 Response 结束后按注册顺序串行调用，一次调用就是一次求值。
 
-代码中的 `EventExt` / `MetricExt` / `ExtraExt`（聚合为 `Extkits`）是 Plugin 携带的声明，只描述数据结构；行为由这两个运行面提供。
+代码中的 `EventExtension` / `MetricExtension` / `ExtraExtension`（聚合为
+`ExtensionKits`）是 Plugin 携带的声明，只描述数据结构；行为由这两个运行面提供。
 
 Plugin 负责生产 Event Part，代表发生了某种事件。
 

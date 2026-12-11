@@ -1,7 +1,7 @@
 import { Context, Effect, Effectable, Layer, Stream } from "effect";
 
-import * as Extkits from "#/Extkits.ts";
-import * as MetricExtkit from "#/MetricExtkit.ts";
+import * as ExtensionKits from "#/ExtensionKits.ts";
+import * as MetricExtensionKit from "#/MetricExtensionKit.ts";
 import * as Session from "#/Session.ts";
 import * as Trajectory from "#/Trajectory.ts";
 import type { TrajectoryError } from "#/TrajectoryError.ts";
@@ -10,31 +10,35 @@ import * as MetricProducer from "./MetricProducer.ts";
 import type { ProduceError } from "./ProduceError.ts";
 
 // The producers a kit is given, keyed by the metric tag they derive.
-export type Producers<Extkits extends Extkits.Any, R = never> = {
-  readonly [Tag in MetricExtkit.Tags<Extkits["metricExtkit"]>]?: ReadonlyArray<
-    MetricProducer.MetricProducerOf<Extkits, MetricExtkit.Exts<Extkits["metricExtkit"]>[Tag], R>
+export type Producers<Extkits extends ExtensionKits.Any, R = never> = {
+  readonly [Tag in MetricExtensionKit.Tags<Extkits["metricExtensionKit"]>]?: ReadonlyArray<
+    MetricProducer.MetricProducerOf<
+      Extkits,
+      MetricExtensionKit.Extensions<Extkits["metricExtensionKit"]>[Tag],
+      R
+    >
   >;
 };
 
-export type SessionProducers<Extkits extends Extkits.Any, R = never> = {
-  readonly [Tag in MetricExtkit.Tags<Extkits["metricExtkit"]>]?: ReadonlyArray<
+export type SessionProducers<Extkits extends ExtensionKits.Any, R = never> = {
+  readonly [Tag in MetricExtensionKit.Tags<Extkits["metricExtensionKit"]>]?: ReadonlyArray<
     MetricProducer.SessionMetricProducerOf<
       Extkits,
-      MetricExtkit.Exts<Extkits["metricExtkit"]>[Tag],
+      MetricExtensionKit.Extensions<Extkits["metricExtensionKit"]>[Tag],
       R
     >
   >;
 };
 
 // What a layer supplies, named the way `Tool.HandlersFor` names a toolkit's.
-export type ProducersFor<Extkits extends Extkits.Any> =
+export type ProducersFor<Extkits extends ExtensionKits.Any> =
   | Producers<Extkits>
   | SessionProducers<Extkits>;
 
 // The records name what a caller supplies; what a kit runs once its layer is
 // provided is the same producers flattened, with their own requirements captured.
 // One string key per record, so a context holds one kit's producers.
-const producersKey = <Extkits extends Extkits.Any>(): Context.Service<
+const producersKey = <Extkits extends ExtensionKits.Any>(): Context.Service<
   Producers<Extkits>,
   ReadonlyArray<MetricProducer.MetricProducer<Extkits>>
 > =>
@@ -42,7 +46,7 @@ const producersKey = <Extkits extends Extkits.Any>(): Context.Service<
     "trajs/produce/MetricProducerKit/producers",
   );
 
-const sessionProducersKey = <Extkits extends Extkits.Any>(): Context.Service<
+const sessionProducersKey = <Extkits extends ExtensionKits.Any>(): Context.Service<
   SessionProducers<Extkits>,
   ReadonlyArray<MetricProducer.SessionMetricProducer<Extkits>>
 > =>
@@ -51,7 +55,7 @@ const sessionProducersKey = <Extkits extends Extkits.Any>(): Context.Service<
     ReadonlyArray<MetricProducer.SessionMetricProducer<Extkits>>
   >("trajs/produce/MetricProducerKit/sessionProducers");
 
-export class MetricProducerKit<Extkits extends Extkits.Any> extends Effectable.Class<
+export class MetricProducerKit<Extkits extends ExtensionKits.Any> extends Effectable.Class<
   MetricProducer.MetricProducer<Extkits>,
   never,
   ProducersFor<Extkits>
@@ -116,12 +120,13 @@ export class MetricProducerKit<Extkits extends Extkits.Any> extends Effectable.C
   }
 }
 
-export type Any = MetricProducerKit<Extkits.Any>;
+export type Any = MetricProducerKit<ExtensionKits.Any>;
 
-export const make = <Extkits extends Extkits.Any>(extkits: Extkits): MetricProducerKit<Extkits> =>
-  new MetricProducerKit(extkits);
+export const make = <Extkits extends ExtensionKits.Any>(
+  extkits: Extkits,
+): MetricProducerKit<Extkits> => new MetricProducerKit(extkits);
 
-const resolve = <Extkits extends Extkits.Any, R>(
+const resolve = <Extkits extends ExtensionKits.Any, R>(
   producers: Producers<Extkits, R>,
   context: Context.Context<R>,
 ): ReadonlyArray<MetricProducer.MetricProducer<Extkits>> =>
@@ -129,7 +134,7 @@ const resolve = <Extkits extends Extkits.Any, R>(
     bind(producer, context),
   );
 
-const resolveSession = <Extkits extends Extkits.Any, R>(
+const resolveSession = <Extkits extends ExtensionKits.Any, R>(
   producers: SessionProducers<Extkits, R>,
   context: Context.Context<R>,
 ): ReadonlyArray<MetricProducer.SessionMetricProducer<Extkits>> =>
@@ -140,7 +145,7 @@ const resolveSession = <Extkits extends Extkits.Any, R>(
 // A producer keeps the requirements it had while the context is in hand, so what
 // a resolved kit holds needs nothing.
 const bind =
-  <Extkits extends Extkits.Any, R>(
+  <Extkits extends ExtensionKits.Any, R>(
     producer: MetricProducer.MetricProducer<Extkits, R>,
     context: Context.Context<R>,
   ): MetricProducer.MetricProducer<Extkits> =>
@@ -148,17 +153,17 @@ const bind =
     Stream.provideContext(producer(source), context);
 
 const bindSession =
-  <Extkits extends Extkits.Any, R>(
+  <Extkits extends ExtensionKits.Any, R>(
     producer: MetricProducer.SessionMetricProducer<Extkits, R>,
     context: Context.Context<R>,
   ): MetricProducer.SessionMetricProducer<Extkits> =>
   (source) =>
     Stream.provideContext(producer(source), context);
 
-const flatten = <A>(record: {
-  readonly [tag: string]: ReadonlyArray<A> | undefined;
-}): ReadonlyArray<A> => {
-  const output: Array<A> = [];
+const flatten = <Item>(record: {
+  readonly [tag: string]: ReadonlyArray<Item> | undefined;
+}): ReadonlyArray<Item> => {
+  const output: Array<Item> = [];
 
   for (const list of Object.values(record)) {
     if (list !== undefined) output.push(...list);
@@ -169,10 +174,10 @@ const flatten = <A>(record: {
 
 // Opening each subscription in its producer's scope releases it even if the
 // producer ignores its input.
-const runCopy = <A, B, E, E2, R, RSource>(
-  source: Stream.Stream<A, E, RSource>,
-  producer: (source: Stream.Stream<A, E, RSource>) => Stream.Stream<B, E2, R>,
-): Stream.Stream<B, E2, R | RSource> =>
+const runCopy = <From, To, E, E2, R, RSource>(
+  source: Stream.Stream<From, E, RSource>,
+  producer: (source: Stream.Stream<From, E, RSource>) => Stream.Stream<To, E2, R>,
+): Stream.Stream<To, E2, R | RSource> =>
   source.pipe(
     Stream.toPull,
     Effect.map((pull) => Effect.succeed(pull).pipe(Stream.fromPull, producer)),
@@ -182,7 +187,7 @@ const runCopy = <A, B, E, E2, R, RSource>(
 // Each session producer reads a whole session, so a session is split the same
 // way the trajectory is. `broadcastN` subscribes every copy before the source
 // starts, so none of them misses a part.
-const sessionMetrics = <Extkits extends Extkits.Any, ETrajectory, RSource>(
+const sessionMetrics = <Extkits extends ExtensionKits.Any, ETrajectory, RSource>(
   session: Session.SessionStream<Extkits, ETrajectory, RSource>,
   producers: ReadonlyArray<MetricProducer.SessionMetricProducer<Extkits>>,
 ): Stream.Stream<

@@ -1,44 +1,46 @@
 import { Data, Match, Stream } from "effect";
 
-import type * as Extkits from "#/Extkits.ts";
+import type * as ExtensionKits from "#/ExtensionKits.ts";
 import type * as Session from "#/Session.ts";
 import type { TrajectoryError } from "#/TrajectoryError.ts";
 
-type ResponsePartOf<Extkits extends Extkits.Any> = Session.ResponsePart<
+type ResponsePartOf<Extkits extends ExtensionKits.Any> = Session.ResponsePart<
   Extkits["toolkit"],
-  Extkits["extraExtkit"]
+  Extkits["extraExtensionKit"]
 >;
 
-type EventPartOf<Extkits extends Extkits.Any> = Session.EventPart<Extkits["eventExtkit"]>;
+type EventPartOf<Extkits extends ExtensionKits.Any> = Session.EventPart<
+  Extkits["eventExtensionKit"]
+>;
 
-export class ResponseStep<Extkits extends Extkits.Any> extends Data.TaggedClass("Response")<{
+export class ResponseStep<Extkits extends ExtensionKits.Any> extends Data.TaggedClass("Response")<{
   readonly response: ReadonlyArray<ResponsePartOf<Extkits>>;
 }> {}
 
-export class EventStep<Extkits extends Extkits.Any> extends Data.TaggedClass("Event")<{
+export class EventStep<Extkits extends ExtensionKits.Any> extends Data.TaggedClass("Event")<{
   readonly event: EventPartOf<Extkits>;
 }> {}
 
-export type Step<Extkits extends Extkits.Any> = ResponseStep<Extkits> | EventStep<Extkits>;
+export type Step<Extkits extends ExtensionKits.Any> = ResponseStep<Extkits> | EventStep<Extkits>;
 
 // The responses a part leaves open, and the steps it closed.
-type Assembly<Extkits extends Extkits.Any> = readonly [
+type Assembly<Extkits extends ExtensionKits.Any> = readonly [
   Array<ResponsePartOf<Extkits>>,
   ReadonlyArray<Step<Extkits>>,
 ];
 
-const close = <Extkits extends Extkits.Any>(
+const close = <Extkits extends ExtensionKits.Any>(
   run: Array<ResponsePartOf<Extkits>>,
 ): ReadonlyArray<Step<Extkits>> =>
   // The step copies the run, so the fold may keep filling the array it hands on.
   run.length === 0 ? [] : [new ResponseStep<Extkits>({ response: [...run] })];
 
-const eventStep = <Extkits extends Extkits.Any>(
+const eventStep = <Extkits extends ExtensionKits.Any>(
   run: Array<ResponsePartOf<Extkits>>,
   event: EventPartOf<Extkits>,
 ): ReadonlyArray<Step<Extkits>> => [...close(run), new EventStep<Extkits>({ event })];
 
-export const steps = <Extkits extends Extkits.Any, E = never, R = never>(
+export const steps = <Extkits extends ExtensionKits.Any, E = never, R = never>(
   stream: Session.SessionStream<Extkits, E, R>,
 ): Stream.Stream<Step<Extkits>, TrajectoryError | E, R> =>
   stream.pipe(

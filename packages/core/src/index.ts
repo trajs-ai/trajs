@@ -1,22 +1,22 @@
 export * as Event from "#/Event.ts";
 
-export * as EventExt from "#/EventExt.ts";
+export * as EventExtension from "#/EventExtension.ts";
 
-export * as EventExtkit from "#/EventExtkit.ts";
+export * as EventExtensionKit from "#/EventExtensionKit.ts";
 
 export * as Exchange from "#/Exchange.ts";
 
-export * as Extkits from "#/Extkits.ts";
+export * as ExtensionKits from "#/ExtensionKits.ts";
 
-export * as ExtraExt from "#/ExtraExt.ts";
+export * as ExtraExtension from "#/ExtraExtension.ts";
 
-export * as ExtraExtkit from "#/ExtraExtkit.ts";
+export * as ExtraExtensionKit from "#/ExtraExtensionKit.ts";
 
 export * as Metric from "#/Metric.ts";
 
-export * as MetricExt from "#/MetricExt.ts";
+export * as MetricExtension from "#/MetricExtension.ts";
 
-export * as MetricExtkit from "#/MetricExtkit.ts";
+export * as MetricExtensionKit from "#/MetricExtensionKit.ts";
 
 export * as Produce from "#/produce/index.ts";
 

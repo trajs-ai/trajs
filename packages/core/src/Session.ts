@@ -1,15 +1,15 @@
 import { Effect, Schema, Sink, Stream } from "effect";
 
 import * as Event from "#/Event.ts";
-import * as EventExt from "#/EventExt.ts";
-import * as EventExtkit from "#/EventExtkit.ts";
-import * as Extkits from "#/Extkits.ts";
-import * as ExtraExtkit from "#/ExtraExtkit.ts";
+import * as EventExtension from "#/EventExtension.ts";
+import * as EventExtensionKit from "#/EventExtensionKit.ts";
+import * as ExtensionKits from "#/ExtensionKits.ts";
+import * as ExtraExtensionKit from "#/ExtraExtensionKit.ts";
 import * as Extra from "#/internal/extra.ts";
 import { advance } from "#/internal/prompt.ts";
 import { Uuid, TimestampString } from "#/internal/schema.ts";
 import * as Metric from "#/Metric.ts";
-import * as MetricExtkit from "#/MetricExtkit.ts";
+import * as MetricExtensionKit from "#/MetricExtensionKit.ts";
 import * as Prompt from "#/Prompt.ts";
 import * as Response from "#/Response.ts";
 import * as Toolkit from "#/Toolkit.ts";
@@ -35,46 +35,52 @@ export type ResponsePartMeta = Schema.Schema.Type<typeof ResponsePartMeta>;
 
 export type ResponsePartMetaEncoded = Schema.Codec.Encoded<typeof ResponsePartMeta>;
 
-export const ResponsePartBody = <Toolkit extends Toolkit.Any, ExtraExtkit extends ExtraExtkit.Any>({
+export const ResponsePartBody = <
+  Toolkit extends Toolkit.Any,
+  ExtraExtkit extends ExtraExtensionKit.Any,
+>({
   toolkit,
-  extraExtkit,
+  extraExtensionKit,
 }: {
   toolkit: Toolkit;
-  extraExtkit: ExtraExtkit;
+  extraExtensionKit: ExtraExtkit;
 }) =>
   Schema.Struct({
     response: Response.Response<Toolkit>({ toolkit }),
-    extra: Extra.fields(extraExtkit, "response"),
+    extra: Extra.fields(extraExtensionKit, "response"),
   });
 
 export type ResponsePartBody<
   Toolkit extends Toolkit.Any,
-  ExtraExtkit extends ExtraExtkit.Any,
+  ExtraExtkit extends ExtraExtensionKit.Any,
 > = Schema.Schema.Type<ReturnType<typeof ResponsePartBody<Toolkit, ExtraExtkit>>>;
 
 export type ResponsePartBodyEncoded = Schema.Codec.Encoded<
-  ReturnType<typeof ResponsePartBody<Toolkit.Any, ExtraExtkit.Any>>
+  ReturnType<typeof ResponsePartBody<Toolkit.Any, ExtraExtensionKit.Any>>
 >;
 
-export const ResponsePart = <Toolkit extends Toolkit.Any, ExtraExtkit extends ExtraExtkit.Any>({
+export const ResponsePart = <
+  Toolkit extends Toolkit.Any,
+  ExtraExtkit extends ExtraExtensionKit.Any,
+>({
   toolkit,
-  extraExtkit,
+  extraExtensionKit,
 }: {
   toolkit: Toolkit;
-  extraExtkit: ExtraExtkit;
+  extraExtensionKit: ExtraExtkit;
 }) =>
   Schema.Struct({
     ...ResponsePartMeta.fields,
-    ...ResponsePartBody({ toolkit, extraExtkit }).fields,
+    ...ResponsePartBody({ toolkit, extraExtensionKit }).fields,
   });
 
 export type ResponsePart<
   Toolkit extends Toolkit.Any,
-  ExtraExtkit extends ExtraExtkit.Any,
+  ExtraExtkit extends ExtraExtensionKit.Any,
 > = Schema.Schema.Type<ReturnType<typeof ResponsePart<Toolkit, ExtraExtkit>>>;
 
 export type ResponsePartEncoded = Schema.Codec.Encoded<
-  ReturnType<typeof ResponsePart<Toolkit.Any, ExtraExtkit.Any>>
+  ReturnType<typeof ResponsePart<Toolkit.Any, ExtraExtensionKit.Any>>
 >;
 
 export const MetricPartMeta = Schema.TaggedStruct("Metric", {
@@ -90,39 +96,39 @@ export type MetricPartMeta = Schema.Schema.Type<typeof MetricPartMeta>;
 
 export type MetricPartMetaEncoded = Schema.Codec.Encoded<typeof MetricPartMeta>;
 
-export const MetricPartBody = <MetricExtkit extends MetricExtkit.Any>({
-  metricExtkit,
+export const MetricPartBody = <MetricExtkit extends MetricExtensionKit.Any>({
+  metricExtensionKit,
 }: {
-  metricExtkit: MetricExtkit;
+  metricExtensionKit: MetricExtkit;
 }) =>
   Schema.Struct({
-    metric: MetricExtkit.Metrics(metricExtkit),
+    metric: MetricExtensionKit.Metrics(metricExtensionKit),
   });
 
-export type MetricPartBody<MetricExtkit extends MetricExtkit.Any> = Schema.Schema.Type<
+export type MetricPartBody<MetricExtkit extends MetricExtensionKit.Any> = Schema.Schema.Type<
   ReturnType<typeof MetricPartBody<MetricExtkit>>
 >;
 
 export type MetricPartBodyEncoded = Schema.Codec.Encoded<
-  ReturnType<typeof MetricPartBody<MetricExtkit.Any>>
+  ReturnType<typeof MetricPartBody<MetricExtensionKit.Any>>
 >;
 
-export const MetricPart = <MetricExtkit extends MetricExtkit.Any>({
-  metricExtkit,
+export const MetricPart = <MetricExtkit extends MetricExtensionKit.Any>({
+  metricExtensionKit,
 }: {
-  metricExtkit: MetricExtkit;
+  metricExtensionKit: MetricExtkit;
 }) =>
   Schema.Struct({
     ...MetricPartMeta.fields,
-    ...MetricPartBody({ metricExtkit }).fields,
+    ...MetricPartBody({ metricExtensionKit }).fields,
   });
 
-export type MetricPart<MetricExtkit extends MetricExtkit.Any> = Schema.Schema.Type<
+export type MetricPart<MetricExtkit extends MetricExtensionKit.Any> = Schema.Schema.Type<
   ReturnType<typeof MetricPart<MetricExtkit>>
 >;
 
 export type MetricPartEncoded = Schema.Codec.Encoded<
-  ReturnType<typeof MetricPart<MetricExtkit.Any>>
+  ReturnType<typeof MetricPart<MetricExtensionKit.Any>>
 >;
 
 export const EventPartMeta = Schema.TaggedStruct("Event", {
@@ -138,55 +144,57 @@ export type EventPartMeta = Schema.Schema.Type<typeof EventPartMeta>;
 
 export type EventPartMetaEncoded = Schema.Codec.Encoded<typeof EventPartMeta>;
 
-export const EventPartBody = <EventExtkit extends EventExtkit.Any>({
-  eventExtkit,
+export const EventPartBody = <EventExtkit extends EventExtensionKit.Any>({
+  eventExtensionKit,
 }: {
-  eventExtkit: EventExtkit;
+  eventExtensionKit: EventExtkit;
 }) =>
   Schema.Struct({
-    event: EventExtkit.Events(eventExtkit),
+    event: EventExtensionKit.Events(eventExtensionKit),
   });
 
-export type EventPartBody<EventExtkit extends EventExtkit.Any> = Schema.Schema.Type<
+export type EventPartBody<EventExtkit extends EventExtensionKit.Any> = Schema.Schema.Type<
   ReturnType<typeof EventPartBody<EventExtkit>>
 >;
 
 export type EventPartBodyEncoded = Schema.Codec.Encoded<
-  ReturnType<typeof EventPartBody<EventExtkit.Any>>
+  ReturnType<typeof EventPartBody<EventExtensionKit.Any>>
 >;
 
-export const EventPart = <EventExtkit extends EventExtkit.Any>({
-  eventExtkit,
+export const EventPart = <EventExtkit extends EventExtensionKit.Any>({
+  eventExtensionKit,
 }: {
-  eventExtkit: EventExtkit;
+  eventExtensionKit: EventExtkit;
 }) =>
   Schema.Struct({
     ...EventPartMeta.fields,
-    ...EventPartBody({ eventExtkit }).fields,
+    ...EventPartBody({ eventExtensionKit }).fields,
   });
 
-export type EventPart<EventExtkit extends EventExtkit.Any> = Schema.Schema.Type<
+export type EventPart<EventExtkit extends EventExtensionKit.Any> = Schema.Schema.Type<
   ReturnType<typeof EventPart<EventExtkit>>
 >;
 
-export type EventPartEncoded = Schema.Codec.Encoded<ReturnType<typeof EventPart<EventExtkit.Any>>>;
+export type EventPartEncoded = Schema.Codec.Encoded<
+  ReturnType<typeof EventPart<EventExtensionKit.Any>>
+>;
 
-export const SessionParts = <Extkits extends Extkits.Any>(extkits: Extkits) =>
+export const SessionParts = <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
   Schema.Union([
-    ResponsePart<Extkits["toolkit"], Extkits["extraExtkit"]>({
+    ResponsePart<Extkits["toolkit"], Extkits["extraExtensionKit"]>({
       toolkit: extkits.toolkit,
-      extraExtkit: extkits.extraExtkit,
+      extraExtensionKit: extkits.extraExtensionKit,
     }),
-    MetricPart<Extkits["metricExtkit"]>(extkits),
-    EventPart<Extkits["eventExtkit"]>(extkits),
+    MetricPart<Extkits["metricExtensionKit"]>(extkits),
+    EventPart<Extkits["eventExtensionKit"]>(extkits),
   ]);
 
-export type SessionParts<Extkits extends Extkits.Any> = Schema.Schema.Type<
+export type SessionParts<Extkits extends ExtensionKits.Any> = Schema.Schema.Type<
   ReturnType<typeof SessionParts<Extkits>>
 >;
 
 export type SessionPartsEncoded = Schema.Codec.Encoded<
-  ReturnType<typeof SessionParts<Extkits.Any>>
+  ReturnType<typeof SessionParts<ExtensionKits.Any>>
 >;
 
 export const SessionPartMetas = Schema.Union([ResponsePartMeta, MetricPartMeta, EventPartMeta]);
@@ -197,61 +205,61 @@ export type SessionPartMetasEncoded = Schema.Codec.Encoded<typeof SessionPartMet
 
 // A prompt sits outside an extension's data, so the core tag states it and a
 // reader needs no declared extension to read it.
-export const PromptPart = EventPart({ eventExtkit: EventExtkit.core });
+export const PromptPart = EventPart({ eventExtensionKit: EventExtensionKit.core });
 
-export const parts = <Extkits extends Extkits.Any>(extkits: Extkits) => {
-  const respSchema = ResponsePart<Extkits["toolkit"], Extkits["extraExtkit"]>({
+export const parts = <Extkits extends ExtensionKits.Any>(extkits: Extkits) => {
+  const respSchema = ResponsePart<Extkits["toolkit"], Extkits["extraExtensionKit"]>({
     toolkit: extkits.toolkit,
-    extraExtkit: extkits.extraExtkit,
+    extraExtensionKit: extkits.extraExtensionKit,
   });
 
-  const metricSchema = MetricPart<Extkits["metricExtkit"]>(extkits);
-  const eventSchema = EventPart<Extkits["eventExtkit"]>(extkits);
+  const metricSchema = MetricPart<Extkits["metricExtensionKit"]>(extkits);
+  const eventSchema = EventPart<Extkits["eventExtensionKit"]>(extkits);
 
   type ResponsePartInput = (typeof respSchema)["~type.make.in"];
 
-  type MetricPartInput<MetricExtkit extends MetricExtkit.Any> = ReturnType<
+  type MetricPartInput<MetricExtkit extends MetricExtensionKit.Any> = ReturnType<
     typeof MetricPart<MetricExtkit>
   >["~type.make.in"];
 
-  type EventPartInput<EventExtkit extends EventExtkit.Any> = ReturnType<
+  type EventPartInput<EventExtkit extends EventExtensionKit.Any> = ReturnType<
     typeof EventPart<EventExtkit>
   >["~type.make.in"];
 
-  type PromptPartInput<EventExtkit extends EventExtkit.Any> = Omit<
+  type PromptPartInput<EventExtkit extends EventExtensionKit.Any> = Omit<
     EventPartInput<EventExtkit>,
     "event" | "extTag"
   > &
     Event.EventPrompt;
 
   return {
-    prompt: (input: PromptPartInput<Extkits["eventExtkit"]>) => {
+    prompt: (input: PromptPartInput<Extkits["eventExtensionKit"]>) => {
       const { content, modelId, ...rest } = input;
 
       return PromptPart.make({
         ...rest,
-        extTag: EventExt.UserInput.tag,
-        event: Event.Event(EventExt.UserInput).make({ prompt: { content, modelId } }),
+        extTag: EventExtension.UserInput.tag,
+        event: Event.Event(EventExtension.UserInput).make({ prompt: { content, modelId } }),
       });
     },
     response: (input: ResponsePartInput) => respSchema.make(input),
-    metric: (input: MetricPartInput<Extkits["metricExtkit"]>) => metricSchema.make(input),
-    event: (input: EventPartInput<Extkits["eventExtkit"]>) => eventSchema.make(input),
+    metric: (input: MetricPartInput<Extkits["metricExtensionKit"]>) => metricSchema.make(input),
+    event: (input: EventPartInput<Extkits["eventExtensionKit"]>) => eventSchema.make(input),
   };
 };
 
-export type SessionStream<Extkits extends Extkits.Any, E = never, R = never> = Stream.Stream<
+export type SessionStream<Extkits extends ExtensionKits.Any, E = never, R = never> = Stream.Stream<
   SessionParts<Extkits>,
   TrajectoryError | E,
   R
 >;
 
-export const toPrompt = <Extkits extends Extkits.Any, E = never, R = never>(
+export const toPrompt = <Extkits extends ExtensionKits.Any, E = never, R = never>(
   stream: SessionStream<Extkits, E, R>,
 ): Effect.Effect<Prompt.Prompt, TrajectoryError | E, R> =>
   Stream.runFoldEffect(stream, () => Prompt.empty, advance);
 
-export const promptSink = <Extkits extends Extkits.Any>(): Sink.Sink<
+export const promptSink = <Extkits extends ExtensionKits.Any>(): Sink.Sink<
   Prompt.Prompt,
   SessionParts<Extkits>,
   never,

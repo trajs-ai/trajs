@@ -5,10 +5,10 @@ import type { PartsFile } from "#/internal/file.ts";
 
 const defaultCapacity = 1024;
 
-export const make = <A, Meta, E, R>(
-  self: PartsFile<A, Meta, E, R>,
+export const make = <Part, Meta, E, R>(
+  self: PartsFile<Part, Meta, E, R>,
   capacity = defaultCapacity,
-): PartsFile<A, Meta, E, R> => {
+): PartsFile<Part, Meta, E, R> => {
   const cache = Cache.makeWith(self.at, {
     capacity: Math.max(1, Math.floor(capacity) || 0),
     // A failed read is retried rather than retained.
@@ -21,7 +21,7 @@ export const make = <A, Meta, E, R>(
       const length = yield* self.length;
       const from = Math.max(0, Math.trunc(start));
       const until = Math.min(length, Math.trunc(end));
-      const parts: Array<A> = [];
+      const parts: Array<Part> = [];
 
       let index = from;
 

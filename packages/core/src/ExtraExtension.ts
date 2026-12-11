@@ -1,14 +1,14 @@
 import { Data, Schema } from "effect";
 
-export class ExtraExtMetadata extends Schema.Class<
-  ExtraExtMetadata,
+export class ExtraExtensionMetadata extends Schema.Class<
+  ExtraExtensionMetadata,
   { readonly brand: unique symbol }
->("ExtraExtMetadata")({
+>("ExtraExtensionMetadata")({
   name: Schema.optional(Schema.String),
   description: Schema.optional(Schema.String),
 }) {}
 
-export class ExtraExt<
+export class ExtraExtension<
   Pkg extends string,
   Id extends string,
   Response extends Schema.Constraint = never,
@@ -16,7 +16,7 @@ export class ExtraExt<
 > extends Data.Class<{
   packageName: Pkg;
   id: Id;
-  metadata?: ExtraExtMetadata;
+  metadata?: ExtraExtensionMetadata;
   response?: Response;
   session?: Session;
 }> {
@@ -25,4 +25,4 @@ export class ExtraExt<
   }
 }
 
-export type Any = ExtraExt<string, string, Schema.Constraint, Schema.Constraint>;
+export type Any = ExtraExtension<string, string, Schema.Constraint, Schema.Constraint>;

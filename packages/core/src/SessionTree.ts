@@ -1,7 +1,7 @@
 import { Effect, Match, Option, Predicate } from "effect";
 import { dual } from "effect/Function";
 
-import * as Extkits from "#/Extkits.ts";
+import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as Session from "#/Session.ts";
 import * as SessionFile from "#/SessionFile.ts";
 import * as Trajectory from "#/Trajectory.ts";
@@ -9,7 +9,7 @@ import { TrajectoryError } from "#/TrajectoryError.ts";
 import * as TrajectoryFile from "#/TrajectoryFile.ts";
 
 export interface SessionTree<
-  Extkits extends Extkits.Any,
+  Extkits extends ExtensionKits.Any,
   E = never,
   R = never,
 > extends SessionFile.SessionFile<Extkits, E, R> {
@@ -18,7 +18,7 @@ export interface SessionTree<
   forkBy: ReadonlyArray<SessionTree<Extkits, E, R>>;
 }
 
-export const make = <Extkits extends Extkits.Any, E, R>(
+export const make = <Extkits extends ExtensionKits.Any, E, R>(
   trajectory: TrajectoryFile.TrajectoryFile<Extkits, E, R>,
 ): Effect.Effect<SessionTree<Extkits, E | TrajectoryError, R>, E | TrajectoryError, R> =>
   Effect.gen(function* () {
@@ -177,7 +177,7 @@ export const make = <Extkits extends Extkits.Any, E, R>(
   });
 
 // A tree is read from its root, so walking it visits every session it holds.
-export const sessions = <Extkits extends Extkits.Any, E, R>(
+export const sessions = <Extkits extends ExtensionKits.Any, E, R>(
   tree: SessionTree<Extkits, E, R>,
 ): ReadonlyArray<SessionTree<Extkits, E, R>> => [
   tree,
@@ -187,10 +187,10 @@ export const sessions = <Extkits extends Extkits.Any, E, R>(
 export const findBySessionId: {
   (
     sessionId: number,
-  ): <Extkits extends Extkits.Any, E, R>(
+  ): <Extkits extends ExtensionKits.Any, E, R>(
     tree: SessionTree<Extkits, E, R>,
   ) => Option.Option<SessionTree<Extkits, E, R>>;
-  <Extkits extends Extkits.Any, E, R>(
+  <Extkits extends ExtensionKits.Any, E, R>(
     tree: SessionTree<Extkits, E, R>,
     sessionId: number,
   ): Option.Option<SessionTree<Extkits, E, R>>;

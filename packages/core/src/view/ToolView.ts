@@ -1,6 +1,6 @@
 import { Predicate, Result, Stream } from "effect";
 
-import type * as Extkits from "#/Extkits.ts";
+import type * as ExtensionKits from "#/ExtensionKits.ts";
 import * as Response from "#/Response.ts";
 import type * as Session from "#/Session.ts";
 import type { TrajectoryError } from "#/TrajectoryError.ts";
@@ -16,7 +16,7 @@ export type ToolTurn = Readonly<{
   result: ToolResultOf;
 }>;
 
-export const toolCalls = <Extkits extends Extkits.Any, E = never, R = never>(
+export const toolCalls = <Extkits extends ExtensionKits.Any, E = never, R = never>(
   stream: Session.SessionStream<Extkits, E, R>,
 ): Stream.Stream<ToolCallOf, TrajectoryError | E, R> =>
   stream.pipe(
@@ -28,7 +28,7 @@ export const toolCalls = <Extkits extends Extkits.Any, E = never, R = never>(
   );
 
 // A preliminary result states a call still running, so it pairs with nothing.
-export const toolTurns = <Extkits extends Extkits.Any, E = never, R = never>(
+export const toolTurns = <Extkits extends ExtensionKits.Any, E = never, R = never>(
   stream: Session.SessionStream<Extkits, E, R>,
 ): Stream.Stream<ToolTurn, TrajectoryError | E, R> =>
   stream.pipe(

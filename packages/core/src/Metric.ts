@@ -1,8 +1,8 @@
 import { Schema } from "effect";
 
-import * as MetricExt from "#/MetricExt.ts";
+import * as MetricExtension from "#/MetricExtension.ts";
 
-type MetricData<Ext extends MetricExt.Any> =
+type MetricData<Ext extends MetricExtension.Any> =
   | Schema.Schema.Type<Schema.TaggedStruct<"Success", Ext["successFields"]>>
   | Schema.Schema.Type<Schema.TaggedStruct<"Failure", Ext["failureFields"]>>;
 
@@ -23,7 +23,7 @@ export type UnknownMetric = Schema.Schema.Type<typeof UnknownMetric>;
 
 export type UnknownMetricEncoded = Schema.Codec.Encoded<typeof UnknownMetric>;
 
-export interface Metric<Ext extends MetricExt.Any> {
+export interface Metric<Ext extends MetricExtension.Any> {
   readonly _tag: Ext["tag"];
   readonly data: MetricData<Ext>;
 }
@@ -34,14 +34,14 @@ export interface MetricEncoded {
 }
 
 // Distributes over a union of extensions, so every metric keeps its own tag and data.
-export type MetricSchema<Ext extends MetricExt.Any> = Ext extends MetricExt.Any
+export type MetricSchema<Ext extends MetricExtension.Any> = Ext extends MetricExtension.Any
   ? Schema.Codec<Metric<Ext>, MetricEncoded>
   : never;
 
 // SAFETY: the tagged fields are exactly the handwritten `Metric` and
 // `MetricEncoded` shapes; TypeScript cannot relate the generic data union to
 // `Schema.Codec`.
-export const Metric = <Ext extends MetricExt.Any>(ext: Ext): MetricSchema<Ext> =>
+export const Metric = <Ext extends MetricExtension.Any>(ext: Ext): MetricSchema<Ext> =>
   Schema.TaggedStruct(ext.tag, {
     data: Schema.TaggedUnion({
       Success: ext.successFields,
@@ -49,14 +49,14 @@ export const Metric = <Ext extends MetricExt.Any>(ext: Ext): MetricSchema<Ext> =
     }),
   }) as any;
 
-export type Any = Metric<MetricExt.Any>;
+export type Any = Metric<MetricExtension.Any>;
 
 export type SuccessOf<Ext> =
-  Ext extends MetricExt.MetricExt<string, string, infer Success, infer _Failure>
+  Ext extends MetricExtension.MetricExtension<string, string, infer Success, infer _Failure>
     ? Schema.Struct<Success>
     : never;
 
 export type FailureOf<Ext> =
-  Ext extends MetricExt.MetricExt<string, string, infer _Success, infer Failure>
+  Ext extends MetricExtension.MetricExtension<string, string, infer _Success, infer Failure>
     ? Schema.Struct<Failure>
     : never;
