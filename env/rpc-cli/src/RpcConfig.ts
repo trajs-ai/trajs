@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { Effect, Option, Schema } from "effect";
 import { parse as parseToml } from "smol-toml";
 
-// A server listens on the shared address unless its own table states another
-// one, so running two servers at once needs only the second table.
+// A server listens on the shared address unless its own table states another.
+// Running two servers at once therefore needs only the second table.
 const Server = Schema.Struct({
   port: Schema.optionalKey(Schema.Int),
   host: Schema.optionalKey(Schema.String),

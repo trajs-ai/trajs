@@ -1,0 +1,65 @@
+{
+  "name": "@trajs/env-rpc-cli",
+  "version": "0.0.0",
+  "description": "The command line that serves @trajs/env RPC servers from a Node.js process.",
+  "homepage": "https://github.com/trajs-ai/trajs",
+  "license": "MIT",
+  "author": "Bowei Wang <wozluohd@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/trajs-ai/trajs.git"
+  },
+  "bin": {
+    "env-rpc-cli": "./src/bin.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "imports": {
+    "#/*": "./src/*"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./bin": "./src/bin.ts",
+    "./package.json": "./package.json",
+    "./*": "./src/*.ts",
+    "./internal/*": null,
+    "./*/index": null
+  },
+  "publishConfig": {
+    "bin": {
+      "env-rpc-cli": "./dist/bin.mjs"
+    },
+    "exports": {
+      ".": "./dist/index.mjs",
+      "./bin": "./dist/bin.mjs",
+      "./package.json": "./package.json",
+      "./*": "./dist/*.mjs",
+      "./internal/*": null,
+      "./*/index": null
+    },
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "dev": "vp pack --watch",
+    "test": "vp test",
+    "check": "effect-tsgo vp check",
+    "prepublishOnly": "vp run build"
+  },
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@trajs/env": "workspace:*",
+    "@trajs/env-platform-node": "workspace:*",
+    "@trajs/env-rpc": "workspace:*",
+    "effect": "catalog:",
+    "smol-toml": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}
