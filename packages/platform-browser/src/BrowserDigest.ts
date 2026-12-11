@@ -1,6 +1,6 @@
 import * as legacy from "@noble/hashes/legacy.js";
 import * as sha2 from "@noble/hashes/sha2.js";
-import * as Digest from "@trajs/utils/Digest";
+import { Digest } from "@trajs/utils";
 import { Effect, Layer } from "effect";
 
 interface State {

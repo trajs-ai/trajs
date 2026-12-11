@@ -1,4 +1,4 @@
-import * as Digest from "@trajs/utils/Digest";
+import { Digest } from "@trajs/utils";
 import { Effect, Stream } from "effect";
 import * as Hex from "effect/encoding/Hex";
 import { describe, expect, it } from "vite-plus/test";

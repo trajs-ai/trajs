@@ -1,6 +1,5 @@
 import * as BunFileSystem from "@effect/platform-bun/BunFileSystem";
-import * as FileHandleEnv from "@trajs/env/FileHandleEnv";
-import * as FileSystemEnv from "@trajs/env/FileSystemEnv";
+import { FileHandleEnv, FileSystemEnv } from "@trajs/env";
 import { Layer } from "effect";
 
 export const layerFileSystem: Layer.Layer<FileSystemEnv.FileSystem> = FileSystemEnv.layer.pipe(

@@ -9,7 +9,7 @@ import {
   createInflateRaw,
 } from "node:zlib";
 
-import * as Compress from "@trajs/utils/Compress";
+import { Compress } from "@trajs/utils";
 import { Effect, Layer } from "effect";
 
 const codecs = {

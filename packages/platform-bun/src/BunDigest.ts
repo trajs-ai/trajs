@@ -1,4 +1,4 @@
-import * as Digest from "@trajs/utils/Digest";
+import { Digest } from "@trajs/utils";
 import { Effect, Layer } from "effect";
 
 const names = {
