@@ -12,36 +12,38 @@ import type { ProduceError } from "./ProduceError.ts";
 
 // A producer reads one kind of part and emits one metric. The parts need nothing,
 // so `R` is only what the producer adds, and their error only passes through.
+// Consuming and producing name separate kits, so a plugin writes only the metrics
+// it declares.
 type Reads<Part, Result, R = never> = <ETrajectory>(
   source: Stream.Stream<Part, TrajectoryError | ETrajectory>,
 ) => Stream.Stream<Result, ProduceError | TrajectoryError | ETrajectory, R>;
 
 // `attach` names the parts the metric was derived from.
-export type MetricResult<Extkits extends ExtensionKits.Any> = MetricExtensionKit.Metrics<
-  Extkits["metric"]
+export type MetricResult<Produce extends ExtensionKits.Any> = MetricExtensionKit.Metrics<
+  Produce["metric"]
 > &
   Metric.MetricAttach;
 
-export type MetricProducer<Extkits extends ExtensionKits.Any, R = never> = Reads<
-  Trajectory.TrajectoryPart<Extkits>,
-  MetricResult<Extkits>,
-  R
->;
+export type MetricProducer<
+  Consume extends ExtensionKits.Any,
+  Produce extends ExtensionKits.Any = Consume,
+  R = never,
+> = Reads<Trajectory.TrajectoryPart<Consume>, MetricResult<Produce>, R>;
 
 export type MetricProducerOf<
-  Extkits extends ExtensionKits.Any,
+  Consume extends ExtensionKits.Any,
   Ext extends MetricExtension.Any,
   R = never,
-> = Reads<Trajectory.TrajectoryPart<Extkits>, Metric.Metric<Ext> & Metric.MetricAttach, R>;
+> = Reads<Trajectory.TrajectoryPart<Consume>, Metric.Metric<Ext> & Metric.MetricAttach, R>;
 
-export type SessionMetricProducer<Extkits extends ExtensionKits.Any, R = never> = Reads<
-  Session.SessionParts<Extkits>,
-  MetricResult<Extkits>,
-  R
->;
+export type SessionMetricProducer<
+  Consume extends ExtensionKits.Any,
+  Produce extends ExtensionKits.Any = Consume,
+  R = never,
+> = Reads<Session.SessionParts<Consume>, MetricResult<Produce>, R>;
 
 export type SessionMetricProducerOf<
-  Extkits extends ExtensionKits.Any,
+  Consume extends ExtensionKits.Any,
   Ext extends MetricExtension.Any,
   R = never,
-> = Reads<Session.SessionParts<Extkits>, Metric.Metric<Ext> & Metric.MetricAttach, R>;
+> = Reads<Session.SessionParts<Consume>, Metric.Metric<Ext> & Metric.MetricAttach, R>;

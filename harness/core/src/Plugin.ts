@@ -1,5 +1,7 @@
-import { type ExtensionKits, type Session, type SessionFile } from "@trajs/core";
-import { Effect, Effectable } from "effect";
+import { ExtensionKits, type Session, type SessionFile } from "@trajs/core";
+import type * as MetricProducer from "@trajs/core/produce/MetricProducer";
+import * as MetricProducerKit from "@trajs/core/produce/MetricProducerKit";
+import { Effect, Effectable, Stream } from "effect";
 
 import type { PluginError } from "#/PluginError.ts";
 
@@ -28,9 +30,19 @@ export type OnResponse<
   turn: ReadonlyArray<Session.SessionParts<Extkits<Consume, Produce>>>,
 ) => Effect.Effect<ReadonlyArray<Session.SessionParts<Produce>>, PluginError, R>;
 
+// A harness runs both what answers a turn and what measures it, so yielding a
+// plugin answers with the pair.
+type PluginHandlers<
+  Consume extends ExtensionKits.Any,
+  Produce extends ExtensionKits.Any,
+> = Readonly<{
+  readonly onResponse: OnResponse<Consume, Produce>;
+  readonly mapMetric: MetricProducer.MetricProducer<Extkits<Consume, Produce>, Produce>;
+}>;
+
 // A plugin holds the handler its author wrote, and yields it with the toolkit's
-// handlers bound, so the requirements of building it are the requirements of
-// yielding it.
+// handlers and its metrics' producers bound, so the requirements of building it
+// are the requirements of yielding it.
 export class Plugin<
   Pkg extends string,
   Id extends string,
@@ -38,9 +50,9 @@ export class Plugin<
   Produce extends ExtensionKits.Any,
   R = never,
 > extends Effectable.Class<
-  OnResponse<Consume, Produce>,
+  PluginHandlers<Consume, Produce>,
   PluginError,
-  R | ToolkitHandlers<Produce>
+  R | ToolkitHandlers<Produce> | MetricProducerKit.ProducersFor<Produce>
 > {
   readonly [PluginTypeId]: typeof PluginTypeId = PluginTypeId;
 
@@ -79,20 +91,28 @@ export class Plugin<
   }
 
   asEffect(): Effect.Effect<
-    OnResponse<Consume, Produce>,
+    PluginHandlers<Consume, Produce>,
     PluginError,
-    R | ToolkitHandlers<Produce>
+    R | ToolkitHandlers<Produce> | MetricProducerKit.ProducersFor<Produce>
   > {
     const { onResponse } = this;
 
-    return Effect.all([onResponse, Effect.context<ToolkitHandlers<Produce>>()]).pipe(
-      // The toolkit's handlers are bound here, so a tool call inside the handler
-      // needs nothing once the plugin is yielded.
-      Effect.map(
-        ([handler, handlers]) =>
-          (session, turn) =>
-            handler(session, turn).pipe(Effect.provideContext(handlers)),
-      ),
+    return Effect.all([
+      onResponse,
+      Effect.context<ToolkitHandlers<Produce>>(),
+      MetricProducerKit.make(
+        ExtensionKits.merge(this.consume, this.produce),
+        this.produce,
+      ).asEffect(),
+      Effect.context<MetricProducerKit.ProducersFor<Produce>>(),
+    ]).pipe(
+      // The toolkit's handlers and the producers of the declared metrics are
+      // bound here, so a tool call or a metric needs nothing once the plugin is
+      // yielded.
+      Effect.map(([handler, handlers, producer, producers]): PluginHandlers<Consume, Produce> => ({
+        onResponse: (session, turn) => handler(session, turn).pipe(Effect.provideContext(handlers)),
+        mapMetric: (source) => Stream.provideContext(producer(source), producers),
+      })),
     );
   }
 }
