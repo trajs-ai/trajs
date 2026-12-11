@@ -18,15 +18,15 @@ type Extkits<
 // declares them as a requirement the same way the toolkit itself does.
 type ToolkitHandlers<Extkits extends ExtensionKits.Any> = Effect.Services<Extkits["toolkit"]>;
 
-// A plugin handles one session, answering with the parts of its produce kit. A
-// tool call needs the toolkit's handlers, so the author's handler states them and
-// the one yielding a plugin gives back needs nothing.
+// A plugin handles one session, reading `Consume` and answering with the parts of
+// its produce kit. A tool call needs the toolkit's handlers, so the author's
+// handler states them and the one yielding a plugin gives back needs nothing.
 export type OnResponse<
   Consume extends ExtensionKits.Any,
   Produce extends ExtensionKits.Any,
   R = never,
 > = (
-  session: SessionFile.SessionFile<Extkits<Consume, Produce>>,
+  session: SessionFile.SessionFile<Consume>,
 ) => Effect.Effect<ReadonlyArray<Session.SessionParts<Produce>>, PluginError, R>;
 
 // A harness runs both what answers a turn and what measures it, so yielding a
@@ -35,7 +35,7 @@ type PluginHandlers<
   Consume extends ExtensionKits.Any,
   Produce extends ExtensionKits.Any,
 > = Readonly<{
-  readonly onResponse: OnResponse<Consume, Produce>;
+  readonly onResponse: OnResponse<Extkits<Consume, Produce>, Produce>;
   readonly mapMetric: MetricProducer.MetricProducer<Extkits<Consume, Produce>, Produce>;
 }>;
 
@@ -60,7 +60,7 @@ export class Plugin<
   readonly consume: Consume;
   readonly produce: Produce;
   readonly onResponse: Effect.Effect<
-    OnResponse<Consume, Produce, ToolkitHandlers<Produce>>,
+    OnResponse<Extkits<Consume, Produce>, Produce, ToolkitHandlers<Produce>>,
     PluginError,
     R
   >;
@@ -71,7 +71,7 @@ export class Plugin<
     readonly consume: Consume;
     readonly produce: Produce;
     readonly onResponse: Effect.Effect<
-      OnResponse<Consume, Produce, ToolkitHandlers<Produce>>,
+      OnResponse<Extkits<Consume, Produce>, Produce, ToolkitHandlers<Produce>>,
       PluginError,
       R
     >;
@@ -131,7 +131,7 @@ export const make = <
   produce: Produce,
   options: {
     readonly onResponse: Effect.Effect<
-      OnResponse<Consume, Produce, ToolkitHandlers<Produce>>,
+      OnResponse<Extkits<Consume, Produce>, Produce, ToolkitHandlers<Produce>>,
       PluginError,
       RHandler
     >;
