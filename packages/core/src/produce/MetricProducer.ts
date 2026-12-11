@@ -10,12 +10,11 @@ import type { TrajectoryError } from "#/TrajectoryError.ts";
 
 import type { ProduceError } from "./ProduceError.ts";
 
-// A producer reads a stream of one kind of part and emits one metric; the
-// parts' own error and requirements pass on to what it emits, so a producer
-// only adds its own.
-type Reads<Part, Result, R = never> = <ETrajectory, RSource = never>(
-  source: Stream.Stream<Part, TrajectoryError | ETrajectory, RSource>,
-) => Stream.Stream<Result, ProduceError | TrajectoryError | ETrajectory, R | RSource>;
+// A producer reads one kind of part and emits one metric. The parts need nothing,
+// so `R` is only what the producer adds, and their error only passes through.
+type Reads<Part, Result, R = never> = <ETrajectory>(
+  source: Stream.Stream<Part, TrajectoryError | ETrajectory>,
+) => Stream.Stream<Result, ProduceError | TrajectoryError | ETrajectory, R>;
 
 // `attach` names the parts the metric was derived from.
 export type MetricResult<Extkits extends ExtensionKits.Any> = MetricExtensionKit.Metrics<
