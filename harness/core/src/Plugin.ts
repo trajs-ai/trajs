@@ -27,7 +27,6 @@ export type OnResponse<
   R = never,
 > = (
   session: SessionFile.SessionFile<Extkits<Consume, Produce>>,
-  turn: ReadonlyArray<Session.SessionParts<Extkits<Consume, Produce>>>,
 ) => Effect.Effect<ReadonlyArray<Session.SessionParts<Produce>>, PluginError, R>;
 
 // A harness runs both what answers a turn and what measures it, so yielding a
@@ -110,7 +109,7 @@ export class Plugin<
       // bound here, so a tool call or a metric needs nothing once the plugin is
       // yielded.
       Effect.map(([handler, handlers, producer, producers]): PluginHandlers<Consume, Produce> => ({
-        onResponse: (session, turn) => handler(session, turn).pipe(Effect.provideContext(handlers)),
+        onResponse: (session) => handler(session).pipe(Effect.provideContext(handlers)),
         mapMetric: (source) => Stream.provideContext(producer(source), producers),
       })),
     );
