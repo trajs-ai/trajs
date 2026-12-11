@@ -104,3 +104,7 @@ export const merge = <Kits extends ReadonlyArray<Any>>(...extkits: Kits): Merge<
     extra: ExtraExtensionKit.merge(...extraExtkits),
   };
 };
+
+export const empty = merge();
+
+export type Empty = typeof empty;

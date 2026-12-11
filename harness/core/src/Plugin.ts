@@ -28,6 +28,18 @@ export type OnResponse<
   session: SessionFile.SessionFile<Consume>,
 ) => Effect.Effect<ReadonlyArray<Session.SessionParts<Produce>>, PluginError, R>;
 
+// An author writes the handler as an effect, because a tool call inside it needs
+// the toolkit's handlers, which yielding the plugin provides.
+type OnResponseEffect<
+  Consume extends ExtensionKits.Any,
+  Produce extends ExtensionKits.Any,
+  R = never,
+> = Effect.Effect<
+  OnResponse<Extkits<Consume, Produce>, Produce, ToolkitHandlers<Produce>>,
+  PluginError,
+  R
+>;
+
 // A harness runs both what answers a turn and what measures it, so yielding a
 // plugin answers with the pair.
 type PluginHandlers<
@@ -44,8 +56,8 @@ type PluginHandlers<
 export class Plugin<
   Pkg extends string,
   Id extends string,
-  Consume extends ExtensionKits.Any,
   Produce extends ExtensionKits.Any,
+  Consume extends ExtensionKits.Any = ExtensionKits.Empty,
   R = never,
 > extends Effectable.Class<
   PluginHandlers<Consume, Produce>,
@@ -56,31 +68,23 @@ export class Plugin<
 
   readonly packageName: Pkg;
   readonly id: Id;
-  readonly consume: Consume;
   readonly produce: Produce;
-  readonly onResponse: Effect.Effect<
-    OnResponse<Extkits<Consume, Produce>, Produce, ToolkitHandlers<Produce>>,
-    PluginError,
-    R
-  >;
+  readonly consume: Consume;
+  readonly onResponse: OnResponseEffect<Consume, Produce, R>;
 
   constructor(options: {
     readonly packageName: Pkg;
     readonly id: Id;
-    readonly consume: Consume;
     readonly produce: Produce;
-    readonly onResponse: Effect.Effect<
-      OnResponse<Extkits<Consume, Produce>, Produce, ToolkitHandlers<Produce>>,
-      PluginError,
-      R
-    >;
+    readonly consume: Consume;
+    readonly onResponse: OnResponseEffect<Consume, Produce, R>;
   }) {
     super();
 
     this.packageName = options.packageName;
     this.id = options.id;
-    this.consume = options.consume;
     this.produce = options.produce;
+    this.consume = options.consume;
     this.onResponse = options.onResponse;
   }
 
@@ -117,29 +121,40 @@ export class Plugin<
 
 export type Any = Plugin<string, string, any, any, any>;
 
-export const make = <
+// A plugin declares the kit it produces, and the kit it reads only when it reads
+// one, so a declaration names `consume` only when it consumes something.
+export function make<
   const Pkg extends string,
   const Id extends string,
-  Consume extends ExtensionKits.Any,
   Produce extends ExtensionKits.Any,
+  Consume extends ExtensionKits.Any = ExtensionKits.Empty,
   RHandler = never,
 >(
   packageName: Pkg,
   id: Id,
-  consume: Consume,
   produce: Produce,
   options: {
-    readonly onResponse: Effect.Effect<
-      OnResponse<Extkits<Consume, Produce>, Produce, ToolkitHandlers<Produce>>,
-      PluginError,
-      RHandler
-    >;
+    readonly consume?: Consume;
+    readonly onResponse: OnResponseEffect<Consume, Produce, RHandler>;
   },
-): Plugin<Pkg, Id, Consume, Produce, RHandler> =>
-  new Plugin<Pkg, Id, Consume, Produce, RHandler>({
+): Plugin<Pkg, Id, Produce, Consume, RHandler>;
+// An omitted consume kit merges no key, so the implementation reads the handler
+// over whichever kit it is given and lets the empty kit stand in for the one a
+// declaration leaves out.
+export function make<Pkg extends string, Id extends string, RHandler = never>(
+  packageName: Pkg,
+  id: Id,
+  produce: ExtensionKits.Any,
+  options: {
+    readonly consume?: ExtensionKits.Any;
+    readonly onResponse: Effect.Effect<any, PluginError, RHandler>;
+  },
+): Plugin<Pkg, Id, any, any, RHandler> {
+  return new Plugin({
     packageName,
     id,
-    consume,
     produce,
-    ...options,
+    consume: options.consume ?? ExtensionKits.empty,
+    onResponse: options.onResponse,
   });
+}
