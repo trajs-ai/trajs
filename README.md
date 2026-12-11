@@ -152,8 +152,13 @@
 
 ```bash
 vp install
+vp run hooks
 vp run site
 ```
+
+`vp run hooks` installs the git hook dispatcher. It writes `core.hooksPath`, so
+run it where the repository's git config is writable. `vp install` leaves git
+config alone.
 
 ### Checks
 
