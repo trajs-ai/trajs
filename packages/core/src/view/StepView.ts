@@ -6,12 +6,10 @@ import type { TrajectoryError } from "#/TrajectoryError.ts";
 
 type ResponsePartOf<Extkits extends ExtensionKits.Any> = Session.ResponsePart<
   Extkits["toolkit"],
-  Extkits["extraExtensionKit"]
+  Extkits["extra"]
 >;
 
-type EventPartOf<Extkits extends ExtensionKits.Any> = Session.EventPart<
-  Extkits["eventExtensionKit"]
->;
+type EventPartOf<Extkits extends ExtensionKits.Any> = Session.EventPart<Extkits["event"]>;
 
 export class ResponseStep<Extkits extends ExtensionKits.Any> extends Data.TaggedClass("Response")<{
   readonly response: ReadonlyArray<ResponsePartOf<Extkits>>;

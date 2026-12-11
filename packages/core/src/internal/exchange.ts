@@ -38,7 +38,7 @@ const makeBodyEncoder = <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
     Response: encodeBinary(Session.ResponsePartBody(extkits)),
     Metric: encodeBinary(Session.MetricPartBody(extkits)),
     Event: encodeBinary(Session.EventPartBody(extkits)),
-    Session: encodeBinary(Trajectory.SessionPartBody(extkits.extraExtensionKit)),
+    Session: encodeBinary(Trajectory.SessionPartBody(extkits.extra)),
   });
 
 export const makeEncoder = (
@@ -184,15 +184,13 @@ const once = <Value>(build: (tag: string) => Value) => {
 
 const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(extkits: Extkits) => {
   const response = decodeBinary(
-    Session.ResponsePartBody<Extkits["toolkit"], Extkits["extraExtensionKit"]>(extkits),
+    Session.ResponsePartBody<Extkits["toolkit"], Extkits["extra"]>(extkits),
   );
 
-  const metric = decodeBinary(Session.MetricPartBody<Extkits["metricExtensionKit"]>(extkits));
-  const event = decodeBinary(Session.EventPartBody<Extkits["eventExtensionKit"]>(extkits));
+  const metric = decodeBinary(Session.MetricPartBody<Extkits["metric"]>(extkits));
+  const event = decodeBinary(Session.EventPartBody<Extkits["event"]>(extkits));
 
-  const session = decodeBinary(
-    Trajectory.SessionPartBody<Extkits["extraExtensionKit"]>(extkits.extraExtensionKit),
-  );
+  const session = decodeBinary(Trajectory.SessionPartBody<Extkits["extra"]>(extkits.extra));
 
   // A tag the reader does not declare reaches it only through the footer, so the
   // member of such a part is rebuilt around that tag. The rebuilt member keeps
@@ -214,7 +212,7 @@ const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
     Match.tagsExhaustive({
       Response: (meta, frame) => response(frame).pipe(Effect.map((body) => ({ ...meta, ...body }))),
       Metric: (meta, frame) =>
-        extkits.metricExtensionKit.exts[meta.extTag] === undefined
+        extkits.metric.exts[meta.extTag] === undefined
           ? unreadMetric(meta.extTag)(frame).pipe(Effect.map((body) => ({ ...meta, ...body })))
           : metric(frame).pipe(
               Effect.flatMap((body) =>
@@ -224,7 +222,7 @@ const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
               ),
             ),
       Event: (meta, frame) =>
-        extkits.eventExtensionKit.exts[meta.extTag] === undefined
+        extkits.event.exts[meta.extTag] === undefined
           ? unreadEvent(meta.extTag)(frame).pipe(Effect.map((body) => ({ ...meta, ...body })))
           : event(frame).pipe(
               Effect.flatMap((body) =>

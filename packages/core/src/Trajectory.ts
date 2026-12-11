@@ -76,12 +76,10 @@ export type SessionPartMeta = Schema.Schema.Type<typeof SessionPartMeta>;
 
 export type SessionPartMetaEncoded = Schema.Codec.Encoded<typeof SessionPartMeta>;
 
-export const SessionPartBody = <ExtraExtkit extends ExtraExtensionKit.Any>(
-  extraExtensionKit: ExtraExtkit,
-) =>
+export const SessionPartBody = <ExtraExtkit extends ExtraExtensionKit.Any>(extra: ExtraExtkit) =>
   Schema.Struct({
     session: Schema.Union([MainSession, SubSession, ResumeSession]),
-    extra: Extra.fields(extraExtensionKit, "session"),
+    extra: Extra.fields(extra, "session"),
   });
 
 export type SessionPartBody<ExtraExtkit extends ExtraExtensionKit.Any> = Schema.Schema.Type<
@@ -92,14 +90,13 @@ export type SessionPartBodyEncoded = Schema.Codec.Encoded<
   ReturnType<typeof SessionPartBody<ExtraExtensionKit.Any>>
 >;
 
-const sessionPart = <Kit extends ExtraExtensionKit.Any>(extraExtensionKit: Kit) =>
+const sessionPart = <Kit extends ExtraExtensionKit.Any>(extra: Kit) =>
   Schema.TaggedStruct("Session", {
     uuid: Uuid,
-    ...SessionPartBody(extraExtensionKit).fields,
+    ...SessionPartBody(extra).fields,
   });
 
-export const SessionPart = <Kit extends ExtraExtensionKit.Any>(extraExtensionKit: Kit) =>
-  sessionPart(extraExtensionKit);
+export const SessionPart = <Kit extends ExtraExtensionKit.Any>(extra: Kit) => sessionPart(extra);
 
 export type SessionPart<Kit extends ExtraExtensionKit.Any> = Schema.Schema.Type<
   ReturnType<typeof sessionPart<Kit>>
@@ -110,10 +107,7 @@ export type SessionPartEncoded = Schema.Codec.Encoded<
 >;
 
 export const TrajectoryPart = <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
-  Schema.Union([
-    Session.SessionParts(extkits),
-    sessionPart<Extkits["extraExtensionKit"]>(extkits.extraExtensionKit),
-  ]);
+  Schema.Union([Session.SessionParts(extkits), sessionPart<Extkits["extra"]>(extkits.extra)]);
 
 export type TrajectoryPart<Extkits extends ExtensionKits.Any> = Schema.Schema.Type<
   ReturnType<typeof TrajectoryPart<Extkits>>
@@ -145,8 +139,8 @@ export interface SessionsOptions {
 }
 
 type SessionContent<Extkits extends ExtensionKits.Any> =
-  | Session.ResponsePart<Extkits["toolkit"], Extkits["extraExtensionKit"]>
-  | Session.EventPart<Extkits["eventExtensionKit"]>;
+  | Session.ResponsePart<Extkits["toolkit"], Extkits["extra"]>
+  | Session.EventPart<Extkits["event"]>;
 
 // A session's identity is the meta of its declaration, not the declared body.
 // The meta states the same fields without the toolkit patch.
@@ -246,7 +240,7 @@ const routeContent = <Extkits extends ExtensionKits.Any>(
 // owners under its UUID supports metrics that attach to earlier metrics.
 const routeMetric = <Extkits extends ExtensionKits.Any>(
   routing: Routing,
-  metric: Session.MetricPart<Extkits["metricExtensionKit"]>,
+  metric: Session.MetricPart<Extkits["metric"]>,
 ): RoutedEffect<Extkits> => {
   const owners = ownersOf(routing, metric.attach ?? []);
 

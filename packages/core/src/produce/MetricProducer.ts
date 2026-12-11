@@ -19,7 +19,7 @@ type Reads<Part, Result, R = never> = <ETrajectory, RSource = never>(
 
 // `attach` names the parts the metric was derived from.
 export type MetricResult<Extkits extends ExtensionKits.Any> = MetricExtensionKit.Metrics<
-  Extkits["metricExtensionKit"]
+  Extkits["metric"]
 > &
   Metric.MetricAttach;
 

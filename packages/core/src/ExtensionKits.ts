@@ -8,12 +8,12 @@ export interface ExtensionKits<
   Toolkit extends Toolkit.Any,
   EventExtkit extends EventExtensionKit.Any = never,
   MetricExtkit extends MetricExtensionKit.Any = never,
-  Extra extends ExtraExtensionKit.Any = never,
+  ExtraExtkit extends ExtraExtensionKit.Any = never,
 > {
   toolkit: Toolkit;
-  eventExtensionKit: EventExtkit;
-  metricExtensionKit: MetricExtkit;
-  extraExtensionKit: Extra;
+  event: EventExtkit;
+  metric: MetricExtkit;
+  extra: ExtraExtkit;
 }
 
 export type Any = ExtensionKits<
@@ -70,7 +70,7 @@ type MetricExtensionKitsOf<Kits extends ReadonlyArray<Any>> = {
 };
 
 type ExtraExtensionKitsOf<Kits extends ReadonlyArray<Any>> = {
-  [Index in keyof Kits]: Kits[Index]["extraExtensionKit"];
+  [Index in keyof Kits]: Kits[Index]["extra"];
 };
 
 export type Merge<Kits extends ReadonlyArray<Any>> = ExtensionKits<
@@ -87,26 +87,20 @@ export const merge = <Kits extends ReadonlyArray<Any>>(...extkits: Kits): Merge<
 
   // SAFETY: `map` keeps the order and length of `Kits`, so the array holds one
   // event kit per extkit, in the tuple positions `EventExtensionKitsOf` names.
-  const eventExtkits = extkits.map(
-    (extkit) => extkit.eventExtensionKit,
-  ) as EventExtensionKitsOf<Kits>;
+  const eventExtkits = extkits.map((extkit) => extkit.event) as EventExtensionKitsOf<Kits>;
 
   // SAFETY: `map` keeps the order and length of `Kits`, so the array holds one
   // metric kit per extkit, in the tuple positions `MetricExtensionKitsOf` names.
-  const metricExtkits = extkits.map(
-    (extkit) => extkit.metricExtensionKit,
-  ) as MetricExtensionKitsOf<Kits>;
+  const metricExtkits = extkits.map((extkit) => extkit.metric) as MetricExtensionKitsOf<Kits>;
 
   // SAFETY: `map` keeps the order and length of `Kits`, so the array holds one
   // extra kit per extkit, in the tuple positions `ExtraExtensionKitsOf` names.
-  const extraExtkits = extkits.map(
-    (extkit) => extkit.extraExtensionKit,
-  ) as ExtraExtensionKitsOf<Kits>;
+  const extraExtkits = extkits.map((extkit) => extkit.extra) as ExtraExtensionKitsOf<Kits>;
 
   return {
     toolkit: Toolkit.merge(...toolkits),
-    eventExtensionKit: EventExtensionKit.merge(...eventExtkits),
-    metricExtensionKit: MetricExtensionKit.merge(...metricExtkits),
-    extraExtensionKit: ExtraExtensionKit.merge(...extraExtkits),
+    event: EventExtensionKit.merge(...eventExtkits),
+    metric: MetricExtensionKit.merge(...metricExtkits),
+    extra: ExtraExtensionKit.merge(...extraExtkits),
   };
 };

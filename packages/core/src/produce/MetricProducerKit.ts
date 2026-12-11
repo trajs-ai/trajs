@@ -11,20 +11,20 @@ import type { ProduceError } from "./ProduceError.ts";
 
 // The producers a kit is given, keyed by the metric tag they derive.
 export type Producers<Extkits extends ExtensionKits.Any, R = never> = {
-  readonly [Tag in MetricExtensionKit.Tags<Extkits["metricExtensionKit"]>]?: ReadonlyArray<
+  readonly [Tag in MetricExtensionKit.Tags<Extkits["metric"]>]?: ReadonlyArray<
     MetricProducer.MetricProducerOf<
       Extkits,
-      MetricExtensionKit.Extensions<Extkits["metricExtensionKit"]>[Tag],
+      MetricExtensionKit.Extensions<Extkits["metric"]>[Tag],
       R
     >
   >;
 };
 
 export type SessionProducers<Extkits extends ExtensionKits.Any, R = never> = {
-  readonly [Tag in MetricExtensionKit.Tags<Extkits["metricExtensionKit"]>]?: ReadonlyArray<
+  readonly [Tag in MetricExtensionKit.Tags<Extkits["metric"]>]?: ReadonlyArray<
     MetricProducer.SessionMetricProducerOf<
       Extkits,
-      MetricExtensionKit.Extensions<Extkits["metricExtensionKit"]>[Tag],
+      MetricExtensionKit.Extensions<Extkits["metric"]>[Tag],
       R
     >
   >;

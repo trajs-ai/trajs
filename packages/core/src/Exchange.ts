@@ -127,15 +127,15 @@ export type PartMetaArray = Schema.Schema.Type<typeof PartMetaArray>;
 
 export const PartBody = <Extkits extends ExtensionKits.Any>({
   toolkit,
-  eventExtensionKit,
-  metricExtensionKit,
-  extraExtensionKit,
+  event,
+  metric,
+  extra,
 }: Extkits) =>
   Schema.Union([
-    Session.ResponsePartBody({ toolkit, extraExtensionKit }),
-    Session.MetricPartBody({ metricExtensionKit }),
-    Session.EventPartBody({ eventExtensionKit }),
-    Trajectory.SessionPartBody(extraExtensionKit),
+    Session.ResponsePartBody({ toolkit, extra }),
+    Session.MetricPartBody({ metric }),
+    Session.EventPartBody({ event }),
+    Trajectory.SessionPartBody(extra),
   ]);
 
 export type PartBody<Extkits extends ExtensionKits.Any> = Schema.Schema.Type<
@@ -147,60 +147,60 @@ export type PartBodyEncoded = Schema.Codec.Encoded<PartBody<ExtensionKits.Any>>;
 export const ResponsePart = <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
 ): Schema.Codec<
-  Session.ResponsePart<Extkits["toolkit"], Extkits["extraExtensionKit"]>,
+  Session.ResponsePart<Extkits["toolkit"], Extkits["extra"]>,
   ResponsePartMetaEncoded & Session.ResponsePartBodyEncoded,
   ExtensionKits.DecodingServices<Extkits>,
   ExtensionKits.EncodingServices<Extkits>
 > =>
   Schema.Struct({
     ...ResponsePartMeta.fields,
-    ...Session.ResponsePartBody<Extkits["toolkit"], Extkits["extraExtensionKit"]>({
+    ...Session.ResponsePartBody<Extkits["toolkit"], Extkits["extra"]>({
       toolkit: extkits.toolkit,
-      extraExtensionKit: extkits.extraExtensionKit,
+      extra: extkits.extra,
     }).fields,
   });
 
 export const MetricPart = <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
 ): Schema.Codec<
-  Session.MetricPart<Extkits["metricExtensionKit"]>,
+  Session.MetricPart<Extkits["metric"]>,
   MetricPartMetaEncoded & Session.MetricPartBodyEncoded,
   ExtensionKits.DecodingServices<Extkits>,
   ExtensionKits.EncodingServices<Extkits>
 > =>
   Schema.Struct({
     ...MetricPartMeta.fields,
-    ...Session.MetricPartBody<Extkits["metricExtensionKit"]>({
-      metricExtensionKit: extkits.metricExtensionKit,
+    ...Session.MetricPartBody<Extkits["metric"]>({
+      metric: extkits.metric,
     }).fields,
   });
 
 export const EventPart = <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
 ): Schema.Codec<
-  Session.EventPart<Extkits["eventExtensionKit"]>,
+  Session.EventPart<Extkits["event"]>,
   EventPartMetaEncoded & Session.EventPartBodyEncoded,
   ExtensionKits.DecodingServices<Extkits>,
   ExtensionKits.EncodingServices<Extkits>
 > =>
   Schema.Struct({
     ...EventPartMeta.fields,
-    ...Session.EventPartBody<Extkits["eventExtensionKit"]>({
-      eventExtensionKit: extkits.eventExtensionKit,
+    ...Session.EventPartBody<Extkits["event"]>({
+      event: extkits.event,
     }).fields,
   });
 
 export const SessionPart = <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
 ): Schema.Codec<
-  Trajectory.SessionPart<Extkits["extraExtensionKit"]>,
+  Trajectory.SessionPart<Extkits["extra"]>,
   SessionPartMetaEncoded & Trajectory.SessionPartBodyEncoded,
   ExtensionKits.DecodingServices<Extkits>,
   ExtensionKits.EncodingServices<Extkits>
 > =>
   Schema.Struct({
     ...SessionPartMeta.fields,
-    ...Trajectory.SessionPartBody<Extkits["extraExtensionKit"]>(extkits.extraExtensionKit).fields,
+    ...Trajectory.SessionPartBody<Extkits["extra"]>(extkits.extra).fields,
   });
 
 // A footer states an algorithm by its index in a listed order, so an entry is

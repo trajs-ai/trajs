@@ -18,25 +18,21 @@ export type MetricMeta = Meta & Metric.MetricAttach;
 
 type ResponsePart<Extkits extends ExtensionKits.Any> = Session.ResponsePart<
   Extkits["toolkit"],
-  Extkits["extraExtensionKit"]
+  Extkits["extra"]
 >;
 
-type EventPart<Extkits extends ExtensionKits.Any> = Session.EventPart<Extkits["eventExtensionKit"]>;
+type EventPart<Extkits extends ExtensionKits.Any> = Session.EventPart<Extkits["event"]>;
 
-type MetricPart<Extkits extends ExtensionKits.Any> = Session.MetricPart<
-  Extkits["metricExtensionKit"]
->;
+type MetricPart<Extkits extends ExtensionKits.Any> = Session.MetricPart<Extkits["metric"]>;
 
-type Declaration<Extkits extends ExtensionKits.Any> = Trajectory.SessionPart<
-  Extkits["extraExtensionKit"]
->;
+type Declaration<Extkits extends ExtensionKits.Any> = Trajectory.SessionPart<Extkits["extra"]>;
 
 type ResponseExtra<Extkits extends ExtensionKits.Any> = ReturnType<
-  typeof Session.ResponsePart<Extkits["toolkit"], Extkits["extraExtensionKit"]>
+  typeof Session.ResponsePart<Extkits["toolkit"], Extkits["extra"]>
 >["~type.make.in"]["extra"];
 
 type SessionExtra<Extkits extends ExtensionKits.Any> = ReturnType<
-  typeof Trajectory.SessionPart<Extkits["extraExtensionKit"]>
+  typeof Trajectory.SessionPart<Extkits["extra"]>
 >["~type.make.in"]["extra"];
 
 // A caller may omit `extra` only when its schema accepts an empty object.
@@ -102,15 +98,15 @@ export interface SessionWriter<Extkits extends ExtensionKits.Any> {
     input: ResponseInput<Extkits>,
     meta?: Meta,
   ) => Effect.Effect<ResponsePart<Extkits>, ProduceError>;
-  readonly produceEvent: <Tag extends keyof Extkits["eventExtensionKit"]["exts"] & string>(
+  readonly produceEvent: <Tag extends keyof Extkits["event"]["exts"] & string>(
     tag: Tag,
   ) => (
-    input: EventInput<Extkits["eventExtensionKit"]["exts"][Tag]>,
+    input: EventInput<Extkits["event"]["exts"][Tag]>,
     meta?: Meta,
   ) => Effect.Effect<EventPart<Extkits>, ProduceError>;
-  readonly produceMetric: <Tag extends keyof Extkits["metricExtensionKit"]["exts"] & string>(
+  readonly produceMetric: <Tag extends keyof Extkits["metric"]["exts"] & string>(
     tag: Tag,
-  ) => MetricWriter<Extkits["metricExtensionKit"]["exts"][Tag], Extkits>;
+  ) => MetricWriter<Extkits["metric"]["exts"][Tag], Extkits>;
   readonly produce: (
     part: Session.SessionParts<Extkits>,
   ) => Effect.Effect<Session.SessionParts<Extkits>, ProduceError>;
@@ -132,17 +128,12 @@ export const make = <Extkits extends ExtensionKits.Any>(
   Effect.gen(function* () {
     const queue = yield* Queue.unbounded<Trajectory.TrajectoryPart<Extkits>, Cause.Done>();
 
-    const declarationSchema = Trajectory.SessionPart<Extkits["extraExtensionKit"]>(
-      extkits.extraExtensionKit,
-    );
+    const declarationSchema = Trajectory.SessionPart<Extkits["extra"]>(extkits.extra);
 
-    const responsePartSchema = Session.ResponsePart<
-      Extkits["toolkit"],
-      Extkits["extraExtensionKit"]
-    >(extkits);
+    const responsePartSchema = Session.ResponsePart<Extkits["toolkit"], Extkits["extra"]>(extkits);
 
-    const eventPartSchema = Session.EventPart<Extkits["eventExtensionKit"]>(extkits);
-    const metricPartSchema = Session.MetricPart<Extkits["metricExtensionKit"]>(extkits);
+    const eventPartSchema = Session.EventPart<Extkits["event"]>(extkits);
+    const metricPartSchema = Session.MetricPart<Extkits["metric"]>(extkits);
 
     // The main session declares the trajectory, so its declaration opens the stream.
     const main = yield* declarationSchema
@@ -242,18 +233,14 @@ export const make = <Extkits extends ExtensionKits.Any>(
 
             return yield* content(part);
           }),
-        produceEvent: <Tag extends keyof Extkits["eventExtensionKit"]["exts"] & string>(
-          tag: Tag,
-        ) => {
-          const ext = Object.hasOwn(extkits.eventExtensionKit.exts, tag)
-            ? extkits.eventExtensionKit.exts[tag]
-            : undefined;
+        produceEvent: <Tag extends keyof Extkits["event"]["exts"] & string>(tag: Tag) => {
+          const ext = Object.hasOwn(extkits.event.exts, tag) ? extkits.event.exts[tag] : undefined;
 
           if (ext === undefined)
             return () => Effect.fail(ProduceError.invalidPart(`Unknown event '${tag}'`));
 
           const payloadSchema = Schema.Struct<{
-            readonly data: Extkits["eventExtensionKit"]["exts"][Tag]["dataSchema"];
+            readonly data: Extkits["event"]["exts"][Tag]["dataSchema"];
           }>({ data: ext.dataSchema });
 
           return (input, meta) =>
@@ -279,8 +266,8 @@ export const make = <Extkits extends ExtensionKits.Any>(
             });
         },
         produceMetric: (tag) => {
-          const ext = Object.hasOwn(extkits.metricExtensionKit.exts, tag)
-            ? extkits.metricExtensionKit.exts[tag]
+          const ext = Object.hasOwn(extkits.metric.exts, tag)
+            ? extkits.metric.exts[tag]
             : undefined;
 
           if (ext === undefined) {
@@ -365,7 +352,7 @@ export const asStream = <Extkits extends ExtensionKits.Any>(
 ): Trajectory.TrajectoryStream<Extkits, ProduceError> => {
   if (execute === undefined) return producer.stream;
 
-  const metricPartSchema = Session.MetricPart<Extkits["metricExtensionKit"]>(producer.extkits);
+  const metricPartSchema = Session.MetricPart<Extkits["metric"]>(producer.extkits);
 
   return Stream.callback(
     (output) =>
@@ -398,7 +385,7 @@ export const asStream = <Extkits extends ExtensionKits.Any>(
 
               if (missing !== undefined) return yield* ProduceError.notFound(missing);
 
-              const exts = producer.extkits.metricExtensionKit.exts;
+              const exts = producer.extkits.metric.exts;
               const ext = Object.hasOwn(exts, result._tag) ? exts[result._tag] : undefined;
 
               if (ext === undefined)

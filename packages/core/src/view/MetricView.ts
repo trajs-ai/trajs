@@ -12,10 +12,10 @@ import type { TrajectoryError } from "#/TrajectoryError.ts";
 // they measure.
 export type AttachedSessionParts<Extkits extends ExtensionKits.Any> = Exclude<
   Session.SessionParts<Extkits>,
-  Session.MetricPart<Extkits["metricExtensionKit"]>
+  Session.MetricPart<Extkits["metric"]>
 > &
   Readonly<{
-    metrics: ReadonlyArray<MetricExtensionKit.Metrics<Extkits["metricExtensionKit"]>>;
+    metrics: ReadonlyArray<MetricExtensionKit.Metrics<Extkits["metric"]>>;
   }>;
 
 export type AttachedSessionStream<
@@ -50,7 +50,7 @@ const metricAt = <Extkits extends ExtensionKits.Any, E, R>(
   file: SessionFile.SessionFile<Extkits, E, R>,
   index: number,
 ): Effect.Effect<
-  Option.Option<MetricExtensionKit.Metrics<Extkits["metricExtensionKit"]>>,
+  Option.Option<MetricExtensionKit.Metrics<Extkits["metric"]>>,
   TrajectoryError | E,
   R
 > =>
@@ -73,10 +73,7 @@ export const makeAttached = <Extkits extends ExtensionKits.Any, E = never, R = n
     const attach = (
       part: Session.SessionParts<Extkits>,
     ): Effect.Effect<
-      Result.Result<
-        AttachedSessionParts<Extkits>,
-        Session.MetricPart<Extkits["metricExtensionKit"]>
-      >,
+      Result.Result<AttachedSessionParts<Extkits>, Session.MetricPart<Extkits["metric"]>>,
       TrajectoryError | E,
       R
     > => {
