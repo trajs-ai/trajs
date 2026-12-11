@@ -43,7 +43,8 @@
   "dependencies": {
     "@effect/platform-node": "catalog:",
     "@trajs/env": "workspace:*",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "smol-toml": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
