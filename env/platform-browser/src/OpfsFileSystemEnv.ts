@@ -30,7 +30,6 @@ const errorOf =
         return expected === undefined
           ? FileSystemError.failed(path, cause)
           : FileSystemError.typeMismatch(path, expected);
-      // Removing a directory that still holds an entry.
       case "InvalidModificationError":
         return FileSystemError.directoryNotEmpty(path);
       case "NotAllowedError":
@@ -133,14 +132,12 @@ const copyInto = async (
 };
 
 export const make = (root: FileSystemDirectoryHandle): FileSystemEnv.FileSystem => {
-  const directoryOf = (path: string) =>
-    Effect.gen(function* () {
-      const segments = yield* segmentsOf(path);
-
-      return yield* Effect.tryPromise({
-        try: () => directoryAt(root, segments),
-        catch: errorOf(path, "directory"),
-      });
+  // Walking from the root states the directory a path names, which is either the
+  // entry itself or the parent of the entry its last segment names.
+  const directoryOf = (path: string, segments: ReadonlyArray<string>) =>
+    Effect.tryPromise({
+      try: () => directoryAt(root, segments),
+      catch: errorOf(path, "directory"),
     });
 
   const entryOf = (path: string) =>
@@ -155,6 +152,12 @@ export const make = (root: FileSystemDirectoryHandle): FileSystemEnv.FileSystem 
       });
     });
 
+  const dataOf = (path: string, handle: FileSystemFileHandle) =>
+    Effect.tryPromise({
+      try: () => handle.getFile(),
+      catch: errorOf(path),
+    });
+
   const fileOf = (path: string) =>
     Effect.gen(function* () {
       const entry = yield* entryOf(path);
@@ -163,10 +166,7 @@ export const make = (root: FileSystemDirectoryHandle): FileSystemEnv.FileSystem 
         return yield* FileSystemError.typeMismatch(path, "file");
       }
 
-      return yield* Effect.tryPromise({
-        try: () => entry.handle.getFile(),
-        catch: errorOf(path),
-      });
+      return yield* dataOf(path, entry.handle);
     });
 
   // A write replaces whatever the path held, so a directory there is the wrong
@@ -180,20 +180,10 @@ export const make = (root: FileSystemDirectoryHandle): FileSystemEnv.FileSystem 
         return yield* FileSystemError.typeMismatch(path, "file");
       }
 
-      const parent = yield* Effect.tryPromise({
-        try: () => directoryAt(root, segments.slice(0, -1)),
-        catch: errorOf(path, "directory"),
-      });
+      const parent = yield* directoryOf(path, segments.slice(0, -1));
 
-      const existing = yield* Effect.tryPromise({
-        try: () => childOrNone(parent, name),
-        catch: errorOf(path),
-      });
-
-      if (Option.isSome(existing) && existing.value.kind === "directory") {
-        return yield* FileSystemError.typeMismatch(path, "file");
-      }
-
+      // Asking for a file states the kind, so a directory of that name fails as
+      // the wrong kind.
       return yield* Effect.tryPromise({
         try: async () => {
           const handle = await parent.getFileHandle(name, { create: true });
@@ -204,7 +194,38 @@ export const make = (root: FileSystemDirectoryHandle): FileSystemEnv.FileSystem 
       });
     });
 
-  const fileSystem: FileSystemEnv.FileSystem = {
+  // A creation and a move both state a path that nothing holds yet.
+  const absentOf = (path: string, parent: FileSystemDirectoryHandle, name: string) =>
+    Effect.gen(function* () {
+      const existing = yield* Effect.tryPromise({
+        try: () => childOrNone(parent, name),
+        catch: errorOf(path),
+      });
+
+      if (Option.isSome(existing)) {
+        return yield* FileSystemError.alreadyExists(path);
+      }
+    });
+
+  const removeOf = (path: string, options?: { readonly recursive?: boolean | undefined }) =>
+    Effect.gen(function* () {
+      const segments = yield* segmentsOf(path);
+      const name = segments.at(-1);
+
+      // A removal states an entry, and the root is not one.
+      if (name === undefined) {
+        return yield* FileSystemError.invalidPath(path);
+      }
+
+      const parent = yield* directoryOf(path, segments.slice(0, -1));
+
+      return yield* Effect.tryPromise({
+        try: () => parent.removeEntry(name, { recursive: options?.recursive === true }),
+        catch: errorOf(path),
+      });
+    });
+
+  return {
     stat: (path) =>
       Effect.gen(function* () {
         const entry = yield* entryOf(path);
@@ -217,10 +238,7 @@ export const make = (root: FileSystemDirectoryHandle): FileSystemEnv.FileSystem 
           };
         }
 
-        const file = yield* Effect.tryPromise({
-          try: () => entry.handle.getFile(),
-          catch: errorOf(path),
-        });
+        const file = yield* dataOf(path, entry.handle);
 
         return {
           type: "file",
@@ -230,7 +248,8 @@ export const make = (root: FileSystemDirectoryHandle): FileSystemEnv.FileSystem 
       }),
     readDirectory: (path) =>
       Effect.gen(function* () {
-        const directory = yield* directoryOf(path);
+        const segments = yield* segmentsOf(path);
+        const directory = yield* directoryOf(path, segments);
 
         return yield* Effect.tryPromise({
           try: async () => {
@@ -264,19 +283,9 @@ export const make = (root: FileSystemDirectoryHandle): FileSystemEnv.FileSystem 
           });
         }
 
-        const parent = yield* Effect.tryPromise({
-          try: () => directoryAt(root, segments.slice(0, -1)),
-          catch: errorOf(path, "directory"),
-        });
+        const parent = yield* directoryOf(path, segments.slice(0, -1));
 
-        const existing = yield* Effect.tryPromise({
-          try: () => childOrNone(parent, name),
-          catch: errorOf(path),
-        });
-
-        if (Option.isSome(existing)) {
-          return yield* FileSystemError.alreadyExists(path);
-        }
+        yield* absentOf(path, parent, name);
 
         return yield* Effect.tryPromise({
           try: async () => {
@@ -285,25 +294,7 @@ export const make = (root: FileSystemDirectoryHandle): FileSystemEnv.FileSystem 
           catch: errorOf(path, "directory"),
         });
       }),
-    remove: (path, options) =>
-      Effect.gen(function* () {
-        const segments = yield* segmentsOf(path);
-        const name = segments.at(-1);
-
-        if (name === undefined) {
-          return yield* FileSystemError.invalidPath(path);
-        }
-
-        const parent = yield* Effect.tryPromise({
-          try: () => directoryAt(root, segments.slice(0, -1)),
-          catch: errorOf(path, "directory"),
-        });
-
-        return yield* Effect.tryPromise({
-          try: () => parent.removeEntry(name, { recursive: options?.recursive === true }),
-          catch: errorOf(path),
-        });
-      }),
+    remove: removeOf,
     rename: (from, to) =>
       Effect.gen(function* () {
         const source = yield* segmentsOf(from);
@@ -328,27 +319,16 @@ export const make = (root: FileSystemDirectoryHandle): FileSystemEnv.FileSystem 
         }
 
         const entry = yield* entryOf(from);
+        const parent = yield* directoryOf(to, target.slice(0, -1));
 
-        const parent = yield* Effect.tryPromise({
-          try: () => directoryAt(root, target.slice(0, -1)),
-          catch: errorOf(to, "directory"),
-        });
-
-        const existing = yield* Effect.tryPromise({
-          try: () => childOrNone(parent, name),
-          catch: errorOf(to),
-        });
-
-        if (Option.isSome(existing)) {
-          return yield* FileSystemError.alreadyExists(to);
-        }
+        yield* absentOf(to, parent, name);
 
         yield* Effect.tryPromise({
           try: () => copyInto(entry, parent, name),
           catch: errorOf(to),
         });
 
-        return yield* fileSystem.remove(from, { recursive: true });
+        return yield* removeOf(from, { recursive: true });
       }),
     read: (path) =>
       fileOf(path).pipe(
@@ -371,19 +351,14 @@ export const make = (root: FileSystemDirectoryHandle): FileSystemEnv.FileSystem 
         Sink.unwrap,
       ),
   };
-
-  return fileSystem;
 };
 
 // The origin's storage manager states the root handle, and a context without
 // OPFS states the failure when the layer builds.
 export const layer: Layer.Layer<FileSystemEnv.FileSystem, FileSystemError> = Layer.effect(
   FileSystemEnv.FileSystem,
-  Effect.map(
-    Effect.tryPromise({
-      try: () => navigator.storage.getDirectory(),
-      catch: errorOf("/"),
-    }),
-    make,
-  ),
+  Effect.tryPromise({
+    try: () => navigator.storage.getDirectory(),
+    catch: errorOf("/"),
+  }).pipe(Effect.map(make)),
 );
