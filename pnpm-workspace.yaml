@@ -9,90 +9,35 @@ packages:
 catalogMode: prefer
 
 catalog:
-  "@anthropic-ai/tokenizer": ^0.0.4
-  "@aws-sdk/client-s3": ^3.1159.0
-  "@base-ui/react": ^1.9.0
-  "@changesets/changelog-github": ^1.0.1
-  "@changesets/cli": ^3.0.3
+  "@aws-sdk/client-s3": ^3.1189.0
+  "@changesets/changelog-github": ^2.0.1
+  "@changesets/cli": ^3.1.0
   "@effect-aws/client-s3": ^2.0.0
   "@effect/ai-anthropic": ^4.2.1
   "@effect/ai-openai-compat": ^4.2.1
   "@effect/platform-bun": ^4.2.1
   "@effect/platform-node": ^4.2.1
-  "@effect/vitest": ^4.2.1
-  "@effect/sql-clickhouse": ^4.2.1
-  "@effect/tsgo": ^0.74.4
-  "@fontsource-variable/geist": ^5.3.0
-  "@fontsource/ibm-plex-mono": ^5.3.0
-  "@fontsource/poppins": ^5.3.0
-  "@fumapress/ai": ^1.2.1
-  "@node-rs/xxhash": ^1.7.8
-  "@node-rs/xxhash-wasm32-wasi": ^1.7.8
-  "@noble/hashes": ^2.4.0
-  "@shadcn/react": ^0.3.1
-  "@streamdown/code": ^2.0.0
-  "@structured-world/structured-zstd": ^0.2.6
-  "@types/bun": ^1.4.1
-  "@types/node": ^26.6.6
-  "@webgpu/types": ^0.1.74
-  chdb: ^3.4.0
-  class-variance-authority: ^0.7.1
-  cmdk: ^1.1.1
-  cn: ^0.5.0
+  "@effect/tsgo": ^0.76.2
+  "@noble/hashes": ^2.5.0
+  "@types/bun": ^1.4.5
+  "@types/node": ^26.6.12
   effect: ^4.2.1
-  gpt-tokenizer: ^4.1.0
-  lucide-react: ^1.64.0
-  next-themes: ^0.4.6
-  pkg-pr-new: ^0.0.92
-  react-json-view-lite: ^2.5.0
-  react-resizable-panels: ^4.15.1
-  shadcn: ^4.23.0
+  pkg-pr-new: ^0.0.94
+  portless: ^0.19.0
   smol-toml: ^1.9.1
-  sonner: ^2.0.8
-  streamdown: ^2.7.1
-  tw-animate-css: ^1.4.0
   typescript: ^7.0.2
   uuid: ^14.0.3
-  vite: npm:@voidzero-dev/vite-plus-core@8.3.8000
-  vite-plus: 1.7.0
-  wrangler: ^4.155.0
-  "@figma/expressive-components": 0.2.0
-  portless: ^0.17.0
-  vitest: 5.1.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
+  vite-plus: 1.9.0
+  vitest: 5.1.2
 overrides:
   vite@*: "catalog:"
   vitest@*: "catalog:"
-peerDependencyRules:
-  allowAny:
-    - vitest
-  allowedVersions:
-    vitest: "*"
-allowedDeprecatedVersions:
-  # `chdb` declares it but never imports it, and every version carries the notice.
-  "@clickhouse/client-common": "1.23.0"
 minimumReleaseAgeExclude:
   - effect
   - "@effect/*"
   - "@aws-sdk/*"
-  - "@fumadocs/*"
-  - fumadocs-core
-  - fumadocs-mdx
-  - fumapress
-  - lucide-react
   - "@types/node"
-  - react-resizable-panels
-  - wrangler
-  - miniflare
 allowBuilds:
-  # Both packages' install script is a one-line nudge to run `astryx init`. These
-  # agent docs are committed, so the check it makes finds them and it prints
-  # nothing; nothing here depends on an install-time script running.
-  "@astryxdesign/cli": false
-  "@astryxdesign/core": false
-  # `chdb` states its install script as a no-op and ships its engine as the
-  # prebuilt `@chdb/lib-*` package of the platform it runs on, so there is
-  # nothing to build.
-  chdb: false
+  # esbuild's install script puts the platform binary behind the `esbuild` entry.
   esbuild: true
-  # `workerd` ships the Workers runtime binary that `wrangler` runs.
-  workerd: true

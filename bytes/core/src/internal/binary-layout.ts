@@ -248,9 +248,10 @@ function compileLength(spec: LengthSpec, scope: ReadonlyArray<Binding>): Length 
   const slot = scope.findLastIndex(({ key }) => key === length);
   const info = scope[slot]?.info;
 
-  if (
-    !(Predicate.isTagged(info, "Bits") || (Predicate.isTagged(info, "Integer") && info.width < 8))
-  ) {
+  if (!(
+    Predicate.isTagged(info, "Bits") ||
+    (Predicate.isTagged(info, "Integer") && info.width < 8)
+  )) {
     throw new TypeError(`Length reference '${length}' requires a preceding unsigned number field`);
   }
 
