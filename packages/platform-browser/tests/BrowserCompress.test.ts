@@ -1,6 +1,6 @@
 import { gunzipSync, inflateRawSync, inflateSync } from "node:zlib";
 
-import * as Compress from "@trajs/utils/Compress";
+import { Compress } from "@trajs/utils";
 import { Effect, Stream } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 

@@ -1,4 +1,4 @@
-import * as Compress from "@trajs/utils/Compress";
+import { Compress } from "@trajs/utils";
 import { Effect, Layer } from "effect";
 
 // SAFETY: `CompressionStream` is a transform stream at runtime; `@types/node`

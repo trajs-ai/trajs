@@ -1,8 +1,7 @@
 import { createServer } from "node:http";
 
 import { NodeHttpServer } from "@effect/platform-node";
-import * as FileSystemEnv from "@trajs/env/FileSystemEnv";
-import * as TerminalEnv from "@trajs/env/TerminalEnv";
+import { FileSystemEnv, TerminalEnv } from "@trajs/env";
 import { Effect, Layer, Option } from "effect";
 import { Command, Flag } from "effect/cli";
 import { serve } from "effect/http/HttpRouter";

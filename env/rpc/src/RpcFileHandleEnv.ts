@@ -1,4 +1,4 @@
-import * as FileHandleEnv from "@trajs/env/FileHandleEnv";
+import { FileHandleEnv } from "@trajs/env";
 import { FileSystemError } from "@trajs/env/FileSystemError";
 import { Context, Effect, Exit, Layer, Match, Schema, Scope } from "effect";
 import { Rpc, RpcClient, RpcGroup, RpcServer } from "effect/rpc";

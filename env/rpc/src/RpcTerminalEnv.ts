@@ -1,4 +1,4 @@
-import * as TerminalEnv from "@trajs/env/TerminalEnv";
+import { TerminalEnv } from "@trajs/env";
 import {
   Bytes,
   Context,

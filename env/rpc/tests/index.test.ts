@@ -1,4 +1,4 @@
-import * as FileSystemEnv from "@trajs/env/FileSystemEnv";
+import { FileSystemEnv } from "@trajs/env";
 import { FileSystemError, FileSystemUnavailable } from "@trajs/env/FileSystemError";
 import type { Entry, Info } from "@trajs/env/FileSystemTypes";
 import { Effect, Layer, Option, Schema, Stream } from "effect";

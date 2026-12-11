@@ -1,6 +1,5 @@
-import * as FileSystemEnv from "@trajs/env/FileSystemEnv";
+import { FileSystemEnv, type FileSystemTypes } from "@trajs/env";
 import { FileSystemError } from "@trajs/env/FileSystemError";
-import type * as FileSystemTypes from "@trajs/env/FileSystemTypes";
 import { Effect, Layer, Option, Stream } from "effect";
 
 // OPFS addresses an entry by handle, so a path resolves from the root handle one

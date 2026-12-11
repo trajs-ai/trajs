@@ -1,6 +1,5 @@
 import { ExtensionKits, type Session, type SessionFile } from "@trajs/core";
-import type * as MetricProducer from "@trajs/core/produce/MetricProducer";
-import * as MetricProducerKit from "@trajs/core/produce/MetricProducerKit";
+import { type MetricProducer, MetricProducerKit } from "@trajs/core/produce";
 import { Effect, Effectable, Stream } from "effect";
 
 import type { PluginError } from "#/PluginError.ts";

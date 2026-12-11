@@ -115,7 +115,7 @@ export const make = <
  *
  * ```ts
  * import { Effect, Schema, SchemaGetter } from "effect"
- * import * as VersionedSchema from "@trajs/utils/VersionedSchema"
+ * import { VersionedSchema } from "@trajs/utils"
  *
  * const first = Schema.Struct({ version: Schema.Literal("1"), name: Schema.String }).pipe(VersionedSchema.make)
  * const second = first.pipe(VersionedSchema.upgrade(
