@@ -25,4 +25,34 @@ export class MetricExtension<
   }
 }
 
+// SAFETY: an empty field map is a field map, so it stands in for any `Success`
+// or `Failure` the caller leaves out.
+export const make = <
+  Pkg extends string,
+  Id extends string,
+  Success extends Schema.Struct.Fields = {},
+  Failure extends Schema.Struct.Fields = {},
+>({
+  packageName,
+  id,
+  name,
+  description,
+  success: successFields = {} as Success,
+  failure: failureFields = {} as Failure,
+}: {
+  readonly packageName: Pkg;
+  readonly id: Id;
+  readonly name?: string;
+  readonly description?: string;
+  readonly success?: Success;
+  readonly failure?: Failure;
+}): MetricExtension<Pkg, Id, Success, Failure> =>
+  new MetricExtension({
+    packageName,
+    id,
+    metadata: new MetricExtensionMetadata({ name, description }),
+    successFields,
+    failureFields,
+  });
+
 export type Any = MetricExtension<string, string, Schema.Struct.Fields, Schema.Struct.Fields>;

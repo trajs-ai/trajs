@@ -25,4 +25,32 @@ export class ExtraExtension<
   }
 }
 
+export const make = <
+  Pkg extends string,
+  Id extends string,
+  Response extends Schema.Constraint = never,
+  Session extends Schema.Constraint = never,
+>({
+  packageName,
+  id,
+  name,
+  description,
+  response,
+  session,
+}: {
+  readonly packageName: Pkg;
+  readonly id: Id;
+  readonly name?: string;
+  readonly description?: string;
+  readonly response?: Response;
+  readonly session?: Session;
+}): ExtraExtension<Pkg, Id, Response, Session> =>
+  new ExtraExtension({
+    packageName,
+    id,
+    metadata: new ExtraExtensionMetadata({ name, description }),
+    response,
+    session,
+  });
+
 export type Any = ExtraExtension<string, string, Schema.Constraint, Schema.Constraint>;
