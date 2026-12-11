@@ -42,6 +42,8 @@ release. Add a tool name to select part of the graph. For example, run
 - DO NOT read git history unless the user explicitly asks.
 - Run `effect-tsgo vp check`, not `vp check`: plain `vp check` rejects the `effecttsgo` plugin.
 - Write no public JSDoc at this stage, and no long or filler comments.
+- Match the surrounding code exactly in style: function, variable, and generic names, and any domain vocabulary you introduce.
+- Never widen a module's export surface while implementing a feature; every new export needs explicit user approval first.
 
 ## Testing
 
