@@ -1,4 +1,8 @@
 #!/bin/sh
 set -eu
 
+# pnpm writes per-user lock files to /tmp unless XDG_RUNTIME_DIR points at a writable directory.
+XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}"
+export XDG_RUNTIME_DIR
+
 vp i
