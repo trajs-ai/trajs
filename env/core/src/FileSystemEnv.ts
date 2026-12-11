@@ -5,7 +5,6 @@ import {
   Effect,
   FileSystem as EffectFileSystem,
   Layer,
-  Sink,
   Stream,
 } from "effect";
 
@@ -39,8 +38,9 @@ export interface FileSystem {
 
   readonly read: (path: string) => Stream.Stream<Uint8Array, FileSystemError>;
 
-  // A write replaces whatever the path held.
-  readonly write: (path: string) => Sink.Sink<void, Uint8Array, never, FileSystemError>;
+  // A write carries the whole file, creating the path and replacing whatever it
+  // held.
+  readonly write: (path: string, data: Uint8Array) => Effect.Effect<void, FileSystemError>;
 }
 
 export const FileSystem = Context.Service<FileSystem, FileSystem>()("@trajs/env/FileSystem");
@@ -85,7 +85,8 @@ export const layer: Layer.Layer<FileSystem, never, EffectFileSystem.FileSystem> 
       rename: (from, to) =>
         host.rename(from, to).pipe(Effect.mapError((error) => FileSystemError.failed(from, error))),
       read: (path) => host.stream(path).pipe(Stream.mapError(internal.errorOf(path))),
-      write: (path) => host.sink(path).pipe(Sink.mapError(internal.errorOf(path))),
+      write: (path, data) =>
+        host.writeFile(path, data).pipe(Effect.mapError(internal.errorOf(path))),
     };
   }),
 );
@@ -97,21 +98,11 @@ export const exists = (path: string): Effect.Effect<boolean, FileSystemError, Fi
     Effect.catchReason("FileSystemError", "FileSystemNotFound", () => Effect.succeed(false)),
   );
 
-// A stream and a sink settle the service when they run, so a caller passes the
-// service to the run rather than to the call that states the path.
+// A stream settles the service when it runs, so a caller passes the service to
+// the run rather than to the call that states the path.
 export const read = (path: string): Stream.Stream<Uint8Array, FileSystemError, FileSystem> =>
   FileSystem.use((fileSystem) => Effect.succeed(fileSystem.read(path))).pipe(Stream.unwrap);
-
-export const write = (
-  path: string,
-): Sink.Sink<void, Uint8Array, never, FileSystemError, FileSystem> =>
-  FileSystem.use((fileSystem) => Effect.succeed(fileSystem.write(path))).pipe(Sink.unwrap);
 
 // The bytes of a whole file, for a reader that holds all of them at once.
 export const readFile = (path: string): Effect.Effect<Uint8Array, FileSystemError, FileSystem> =>
   read(path).pipe(Stream.runCollect, Effect.map(Bytes.concat));
-
-export const writeFile = (
-  path: string,
-  data: Uint8Array,
-): Effect.Effect<void, FileSystemError, FileSystem> => Stream.run(Stream.make(data), write(path));

@@ -1,7 +1,7 @@
 import * as FileSystemEnv from "@trajs/env/FileSystemEnv";
 import { FileSystemError, FileSystemUnavailable } from "@trajs/env/FileSystemError";
 import type { Entry, Info } from "@trajs/env/FileSystemTypes";
-import { Bytes, Effect, Layer, Option, Schema, Sink, Stream } from "effect";
+import { Effect, Layer, Option, Schema, Stream } from "effect";
 import { RpcClientError as RpcClientErrorModule, RpcTest } from "effect/rpc";
 import { expect, test } from "vite-plus/test";
 
@@ -22,10 +22,7 @@ const hostLayer = (written: Array<Uint8Array>) =>
     rename: () => Effect.void,
     read: (path) =>
       path === "/file" ? Stream.make(bytes) : Stream.fail(FileSystemError.notFound(path)),
-    write: () =>
-      Sink.collect<Uint8Array>().pipe(
-        Sink.map((chunks) => void written.push(Bytes.concat(chunks))),
-      ),
+    write: (_path, data) => Effect.sync(() => void written.push(data)),
   });
 
 const againstHandlers = <A, E>(
@@ -144,14 +141,11 @@ test("a failure to reach the host stays apart from a file system failure", async
   expect(error.message).toContain("RpcClientDefect: socket closed");
 });
 
-test("the write sink sends the chunks as one request", async () => {
+test("a write carries the whole file in one request", async () => {
   const sent: Array<Uint8Array> = [];
 
   await againstClient(
-    Stream.run(
-      Stream.make(new Uint8Array([1]), new Uint8Array([2]), new Uint8Array([3])),
-      FileSystemEnv.write("/file"),
-    ),
+    FileSystemEnv.FileSystem.use((fileSystem) => fileSystem.write("/file", bytes)),
     clientOf(
       () => Effect.fail(FileSystemError.notFound("/nope")),
       ({ data }) => Effect.sync(() => void sent.push(data)),

@@ -1,7 +1,7 @@
 import * as FileSystemEnv from "@trajs/env/FileSystemEnv";
 import { FileSystemError } from "@trajs/env/FileSystemError";
 import type * as FileSystemTypes from "@trajs/env/FileSystemTypes";
-import { Effect, Layer, Option, Sink, Stream } from "effect";
+import { Effect, Layer, Option, Stream } from "effect";
 
 // OPFS addresses an entry by handle, so a path resolves from the root handle one
 // segment at a time. An empty segment and `.` name the directory itself, and
@@ -340,15 +340,19 @@ export const make = (root: FileSystemDirectoryHandle): FileSystemEnv.FileSystem 
         ),
         Stream.unwrap,
       ),
-    write: (path) =>
+    write: (path, data) =>
       writableOf(path).pipe(
-        Effect.map((writable) =>
-          Sink.fromWritableStream<Uint8Array, FileSystemError>({
-            evaluate: () => writable,
-            onError: errorOf(path),
+        Effect.flatMap((writable) =>
+          Effect.tryPromise({
+            try: async () => {
+              const writer = writable.getWriter();
+
+              await writer.write(data);
+              await writer.close();
+            },
+            catch: errorOf(path),
           }),
         ),
-        Sink.unwrap,
       ),
   };
 };

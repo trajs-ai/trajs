@@ -22,8 +22,8 @@ export interface File {
 }
 
 export interface FileHandle {
-  // The handle closes with the scope that opened it, and without an access it
-  // only reads. Opening needs an existing path, since a write sink creates one.
+  // The handle closes with the scope that opened it. Without an access it only
+  // reads, and every access but `write` needs the path to exist.
   readonly open: (
     path: string,
     options?: {
@@ -34,11 +34,19 @@ export interface FileHandle {
 
 export const FileHandle = Context.Service<FileHandle, FileHandle>("@trajs/env/FileHandle");
 
-// A handle keeps the bytes it finds, since emptying a file is `truncate`. POSIX
-// has no flag for writing without truncating, so a writable handle opens the
-// file read-write.
-const flagOf = (access: Access | undefined): EffectFileSystem.OpenFlag =>
-  access === undefined || access === "read" ? "r" : "r+";
+// `r+` is the only flag that writes without truncating, so `readWrite` keeps the
+// bytes it finds and emptying a file stays `truncate`. `write` states new content,
+// so it takes the read-write flag that also creates a missing path.
+const flagOf = (access: Access | undefined): EffectFileSystem.OpenFlag => {
+  switch (access) {
+    case "write":
+      return "w+";
+    case "readWrite":
+      return "r+";
+    default:
+      return "r";
+  }
+};
 
 // A handle states the path that opened it, so its failures name that path.
 const handleOf =

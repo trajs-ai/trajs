@@ -1,7 +1,7 @@
 import * as FileSystemEnv from "@trajs/env/FileSystemEnv";
 import { FileSystemError } from "@trajs/env/FileSystemError";
 import { Entry, Info } from "@trajs/env/FileSystemTypes";
-import { Bytes, Context, Effect, Layer, Match, Schema, Sink, Stream } from "effect";
+import { Context, Effect, Layer, Match, Schema, Stream } from "effect";
 import { Rpc, RpcClient, RpcGroup, RpcServer } from "effect/rpc";
 import type { RpcClientError } from "effect/rpc/RpcClientError";
 
@@ -49,7 +49,8 @@ export const handlerLayer = fileSystemRpc.toLayer({
   rename: ({ from, to }) =>
     FileSystemEnv.FileSystem.use((fileSystem) => fileSystem.rename(from, to)),
   read: ({ path }) => FileSystemEnv.read(path),
-  write: ({ path, data }) => FileSystemEnv.writeFile(path, data),
+  write: ({ path, data }) =>
+    FileSystemEnv.FileSystem.use((fileSystem) => fileSystem.write(path, data)),
 });
 
 export const serverLayer: Layer.Layer<never, never, FileSystemEnv.FileSystem | RpcServer.Protocol> =
@@ -92,15 +93,7 @@ export const layer: Layer.Layer<FileSystemEnv.FileSystem, never, Client> = Layer
         client.remove({ path, recursive: options?.recursive }).pipe(Effect.mapError(errorOf(path))),
       rename: (from, to) => client.rename({ from, to }).pipe(Effect.mapError(errorOf(from))),
       read: (path) => client.read({ path }).pipe(Stream.mapError(errorOf(path))),
-      // The protocol has no client-side stream, so the bytes arrive at the server
-      // as one write.
-      write: (path) =>
-        Sink.collect<Uint8Array>().pipe(
-          Sink.ignoreLeftover,
-          Sink.mapEffect((chunks) =>
-            client.write({ path, data: Bytes.concat(chunks) }).pipe(Effect.mapError(errorOf(path))),
-          ),
-        ),
+      write: (path, data) => client.write({ path, data }).pipe(Effect.mapError(errorOf(path))),
     };
   }),
 );
