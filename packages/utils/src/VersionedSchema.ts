@@ -1,32 +1,4 @@
-import { Schema, SchemaGetter } from "effect";
-
-export function assemble<
-  Self extends Schema.Struct<Schema.Struct.Fields>,
-  const Members extends ReadonlyArray<Schema.Top>,
->(self: Self, readers: Members): VersionedSchema<Self, Members> {
-  return Object.assign(Schema.Union(readers), { self });
-}
-
-export const tagSchema = (tag: string, entry: Any): Any => {
-  const self = entry.self.mapFields((fields) => ({ ...fields, _tag: Schema.Literal(tag) }));
-
-  const target = Schema.toType(self);
-
-  const reading = Schema.decodeTo<typeof target, Any>(target, {
-    // SAFETY: each version decodes to the current struct's fields.
-    decode: SchemaGetter.transform((value) => ({ ...(value as object), _tag: tag })),
-    encode: SchemaGetter.forbiddenEncoding,
-  })(entry);
-
-  return assemble(self, [self, reading]);
-};
-
-type Reading<Prev extends Schema.Top, Next extends Schema.Top, RD = never> = Schema.decodeTo<
-  Next,
-  Prev,
-  RD,
-  never
->;
+import { Predicate, Record, Schema, SchemaAST, SchemaGetter, Struct } from "effect";
 
 /**
  * A schema union with its current writable schema in `self`.
@@ -35,8 +7,7 @@ type Reading<Prev extends Schema.Top, Next extends Schema.Top, RD = never> = Sch
  *
  * Decoding accepts current payloads and configured historical versions.
  * Encoding uses the current schema.
- * Fields and migrations may require services.
- * The services of the fields and migrations are what decoding requires.
+ * Decoding requires the services used by fields and migrations.
  *
  * @see {@link make} for starting a version history.
  * @see {@link upgrade} for adding migrations.
@@ -59,20 +30,101 @@ export type VersionedSchema<
 export type Any = VersionedSchema<Schema.Struct<Schema.Struct.Fields>>;
 
 /**
+ * A literal string schema for a payload's `version` field.
+ *
+ * @see {@link make} for starting a version history.
+ * @stability stable
+ * @category utility types
+ */
+export type AnyVersion = Schema.Literal<string>;
+
+/**
+ * A struct schema retaining a literal string `version` field.
+ *
+ * @see {@link VersionedSchema} for historical decoding support.
+ * @stability stable
+ * @category utility types
+ */
+export type AnyVersioned = Schema.Struct<{ readonly version: AnyVersion }>;
+
+type Fields = Schema.Struct.Fields & AnyVersioned["fields"];
+
+type WithReader<Self extends Any["self"], Reader extends Schema.Top> = VersionedSchema<
+  Self,
+  readonly [Self, Reader]
+>;
+
+/**
  * A {@link VersionedSchema} accepting previous payloads and decoding them into new fields.
  *
  * @see {@link upgrade} for construction.
  * @stability stable
  * @category utility types
  */
-export type Upgraded<
-  Prev extends Any,
-  More extends Schema.Struct.Fields & { readonly version: AnyVersion },
-  RD = never,
-> = VersionedSchema<
+export type Upgraded<Prev extends Any, More extends Fields, RD = never> = WithReader<
   Schema.Struct<More>,
-  readonly [Schema.Struct<More>, Reading<Prev, Schema.Struct<More>, RD>]
+  Schema.decodeTo<Schema.Struct<More>, Prev, RD>
 >;
+
+export function assemble<
+  Self extends Schema.Struct<Schema.Struct.Fields>,
+  const Members extends ReadonlyArray<Schema.Top>,
+>(self: Self, readers: Members): VersionedSchema<Self, Members> {
+  return Object.assign(Schema.Union(readers), { self });
+}
+
+type Step = { readonly previous: Any; readonly tag?: string };
+
+const steps = new WeakMap<Any, Step>();
+
+function extend<Self extends Any["self"], Reader extends Schema.Top>(
+  self: Self,
+  reader: Reader,
+  step: Step,
+): WithReader<Self, Reader> {
+  const schema = assemble(self, [self, reader]);
+  steps.set(schema, step);
+
+  return schema;
+}
+
+function readOnly<T, E, R>(decode: SchemaGetter.Getter<T, E, R>) {
+  return { decode, encode: SchemaGetter.forbiddenEncoding };
+}
+
+function literal(field: Schema.Constraint | undefined) {
+  const ast = field?.ast;
+
+  return ast && SchemaAST.isLiteral(ast) && Predicate.isString(ast.literal)
+    ? ast.literal
+    : undefined;
+}
+
+function* history(entry: Any, alias?: string) {
+  const tags = new Set<string>();
+
+  if (alias !== undefined) tags.add(alias);
+
+  while (true) {
+    const step = steps.get(entry);
+
+    // A rename applies to every older version without introducing a new one.
+    if (step?.tag !== undefined) {
+      tags.add(step.tag);
+    } else {
+      const fields = entry.self.fields;
+      const tag = literal(fields._tag);
+
+      if (tag !== undefined) tags.add(tag);
+
+      yield { fields, version: literal(fields.version), tag, tags };
+    }
+
+    if (!step) return;
+
+    entry = step.previous;
+  }
+}
 
 /**
  * Starts a version history from a struct with a literal string `version`.
@@ -85,9 +137,7 @@ export type Upgraded<
  * @stability stable
  * @category constructors
  */
-export const make = <
-  Self extends Schema.Struct<Schema.Struct.Fields & { readonly version: AnyVersion }>,
->(
+export const make = <Self extends Schema.Struct<Fields>>(
   schema: Self,
 ): VersionedSchema<Self, readonly [Self]> => assemble(schema, [schema]);
 
@@ -102,14 +152,13 @@ export const make = <
  *
  * `fields` receives the previous `self` fields and returns the new fields.
  * `decode` receives the previous decoded value and returns the new encoded value.
- * The services of `fields` and `decode` are what decoding the derived version requires.
  * Earlier migrations remain reachable through the previous schema.
  * Encoding writes the new schema, not a historical version.
  *
  * **Gotchas**
  *
  * The migration must produce the new encoded representation, including its `version`.
- * The caller must choose a distinct version literal.
+ * Reusing a version literal from the history throws during construction.
  *
  * **Example** (Migrating a renamed field)
  *
@@ -132,11 +181,7 @@ export const make = <
  * @category combinators
  */
 export const upgrade =
-  <
-    Prev extends Any,
-    More extends Schema.Struct.Fields & { readonly version: AnyVersion },
-    RD = never,
-  >(
+  <Prev extends Any, More extends Fields, RD = never>(
     fields: (previous: Prev["self"]["fields"]) => More,
     change: {
       readonly decode: SchemaGetter.Getter<Schema.Struct<More>["Encoded"], Prev["Type"], RD>;
@@ -144,13 +189,17 @@ export const upgrade =
   ) =>
   (previous: Prev): Upgraded<Prev, More, RD> => {
     const self = previous.self.mapFields(fields);
+    const version = self.fields.version.literal;
 
-    const step = Schema.decodeTo<Schema.Struct<More>, Prev, RD, never>(self, {
-      decode: change.decode,
-      encode: SchemaGetter.forbiddenEncoding,
-    })(previous);
+    for (const past of history(previous)) {
+      if (past.version === version) {
+        throw new Error(`Duplicate version: ${version}`);
+      }
+    }
 
-    return assemble(self, [self, step]);
+    const reader = previous.pipe(Schema.decodeTo(self, readOnly(change.decode)));
+
+    return extend(self, reader, { previous });
   };
 
 /**
@@ -176,13 +225,71 @@ export const across = <
 type Schemas = Readonly<Record<string, Any>>;
 
 type TaggedSelf<Tag extends string, Entry extends Any> = Schema.Struct<
-  Omit<Entry["self"]["fields"], "_tag"> & { readonly _tag: Schema.Literal<Tag> }
+  Omit<Entry["self"]["fields"], "_tag"> & { readonly _tag: Schema.tag<Tag> }
 >;
 
-type TaggedEntry<Tag extends string, Entry extends Any> = VersionedSchema<
+type TaggedInput<Tag extends string, Encoded> = Encoded extends object
+  ? Encoded | (Omit<Encoded, "_tag"> & { readonly _tag: Tag })
+  : Encoded;
+
+type TaggedEntry<Tag extends string, Entry extends Any> = WithReader<
   TaggedSelf<Tag, Entry>,
-  readonly [TaggedSelf<Tag, Entry>, Reading<Entry, Schema.toType<TaggedSelf<Tag, Entry>>>]
+  Schema.decodeTo<
+    Schema.toType<TaggedSelf<Tag, Entry>>,
+    Schema.compose<Entry, Schema.Codec<Entry["Encoded"], TaggedInput<Tag, Entry["Encoded"]>>>
+  >
 >;
+
+function historicalTag(tag: string | undefined, tags: ReadonlyArray<string>) {
+  const accepted = Schema.Literals(tags);
+
+  return tag === undefined
+    ? Schema.optionalKey(accepted).pipe(
+        Schema.decodeTo(Schema.optionalKey(Schema.Never), readOnly(SchemaGetter.omit())),
+      )
+    : accepted.pipe(
+        Schema.decodeTo(Schema.Literal(tag), readOnly(SchemaGetter.transform(() => tag))),
+      );
+}
+
+function taggedInput(tag: string, entry: Any) {
+  const versions = Array.from(history(entry, tag), (past, index) => {
+    const tags = [...past.tags];
+    // The current schema handles its own tag so failed field decoders run only once.
+    const accepted = index === 0 ? tags.filter((t) => t !== tag) : tags;
+
+    return Schema.Struct({
+      ...Struct.map(past.fields, Schema.toEncoded),
+      _tag: historicalTag(past.tag, accepted),
+    });
+  });
+
+  return Schema.Union(versions);
+}
+
+export function tagSchema<Tag extends string, Entry extends Any>(
+  tag: Tag,
+  entry: Entry,
+): TaggedEntry<Tag, Entry>;
+export function tagSchema(tag: string, entry: Any): Any {
+  if (steps.get(entry)?.tag === tag) return entry;
+
+  const self = entry.self.mapFields(
+    (fields) => ({ _tag: Schema.tag(tag), ...Struct.omit(fields, ["_tag"]) }),
+    { unsafePreserveChecks: true },
+  );
+
+  const reader = taggedInput(tag, entry).pipe(
+    Schema.decodeTo(entry),
+    Schema.decodeTo(
+      Schema.toType(self),
+      // SAFETY: every version decodes to the current struct.
+      readOnly(SchemaGetter.transform((value) => ({ ...(value as object), _tag: tag }))),
+    ),
+  );
+
+  return extend(self, reader, { previous: entry, tag });
+}
 
 type TaggedTable<Table extends Schemas> = {
   readonly [K in keyof Table & string]: TaggedEntry<K, Table[K]>;
@@ -199,11 +306,22 @@ export type TaggedUnion<Table extends Schemas> = Schema.Union<ReadonlyArray<Tabl
   readonly table: Table;
 };
 
-function assembleTagged<Table extends Schemas>(table: Table): TaggedUnion<Table> {
-  // SAFETY: every value comes from an enumerable key of the supplied table.
-  const members = Object.values(table) as Array<Table[keyof Table]>;
+function checkTags(members: ReadonlyArray<Any>) {
+  const versions = new Map<string | undefined, Set<string>>();
 
-  return Object.assign(Schema.Union(members), { table });
+  for (const member of members) {
+    for (const { version, tags } of history(member)) {
+      const seen = versions.get(version) ?? new Set<string>();
+
+      for (const tag of tags) {
+        if (seen.has(tag)) throw new Error(`Duplicate tag ${tag} for version ${version}`);
+
+        seen.add(tag);
+      }
+
+      versions.set(version, seen);
+    }
+  }
 }
 
 /**
@@ -219,23 +337,25 @@ function assembleTagged<Table extends Schemas>(table: Table): TaggedUnion<Table>
  * **Gotchas**
  *
  * Historical payloads can omit `_tag`.
- * Overlapping untagged schemas can match more than one member.
+ * Untagged payloads decode with the first matching member.
+ * An explicit tag must match the current tag or a historical tag for that version.
+ * Construction throws if two members share a tag and version.
  *
  * @see {@link upgradeTags} for rebuilding a union from an updated table.
  * @stability stable
  * @category constructors
  */
-export const TaggedUnion = <const Table extends Schemas>(
+export function TaggedUnion<const Table extends Schemas>(
   table: Table,
-): TaggedUnion<TaggedTable<Table>> => {
-  const tagged = Object.fromEntries(
-    Object.entries(table).map(([tag, schema]) => [tag, tagSchema(tag, schema)] as const),
-  );
+): TaggedUnion<TaggedTable<Table>>;
+export function TaggedUnion(table: Schemas): TaggedUnion<Schemas> {
+  const tagged = Record.map(table, (schema, tag) => tagSchema(tag, schema));
+  const members = Record.values(tagged);
 
-  // SAFETY: each entry is the schema its key names with the tag of that key stated on
-  // it, which is the table `TaggedTable` names for the table that was given.
-  return assembleTagged(tagged as TaggedTable<Table>);
-};
+  checkTags(members);
+
+  return Object.assign(Schema.Union(members), { table: tagged });
+}
 
 /**
  * Rebuilds a tagged union from a mapping of its existing table.
@@ -259,21 +379,3 @@ export const upgradeTags =
   <Table extends Schemas, Next extends Schemas>(mapping: (table: Table) => Next) =>
   (previous: TaggedUnion<Table>): TaggedUnion<TaggedTable<Next>> =>
     TaggedUnion(mapping(previous.table));
-
-/**
- * A literal string schema for a payload's `version` field.
- *
- * @see {@link make} for starting a version history.
- * @stability stable
- * @category utility types
- */
-export type AnyVersion = Schema.Literal<string>;
-
-/**
- * A struct schema retaining a literal string `version` field.
- *
- * @see {@link VersionedSchema} for historical decoding support.
- * @stability stable
- * @category utility types
- */
-export type AnyVersioned = Schema.Struct<{ readonly version: AnyVersion }>;
