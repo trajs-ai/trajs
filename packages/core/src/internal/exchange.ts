@@ -1,6 +1,6 @@
 import { Bytes } from "@trajs/bytes";
 import { frameLength } from "@trajs/bytes/SchemaBinary";
-import { Compress, Digest } from "@trajs/utils";
+import { Compress, Crc32, Digest } from "@trajs/utils";
 import {
   Bytes as ByteArray,
   ByteSize,
@@ -23,11 +23,6 @@ import * as Session from "#/Session.ts";
 import type * as Tool from "#/Tool.ts";
 import * as Toolkit from "#/Toolkit.ts";
 import * as Trajectory from "#/Trajectory.ts";
-
-const checksum = (bytes: Uint8Array) =>
-  Digest.Digest.use((service) => service.digest(Digest.crc32, bytes)).pipe(
-    Effect.map((crc) => new DataView(crc.buffer, crc.byteOffset, crc.byteLength).getUint32(0)),
-  );
 
 const invalidFileError = (message: string) =>
   new Schema.SchemaError(new SchemaIssue.InvalidValue({ message }));
@@ -105,9 +100,7 @@ export const makeEncoder = (
       const bytes = yield* encodeFooter(footer);
 
       // The CRC covers the fields before the digest, not the crc field itself.
-      footer.crc = yield* checksum(
-        bytes.subarray(Uint32Array.BYTES_PER_ELEMENT, -footer.digestLen),
-      );
+      footer.crc = Crc32.compute(bytes.subarray(Uint32Array.BYTES_PER_ELEMENT, -footer.digestLen));
 
       return yield* new format.End({
         footer,
@@ -364,8 +357,7 @@ export const makeDecoder = (
       // The CRC covers the fields before the digest, not the crc field itself.
       const payload = bytes.subarray(Uint32Array.BYTES_PER_ELEMENT, -footer.digestLen);
 
-      if ((yield* checksum(payload)) !== footer.crc)
-        return yield* invalidFile("Invalid footer CRC");
+      if (Crc32.compute(payload) !== footer.crc) return yield* invalidFile("Invalid footer CRC");
       // The compression algorithm, digest algorithm and digest length precede
       // the metas.
       const metasFrame = payload.subarray(3 * Uint8Array.BYTES_PER_ELEMENT);

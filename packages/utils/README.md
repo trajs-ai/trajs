@@ -20,11 +20,9 @@ platform package can say what each is over.
   its runtime writes and reads each algorithm with, through `Compression.make`:
   the options and the bytes passed through untouched are resolved here, so a
   platform states one codec per algorithm and nothing else.
-- `Checksum` — what checks a block of a trajectory's parts: CRC-32, stated at
-  the call that reads one (`Checksum.Options`) and read over one block at a time.
-  A platform package states the checksum of its runtime through `Checksum.make`
-  (`node:zlib`, `Bun.hash.crc32`), and the tables here read the same number where
-  a runtime states none. A checksum catches a torn or misplaced block, and does
+- `Crc32` — the IEEE CRC-32 checksum of a block, read in one call
+  (`Crc32.compute`) or grown a chunk at a time (`Crc32.update`), vendored from
+  `effect/encoding/Crc32`. A checksum catches a torn or misplaced block, and does
   not name it: what names a trajectory is a digest.
 - `StreamHash` — what reads the digest of a trajectory's parts: SHA-256,
   BLAKE2b-512 or XXH64, stated at the call that reads one (`StreamHash.Options`)

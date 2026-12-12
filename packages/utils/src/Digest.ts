@@ -3,12 +3,10 @@ import * as CryptoError from "effect/crypto/CryptoError";
 import * as Hex from "effect/encoding/Hex";
 
 export interface Algorithm {
-  readonly name: "CRC-32" | "MD5" | "SHA-1" | "SHA-256" | "SHA-384" | "SHA-512";
+  readonly name: "MD5" | "SHA-1" | "SHA-256" | "SHA-384" | "SHA-512";
 
   readonly outputLength: number;
 }
-
-export const crc32: Algorithm = { name: "CRC-32", outputLength: 4 };
 
 export const md5: Algorithm = { name: "MD5", outputLength: 16 };
 

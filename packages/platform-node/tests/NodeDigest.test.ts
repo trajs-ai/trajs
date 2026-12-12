@@ -9,17 +9,9 @@ const abc = new TextEncoder().encode("abc");
 
 const chunks = [abc.subarray(0, 1), abc.subarray(1)];
 
-const algorithms = [
-  Digest.crc32,
-  Digest.md5,
-  Digest.sha1,
-  Digest.sha256,
-  Digest.sha384,
-  Digest.sha512,
-];
+const algorithms = [Digest.md5, Digest.sha1, Digest.sha256, Digest.sha384, Digest.sha512];
 
 const vectors = {
-  [Digest.crc32.name]: "352441c2",
   [Digest.md5.name]: "900150983cd24fb0d6963f7d28e17f72",
   [Digest.sha1.name]: "a9993e364706816aba3e25717850c26c9cd0d89d",
   [Digest.sha256.name]: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
@@ -30,7 +22,6 @@ const vectors = {
 };
 
 const empty = [
-  "00000000",
   "d41d8cd98f00b204e9800998ecf8427e",
   "da39a3ee5e6b4b0d3255bfef95601890afd80709",
   "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -51,7 +42,6 @@ describe("Digest", () => {
         const service = yield* Digest.Digest;
 
         return {
-          [Digest.crc32.name]: yield* service.digestHex(Digest.crc32, abc),
           [Digest.md5.name]: yield* service.digestHex(Digest.md5, abc),
           [Digest.sha1.name]: yield* service.digestHex(Digest.sha1, abc),
           [Digest.sha256.name]: yield* service.digestHex(Digest.sha256, abc),

@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { crc32 } from "node:zlib";
 
 import { BytesStore } from "@trajs/bytes";
 import { Compress, Digest } from "@trajs/utils";
@@ -8,8 +7,8 @@ import { describe, expect, it } from "vite-plus/test";
 
 import * as Core from "#/index.ts";
 
-// A trajectory is written as an exchange, so the digest and the CRC run here the
-// way a platform runs them.
+// A trajectory is written as an exchange, so the digest runs here the way a
+// platform runs it.
 const names = {
   MD5: "md5",
   "SHA-1": "sha1",
@@ -20,24 +19,6 @@ const names = {
 
 const digest = Digest.make((algorithm) =>
   Effect.sync(() => {
-    if (algorithm.name === "CRC-32") {
-      let value = 0;
-
-      return {
-        update: (chunk: Uint8Array) =>
-          Effect.sync(() => {
-            value = crc32(chunk, value);
-          }),
-        digest: Effect.sync(() => {
-          const bytes = new Uint8Array(4);
-
-          new DataView(bytes.buffer).setUint32(0, value);
-
-          return bytes;
-        }),
-      };
-    }
-
     const state = createHash(names[algorithm.name]);
 
     return {

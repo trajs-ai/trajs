@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { crc32 } from "node:zlib";
 
 import { Digest } from "@trajs/utils";
 import { Effect, Layer } from "effect";
@@ -12,14 +11,6 @@ const names = {
   "SHA-512": "sha512",
 } as const;
 
-const bytesOf = (value: number): Uint8Array => {
-  const bytes = new Uint8Array(4);
-
-  new DataView(bytes.buffer).setUint32(0, value);
-
-  return bytes;
-};
-
 const hash = (name: string): Omit<Digest.Hasher, "algorithm"> => {
   const state = createHash(name);
 
@@ -29,18 +20,6 @@ const hash = (name: string): Omit<Digest.Hasher, "algorithm"> => {
   };
 };
 
-const checksum = (): Omit<Digest.Hasher, "algorithm"> => {
-  let value = 0;
-
-  return {
-    update: (chunk) =>
-      Effect.sync(() => {
-        value = crc32(chunk, value);
-      }),
-    digest: Effect.sync(() => bytesOf(value)),
-  };
-};
-
 export const layer: Layer.Layer<Digest.Digest> = Digest.make((algorithm) =>
-  Effect.sync(() => (algorithm.name === "CRC-32" ? checksum() : hash(names[algorithm.name]))),
+  Effect.sync(() => hash(names[algorithm.name])),
 );

@@ -79,7 +79,7 @@ describe("Digest", () => {
       Effect.gen(function* () {
         const service = yield* Digest.Digest;
 
-        return yield* service.hasher(Digest.crc32);
+        return yield* service.hasher(Digest.md5);
       }).pipe(Effect.flip),
     );
 
