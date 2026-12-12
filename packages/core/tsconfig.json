@@ -23,6 +23,7 @@
       {
         "name": "@effect/language-service",
         "allowedUnstableApis": [
+          "@effect/ai-openai-compat/OpenAiClient",
           "effect/ai",
           "effect/Bytes",
           "effect/ByteSize",
