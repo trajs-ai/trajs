@@ -1,4 +1,4 @@
-import type { FileHandleEnv, FileSystemEnv, TerminalEnv } from "@trajs/env";
+import type { FileHandleEnv, FileSystemEnv, ProcessEnv } from "@trajs/env";
 import type { Snapshot } from "@trajs/env-build";
 import {
   Array,
@@ -29,10 +29,10 @@ export interface StartOptions {
 
 export interface Instance {
   readonly id: string;
-  readonly terminal: TerminalEnv.Terminal;
+  readonly process: ProcessEnv.Process;
   readonly fileSystem: FileSystemEnv.FileSystem;
   readonly fileHandle: FileHandleEnv.FileHandle;
-  readonly wait: Effect.Effect<TerminalEnv.Exit, InstanceError>;
+  readonly wait: Effect.Effect<ProcessEnv.Exit, InstanceError>;
   readonly stop: Effect.Effect<void, InstanceError>;
 }
 
@@ -63,9 +63,9 @@ const requirements = (
   return required;
 };
 
-const probe = (terminal: TerminalEnv.Terminal, [program, ...args]: Snapshot["start"]["cmd"]) =>
+const probe = (processHost: ProcessEnv.Process, [program, ...args]: Snapshot["start"]["cmd"]) =>
   Effect.gen(function* () {
-    const process = yield* terminal.spawn({ program, args });
+    const process = yield* processHost.spawn({ program, args });
 
     // Drain both pipes without waiting for descendants to close them after exit.
     const pipes = Effect.all(
@@ -116,7 +116,7 @@ const ready = (snapshot: Snapshot, instance: Instance) => {
   const check =
     start.ready === undefined
       ? Effect.void
-      : probe(instance.terminal, start.ready.cmd).pipe(
+      : probe(instance.process, start.ready.cmd).pipe(
           Effect.mapError((cause) => StartError.failed(artifact, cause)),
         );
 

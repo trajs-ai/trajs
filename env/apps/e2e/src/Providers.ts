@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { NodeServices } from "@effect/platform-node";
-import { FileHandleEnv, FileSystemEnv, TerminalEnv } from "@trajs/env";
+import { FileHandleEnv, FileSystemEnv, ProcessEnv } from "@trajs/env";
 import { BuildError, Builder, Template } from "@trajs/env-build";
-import { RpcFileHandleEnv, RpcFileSystemEnv, RpcTerminalEnv } from "@trajs/env-rpc";
+import { RpcFileHandleEnv, RpcFileSystemEnv, RpcProcessEnv } from "@trajs/env-rpc";
 import { InstanceError, Runtime, StartError } from "@trajs/env-runtime";
 import { Context, Effect, Formatter, Layer, Predicate } from "effect";
 import { ChildProcessSpawner } from "effect/process";
@@ -17,11 +17,11 @@ import { docker, text } from "#/Docker.ts";
 
 // The ports the agent listens on inside the container. A published port maps
 // each one to a host port the daemon picks.
-const agentPorts = { fileHandle: 9200, fileSystem: 9201, terminal: 9202 } as const;
+const agentPorts = { fileHandle: 9200, fileSystem: 9201, process: 9202 } as const;
 
 const agentPath = "/opt/trajs/bin.mjs";
 
-const ok = (exit: TerminalEnv.Exit): boolean =>
+const ok = (exit: ProcessEnv.Exit): boolean =>
   Predicate.isTagged(exit, "Exited") && Number(exit.code) === 0;
 
 export const DockerBuilder = Builder.make(
@@ -118,9 +118,9 @@ const fileHandleClient = (url: string) =>
     Layer.provide(RpcFileHandleEnv.clientLayer.pipe(Layer.provide(protocol(url)))),
   );
 
-const terminalClient = (url: string) =>
-  RpcTerminalEnv.layer.pipe(
-    Layer.provide(RpcTerminalEnv.clientLayer.pipe(Layer.provide(protocol(url)))),
+const processClient = (url: string) =>
+  RpcProcessEnv.layer.pipe(
+    Layer.provide(RpcProcessEnv.clientLayer.pipe(Layer.provide(protocol(url)))),
   );
 
 export const DockerRuntime = Runtime.make(
@@ -165,7 +165,7 @@ export const DockerRuntime = Runtime.make(
       yield* Effect.addFinalizer(() => run(["rm", "--force", container]).pipe(Effect.ignore));
 
       // The agent serves the container's own file system, file handles and
-      // terminal, so the instance carries real capabilities instead of a
+      // processes, so the instance carries real capabilities instead of a
       // wrapper that simulates them.
       const serve = (service: string, port: number) =>
         run([
@@ -187,7 +187,7 @@ export const DockerRuntime = Runtime.make(
 
       yield* serve("file-handle", agentPorts.fileHandle);
       yield* serve("file-system", agentPorts.fileSystem);
-      yield* serve("terminal", agentPorts.terminal);
+      yield* serve("process", agentPorts.process);
 
       const published = (port: number) =>
         run(["port", container, `${port}/tcp`]).pipe(
@@ -204,13 +204,13 @@ export const DockerRuntime = Runtime.make(
       const ports = {
         fileHandle: yield* published(agentPorts.fileHandle),
         fileSystem: yield* published(agentPorts.fileSystem),
-        terminal: yield* published(agentPorts.terminal),
+        process: yield* published(agentPorts.process),
       };
 
       const urls = {
         fileHandle: `ws://127.0.0.1:${ports.fileHandle}/rpc`,
         fileSystem: `ws://127.0.0.1:${ports.fileSystem}/rpc`,
-        terminal: `ws://127.0.0.1:${ports.terminal}/rpc`,
+        process: `ws://127.0.0.1:${ports.process}/rpc`,
       };
 
       yield* Effect.forEach(
@@ -223,7 +223,7 @@ export const DockerRuntime = Runtime.make(
         Layer.mergeAll(
           fileHandleClient(urls.fileHandle),
           fileSystemClient(urls.fileSystem),
-          terminalClient(urls.terminal),
+          processClient(urls.process),
         ),
       );
 
@@ -232,7 +232,7 @@ export const DockerRuntime = Runtime.make(
 
       return {
         id: container,
-        terminal: Context.get(context, TerminalEnv.Terminal),
+        process: Context.get(context, ProcessEnv.Process),
         fileSystem: Context.get(context, FileSystemEnv.FileSystem),
         fileHandle: Context.get(context, FileHandleEnv.FileHandle),
         // `docker wait` answers the container's exit code on stdout, and the

@@ -1,4 +1,4 @@
-import { TerminalEnv } from "@trajs/env";
+import { ProcessEnv } from "@trajs/env";
 import {
   Bytes,
   Context,
@@ -59,17 +59,11 @@ const Signal = Schema.Literals([
   "SIGINFO",
 ]);
 
-const Pty = Schema.Struct({
-  columns: Schema.Finite,
-  rows: Schema.Finite,
-});
-
 const Command = Schema.Struct({
   program: Schema.String,
   args: Schema.optional(Schema.Array(Schema.String)),
   directory: Schema.optional(Schema.String),
   environment: Schema.optional(Schema.Record(Schema.String, Schema.String)),
-  pty: Schema.optional(Pty),
 });
 
 // The exit carries the brand `ChildProcessSpawner` gives an exit code, so a
@@ -90,66 +84,66 @@ const ProcessId = Schema.Struct({ id: Schema.String });
 
 // A process outlives the request that spawned it, so a spawned process answers
 // an id and every later call names that id.
-export const terminalRpc = RpcGroup.make(
+export const processRpc = RpcGroup.make(
   Rpc.make("spawn", {
     payload: { command: Command },
     success: ProcessId,
-    error: TerminalEnv.TerminalError,
+    error: ProcessEnv.ProcessError,
   }),
   Rpc.make("stdout", {
     payload: ProcessId,
     success: Schema.Uint8Array,
-    error: TerminalEnv.TerminalError,
+    error: ProcessEnv.ProcessError,
     stream: true,
   }),
   Rpc.make("stderr", {
     payload: ProcessId,
     success: Schema.Uint8Array,
-    error: TerminalEnv.TerminalError,
+    error: ProcessEnv.ProcessError,
     stream: true,
   }),
   Rpc.make("stdin", {
     payload: { id: Schema.String, data: Schema.Uint8Array },
-    error: TerminalEnv.TerminalError,
+    error: ProcessEnv.ProcessError,
   }),
   Rpc.make("exit", {
     payload: ProcessId,
     success: ExitStatus,
-    error: TerminalEnv.TerminalError,
+    error: ProcessEnv.ProcessError,
   }),
   Rpc.make("kill", {
     payload: { id: Schema.String, options: Schema.optional(KillOptions) },
-    error: TerminalEnv.TerminalError,
+    error: ProcessEnv.ProcessError,
   }),
   Rpc.make("close", {
     payload: ProcessId,
-    error: TerminalEnv.TerminalError,
+    error: ProcessEnv.ProcessError,
   }),
 );
 
 interface Spawned {
   readonly scope: Scope.Closeable;
-  readonly process: TerminalEnv.Process;
+  readonly process: ProcessEnv.ProcessHandle;
 }
 
 // The handlers answer for a process that outlives the request that spawned it,
 // so the layer keeps one scope per process and closes it when the client does.
-export const handlerLayer = terminalRpc.toLayer(
+export const handlerLayer = processRpc.toLayer(
   Effect.gen(function* () {
-    const terminal = yield* TerminalEnv.Terminal;
+    const processHost = yield* ProcessEnv.Process;
     const spawned = new Map<string, Spawned>();
     let next = 0;
 
     const processOf = (
       id: string,
-    ): Effect.Effect<TerminalEnv.Process, TerminalEnv.TerminalError> => {
+    ): Effect.Effect<ProcessEnv.ProcessHandle, ProcessEnv.ProcessError> => {
       const entry = spawned.get(id);
 
       if (entry !== undefined) {
         return Effect.succeed(entry.process);
       }
 
-      return Effect.fail(TerminalEnv.TerminalError.failed(id, `No such process: '${id}'`));
+      return Effect.fail(ProcessEnv.ProcessError.failed(id, `No such process: '${id}'`));
     };
 
     yield* Effect.addFinalizer(() =>
@@ -163,7 +157,7 @@ export const handlerLayer = terminalRpc.toLayer(
         Effect.gen(function* () {
           const scope = yield* Scope.make();
 
-          const process = yield* terminal
+          const process = yield* processHost
             .spawn(command)
             .pipe(Effect.provideService(Scope.Scope, scope));
 
@@ -203,40 +197,39 @@ export const handlerLayer = terminalRpc.toLayer(
   }),
 );
 
-export const serverLayer: Layer.Layer<never, never, RpcServer.Protocol | TerminalEnv.Terminal> =
-  RpcServer.layer(terminalRpc).pipe(Layer.provide(handlerLayer));
+export const serverLayer: Layer.Layer<never, never, RpcServer.Protocol | ProcessEnv.Process> =
+  RpcServer.layer(processRpc).pipe(Layer.provide(handlerLayer));
 
-export type Client = RpcClient.FromGroup<typeof terminalRpc, RpcClientError>;
+export type Client = RpcClient.FromGroup<typeof processRpc, RpcClientError>;
 
 export const Client: Context.Service<Client, Client> = Context.Service<Client, Client>()(
-  "@trajs/env-rpc/TerminalRpcClient",
+  "@trajs/env-rpc/ProcessRpcClient",
 );
 
 // The client writes for the scope of the layer, so every caller shares one
 // connection.
 export const clientLayer: Layer.Layer<Client, never, RpcClient.Protocol> = Layer.effect(
   Client,
-  RpcClient.make(terminalRpc),
+  RpcClient.make(processRpc),
 );
 
 // A request that never reached a handler means the host is unreachable, which
-// stays distinct from a terminal reason.
+// stays distinct from a process failure.
 const errorOf =
   (program: string) =>
-  (error: TerminalEnv.TerminalError | RpcClientError): TerminalEnv.TerminalError =>
+  (error: ProcessEnv.ProcessError | RpcClientError): ProcessEnv.ProcessError =>
     Match.value(error).pipe(
       Match.tag("RpcClientError", (failure) =>
-        TerminalEnv.TerminalError.unavailable(program, failure),
+        ProcessEnv.ProcessError.unavailable(program, failure),
       ),
       Match.orElse((error) => error),
     );
 
-const toCommand = (command: TerminalEnv.Command): typeof Command.Type => ({
+const toCommand = (command: ProcessEnv.Command): typeof Command.Type => ({
   program: command.program,
   args: command.args === undefined ? undefined : [...command.args],
   directory: command.directory,
   environment: command.environment,
-  pty: command.pty,
 });
 
 // A remote kill waits on a duration the wire states as a duration, so an input
@@ -244,7 +237,7 @@ const toCommand = (command: TerminalEnv.Command): typeof Command.Type => ({
 const toKillOptions = (
   program: string,
   options: ChildProcess.KillOptions,
-): Effect.Effect<typeof KillOptions.Type, TerminalEnv.TerminalError> =>
+): Effect.Effect<typeof KillOptions.Type, ProcessEnv.ProcessError> =>
   Effect.gen(function* () {
     const input = options.forceKillAfter;
 
@@ -254,15 +247,15 @@ const toKillOptions = (
 
     const forceKillAfter = yield* Effect.fromOption(Duration.fromInput(input)).pipe(
       Effect.mapError(() =>
-        TerminalEnv.TerminalError.failed(program, `Invalid duration: ${Formatter.format(input)}`),
+        ProcessEnv.ProcessError.failed(program, `Invalid duration: ${Formatter.format(input)}`),
       ),
     );
 
     return { killSignal: options.killSignal, forceKillAfter };
   });
 
-export const layer: Layer.Layer<TerminalEnv.Terminal, never, Client> = Layer.effect(
-  TerminalEnv.Terminal,
+export const layer: Layer.Layer<ProcessEnv.Process, never, Client> = Layer.effect(
+  ProcessEnv.Process,
   Effect.gen(function* () {
     const client = yield* Client;
 

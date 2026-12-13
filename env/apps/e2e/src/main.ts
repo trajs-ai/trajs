@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { NodeServices } from "@effect/platform-node";
-import { TerminalEnv } from "@trajs/env";
+import { ProcessEnv } from "@trajs/env";
 import { Snapshot, Template } from "@trajs/env-build";
 import { Runtime } from "@trajs/env-runtime";
 import { Bytes, Effect, Layer, Option, Predicate, Stream } from "effect";
@@ -131,18 +131,18 @@ const program = Effect.gen(function* () {
 
       check("instance has an id", instance.id.length > 0, instance.id.slice(0, 12));
 
-      const ran = yield* TerminalEnv.run({
+      const ran = yield* ProcessEnv.run({
         program: "sh",
         args: ["-c", "echo out; echo err >&2; echo $FOO; pwd"],
-      }).pipe(Effect.provideService(TerminalEnv.Terminal, instance.terminal));
+      }).pipe(Effect.provideService(ProcessEnv.Process, instance.process));
 
       const stdout = new TextDecoder().decode(ran.stdout);
-      check("terminal runs inside the container", stdout.includes("out"), JSON.stringify(stdout));
-      check("terminal carries the start environment", stdout.includes("bar"));
-      check("terminal keeps the image workdir", stdout.includes("/app"));
-      check("terminal keeps stderr apart", new TextDecoder().decode(ran.stderr).includes("err"));
+      check("process runs inside the container", stdout.includes("out"), JSON.stringify(stdout));
+      check("process carries the start environment", stdout.includes("bar"));
+      check("process keeps the image workdir", stdout.includes("/app"));
+      check("process keeps stderr apart", new TextDecoder().decode(ran.stderr).includes("err"));
       check(
-        "terminal reports the exit",
+        "process reports the exit",
         Predicate.isTagged(ran.exit, "Exited") && Number(ran.exit.code) === 0,
       );
 

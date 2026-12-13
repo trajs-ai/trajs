@@ -1,17 +1,16 @@
 import { createServer } from "node:http";
 
-import { NodeHttpServer, NodeServices } from "@effect/platform-node";
-import { NodeFileSystemEnv } from "@trajs/env-platform-node";
+import { NodeHttpServer } from "@effect/platform-node";
+import { NodeFileSystemEnv, NodeProcessEnv } from "@trajs/env-platform-node";
 import { serverLayer as fileHandleServer } from "@trajs/env-rpc/RpcFileHandleEnv";
 import { serverLayer as fileSystemServer } from "@trajs/env-rpc/RpcFileSystemEnv";
-import { serverLayer as terminalServer } from "@trajs/env-rpc/RpcTerminalEnv";
+import { serverLayer as processServer } from "@trajs/env-rpc/RpcProcessEnv";
 import { Effect, Layer, Option } from "effect";
 import { Command, Flag } from "effect/cli";
 import { serve } from "effect/http/HttpRouter";
 import type { ServeError } from "effect/http/HttpServerError";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 
-import * as NodeTerminalEnv from "#/internal/NodeTerminal.ts";
 import * as RpcConfig from "#/RpcConfig.ts";
 
 // The client opens the same path over a WebSocket.
@@ -94,24 +93,20 @@ const fileHandle: Command.Command<
   }),
 );
 
-// No platform package carries a terminal yet, so the command line adapts the
-// spawner itself.
-const terminalHost = NodeTerminalEnv.layer.pipe(Layer.provide(NodeServices.layer));
-
-const terminal: Command.Command<
-  "terminal",
+const process: Command.Command<
+  "process",
   { readonly config: string } & Flags,
   {},
   ServeError | RpcConfig.RpcConfigError,
   never
-> = Command.make("terminal", { config, port, host }, ({ config, ...flags }) =>
+> = Command.make("process", { config, port, host }, ({ config, ...flags }) =>
   Effect.gen(function* () {
     const settings = yield* RpcConfig.read(config);
 
-    return yield* serveWebsocket(
-      terminalServer,
-      addressOf(settings, settings.terminal, flags),
-    ).pipe(Layer.launch, Effect.provide(terminalHost));
+    return yield* serveWebsocket(processServer, addressOf(settings, settings.process, flags)).pipe(
+      Layer.launch,
+      Effect.provide(NodeProcessEnv.layer),
+    );
   }),
 );
 
@@ -121,4 +116,4 @@ export const command: Command.Command<
   {},
   ServeError | RpcConfig.RpcConfigError,
   never
-> = Command.make("env-rpc-cli").pipe(Command.withSubcommands([fileHandle, fileSystem, terminal]));
+> = Command.make("env-rpc-cli").pipe(Command.withSubcommands([fileHandle, fileSystem, process]));

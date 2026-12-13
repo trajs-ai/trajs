@@ -17,12 +17,17 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
-    // `effect` states FileSystem as unstable, and this package is where the
-    // platform supplies it.
+    // `effect` states these platform modules as unstable, and this package is
+    // where the host supplies them.
     "plugins": [
       {
         "name": "@effect/language-service",
-        "allowedUnstableApis": ["@effect/platform-node/NodeFileSystem"]
+        "allowedUnstableApis": [
+          "@effect/platform-node-shared/NodeChildProcessSpawner",
+          "@effect/platform-node/NodeChildProcessSpawner",
+          "@effect/platform-node/NodeFileSystem",
+          "@effect/platform-node/NodePath"
+        ]
       }
     ]
   }

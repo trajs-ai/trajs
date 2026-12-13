@@ -5,8 +5,8 @@ import { Instruction, requirements as requirementsOf } from "#/Instruction.ts";
 import { Mount } from "#/Mount.ts";
 import { Snapshot } from "#/Snapshot.ts";
 
-// A sandbox idles until a terminal spawns a command, so a template that says
-// nothing else keeps it alive.
+// A sandbox idles until a process host spawns a command, so a template that
+// says nothing else keeps it alive.
 const idling: Array.NonEmptyReadonlyArray<string> = ["sleep", "infinity"];
 
 // A type-only key keeps inferred capabilities out of serialized templates.

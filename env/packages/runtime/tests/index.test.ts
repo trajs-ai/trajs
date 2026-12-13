@@ -1,4 +1,4 @@
-import { FileHandleEnv, FileSystemEnv, TerminalEnv } from "@trajs/env";
+import { FileHandleEnv, FileSystemEnv, ProcessEnv } from "@trajs/env";
 import { Snapshot } from "@trajs/env-build";
 import { Effect, Layer, Stream } from "effect";
 import { expect, test } from "vite-plus/test";
@@ -13,7 +13,7 @@ test("keeps a started environment alive for its scope", async () => {
 
   let closed = false;
 
-  const terminal: TerminalEnv.Terminal = {
+  const process: ProcessEnv.Process = {
     spawn: () => Effect.die("unused"),
   };
 
@@ -37,7 +37,7 @@ test("keeps a started environment alive for its scope", async () => {
       () =>
         Effect.succeed({
           id: "instance",
-          terminal,
+          process,
           fileSystem,
           fileHandle,
           wait: Effect.never,
@@ -56,7 +56,7 @@ test("keeps a started environment alive for its scope", async () => {
         const instance = yield* runtime.start(snapshot);
 
         expect(closed).toBe(false);
-        expect(instance.terminal).toBe(terminal);
+        expect(instance.process).toBe(process);
         expect(instance.fileSystem).toBe(fileSystem);
         expect(instance.fileHandle).toBe(fileHandle);
       }).pipe(Effect.provide(layer)),

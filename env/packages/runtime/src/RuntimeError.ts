@@ -1,4 +1,4 @@
-import type { TerminalEnv } from "@trajs/env";
+import type { ProcessEnv } from "@trajs/env";
 import { Snapshot } from "@trajs/env-build";
 import { Array, Duration, Formatter, Predicate, Schema } from "effect";
 
@@ -31,7 +31,7 @@ export class StartError extends Schema.TaggedError<StartError, { readonly brand:
   static readonly timedOut = (artifact: Snapshot["artifact"], duration: Duration.Duration) =>
     new StartError({ artifact, reason: Reason.cases.StartTimeout.make({ duration }) });
 
-  static readonly exited = (artifact: Snapshot["artifact"], exit: TerminalEnv.Exit) =>
+  static readonly exited = (artifact: Snapshot["artifact"], exit: ProcessEnv.Exit) =>
     new StartError({ artifact, reason: Reason.cases.StartExited.make({ exit }) });
 
   static readonly failed = (artifact: Snapshot["artifact"], cause: unknown) =>

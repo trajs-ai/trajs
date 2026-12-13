@@ -19,7 +19,7 @@ export const RpcConfig = Schema.Struct({
   host: Schema.String.pipe(Schema.withDecodingDefaultKey(Effect.succeed("0.0.0.0"))),
   fileHandle: Schema.optionalKey(Server),
   filesystem: Schema.optionalKey(Server),
-  terminal: Schema.optionalKey(Server),
+  process: Schema.optionalKey(Server),
 });
 
 export type RpcConfig = typeof RpcConfig.Type;
