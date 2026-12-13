@@ -79,3 +79,9 @@ A conversion over a store that already holds parts continues after the last
 position, and a uuid written twice keeps one body, so replaying parts extends
 the file. Give each trajectory its own store, or prefix the one in context, to
 keep two files apart.
+
+`Cache.cacheInMemory(extkits)(stream)` reads the same stream into a file that
+holds the parts as they were read, so a reader reads them back without a store
+and without a codec. The parts are the ones the stream emitted, so a reader that
+changes one changes the file, and a trajectory is held for as long as the file
+is.

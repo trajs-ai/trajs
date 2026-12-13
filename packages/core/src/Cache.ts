@@ -1,4 +1,4 @@
-import { Effect, Option, Schema, Stream } from "effect";
+import { Array as Arr, Effect, Option, Schema, Stream } from "effect";
 import { KeyValueStore } from "effect/persistence";
 
 import * as ExtensionKits from "#/ExtensionKits.ts";
@@ -15,6 +15,10 @@ const IndexEntry = Schema.Struct({
 const encodeMeta = Schema.encodeEffect(Trajectory.TrajectoryPartMeta);
 
 const decodeMeta = Schema.decodeEffect(Trajectory.TrajectoryPartMeta);
+
+// The round trip strips the body fields before a file retains the meta.
+const metaOf = <Extkits extends ExtensionKits.Any>(part: Trajectory.TrajectoryPart<Extkits>) =>
+  encodeMeta(part).pipe(Effect.flatMap(decodeMeta));
 
 // A uuid names one part, so the bodies sit under their uuid and the index keeps
 // the order a reader walks them in.
@@ -50,8 +54,7 @@ export const cache =
         () => next,
         (position, part) =>
           Effect.gen(function* () {
-            // The round trip strips the body fields before the index retains the meta.
-            const meta = yield* encodeMeta(part).pipe(Effect.flatMap(decodeMeta));
+            const meta = yield* metaOf(part);
 
             yield* parts.set(part.uuid, part);
             yield* index.set(String(position), { uuid: part.uuid, meta });
@@ -88,18 +91,33 @@ export const cache =
       });
     });
 
-// The file closes over the store, so providing it here covers every read.
+// An in-memory file holds the parts the stream read, so it needs no store and no
+// codec. The kits state the part type of the file.
 export const cacheInMemory =
-  <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
+  <Extkits extends ExtensionKits.Any>(_extkits: Extkits) =>
   <E, R>(
     stream: Trajectory.TrajectoryStream<Extkits, E, R>,
   ): Effect.Effect<
-    TrajectoryFile.TrajectoryFile<
-      Extkits,
-      KeyValueStore.KeyValueStoreError | Schema.SchemaError,
-      ExtensionKits.DecodingServices<Extkits>
-    >,
-    TrajectoryError | E | KeyValueStore.KeyValueStoreError | Schema.SchemaError,
-    R | ExtensionKits.EncodingServices<Extkits>
+    TrajectoryFile.TrajectoryFile<Extkits>,
+    TrajectoryError | E | Schema.SchemaError,
+    R
   > =>
-    cache(extkits)(stream).pipe(Effect.provide(KeyValueStore.layerMemory));
+    Effect.gen(function* () {
+      const parts: Array<Trajectory.TrajectoryPart<Extkits>> = [];
+      const metas: Array<Trajectory.TrajectoryPartMeta> = [];
+
+      yield* Stream.runForEach(stream, (part) =>
+        metaOf(part).pipe(
+          Effect.map((meta) => {
+            parts.push(part);
+            metas.push(meta);
+          }),
+        ),
+      );
+
+      return TrajectoryFile.make({
+        length: Effect.succeed(parts.length),
+        at: (position) => Effect.succeed(Arr.get(parts, position)),
+        metas: Effect.succeed(metas),
+      });
+    });
