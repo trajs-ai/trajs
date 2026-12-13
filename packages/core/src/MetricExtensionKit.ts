@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import type { IndexByKey, ValuesOf } from "#/internal/types.ts";
+import * as Undeclared from "#/internal/unknown.ts";
 import * as Metric from "#/Metric.ts";
 import * as MetricExtension from "#/MetricExtension.ts";
 
@@ -34,33 +35,42 @@ export type Extensions<Kit> = Kit extends MetricExtensionKit<infer Exts> ? Exts 
 
 export type Tags<Kit> = Kit extends MetricExtensionKit<infer Exts> ? keyof Exts : never;
 
-type MetricSchemaUnion<Kit extends Any> = Schema.Union<
-  readonly (Metric.MetricSchema<ValuesOf<Kit["exts"]>> | typeof Metric.UnknownMetric)[]
->;
+// `UnknownMetric` needs no services, so the outcomes state them all.
+export type DecodingServices<Kit extends Any> =
+  | ValuesOf<Kit["exts"]>["success"]["DecodingServices"]
+  | ValuesOf<Kit["exts"]>["failure"]["DecodingServices"];
 
-export type DecodingServices<Kit extends Any> = MetricSchemaUnion<Kit>["DecodingServices"];
-
-export type EncodingServices<Kit extends Any> = MetricSchemaUnion<Kit>["EncodingServices"];
+export type EncodingServices<Kit extends Any> =
+  | ValuesOf<Kit["exts"]>["success"]["EncodingServices"]
+  | ValuesOf<Kit["exts"]>["failure"]["EncodingServices"];
 
 // Every metric the kit can carry, one per extension plus the unknown fallback.
 export type Metrics<Kit extends Any> = Metric.Metric<ValuesOf<Kit["exts"]>> | Metric.UnknownMetric;
 
 export const Metrics = <Kit extends Any>(
   kit: Kit,
-): Schema.Codec<Metrics<Kit>, Metric.MetricEncoded, DecodingServices<Kit>, EncodingServices<Kit>> =>
+): Schema.Codec<
+  Metrics<Kit>,
+  Metric.MetricEncoded | Metric.UnknownMetricEncoded,
+  DecodingServices<Kit>,
+  EncodingServices<Kit>
+> => {
+  const unknown = Undeclared.undeclared(Metric.UnknownMetric, Object.keys(kit.exts), "Metric");
+
   // SAFETY: every extension of the kit becomes one member of the union, and
   // `UnknownMetric` is the fallback member, so the schema's type is exactly the
   // union `Metrics` names. TypeScript leaves the union's own `Type` unresolved
   // while `Kit` is generic, so it cannot relate the two.
-  Schema.Union([
+  return Schema.Union([
     ...Object.values(kit.exts).map((ext) => Metric.Metric(ext)),
-    Metric.UnknownMetric,
+    unknown,
   ]) as Schema.Codec<
     Metrics<Kit>,
-    Metric.MetricEncoded,
+    Metric.MetricEncoded | Metric.UnknownMetricEncoded,
     DecodingServices<Kit>,
     EncodingServices<Kit>
   >;
+};
 
 type ExtsMerged<Kits extends ReadonlyArray<Any>> = Kits extends readonly [
   infer Head extends Any,

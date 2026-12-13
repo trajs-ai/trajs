@@ -1,3 +1,4 @@
+import { VersionedSchema } from "@trajs/utils";
 import { Data, Schema } from "effect";
 
 import { Empty } from "#/internal/schema.ts";
@@ -13,7 +14,7 @@ export class EventExtensionMetadata extends Schema.Class<
 export class EventExtension<
   Pkg extends string,
   Id extends string,
-  DataSchema extends Schema.Constraint,
+  DataSchema extends VersionedSchema.Any,
 > extends Data.Class<{
   packageName: Pkg;
   id: Id;
@@ -25,12 +26,14 @@ export class EventExtension<
   }
 }
 
-// SAFETY: `Empty` stands in for the data schema of an event that declares none,
-// and an empty struct is a schema, so the default holds for any `DataSchema`.
+// FIXME: pinning `DataSchema` without passing `data` states `Empty` as that
+// schema.
+// SAFETY: a given `data` is the `DataSchema`; without one, `DataSchema` is its
+// default, `Empty`.
 export const make = <
-  Pkg extends string,
-  Id extends string,
-  DataSchema extends Schema.Constraint = typeof Empty,
+  const Pkg extends string,
+  const Id extends string,
+  DataSchema extends VersionedSchema.Any = typeof Empty,
 >({
   packageName,
   id,
@@ -51,7 +54,7 @@ export const make = <
     dataSchema: (data ?? Empty) as DataSchema,
   });
 
-export type Any = EventExtension<string, string, Schema.Constraint>;
+export type Any = EventExtension<string, string, VersionedSchema.Any>;
 
 export const UserInput = make({
   packageName: "@trajs/core",

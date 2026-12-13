@@ -54,13 +54,14 @@ export type EventInput<Ext extends EventExtension.Any> = Pick<
 > &
   Schema.Struct<{ readonly data: Ext["dataSchema"] }>["~type.make.in"];
 
-// The fields a metric of `Ext` records for one of its two outcomes.
+// The fields a metric of `Ext` records for one of its two outcomes. The writer
+// states the outcome as the tag, so a payload's own tag is not its to give.
 type OutcomeFields<
   Ext extends MetricExtension.Any,
   Outcome extends "Success" | "Failure",
 > = Outcome extends "Success"
-  ? Metric.SuccessOf<Ext>["~type.make.in"]
-  : Metric.FailureOf<Ext>["~type.make.in"];
+  ? Omit<Metric.SuccessOf<Ext>["~type.make.in"], "_tag">
+  : Omit<Metric.FailureOf<Ext>["~type.make.in"], "_tag">;
 
 export interface MetricWriter<Ext extends MetricExtension.Any, Extkits extends ExtensionKits.Any> {
   readonly success: (
@@ -215,7 +216,7 @@ export const make = <Extkits extends ExtensionKits.Any>(
               ...meta,
               sessionId,
               extTag: EventExtension.UserInput.tag,
-              event: Event.Event(EventExtension.UserInput).make({ prompt }),
+              event: Event.Event(EventExtension.UserInput).make({ prompt, data: {} }),
             }).pipe(Effect.mapError(ProduceError.invalidPart));
 
             return yield* content(part);

@@ -49,7 +49,12 @@ export interface EventEncoded {
 
 // Distributes over a union of extensions, so every event keeps its own tag and data.
 export type EventSchema<Ext extends EventExtension.Any> = Ext extends EventExtension.Any
-  ? Schema.Codec<Event<Ext>, EventEncoded>
+  ? Schema.Codec<
+      Event<Ext>,
+      EventEncoded,
+      Ext["dataSchema"]["DecodingServices"],
+      Ext["dataSchema"]["EncodingServices"]
+    >
   : never;
 
 export const Event = <Ext extends EventExtension.Any>({ tag, dataSchema }: Ext): EventSchema<Ext> =>

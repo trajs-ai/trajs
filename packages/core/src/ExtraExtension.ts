@@ -1,3 +1,4 @@
+import { VersionedSchema } from "@trajs/utils";
 import { Data, Schema } from "effect";
 
 export class ExtraExtensionMetadata extends Schema.Class<
@@ -11,8 +12,8 @@ export class ExtraExtensionMetadata extends Schema.Class<
 export class ExtraExtension<
   Pkg extends string,
   Id extends string,
-  Response extends Schema.Constraint = never,
-  Session extends Schema.Constraint = never,
+  Response extends VersionedSchema.Any = never,
+  Session extends VersionedSchema.Any = never,
 > extends Data.Class<{
   packageName: Pkg;
   id: Id;
@@ -26,10 +27,10 @@ export class ExtraExtension<
 }
 
 export const make = <
-  Pkg extends string,
-  Id extends string,
-  Response extends Schema.Constraint = never,
-  Session extends Schema.Constraint = never,
+  const Pkg extends string,
+  const Id extends string,
+  Response extends VersionedSchema.Any = never,
+  Session extends VersionedSchema.Any = never,
 >({
   packageName,
   id,
@@ -53,4 +54,4 @@ export const make = <
     session,
   });
 
-export type Any = ExtraExtension<string, string, Schema.Constraint, Schema.Constraint>;
+export type Any = ExtraExtension<string, string, VersionedSchema.Any, VersionedSchema.Any>;

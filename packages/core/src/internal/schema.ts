@@ -1,3 +1,4 @@
+import { VersionedSchema } from "@trajs/utils";
 import { DateTime, Effect, Schema, SchemaIssue, SchemaTransformation } from "effect";
 import * as uuid from "uuid";
 
@@ -36,4 +37,6 @@ export const TimestampInt = Schema.DateTimeUtcFromMillis.pipe(
   Schema.withConstructorDefault(DateTime.now),
 );
 
-export const Empty = Schema.Struct({}).pipe(Schema.withConstructorDefault(Effect.succeed({})));
+// A payload that declares no fields still states its version, which a
+// constructor default fills in for callers with nothing else to say.
+export const Empty = Schema.Struct({ version: Schema.tag("1") }).pipe(VersionedSchema.make);

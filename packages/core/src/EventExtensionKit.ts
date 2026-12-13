@@ -3,6 +3,7 @@ import { Schema } from "effect";
 import * as Event from "#/Event.ts";
 import * as EventExtension from "#/EventExtension.ts";
 import type { ValuesOf } from "#/internal/types.ts";
+import * as Undeclared from "#/internal/unknown.ts";
 
 export type EventExtensionKit<Exts extends Record<string, EventExtension.Any>> = Readonly<{
   exts: Exts;
@@ -58,28 +59,40 @@ export const empty = make();
 
 export type Empty = typeof empty;
 
-type EventSchemaUnion<Kit extends Any> = Schema.Union<
-  readonly (Event.EventSchema<ValuesOf<Kit["exts"]>> | typeof Event.UnknownEvent)[]
->;
+type DataSchemas<Kit extends Any> = ValuesOf<Kit["exts"]>["dataSchema"];
 
-export type DecodingServices<Kit extends Any> = EventSchemaUnion<Kit>["DecodingServices"];
+// `UnknownEvent` needs no services, so the extensions state them all.
+export type DecodingServices<Kit extends Any> = DataSchemas<Kit>["DecodingServices"];
 
-export type EncodingServices<Kit extends Any> = EventSchemaUnion<Kit>["EncodingServices"];
+export type EncodingServices<Kit extends Any> = DataSchemas<Kit>["EncodingServices"];
 
 // Every event the kit can carry, one per extension plus the unknown fallback.
 export type Events<Kit extends Any> = Event.Event<ValuesOf<Kit["exts"]>> | Event.UnknownEvent;
 
 export const Events = <Kit extends Any>(
   kit: Kit,
-): Schema.Codec<Events<Kit>, Event.EventEncoded, DecodingServices<Kit>, EncodingServices<Kit>> =>
+): Schema.Codec<
+  Events<Kit>,
+  Event.EventEncoded | Event.UnknownEventEncoded,
+  DecodingServices<Kit>,
+  EncodingServices<Kit>
+> => {
+  const unknown = Undeclared.undeclared(Event.UnknownEvent, Object.keys(kit.exts), "Event");
+
   // SAFETY: every extension of the kit becomes one member of the union, and
   // `UnknownEvent` is the fallback member, so the schema's type is exactly the
   // union `Events` names. TypeScript leaves the union's own `Type` unresolved
   // while `Kit` is generic, so it cannot relate the two.
-  Schema.Union([
+  return Schema.Union([
     ...Object.values(kit.exts).map((ext) => Event.Event(ext)),
-    Event.UnknownEvent,
-  ]) as Schema.Codec<Events<Kit>, Event.EventEncoded, DecodingServices<Kit>, EncodingServices<Kit>>;
+    unknown,
+  ]) as Schema.Codec<
+    Events<Kit>,
+    Event.EventEncoded | Event.UnknownEventEncoded,
+    DecodingServices<Kit>,
+    EncodingServices<Kit>
+  >;
+};
 
 type ExtsMerged<
   Kits extends ReadonlyArray<Any>,

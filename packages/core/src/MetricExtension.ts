@@ -1,4 +1,7 @@
+import { VersionedSchema } from "@trajs/utils";
 import { Data, Schema } from "effect";
+
+import { Empty } from "#/internal/schema.ts";
 
 export class MetricExtensionMetadata extends Schema.Class<
   MetricExtensionMetadata,
@@ -11,34 +14,36 @@ export class MetricExtensionMetadata extends Schema.Class<
 export class MetricExtension<
   Pkg extends string,
   Id extends string,
-  Success extends Schema.Struct.Fields,
-  Failure extends Schema.Struct.Fields,
+  Success extends VersionedSchema.Any,
+  Failure extends VersionedSchema.Any,
 > extends Data.Class<{
   packageName: Pkg;
   id: Id;
   metadata?: MetricExtensionMetadata;
-  successFields: Success;
-  failureFields: Failure;
+  success: Success;
+  failure: Failure;
 }> {
   get tag(): `${Pkg}/${Id}` {
     return `${this.packageName}/${this.id}`;
   }
 }
 
-// SAFETY: an empty field map is a field map, so it stands in for any `Success`
-// or `Failure` the caller leaves out.
+// FIXME: pinning `Success` or `Failure` without passing it states `Empty` as
+// that schema.
+// SAFETY: a given `success` or `failure` is that `Success` or `Failure`;
+// without one, it is its default, `Empty`.
 export const make = <
-  Pkg extends string,
-  Id extends string,
-  Success extends Schema.Struct.Fields = {},
-  Failure extends Schema.Struct.Fields = {},
+  const Pkg extends string,
+  const Id extends string,
+  Success extends VersionedSchema.Any = typeof Empty,
+  Failure extends VersionedSchema.Any = typeof Empty,
 >({
   packageName,
   id,
   name,
   description,
-  success: successFields = {} as Success,
-  failure: failureFields = {} as Failure,
+  success,
+  failure,
 }: {
   readonly packageName: Pkg;
   readonly id: Id;
@@ -51,8 +56,8 @@ export const make = <
     packageName,
     id,
     metadata: new MetricExtensionMetadata({ name, description }),
-    successFields,
-    failureFields,
+    success: (success ?? Empty) as Success,
+    failure: (failure ?? Empty) as Failure,
   });
 
-export type Any = MetricExtension<string, string, Schema.Struct.Fields, Schema.Struct.Fields>;
+export type Any = MetricExtension<string, string, VersionedSchema.Any, VersionedSchema.Any>;
