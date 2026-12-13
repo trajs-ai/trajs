@@ -26,14 +26,10 @@ export class EventExtension<
   }
 }
 
-// FIXME: pinning `DataSchema` without passing `data` states `Empty` as that
-// schema.
-// SAFETY: a given `data` is the `DataSchema`; without one, `DataSchema` is its
-// default, `Empty`.
 export const make = <
   const Pkg extends string,
   const Id extends string,
-  DataSchema extends VersionedSchema.Any = typeof Empty,
+  DataSchema extends VersionedSchema.Any,
 >({
   packageName,
   id,
@@ -45,18 +41,21 @@ export const make = <
   readonly id: Id;
   readonly name?: string;
   readonly description?: string;
-  readonly data?: DataSchema;
+  readonly data: DataSchema;
 }): EventExtension<Pkg, Id, DataSchema> =>
   new EventExtension({
     packageName,
     id,
     metadata: new EventExtensionMetadata({ name, description }),
-    dataSchema: (data ?? Empty) as DataSchema,
+    dataSchema: data,
   });
 
 export type Any = EventExtension<string, string, VersionedSchema.Any>;
 
+export { Empty };
+
 export const UserInput = make({
   packageName: "@trajs/core",
   id: "user-input",
+  data: Empty,
 });

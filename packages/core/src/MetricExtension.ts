@@ -28,15 +28,11 @@ export class MetricExtension<
   }
 }
 
-// FIXME: pinning `Success` or `Failure` without passing it states `Empty` as
-// that schema.
-// SAFETY: a given `success` or `failure` is that `Success` or `Failure`;
-// without one, it is its default, `Empty`.
 export const make = <
   const Pkg extends string,
   const Id extends string,
-  Success extends VersionedSchema.Any = typeof Empty,
-  Failure extends VersionedSchema.Any = typeof Empty,
+  Success extends VersionedSchema.Any,
+  Failure extends VersionedSchema.Any,
 >({
   packageName,
   id,
@@ -49,15 +45,17 @@ export const make = <
   readonly id: Id;
   readonly name?: string;
   readonly description?: string;
-  readonly success?: Success;
-  readonly failure?: Failure;
+  readonly success: Success;
+  readonly failure: Failure;
 }): MetricExtension<Pkg, Id, Success, Failure> =>
   new MetricExtension({
     packageName,
     id,
     metadata: new MetricExtensionMetadata({ name, description }),
-    success: (success ?? Empty) as Success,
-    failure: (failure ?? Empty) as Failure,
+    success,
+    failure,
   });
 
 export type Any = MetricExtension<string, string, VersionedSchema.Any, VersionedSchema.Any>;
+
+export { Empty };
