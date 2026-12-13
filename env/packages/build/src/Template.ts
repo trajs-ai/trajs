@@ -3,14 +3,13 @@ import { Array, Schema } from "effect";
 import { Capability } from "#/Capability.ts";
 import { Instruction, requirements as requirementsOf } from "#/Instruction.ts";
 import { Mount } from "#/Mount.ts";
+import { Snapshot } from "#/Snapshot.ts";
 
 // A sandbox idles until a terminal spawns a command, so a template that says
 // nothing else keeps it alive.
 const idling: Array.NonEmptyReadonlyArray<string> = ["sleep", "infinity"];
 
-// The capabilities a template demands, carried in the type only: a helper that
-// names a parameter answers a template that demands one more, so the demand is
-// written once, where the parameter is read.
+// A type-only key keeps inferred capabilities out of serialized templates.
 declare const Requirements: unique symbol;
 
 class TemplateClass extends Schema.Class<TemplateClass, { readonly brand: unique symbol }>(
@@ -18,15 +17,9 @@ class TemplateClass extends Schema.Class<TemplateClass, { readonly brand: unique
 )({
   image: Schema.String,
   instructions: Schema.Array(Instruction),
-  // The command the environment runs, and how a provider knows it is up.
-  start: Schema.Struct({
-    cmd: Schema.NonEmptyArray(Schema.String),
-    ready: Schema.optional(Schema.String),
-  }),
+  start: Snapshot.fields.start,
 }) {
-  // Every helper takes a template and answers the next one, so a pipe threads a
-  // template and nothing else. Each stage reads its input off the value it is
-  // applied to, which is what lets the demanded capabilities accumulate.
+  // Each overload preserves the capabilities inferred at every stage.
   pipe<C extends Capability>(this: Template<C>): Template<C>;
 
   pipe<C extends Capability, C1 extends Capability>(
@@ -162,8 +155,6 @@ const append =
       start: template.start,
     });
 
-// A mount asks for the capability of its own kind, and the option that names it
-// is what demands it.
 type MountNeeds<M> = M extends { readonly _tag: "Cache" }
   ? "run.mount.cache"
   : M extends { readonly _tag: "Tmpfs" }
@@ -182,8 +173,6 @@ type CopyNeeds<O> =
   | (O extends { readonly chown: string } ? "copy.chown" : never)
   | (O extends { readonly chmod: string } ? "copy.chmod" : never)
   | (O extends { readonly link: true } ? "copy.link" : never);
-
-type StartNeeds<O> = O extends { readonly ready: string } ? "start.ready" : never;
 
 export const fromImage = (image: string): Template =>
   new TemplateClass({ image, instructions: [], start: { cmd: idling } });
@@ -234,11 +223,8 @@ export const workdir = (path: string) => append<never>(Instruction.cases.Workdir
 export const user = (user: string) => append<never>(Instruction.cases.User.make({ user }));
 
 export const start =
-  <const O extends { readonly ready?: string | undefined } = {}>(
-    cmd: Array.NonEmptyReadonlyArray<string>,
-    options?: O,
-  ) =>
-  <T extends Capability>(template: Template<T>): Template<T | StartNeeds<O>> =>
+  (cmd: Snapshot["start"]["cmd"], options?: Pick<Snapshot["start"], "ready">) =>
+  <T extends Capability>(template: Template<T>): Template<T> =>
     new TemplateClass({
       image: template.image,
       instructions: template.instructions,
@@ -320,28 +306,17 @@ const render = (instruction: Instruction): string =>
     User: ({ user }) => `USER ${user}`,
   });
 
-// The text a container tool reads. It carries the parameters as written, so it
-// is only meaningful for a backend that covers the template's requirements.
-// `ready` has no Containerfile syntax, so it is written as a comment instead of
-// being dropped: the text stays the whole description.
+// The runtime reads the readiness command from the snapshot.
 export const toContainerfile = (template: Template<Capability>): string => {
   const lines = [
     `FROM ${template.image}`,
     ...template.instructions.map(render),
     `CMD ${JSON.stringify(template.start.cmd)}`,
-    ...(template.start.ready === undefined ? [] : [`# ready: ${template.start.ready}`]),
   ];
 
   return `${lines.join("\n")}\n`;
 };
 
-const readiness = (start: TemplateClass["start"]): ReadonlyArray<Capability> =>
-  start.ready === undefined ? [] : ["start.ready"];
-
-// What a backend must be able to execute. Requirements come from the
-// instructions and the start directive, and the order is stable so errors read
-// alike.
+// Stable ordering keeps capability errors consistent across builds.
 export const requirements = (template: Template<Capability>): ReadonlyArray<Capability> =>
-  [
-    ...new Set([...template.instructions.flatMap(requirementsOf), ...readiness(template.start)]),
-  ].sort();
+  [...new Set(template.instructions.flatMap(requirementsOf))].sort();

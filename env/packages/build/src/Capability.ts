@@ -14,7 +14,6 @@ export const Capability = Schema.Literals([
   "run.mount.tmpfs",
   "run.network.host",
   "run.network.none",
-  "start.ready",
 ]);
 
 export type Capability = typeof Capability.Type;

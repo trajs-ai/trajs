@@ -1,4 +1,4 @@
-import { Array, Effect } from "effect";
+import { Array, Effect, SchemaIssue } from "effect";
 
 import { BuildError } from "#/BuildError.ts";
 import type { Capability } from "#/Capability.ts";
@@ -40,8 +40,6 @@ export interface Resources {
 // is the set a build may name, so a template demanding more is a compile error at
 // the call instead of a failure the caller has to check for.
 export interface Builder<C extends Capability> {
-  // What this backend executes; a template that asks for more is refused before
-  // the backend starts.
   readonly capabilities: ReadonlyArray<C>;
 
   readonly build: <T extends C>(
@@ -50,16 +48,11 @@ export interface Builder<C extends Capability> {
   ) => Effect.Effect<Snapshot, BuildError>;
 }
 
-// The gate sits in the constructor instead of in each backend, so no backend can
-// forget it: a backend declares what it executes and its `build` accepts only
-// templates that stay inside that declaration. A template read back from a
-// trajectory carries no capability in its type, so the runtime check stays and is
-// what such a template meets.
 export const make = <const Cs extends ReadonlyArray<Capability>>(
   execute: (
     template: Template.Template<Capability>,
     options?: BuildOptions,
-  ) => Effect.Effect<Snapshot, BuildError>,
+  ) => Effect.Effect<Snapshot["artifact"], BuildError>,
   options: { readonly capabilities: Cs },
 ): Builder<Cs[number]> => {
   const capabilities = options.capabilities;
@@ -67,13 +60,22 @@ export const make = <const Cs extends ReadonlyArray<Capability>>(
   return {
     capabilities,
     build: (template, buildOptions) => {
+      // Decoded templates lack type-level requirements, so every backend needs this check.
       const missing = Template.requirements(template).filter(
         (requirement) => !capabilities.some((declared) => declared === requirement),
       );
 
       return Array.isArrayNonEmpty(missing)
         ? Effect.fail(BuildError.unsupported(missing))
-        : execute(template, buildOptions);
+        : execute(template, buildOptions).pipe(
+            Effect.flatMap((artifact) =>
+              Snapshot.makeEffect({ artifact, start: template.start }).pipe(
+                Effect.mapError((issue) =>
+                  BuildError.failed(SchemaIssue.makeFormatterDefault()(issue)),
+                ),
+              ),
+            ),
+          );
     },
   };
 };

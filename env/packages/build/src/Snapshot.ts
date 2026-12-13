@@ -1,9 +1,16 @@
 import { Schema } from "effect";
 
-// The provider's reference to a built template, and what an environment is
-// created from.
+const Command = Schema.TupleWithRest(Schema.Tuple([Schema.NonEmptyString]), [Schema.String]);
+
 export class Snapshot extends Schema.Class<Snapshot, { readonly brand: unique symbol }>("Snapshot")(
   {
-    name: Schema.String,
+    artifact: Schema.Struct({
+      reference: Schema.NonEmptyString,
+      digest: Schema.NonEmptyString,
+    }),
+    start: Schema.Struct({
+      cmd: Command,
+      ready: Schema.optional(Schema.Struct({ cmd: Command })),
+    }),
   },
 ) {}

@@ -103,18 +103,27 @@ test("requires persistence for a variable of the image", () => {
   expect(Template.requirements(template)).toEqual(["env.persist"]);
 });
 
-test("requires readiness only when the start command names it", () => {
+test("keeps readiness in the snapshot without requiring it from the builder", async () => {
   const plain = Template.fromImage("alpine:latest").pipe(Template.start(["nginx"]));
 
-  const ready = Template.fromImage("alpine:latest").pipe(
-    Template.start(["nginx"], { ready: "curl -sf http://localhost:80" }),
+  const ready = plain.pipe(
+    Template.start(["nginx"], { ready: { cmd: ["curl", "-sf", "http://localhost:80"] } }),
   );
 
   expect(Template.requirements(plain)).toEqual([]);
-  expect(Template.requirements(ready)).toEqual(["start.ready"]);
-  expect(Template.toContainerfile(ready)).toContain(
-    'CMD ["nginx"]\n# ready: curl -sf http://localhost:80\n',
-  );
+  expect(Template.requirements(ready)).toEqual([]);
+  expect(Template.toContainerfile(ready)).toBe(Template.toContainerfile(plain));
+
+  const builder = Builder.make(() => Effect.succeed({ reference: "example", digest: "v1" }), {
+    capabilities: [],
+  });
+
+  const snapshot = await Effect.runPromise(builder.build(ready));
+
+  expect(snapshot.start).toEqual({
+    cmd: ["nginx"],
+    ready: { cmd: ["curl", "-sf", "http://localhost:80"] },
+  });
 });
 
 test("lowers recipes to base instructions", () => {
@@ -163,7 +172,7 @@ test("refuses a template the backend lacks capabilities for", async () => {
 
 test("builds a template the backend is capable of", async () => {
   const builder = Builder.make(
-    (template) => Effect.succeed(Snapshot.make({ name: template.image })),
+    (template) => Effect.succeed({ reference: template.image, digest: "v1" }),
     { capabilities: ["copy.chmod"] },
   );
 
@@ -173,5 +182,10 @@ test("builds a template the backend is capable of", async () => {
 
   const snapshot = await Effect.runPromise(builder.build(template));
 
-  expect(snapshot.name).toBe("alpine:latest");
+  expect(snapshot).toEqual(
+    Snapshot.make({
+      artifact: { reference: "alpine:latest", digest: "v1" },
+      start: { cmd: ["sleep", "infinity"] },
+    }),
+  );
 });
