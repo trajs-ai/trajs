@@ -4,6 +4,7 @@ packages:
   - bytes/packages/*
   - env/packages/*
   - env/apps/*
+  - eval/packages/*
   - harness/packages/*
   - tools/*
 
