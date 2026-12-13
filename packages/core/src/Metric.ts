@@ -1,16 +1,6 @@
-import { VersionedSchema } from "@trajs/utils";
 import { Schema } from "effect";
 
 import * as MetricExtension from "#/MetricExtension.ts";
-
-// The tagged union is built from untagged payloads, so the runtime schema comes
-// from the builder and the type states the tagging it does.
-const outcome = <Ext extends MetricExtension.Any>(ext: Ext) =>
-  VersionedSchema.TaggedUnion({ Success: ext.success, Failure: ext.failure });
-
-type MetricData<Ext extends MetricExtension.Any> =
-  | (Schema.Schema.Type<Ext["success"]> & { readonly _tag: "Success" })
-  | (Schema.Schema.Type<Ext["failure"]> & { readonly _tag: "Failure" });
 
 export const MetricAttach = Schema.Struct({
   attach: Schema.optional(Schema.NonEmptyArray(Schema.String)),
@@ -34,7 +24,7 @@ export type UnknownMetricEncoded = Schema.Codec.Encoded<typeof UnknownMetric>;
 export type Metric<Ext extends MetricExtension.Any> = Ext extends MetricExtension.Any
   ? {
       readonly _tag: Ext["tag"];
-      readonly data: MetricData<Ext>;
+      readonly data: Schema.Schema.Type<Ext["dataSchema"]>;
     }
   : never;
 
@@ -57,7 +47,7 @@ export type MetricSchema<Ext extends MetricExtension.Any> = Ext extends MetricEx
 // `MetricEncoded` shapes; TypeScript cannot relate the generic data union to
 // `Schema.Codec`.
 export const Metric = <Ext extends MetricExtension.Any>(ext: Ext): MetricSchema<Ext> =>
-  Schema.TaggedStruct(ext.tag, { data: outcome(ext) }) as any;
+  Schema.TaggedStruct(ext.tag, { data: ext.dataSchema }) as any;
 
 export type Any = Metric<MetricExtension.Any>;
 

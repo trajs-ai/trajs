@@ -24,6 +24,10 @@ export class EventExtension<
   get tag(): `${Pkg}/${Id}` {
     return `${this.packageName}/${this.id}`;
   }
+
+  make(data: DataSchema["~type.make.in"]) {
+    return { _tag: this.tag, data: this.dataSchema.make(data) } as const;
+  }
 }
 
 export const make = <

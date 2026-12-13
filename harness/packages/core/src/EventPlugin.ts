@@ -1,4 +1,10 @@
-import { ExtensionKits, type EventExtensionKit, type Session, type SessionFile } from "@trajs/core";
+import {
+  ExtensionKits,
+  type Event,
+  type EventExtensionKit,
+  type Prompt,
+  type SessionFile,
+} from "@trajs/core";
 import type { ExtensionKits as Extkits } from "@trajs/core/ExtensionKits";
 import { Effect, Effectable } from "effect";
 
@@ -20,15 +26,21 @@ type SessionView<
   Produce extends EventExtensionKit.Any,
 > = ExtensionKits.Merge<[Consume, Produced<Produce>]>;
 
-// A plugin handles one session, reading `Consume` and answering with the events
-// of its produce kit.
+// `mapPrompt` rewrites history before `prompt` is appended, and only `prompt`
+// asks the harness for another turn.
+type EventResult<Produce extends EventExtensionKit.Any> = {
+  readonly mapPrompt?: (prompt: Prompt.Prompt) => Prompt.Prompt;
+  readonly prompt?: Prompt.Prompt;
+  readonly events?: ReadonlyArray<Event.Event<Produce["exts"][keyof Produce["exts"]]>>;
+};
+
 export type OnResponse<
   Consume extends ExtensionKits.Any,
   Produce extends EventExtensionKit.Any,
   R = never,
 > = (
   session: SessionFile.SessionFile<SessionView<Consume, Produce>>,
-) => Effect.Effect<ReadonlyArray<Session.EventPart<Produce>>, PluginError, R>;
+) => Effect.Effect<EventResult<Produce>, PluginError, R>;
 
 // An author writes the handler as an effect, because building it may need
 // services, which yielding the plugin provides.
