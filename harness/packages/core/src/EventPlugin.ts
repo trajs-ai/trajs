@@ -21,8 +21,7 @@ type SessionView<
 > = ExtensionKits.Merge<[Consume, Produced<Produce>]>;
 
 // A plugin handles one session, reading `Consume` and answering with the events
-// of its produce kit. The tools of the toolkit it consumes are declared there,
-// and `ToolPlugin` runs them, so a plugin only names the services it reads.
+// of its produce kit.
 export type OnResponse<
   Consume extends ExtensionKits.Any,
   Produce extends EventExtensionKit.Any,
