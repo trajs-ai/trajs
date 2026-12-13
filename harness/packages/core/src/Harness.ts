@@ -1,14 +1,14 @@
 import type { TrajectoryFile } from "@trajs/core";
 import { Effect } from "effect";
-import type * as AiLanguageModel from "effect/ai/LanguageModel";
 
+import type * as Model from "#/Model.ts";
 import type * as ModelRole from "#/ModelRole.ts";
 import type * as Plugin from "#/Plugin.ts";
 import type { PluginError } from "#/PluginError.ts";
 import type * as PluginKit from "#/PluginKit.ts";
 
 // The roles a `Harness` registers as models.
-export type Roles = ReadonlyArray<ModelRole.Key<AiLanguageModel.LanguageModel>>;
+export type Roles = ReadonlyArray<ModelRole.Key<Model.Model>>;
 
 export interface Harness<Plugins extends ReadonlyArray<Plugin.Any>, RoleKeys extends Roles> {
   readonly pluginKit: PluginKit.PluginKit<Plugins>;

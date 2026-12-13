@@ -1,131 +1,139 @@
-import { ExtensionKits, type Session, type SessionFile } from "@trajs/core";
-import { Effect, Effectable } from "effect";
-import type * as AiLanguageModel from "effect/ai/LanguageModel";
+import { type ExtraExtensionKit, type Response, Session, type Tool, Toolkit } from "@trajs/core";
+import { Effect, type Schema, Stream, type Types } from "effect";
+import * as AiLanguageModel from "effect/ai/LanguageModel";
+import type * as AiModel from "effect/ai/Model";
 
-import type * as ModelRole from "#/ModelRole.ts";
-import type { PluginError } from "#/PluginError.ts";
+type ResponseExtra<Extra extends ExtraExtensionKit.Any> = ReturnType<
+  typeof Session.ResponsePartBody<Toolkit.Any, Extra>
+>["fields"]["extra"];
 
-export const ModelTypeId = "~trajs/harness/Model";
+type Part<P, Extra extends ExtraExtensionKit.Any> = P & {
+  readonly extra: ResponseExtra<Extra>["Type"];
+};
 
-// A session part carries the values of the kits its reader declares.
-type SessionView<
-  Consume extends ExtensionKits.Any,
-  Produce extends ExtensionKits.Any,
-> = ExtensionKits.Merge<[Consume, Produce]>;
+type WithExtra<A, Extra extends ExtraExtensionKit.Any> = {
+  [K in keyof A]: K extends "content" | "reasoning" | "toolCalls" | "toolResults"
+    ? A[K] extends Array<infer P>
+      ? Array<Part<P, Extra>>
+      : never
+    : A[K];
+};
 
-// A model answers one session with the response it produces. Its consume kit is
-// what it reads, and its produce kit states the tools its response may call and
-// the extra fields it carries.
-export type Respond<
-  Consume extends ExtensionKits.Any,
-  Produce extends ExtensionKits.Any,
-  R = never,
-> = (
-  session: SessionFile.SessionFile<SessionView<Consume, Produce>>,
-) => Effect.Effect<Session.ResponsePart<Produce["toolkit"], Produce["extra"]>, PluginError, R>;
+type Tools = Record<string, Tool.Any>;
 
-// An author writes the handler as an effect, because answering needs the model
-// its role binds, which yielding the model provides.
-type RespondEffect<
-  Consume extends ExtensionKits.Any,
-  Produce extends ExtensionKits.Any,
-  Role extends ModelRole.Key<AiLanguageModel.LanguageModel>,
-  R = never,
-> = Effect.Effect<Respond<Consume, Produce, ModelRole.Requirements<[Role]>>, PluginError, R>;
+type TextOptions<T extends Tools, R = unknown> =
+  | (Omit<AiLanguageModel.GenerateTextOptions<{}>, "toolkit"> & { readonly toolkit?: undefined })
+  | (Omit<AiLanguageModel.GenerateTextOptions<T>, "toolkit"> & {
+      readonly toolkit: Toolkit.WithHandler<T> | Effect.Effect<Toolkit.WithHandler<T>, never, R>;
+    });
 
-// A model holds the handler its author wrote, and yields it with its role bound,
-// so the requirements of building it are the requirements of yielding it.
-export class Model<
-  Pkg extends string,
-  Id extends string,
-  Role extends ModelRole.Key<AiLanguageModel.LanguageModel>,
-  Produce extends ExtensionKits.Any,
-  Consume extends ExtensionKits.Any = ExtensionKits.Empty,
-  R = never,
-> extends Effectable.Class<
-  Respond<Consume, Produce>,
-  PluginError,
-  R | ModelRole.Requirements<[Role]>
-> {
-  readonly [ModelTypeId]: typeof ModelTypeId = ModelTypeId;
+type Mode<Options> = Options extends { readonly toolkit: object }
+  ? AiLanguageModel.ExtractToolParametersMode<Options>
+  : AiLanguageModel.ExtractToolParametersModeWithoutToolkit<Options>;
 
-  readonly packageName: Pkg;
-  readonly id: Id;
-  readonly role: Role;
-  readonly produce: Produce;
-  readonly consume: Consume;
-  readonly respond: RespondEffect<Consume, Produce, Role, R>;
+const extend = <A extends object, B extends object>(self: A, fields: B): A & B => {
+  const copy: object = Object.create(Object.getPrototypeOf(self));
 
-  constructor(options: {
-    readonly packageName: Pkg;
-    readonly id: Id;
-    readonly role: Role;
-    readonly produce: Produce;
-    readonly consume: Consume;
-    readonly respond: RespondEffect<Consume, Produce, Role, R>;
-  }) {
-    super();
+  return Object.assign(copy, self, fields);
+};
 
-    this.packageName = options.packageName;
-    this.id = options.id;
-    this.role = options.role;
-    this.produce = options.produce;
-    this.consume = options.consume;
-    this.respond = options.respond;
+export class Model<Extra extends ExtraExtensionKit.Any = ExtraExtensionKit.Empty> {
+  private readonly part: <P extends Response.AnyPart>(part: P) => Part<P, Extra>;
+
+  constructor(
+    private readonly service: AiLanguageModel.LanguageModel,
+    readonly extra: Extra,
+    responseExtra: (part: Response.AnyPart) => ResponseExtra<Extra>["~type.make.in"],
+  ) {
+    const fields = Session.ResponsePartBody({ toolkit: Toolkit.empty, extra }).fields.extra;
+
+    this.part = (part) => extend(part, { extra: fields.make(responseExtra(part)) });
   }
 
-  get tag(): `${Pkg}/${Id}` {
-    return `${this.packageName}/${this.id}`;
-  }
+  private readonly withExtra = <A extends { readonly content: Array<Response.AnyPart> }>(
+    result: A,
+  ): WithExtra<A, Extra> => {
+    const content = result.content.map(this.part);
 
-  asEffect(): Effect.Effect<
-    Respond<Consume, Produce>,
-    PluginError,
-    R | ModelRole.Requirements<[Role]>
+    // SAFETY: Effect derives reasoning, tool calls and tool results by filtering `content` without copying its parts.
+    return extend(result, { content }) as WithExtra<A, Extra>;
+  };
+
+  generateText<
+    const Options extends Types.NoExcessProperties<TextOptions<T>, Options>,
+    T extends Tools = {},
+  >(
+    options: Options & TextOptions<T>,
+  ): Effect.Effect<
+    WithExtra<AiLanguageModel.GenerateTextResponse<T, Mode<Options>>, Extra>,
+    AiLanguageModel.ExtractError<Options>,
+    AiLanguageModel.ExtractServices<Options>
+  >;
+  generateText<T extends Tools, R>(
+    options: TextOptions<T, R>,
+  ): Effect.Effect<
+    WithExtra<AiLanguageModel.GenerateTextResponse<T, Response.ToolParametersMode>, Extra>,
+    AiLanguageModel.ExtractError<TextOptions<T, R>>,
+    AiLanguageModel.ExtractServices<TextOptions<T, R>>
   > {
-    const { respond } = this;
+    const result =
+      options.toolkit === undefined
+        ? this.service.generateText(options)
+        : this.service.generateText<T, typeof options>(options);
 
-    return Effect.all([respond, Effect.context<ModelRole.Requirements<[Role]>>()]).pipe(
-      // The role's binding is provided here, so answering needs nothing once the
-      // model is yielded.
-      Effect.map(
-        ([handler, role]) =>
-          (session: SessionFile.SessionFile<SessionView<Consume, Produce>>) =>
-            handler(session).pipe(Effect.provideContext(role)),
-      ),
-    );
+    return result.pipe(Effect.map(this.withExtra));
+  }
+
+  generateObject<
+    Encoded extends Record<string, unknown>,
+    S extends Schema.Encoder<Encoded, unknown>,
+    const Options extends Types.NoExcessProperties<
+      AiLanguageModel.GenerateObjectOptions<T, S, boolean>,
+      Options
+    >,
+    T extends Tools = {},
+  >(
+    options: Options &
+      AiLanguageModel.GenerateObjectOptions<
+        T,
+        S,
+        false | Extract<Options["allowEmpty" & keyof Options], boolean>
+      >,
+  ) {
+    return this.service
+      .generateObject<Encoded, S, Options, T>(options)
+      .pipe(Effect.map(this.withExtra));
+  }
+
+  streamText<
+    const Options extends Types.NoExcessProperties<TextOptions<T>, Options>,
+    T extends Tools = {},
+  >(
+    options: Options & TextOptions<T>,
+  ): Stream.Stream<
+    Part<Response.StreamPart<T, Mode<Options>>, Extra>,
+    AiLanguageModel.ExtractError<Options>,
+    AiLanguageModel.ExtractServices<Options>
+  >;
+  streamText<T extends Tools, R>(options: TextOptions<T, R>) {
+    const stream =
+      options.toolkit === undefined
+        ? this.service.streamText(options)
+        : this.service.streamText<T, typeof options>(options);
+
+    return stream.pipe(Stream.map(this.part));
   }
 }
 
-export type Any = Model<string, string, any, ExtensionKits.Any, ExtensionKits.Any, any>;
-
-// A model declares the role it answers through and the kits it produces, and
-// the kit it reads only when it reads one, so a declaration names `consume` only
-// when it consumes something.
-export const make = <
-  const Pkg extends string,
-  const Id extends string,
-  Produce extends ExtensionKits.Any,
-  Role extends ModelRole.Key<AiLanguageModel.LanguageModel>,
-  Consume extends ExtensionKits.Any = ExtensionKits.Empty,
-  RHandler = never,
->(
-  packageName: Pkg,
-  id: Id,
-  produce: Produce,
+export const make = <const Provider extends string, R, Extra extends ExtraExtensionKit.Any>(
+  model: AiModel.Model<Provider, AiLanguageModel.LanguageModel, R>,
   options: {
-    readonly role: Role;
-    readonly consume?: Consume;
-    readonly respond: RespondEffect<Consume, Produce, Role, RHandler>;
+    readonly extra: Extra;
+    readonly responseExtra: (part: Response.AnyPart) => ResponseExtra<Extra>["~type.make.in"];
   },
-): Model<Pkg, Id, Role, Produce, Consume, RHandler> =>
-  new Model({
-    packageName,
-    id,
-    produce,
-    role: options.role,
-    // SAFETY: an omitted consume kit merges no key, so the empty kit stands in
-    // for any `Consume` a declaration leaves out.
-    consume: (options.consume ?? ExtensionKits.empty) as Consume,
-    respond: options.respond,
+) =>
+  extend(model, {
+    service: AiLanguageModel.LanguageModel.pipe(
+      Effect.map((lm) => new Model(lm, options.extra, options.responseExtra)),
+    ),
   });
