@@ -1,6 +1,6 @@
 ---
 name: scaffold
-description: Scaffold a new @trajs package in the trajs monorepo, or sync existing packages after a template or convention change. Use for "add a package", bootstrapping a Vite+ library package under packages/ or tools/, or bringing packages in line with this skill.
+description: Scaffold a new @trajs package in the trajs monorepo, or sync existing packages after a template or convention change. Use for "add a package", bootstrapping a Vite+ library package under a group's packages/ or under tools/, or bringing packages in line with this skill.
 ---
 
 # Scaffold Package
@@ -9,7 +9,7 @@ Scaffold new `@trajs` packages, or sync existing ones, to the templates in `temp
 
 ## Create a package
 
-1. Create `packages/<name>/` with `src/` and `tests/`.
+1. Create `<group>/packages/<name>/` with `src/` and `tests/`. The root `packages/` holds the trajectory core, and `bytes/`, `env/`, and `harness/` each hold a `packages/` of their own; a runnable command goes in the `apps/` beside the `packages/` it belongs to.
 2. Render the templates (eta syntax: `<%= it.name %>`, `<%= it.description %>`) into the new package:
    - `templates/package.json.eta` → `package.json`, taking `homepage`, `license`, `author`, and `repository` from the top-level `package.json`
    - `templates/README.md` → `README.md`
@@ -49,7 +49,7 @@ tests/
 
 ## Sync existing packages
 
-After changing any template or convention here, immediately audit every `packages/*` package (and `tools/*` when applicable) and update the divergent `package.json`, `tsconfig.json`, `vite.config.ts`, and `README.md`, ignoring package-specific values like `name`, `description`, and declared dependencies.
+After changing any template or convention here, immediately audit every package `pnpm-workspace.yaml` lists (and `tools/*` when applicable) and update the divergent `package.json`, `tsconfig.json`, `vite.config.ts`, and `README.md`, ignoring package-specific values like `name`, `description`, and declared dependencies.
 `homepage`, `license`, `author`, and `repository` default to the top-level `package.json`; never overwrite a value a package has intentionally set (e.g. an independent author) with that default.
 If the new template conflicts with information a package already has, stop and ask the user before changing it.
 Then run `vp install`, `vp run check`, and `vp run -r test` across the affected packages.

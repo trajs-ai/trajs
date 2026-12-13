@@ -1,9 +1,10 @@
 packages:
   - packages/*
   - apps/*
-  - bytes/*
-  - env/*
-  - harness/*
+  - bytes/packages/*
+  - env/packages/*
+  - env/apps/*
+  - harness/packages/*
   - tools/*
 
 catalogMode: prefer
