@@ -17,6 +17,7 @@ export type Server = typeof Server.Type;
 export const RpcConfig = Schema.Struct({
   port: Schema.Int.pipe(Schema.withDecodingDefaultKey(Effect.succeed(8484))),
   host: Schema.String.pipe(Schema.withDecodingDefaultKey(Effect.succeed("0.0.0.0"))),
+  fileHandle: Schema.optionalKey(Server),
   filesystem: Schema.optionalKey(Server),
   terminal: Schema.optionalKey(Server),
 });
