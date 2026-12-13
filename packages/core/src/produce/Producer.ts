@@ -151,8 +151,8 @@ export const make = <Extkits extends ExtensionKits.Any>(
 
     yield* Queue.offer(queue, main);
 
-    // A part belongs to the session that wrote it, and a metric belongs to none.
-    const owners = new Map<string, number | undefined>([[main.uuid, Trajectory.mainSessionId]]);
+    // Every uuid is reserved, but only content can be forked.
+    const owners = new Map<string, number | undefined>([[main.uuid, undefined]]);
     let nextId = Trajectory.mainSessionId + 1;
     let claimed = false;
 
@@ -180,8 +180,7 @@ export const make = <Extkits extends ExtensionKits.Any>(
       });
 
     const writer = (sessionId: number, start: Declaration<Extkits>): SessionWriter<Extkits> => {
-      // A fork that names no part continues the last part this writer wrote.
-      let latest = start.uuid;
+      let latest: string | undefined;
 
       const content = <Part extends EventPart<Extkits> | ResponsePart<Extkits>>(part: Part) =>
         write(part, sessionId).pipe(
@@ -308,6 +307,11 @@ export const make = <Extkits extends ExtensionKits.Any>(
 
             const from = options?.from ?? latest;
 
+            if (from === undefined)
+              return yield* ProduceError.invalidPart(
+                `Session '${sessionId}' has no content to fork`,
+              );
+
             if (owners.get(from) !== sessionId) return yield* ProduceError.notFound(from);
 
             const id = nextId++;
@@ -324,7 +328,7 @@ export const make = <Extkits extends ExtensionKits.Any>(
               })
               .pipe(
                 Effect.mapError(ProduceError.invalidPart),
-                Effect.flatMap((declaration) => write(declaration, id)),
+                Effect.flatMap((declaration) => write(declaration)),
               );
 
             return writer(id, part);

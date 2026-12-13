@@ -1,4 +1,4 @@
-import { Array as Arr, Effect, HashMap, Match, Option, Schema, Stream } from "effect";
+import { Effect, Match, Predicate, Schema, Stream } from "effect";
 import { dual } from "effect/Function";
 
 import * as ExtensionKits from "#/ExtensionKits.ts";
@@ -35,9 +35,8 @@ export type SubSession = Schema.Schema.Type<typeof SubSession>;
 
 export type SubSessionEncoded = Schema.Codec.Encoded<typeof SubSession>;
 
-// A resume continues the part it names, so it states no session of its own.
 export const ResumeSession = Schema.TaggedStruct("resume", {
-  resume: UuidFromByte,
+  id: Schema.Finite,
 });
 
 export type ResumeSession = Schema.Schema.Type<typeof ResumeSession>;
@@ -115,140 +114,54 @@ export interface SessionsOptions {
   readonly bufferSize?: number;
 }
 
-type SessionContent<Extkits extends ExtensionKits.Any> =
-  | Session.ResponsePart<Extkits["toolkit"], Extkits["extra"]>
-  | Session.EventPart<Extkits["event"]>;
+type Routing = {
+  readonly declared: Map<number, SessionPartMeta>;
+  readonly content: Map<string, SessionPartMeta>;
+};
 
-// A session id, a part uuid, and a declaration uuid each name what the routing
-// can resolve. A metric measures parts, so it reads the part uuids alone.
-type RouteKey =
-  | readonly ["session", number]
-  | readonly ["part", string]
-  | readonly ["declaration", string];
-
-// A metric naming no part measures the trajectory, so the routing keeps the
-// declarations it has read: they are the sessions such a metric belongs to.
-type Routing = Readonly<{
-  readonly owners: HashMap.HashMap<RouteKey, ReadonlyArray<SessionPartMeta>>;
-  readonly declared: ReadonlyArray<SessionPartMeta>;
-}>;
-
-// A part together with a session that owns it, ready to be grouped.
 type Routed<Extkits extends ExtensionKits.Any> = readonly [
   SessionPartMeta,
   Session.SessionParts<Extkits>,
 ];
 
-type RoutedEffect<Extkits extends ExtensionKits.Any> = Effect.Effect<
-  readonly [Routing, ReadonlyArray<Routed<Extkits>>],
-  TrajectoryError
->;
-
-const sessionKey = (sessionId: number): RouteKey => ["session", sessionId];
-
-const partKey = (uuid: string): RouteKey => ["part", uuid];
-
-const declarationKey = (uuid: string): RouteKey => ["declaration", uuid];
-
-// The sessions owning these parts, which a metric joins to belong to them.
-//
-// TODO: `internal/exchange.ts` resolves ownership with the same rule over
-// session ids. Unifying the two moves this routing onto ids and looks the
-// declaration up by session, which `SessionStreams` pairs with its stream.
-const ownersOf = (routing: Routing, uuids: ReadonlyArray<string>): ReadonlyArray<SessionPartMeta> =>
-  Arr.dedupe(
-    Arr.flatMap(uuids, (uuid) =>
-      Option.getOrElse(HashMap.get(routing.owners, partKey(uuid)), Arr.empty),
-    ),
-  );
-
-// A resume names the point it continues, which is a part or a declaration.
-const ownersNamed = (routing: Routing, uuid: string): ReadonlyArray<SessionPartMeta> =>
-  Option.getOrElse(HashMap.get(routing.owners, partKey(uuid)), () =>
-    Option.getOrElse(HashMap.get(routing.owners, declarationKey(uuid)), Arr.empty),
-  );
-
-// A declaration states its session in the fields the meta holds, so the meta is
-// the declaration without the body.
-const declarationMeta = (declaration: {
-  readonly uuid: string;
-  readonly session: MainSession | SubSession | ResumeSession;
-}): SessionPartMeta =>
-  SessionPartMeta.make({ uuid: declaration.uuid, session: declaration.session });
-
-// A declaration states a session; it holds no part the session stated, so it only
-// extends the routing.
-const declare = (routing: Routing, declaration: SessionPartMeta): Effect.Effect<Routing> =>
-  Match.value(declaration.session).pipe(
-    Match.tag("main", "sub", (session) => {
-      const owners: ReadonlyArray<SessionPartMeta> = [declaration];
-
-      return Effect.succeed({
-        owners: routing.owners.pipe(
-          HashMap.set(sessionKey(session.id), owners),
-          HashMap.set(declarationKey(declaration.uuid), owners),
-        ),
-        declared: [...routing.declared, declaration],
-      });
-    }),
-    // A resume inherits every owner of the point it names, and states no session
-    // of its own for an unattached metric to join.
-    Match.tag("resume", (session) =>
-      Effect.succeed({
-        owners: HashMap.set(
-          routing.owners,
-          declarationKey(declaration.uuid),
-          ownersNamed(routing, session.resume),
-        ),
-        declared: routing.declared,
-      }),
-    ),
-    Match.exhaustive,
-  );
-
-const routeContent = <Extkits extends ExtensionKits.Any>(
-  routing: Routing,
-  part: SessionContent<Extkits>,
-): RoutedEffect<Extkits> =>
-  Effect.fromOption(HashMap.get(routing.owners, sessionKey(part.sessionId)), () =>
-    TrajectoryError.sessionNotDeclared(part.sessionId),
-  ).pipe(
-    Effect.map(
-      (owners) =>
-        [
-          { ...routing, owners: HashMap.set(routing.owners, partKey(part.uuid), owners) },
-          Arr.map(owners, (owner): Routed<Extkits> => [owner, part]),
-        ] as const,
-    ),
-  );
-
-// A metric inherits the union of the owners of the parts it names, and naming
-// none measures every session declared so far. It records nothing under its own
-// uuid, since a metric is not a part another metric may measure.
-const routeMetric = <Extkits extends ExtensionKits.Any>(
-  routing: Routing,
-  metric: Session.MetricPart<Extkits["metric"]>,
-): RoutedEffect<Extkits> => {
-  const owners = Attach.targetsOf(metric.attach, routing.declared, (uuids) =>
-    ownersOf(routing, uuids),
-  );
-
-  return Effect.succeed([routing, Arr.map(owners, (owner): Routed<Extkits> => [owner, metric])]);
-};
-
 const route = <Extkits extends ExtensionKits.Any>(
   routing: Routing,
   part: TrajectoryPart<Extkits>,
-): RoutedEffect<Extkits> =>
+): Effect.Effect<readonly [Routing, ReadonlyArray<Routed<Extkits>>], TrajectoryError> =>
   Match.value(part).pipe(
-    Match.tag("Session", (declaration) =>
-      declare(routing, declarationMeta(declaration)).pipe(
-        Effect.map((next) => [next, []] as const),
-      ),
-    ),
-    Match.tag("Response", (part) => routeContent(routing, part)),
-    Match.tag("Event", (part) => routeContent(routing, part)),
-    Match.tag("Metric", (part) => routeMetric(routing, part)),
+    Match.tag("Session", ({ uuid, session }) => {
+      if (Predicate.isTagged(session, "resume") && !routing.declared.has(session.id))
+        return Effect.fail(TrajectoryError.sessionNotDeclared(session.id));
+
+      if (Predicate.isTagged(session, "sub") && !routing.content.has(session.fork))
+        return Effect.fail(TrajectoryError.sessionNotDeclared(session.id, session.fork));
+
+      if (!Predicate.isTagged(session, "resume")) {
+        routing.declared.set(session.id, SessionPartMeta.make({ uuid, session }));
+      }
+
+      return Effect.succeed([routing, []] as const);
+    }),
+    Match.tag("Response", "Event", (part) => {
+      const owner = routing.declared.get(part.sessionId);
+
+      if (owner === undefined)
+        return Effect.fail(TrajectoryError.sessionNotDeclared(part.sessionId));
+
+      routing.content.set(part.uuid, owner);
+
+      return Effect.succeed([routing, [[owner, part]]] as const);
+    }),
+    Match.tag("Metric", (part) => {
+      const owners = Attach.targetsOf(part.attach, routing.declared.values(), (uuid) =>
+        routing.content.get(uuid),
+      );
+
+      return Effect.succeed([
+        routing,
+        Array.from(owners, (owner) => [owner, part] as const),
+      ] as const);
+    }),
     Match.exhaustive,
   );
 
@@ -271,20 +184,12 @@ export const sessions: {
     self: TrajectoryStream<Extkits, E, R>,
     options?: SessionsOptions,
   ): SessionStreams<Extkits, E, R> =>
-    Stream.suspend(() =>
-      self.pipe(
-        Stream.mapAccumEffect(
-          (): Routing => ({
-            owners: HashMap.empty<RouteKey, ReadonlyArray<SessionPartMeta>>(),
-            declared: [],
-          }),
-          route,
-        ),
-        Stream.groupByKey(([declaration]) => declaration, options),
-        Stream.map(
-          ([declaration, parts]) =>
-            [declaration, parts.pipe(Stream.map(([, part]) => part))] as const,
-        ),
+    self.pipe(
+      Stream.mapAccumEffect((): Routing => ({ declared: new Map(), content: new Map() }), route),
+      Stream.groupByKey(([declaration]) => declaration, options),
+      Stream.map(
+        ([declaration, parts]) =>
+          [declaration, parts.pipe(Stream.map(([, part]) => part))] as const,
       ),
     ),
 );

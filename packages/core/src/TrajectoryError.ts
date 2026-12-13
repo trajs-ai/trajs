@@ -14,13 +14,14 @@ export class PromptPatchFailed extends Data.TaggedError("PromptPatchFailed")<{
 
 export type TrajectoryErrorReason = PromptPatchFailed | SessionNotDeclared;
 
-// A part states a session the trajectory does not declare, so the reader has no
-// session stream to place it in.
 export class SessionNotDeclared extends Data.TaggedError("SessionNotDeclared")<{
   readonly sessionId: number;
+  readonly fork?: string;
 }> {
   override get message(): string {
-    return `No part of the trajectory declares session '${this.sessionId}'`;
+    return this.fork === undefined
+      ? `No part of the trajectory declares session '${this.sessionId}'`
+      : `Cannot declare session '${this.sessionId}': fork '${this.fork}' must name an earlier Response or Event`;
   }
 }
 
@@ -30,8 +31,8 @@ export class TrajectoryError extends Data.TaggedError("TrajectoryError")<{
   static readonly promptPatch = (error: Prompt.PatchError) =>
     new TrajectoryError({ reason: new PromptPatchFailed({ error }) });
 
-  static readonly sessionNotDeclared = (sessionId: number) =>
-    new TrajectoryError({ reason: new SessionNotDeclared({ sessionId }) });
+  static readonly sessionNotDeclared = (sessionId: number, fork?: string) =>
+    new TrajectoryError({ reason: new SessionNotDeclared({ sessionId, fork }) });
 
   override get message(): string {
     return this.reason.message;

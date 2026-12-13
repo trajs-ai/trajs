@@ -7,7 +7,6 @@ import {
   Effect,
   Match,
   Option,
-  Predicate,
   Result,
   Schema,
   SchemaIssue,
@@ -113,18 +112,17 @@ export const makeEncoder = (
       stream: Trajectory.TrajectoryStream<Extkits, E, R>,
       { compressionAlgorithm, digestAlgorithm = Digest.md5 }: Exchange.EncodeOptions = {},
     ) => {
-      const sessions = SessionToolkits.make();
-      const encodeBody = makeBodyEncoder(extkits, sessions);
       const codec = compressionAlgorithm ?? Compress.none;
 
       return Effect.gen(function* () {
         const hasher = yield* Digest.Digest.use((service) => service.hasher(digestAlgorithm));
         const metas: Array<Exchange.PartMeta> = [];
-        const owners: Owners = new Map();
+        const sessions = SessionToolkits.make();
+        const encodeBody = makeBodyEncoder(extkits, sessions);
 
         const encoded = Stream.mapEffect(stream, (part) =>
           Effect.gen(function* () {
-            resolve(sessions, owners, part);
+            yield* sessions.resolve(part);
 
             const body = yield* encodeBody(part);
             // The round trip strips the body fields before the footer retains the meta.
@@ -207,39 +205,6 @@ const once = <Key, Value>(build: (key: Key) => Value) => {
     return value;
   };
 };
-
-// A part belongs to the session that wrote it, and a metric to the sessions of
-// the parts it attaches to. A declaration continues an earlier part, so it
-// resolves the session it names before it states the toolkit that session uses
-// from that part on.
-type Owners = Map<string, ReadonlyArray<number>>;
-
-const resolve = <Extkits extends ExtensionKits.Any>(
-  sessions: SessionToolkits.Toolkits,
-  owners: Owners,
-  part: Trajectory.TrajectoryPart<Extkits>,
-): void =>
-  Match.value(part).pipe(
-    Match.tag("Response", "Event", (part) => {
-      owners.set(part.uuid, [part.sessionId]);
-    }),
-    Match.tag("Metric", (part) => {
-      owners.set(part.uuid, [
-        ...new Set((part.attach ?? []).flatMap((uuid) => owners.get(uuid) ?? [])),
-      ]);
-    }),
-    Match.tag("Session", (part) => {
-      owners.set(
-        part.uuid,
-        Predicate.isTagged(part.session, "resume")
-          ? (owners.get(part.session.resume) ?? [])
-          : [part.session.id],
-      );
-
-      sessions.declare(part.session, part.toolkitPatch, (uuid) => owners.get(uuid) ?? []);
-    }),
-    Match.exhaustive,
-  );
 
 const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
@@ -373,17 +338,13 @@ export const makeDecoder = (
       Effect.gen(function* () {
         const { footer, footerAt, codec, algorithm } = yield* readFooter(source);
         const { metas } = footer;
-        const owners: Owners = new Map();
-        const sessions = SessionToolkits.make();
-
-        // A declaration states its toolkit in its body, so a session resolves as
-        // its declaration decodes.
-        const decodeBody = makeBodyDecoder(extkits, sessions);
 
         // The parts are what the reader consumes, so they are the value the
         // footer states them with.
         const stream = Effect.gen(function* () {
           const hasher = yield* Digest.Digest.use((service) => service.hasher(algorithm));
+          const sessions = SessionToolkits.make();
+          const decodeBody = makeBodyDecoder(extkits, sessions);
 
           const state: BodyBuffer & { index: number } = {
             bytes: new Uint8Array(0),
@@ -419,7 +380,7 @@ export const makeDecoder = (
                   const frame = state.bytes.slice(offset, offset + size.success);
                   const part = yield* decodeBody(frame, meta);
 
-                  resolve(sessions, owners, part);
+                  yield* sessions.resolve(part);
                   parts.push(part);
                   state.index++;
                   offset += size.success;

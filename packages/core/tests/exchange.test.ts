@@ -189,7 +189,7 @@ describe("Exchange", () => {
         ),
         first,
         declaration(
-          { _tag: "resume", resume: first.uuid },
+          { _tag: "resume", id: first.sessionId },
           Core.Toolkit.toRepresentation(Core.Toolkit.make(after)),
         ),
         response(Core.Toolkit.make(after), 0, call({ b: 2 }, "call-2")),

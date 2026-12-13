@@ -1,9 +1,18 @@
-// A metric names the parts it measures; naming none measures every part the
-// reader holds, which puts it on every session. Only a content part is
-// measurable, so a name that points at a metric or a declaration measures
-// nothing.
+// An explicit attachment with no matching content measures nothing, not the whole trajectory.
 export const targetsOf = <Target>(
   attach: ReadonlyArray<string> | undefined,
-  universe: ReadonlyArray<Target>,
-  named: (uuids: ReadonlyArray<string>) => ReadonlyArray<Target>,
-): ReadonlyArray<Target> => (attach === undefined ? universe : named(attach));
+  universe: Iterable<Target>,
+  content: (uuid: string) => Target | undefined,
+): Iterable<Target> => {
+  if (attach === undefined) return universe;
+
+  const targets = new Set<Target>();
+
+  for (const uuid of attach) {
+    const target = content(uuid);
+
+    if (target !== undefined) targets.add(target);
+  }
+
+  return targets;
+};

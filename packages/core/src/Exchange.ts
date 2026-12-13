@@ -62,15 +62,12 @@ export const EventPartMeta = Schema.TaggedStruct("Event", {
 export type SessionPartMetaEncoded = Readonly<{
   _tag: "Session";
   uuid: Uint8Array;
-  session:
-    | Trajectory.MainSessionEncoded
-    | Trajectory.SubSessionEncoded
-    | Trajectory.ResumeSessionEncoded;
+  session: Trajectory.SessionPartMetaEncoded["session"];
 }>;
 
 export const SessionPartMeta = Schema.TaggedStruct("Session", {
   uuid: UuidFromByte,
-  session: Schema.Union([Trajectory.MainSession, Trajectory.SubSession, Trajectory.ResumeSession]),
+  session: Trajectory.SessionPartMeta.fields.session,
 }) satisfies Schema.Codec<Trajectory.SessionPartMeta, SessionPartMetaEncoded>;
 
 export const PartMeta = Schema.Union([

@@ -44,7 +44,6 @@ export const make = <Extkits extends ExtensionKits.Any, E = never, R = never>(fi
   readonly metas: Effect.Effect<ReadonlyArray<Session.SessionPartMetas>, E, R>;
 }): SessionFile<Extkits, E, R> => makeFile(file);
 
-// A session part states what a session did; a session declaration only names or forks one.
 const isSessionPart = <Extkits extends ExtensionKits.Any>(
   part: Trajectory.TrajectoryPart<Extkits>,
 ): part is Session.SessionParts<Extkits> => !Predicate.isTagged(part, "Session");

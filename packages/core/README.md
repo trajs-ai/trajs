@@ -15,11 +15,12 @@ corrupt exchange fails while the stream is read, not when `decode` returns.
 
 A declaration states in its body the toolkit that its session's parts were
 written with, so a read decodes a trajectory whose tools it never declared while
-the footer stays an index of the parts. A fork states a patch on the session it
-continues, and a resume states one on the part it names, so a session that ran
-different tools, or changed them midway, decodes each part with the schemas it
-was written with. A tool the reader declares keeps the reader's schema, and the
-file states the tools it leaves out.
+the footer stays an index of the parts. A fork (`{ _tag: "sub", id, fork }`)
+starts a new session. `fork` is the UUID of an earlier `Response` or `Event`.
+The new session inherits the toolkit in use at that point. A resume
+(`{ _tag: "resume", id }`) continues the existing session with that ID and
+applies its patch from then on. A tool the reader declares keeps the reader's
+schema, and the file states the tools it leaves out.
 
 ## Part caching
 

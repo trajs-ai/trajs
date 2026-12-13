@@ -26,18 +26,17 @@ export type AttachedSessionStream<
   R = never,
 > = Stream.Stream<AttachedSessionParts<Extkits>, TrajectoryError | E, R>;
 
-// The file indexes of the metrics that name each uuid. A metric naming no part
-// names every part the file holds. Only a content part is asked for, so a name
-// that points at a metric or a declaration is never read.
+// An unattached metric measures the whole file, including content that follows it.
 const indexesByUuid = (
   metas: ReadonlyArray<Session.SessionPartMetas>,
 ): ReadonlyMap<string, ReadonlyArray<number>> => {
-  const held: Array<string> = [];
+  const held = new Set<string>();
 
   for (const meta of metas) {
-    if (meta !== undefined && !Predicate.isTagged(meta, "Metric")) held.push(meta.uuid);
+    if (meta !== undefined && !Predicate.isTagged(meta, "Metric")) held.add(meta.uuid);
   }
 
+  const content = (uuid: string) => (held.has(uuid) ? uuid : undefined);
   const indexes = new Map<string, Array<number>>();
 
   for (let index = 0; index < metas.length; index++) {
@@ -45,7 +44,7 @@ const indexesByUuid = (
 
     if (meta === undefined || !Predicate.isTagged(meta, "Metric")) continue;
 
-    for (const uuid of Attach.targetsOf(meta.attach, held, (uuids) => uuids)) {
+    for (const uuid of Attach.targetsOf(meta.attach, held, content)) {
       const measured = indexes.get(uuid);
 
       if (measured === undefined) indexes.set(uuid, [index]);

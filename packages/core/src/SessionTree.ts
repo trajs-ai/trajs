@@ -1,4 +1,4 @@
-import { Effect, Match, Option, Predicate } from "effect";
+import { Effect, Option, Predicate } from "effect";
 import { dual } from "effect/Function";
 
 import * as ExtensionKits from "#/ExtensionKits.ts";
@@ -19,129 +19,89 @@ export interface SessionTree<
   forkBy: ReadonlyArray<SessionTree<Extkits, E, R>>;
 }
 
+type ForkPoint = { readonly sessionId: number; readonly boundary: number };
+
 export const make = <Extkits extends ExtensionKits.Any, E, R>(
   trajectory: TrajectoryFile.TrajectoryFile<Extkits, E, R>,
 ): Effect.Effect<SessionTree<Extkits, E | TrajectoryError, R>, E | TrajectoryError, R> =>
   Effect.gen(function* () {
     const metas = yield* trajectory.metas;
-    const contentIndexes: Array<number> = [];
-    const metasByUuid = new Map<string, Trajectory.TrajectoryPartMeta>();
-    const boundaryByUuid = new Map<string, number>();
-    const declarations: Array<Trajectory.SessionPartMeta> = [];
     const rootId = Trajectory.mainSessionId;
-    // A metric naming no part belongs to every session the file states, so the
-    // ids are stated before the parts that read them.
-    const sessionIds = new Set([rootId]);
+    const partIndexes: Array<number> = [];
+    const metadataBySession = new Map<number, Session.SessionMetadata>();
+    const ownPositions = new Map<number, Array<number>>([[rootId, []]]);
+    const parentBySession = new Map<number, ForkPoint>();
+    const forkPoints = new Map<string, ForkPoint | undefined>();
 
-    // A metric measures content parts, so only a content part names a session;
-    // a metric or a declaration it names measures nothing.
-    const contentSessionIds = (uuid: string): ReadonlyArray<number> => {
-      const meta = metasByUuid.get(uuid);
-
-      return meta === undefined
-        ? []
-        : Match.value(meta).pipe(
-            Match.tag("Response", (part) => [part.sessionId]),
-            Match.tag("Event", (part) => [part.sessionId]),
-            Match.tag("Metric", () => []),
-            Match.tag("Session", () => []),
-            Match.exhaustive,
-          );
-    };
-
-    const sessionIdsFor = (uuid: string): ReadonlyArray<number> => {
-      const meta = metasByUuid.get(uuid);
-
-      // A reader may hold a file narrowed to some of its parts, so a part the
-      // file leaves out owns no session.
-      if (meta === undefined) return [];
-
-      return Match.value(meta).pipe(
-        Match.tag("Response", (part) => [part.sessionId]),
-        Match.tag("Event", (part) => [part.sessionId]),
-        Match.tag("Metric", (part) =>
-          Attach.targetsOf(part.attach, [...sessionIds], (uuids) => [
-            ...new Set(uuids.flatMap(contentSessionIds)),
-          ]),
-        ),
-        Match.tag("Session", (part) =>
-          Match.value(part.session).pipe(
-            Match.tag("resume", (session) => sessionIdsFor(session.resume)),
-            Match.tag("main", (session) => [session.id]),
-            Match.tag("sub", (session) => [session.id]),
-            Match.exhaustive,
-          ),
-        ),
-        Match.exhaustive,
-      );
-    };
-
+    // An unattached metric measures all sessions in the file, including later declarations.
     for (let index = 0; index < metas.length; index++) {
       const meta = metas[index]!;
-      metasByUuid.set(meta.uuid, meta);
 
-      if (Predicate.isTagged(meta, "Session")) declarations.push(meta);
-      else contentIndexes.push(index);
+      if (Predicate.isTagged(meta, "Session")) {
+        forkPoints.set(meta.uuid, undefined);
+        const { session } = meta;
 
-      boundaryByUuid.set(meta.uuid, contentIndexes.length);
-    }
+        if (Predicate.isTagged(session, "resume")) {
+          if (!metadataBySession.has(session.id))
+            return yield* TrajectoryError.sessionNotDeclared(session.id);
 
-    const base = SessionFile.fromIndexes(trajectory, contentIndexes);
-    const contentMetas = yield* base.metas;
-    const metadataBySession = new Map<number, Session.SessionMetadata>();
+          continue;
+        }
 
-    for (const declaration of declarations) {
-      Match.value(declaration.session).pipe(
-        Match.tag("main", "sub", (session) => {
-          sessionIds.add(session.id);
-          metadataBySession.set(
-            session.id,
-            new Session.SessionMetadata({
-              sessionId: session.id,
-              name: session.name,
-              description: session.description,
-            }),
-          );
-        }),
-        Match.tag("resume", () => undefined),
-        Match.exhaustive,
-      );
-    }
-
-    const ownPositions = new Map<number, Array<number>>();
-
-    for (const sessionId of sessionIds) ownPositions.set(sessionId, []);
-
-    for (let position = 0; position < contentMetas.length; position++) {
-      for (const sessionId of sessionIdsFor(contentMetas[position]!.uuid)) {
-        ownPositions.get(sessionId)?.push(position);
+        ownPositions.set(session.id, []);
+        metadataBySession.set(
+          session.id,
+          new Session.SessionMetadata({
+            sessionId: session.id,
+            name: session.name,
+            description: session.description,
+          }),
+        );
+      } else {
+        partIndexes.push(index);
+        forkPoints.set(
+          meta.uuid,
+          Predicate.isTagged(meta, "Metric")
+            ? undefined
+            : { sessionId: meta.sessionId, boundary: partIndexes.length },
+        );
       }
     }
 
-    const parentBySession = new Map<number, { sessionId: number; boundary: number }>();
+    const contentSessionId = (uuid: string) => forkPoints.get(uuid)?.sessionId;
+    let position = 0;
 
-    for (const declaration of declarations) {
-      Match.value(declaration.session).pipe(
-        Match.tag("sub", (session) => {
-          const [parent] = sessionIdsFor(session.fork);
-          const boundary = boundaryByUuid.get(session.fork);
+    for (const meta of metas) {
+      if (Predicate.isTagged(meta, "Session")) {
+        if (!Predicate.isTagged(meta.session, "sub")) continue;
+        const { id, fork } = meta.session;
+        const parent = forkPoints.get(fork);
 
-          // A fork may name a part or session the file no longer holds, so the
-          // sub has no node to attach to. Its own parts are still there, so it
-          // hangs off the root rather than leaving the tree.
-          parentBySession.set(
-            session.id,
-            parent === undefined || boundary === undefined || !sessionIds.has(parent)
-              ? { sessionId: rootId, boundary: 0 }
-              : { sessionId: parent, boundary },
-          );
-        }),
-        Match.tag("main", () => undefined),
-        Match.tag("resume", () => undefined),
-        Match.exhaustive,
-      );
+        if (forkPoints.has(fork) && (parent === undefined || parent.boundary > position))
+          return yield* TrajectoryError.sessionNotDeclared(id, fork);
+
+        // A filtered file can omit the parent or fork point without removing the child.
+        parentBySession.set(
+          id,
+          parent !== undefined && ownPositions.has(parent.sessionId)
+            ? parent
+            : { sessionId: rootId, boundary: 0 },
+        );
+        continue;
+      }
+
+      if (Predicate.isTagged(meta, "Metric")) {
+        const owners = Attach.targetsOf(meta.attach, ownPositions.keys(), contentSessionId);
+
+        for (const sessionId of owners) ownPositions.get(sessionId)?.push(position);
+      } else {
+        ownPositions.get(meta.sessionId)?.push(position);
+      }
+
+      position++;
     }
 
+    const base = SessionFile.fromIndexes(trajectory, partIndexes);
     const effectivePositions = new Map<number, ReadonlyArray<number>>();
 
     const positionsFor = (sessionId: number): ReadonlyArray<number> => {
