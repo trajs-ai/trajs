@@ -9,3 +9,5 @@ export * as FileSystemTypes from "#/FileSystemTypes.ts";
 export * as ObjectStorageEnv from "#/ObjectStorageEnv.ts";
 
 export * as ProcessEnv from "#/ProcessEnv.ts";
+
+export * as PtyEnv from "#/PtyEnv.ts";

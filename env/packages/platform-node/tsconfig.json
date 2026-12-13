@@ -26,7 +26,8 @@
           "@effect/platform-node-shared/NodeChildProcessSpawner",
           "@effect/platform-node/NodeChildProcessSpawner",
           "@effect/platform-node/NodeFileSystem",
-          "@effect/platform-node/NodePath"
+          "@effect/platform-node/NodePath",
+          "effect/process"
         ]
       }
     ]

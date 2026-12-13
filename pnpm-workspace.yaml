@@ -23,6 +23,7 @@ catalog:
   "@types/bun": ^1.4.5
   "@types/node": ^26.6.12
   effect: ^4.2.1
+  node-pty: ^1.1.0
   pkg-pr-new: ^0.0.94
   portless: ^0.19.0
   smol-toml: ^1.9.1
@@ -42,3 +43,5 @@ minimumReleaseAgeExclude:
 allowBuilds:
   # esbuild's install script puts the platform binary behind the `esbuild` entry.
   esbuild: true
+  # node-pty's install script downloads a prebuilt addon or compiles it locally.
+  node-pty: true
