@@ -63,12 +63,16 @@ it froze rather than the length the source reaches.
 
 ## From stream to file
 
-`Cache.cache(extkits)(stream)` reads a trajectory stream once and returns a
-`TrajectoryFile` over the parts it read, so a trajectory a harness runs becomes
-a file that any reader walks in any order. The parts are stored in the
+`Cache.cache(extkits)(stream, options)` reads a trajectory stream once and
+returns a `TrajectoryFile` over the parts it read, so a trajectory a harness runs
+becomes a file that any reader walks in any order. The parts are stored in the
 `KeyValueStore` in context, one body under each part's `uuid`, and an index
 states the position each uuid holds, which is what `at`, `atRange`, and `metas`
 read.
+
+The file keeps the parts it read last in memory in the same LRU cache that
+`TrajectoryFile.cache` states, so `capacity` counts those parts and defaults to
+`1024`. A part the cache evicts is read from the store again on its next access.
 
 The store keeps a part through the JSON codec of the schema that declares it, so
 a field with no JSON data type is stated as the JSON value its schema names. A

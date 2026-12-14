@@ -2,6 +2,7 @@ import { Array as Arr, Effect, Option, Schema, Stream } from "effect";
 import { KeyValueStore } from "effect/persistence";
 
 import * as ExtensionKits from "#/ExtensionKits.ts";
+import * as internal from "#/internal/cache.ts";
 import * as Trajectory from "#/Trajectory.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
 import * as TrajectoryFile from "#/TrajectoryFile.ts";
@@ -20,12 +21,18 @@ const decodeMeta = Schema.decodeEffect(Trajectory.TrajectoryPartMeta);
 const metaOf = <Extkits extends ExtensionKits.Any>(part: Trajectory.TrajectoryPart<Extkits>) =>
   encodeMeta(part).pipe(Effect.flatMap(decodeMeta));
 
+// A cached file holds 1024 parts in memory by default.
+export interface CacheOptions {
+  readonly capacity?: number;
+}
+
 // A uuid names one part, so the bodies sit under their uuid and the index keeps
 // the order a reader walks them in.
 export const cache =
   <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
   <E, R>(
     stream: Trajectory.TrajectoryStream<Extkits, E, R>,
+    options: CacheOptions = {},
   ): Effect.Effect<
     TrajectoryFile.TrajectoryFile<
       Extkits,
@@ -73,7 +80,7 @@ export const cache =
           ),
         );
 
-      return TrajectoryFile.make({
+      const file = TrajectoryFile.make({
         length: index.size,
         at,
         metas: Effect.gen(function* () {
@@ -89,6 +96,10 @@ export const cache =
           return metas;
         }),
       });
+
+      // A reader revisits scattered positions, so the parts it read last stay in
+      // memory and only the misses reach the store.
+      return internal.make(file, options.capacity);
     });
 
 // An in-memory file holds the parts the stream read, so it needs no store and no
