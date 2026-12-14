@@ -35,10 +35,6 @@ type SessionExtra<Extkits extends ExtensionKits.Any> = ReturnType<
   typeof Trajectory.SessionPart<Extkits["extra"]>
 >["~type.make.in"]["extra"];
 
-const extraOf = <Extra>(extra: Extra | undefined): Extra =>
-  // SAFETY: every extension value is optional, so an empty object is a valid `extra`.
-  (extra ?? {}) as Extra;
-
 export type ResponseInput<Extkits extends ExtensionKits.Any> = Pick<
   ResponsePart<Extkits>,
   "response"
@@ -141,7 +137,7 @@ export const make = <Extkits extends ExtensionKits.Any>(
           description: options?.description,
         }),
         toolkitPatch: Toolkit.toRepresentation(extkits.toolkit),
-        extra: extraOf(options?.extra),
+        extra: options?.extra,
       })
       .pipe(Effect.mapError(ProduceError.invalidPart));
 
@@ -223,7 +219,7 @@ export const make = <Extkits extends ExtensionKits.Any>(
                 ...meta,
                 sessionId,
                 response: input.response,
-                extra: extraOf(input.extra),
+                extra: input.extra,
               })
               .pipe(Effect.mapError(ProduceError.invalidPart));
 
@@ -320,7 +316,7 @@ export const make = <Extkits extends ExtensionKits.Any>(
                   name: options?.name,
                   description: options?.description,
                 }),
-                extra: extraOf(options?.extra),
+                extra: options?.extra,
               })
               .pipe(
                 Effect.mapError(ProduceError.invalidPart),
