@@ -48,7 +48,7 @@ const bundleAgent = (): string => {
   execFileSync(
     esbuild,
     [
-      join(root, "env/apps/rpc-cli/src/bin.ts"),
+      join(root, "env/apps/rpcd/src/bin.ts"),
       "--bundle",
       "--platform=node",
       "--format=esm",

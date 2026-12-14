@@ -1,5 +1,5 @@
 {
-  "name": "@trajs/env-rpc-cli",
+  "name": "@trajs/env-rpcd",
   "version": "0.0.0",
   "description": "The command line that serves @trajs/env RPC servers from a Node.js process.",
   "homepage": "https://github.com/trajs-ai/trajs",
@@ -10,7 +10,7 @@
     "url": "git+https://github.com/trajs-ai/trajs.git"
   },
   "bin": {
-    "env-rpc-cli": "./src/bin.ts"
+    "env-rpcd": "./src/bin.ts"
   },
   "files": [
     "dist"
@@ -29,7 +29,7 @@
   },
   "publishConfig": {
     "bin": {
-      "env-rpc-cli": "./dist/bin.mjs"
+      "env-rpcd": "./dist/bin.mjs"
     },
     "exports": {
       ".": "./dist/index.mjs",

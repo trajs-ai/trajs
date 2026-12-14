@@ -111,9 +111,9 @@ const process: Command.Command<
 );
 
 export const command: Command.Command<
-  "env-rpc-cli",
+  "env-rpcd",
   {},
   {},
   ServeError | RpcConfig.RpcConfigError,
   never
-> = Command.make("env-rpc-cli").pipe(Command.withSubcommands([fileHandle, fileSystem, process]));
+> = Command.make("env-rpcd").pipe(Command.withSubcommands([fileHandle, fileSystem, process]));
