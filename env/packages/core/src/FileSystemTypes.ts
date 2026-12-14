@@ -22,3 +22,16 @@ export const Info = Schema.Struct({
 });
 
 export type Info = typeof Info.Type;
+
+export const WatchEventType = Schema.Literals(["created", "updated", "removed"]);
+
+export type WatchEventType = typeof WatchEventType.Type;
+
+// A change names the entry relative to the watched directory, the way a
+// directory listing names its children.
+export const WatchEvent = Schema.Struct({
+  type: WatchEventType,
+  path: Schema.String,
+});
+
+export type WatchEvent = typeof WatchEvent.Type;
