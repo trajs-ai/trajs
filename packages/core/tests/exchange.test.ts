@@ -75,7 +75,7 @@ const write = <Extkits extends Core.ExtensionKits.Any>(
   Effect.gen(function* () {
     const store = yield* Core.TrajectoryStore.make();
 
-    yield* store.set(kit)("trajectory", Stream.fromArray(parts));
+    yield* store.set(kit)("trajectory", Stream.fromArray(parts)).pipe(Effect.asVoid);
 
     return store;
   });
@@ -87,7 +87,7 @@ const decode = <Extkits extends Core.ExtensionKits.Any>(
   Effect.gen(function* () {
     const entry = yield* store.get(kit)("trajectory");
 
-    return Array.from(yield* Stream.runCollect(entry.trajectory));
+    return Array.from(yield* Stream.runCollect(entry));
   });
 
 const toolCalls = (parts: ReadonlyArray<Core.Trajectory.TrajectoryPart<Core.ExtensionKits.Any>>) =>
@@ -140,7 +140,7 @@ describe("Exchange", () => {
     expect(meta?.session).toEqual({ _tag: "main", id: 0 });
 
     const parts = await program(
-      Stream.runCollect(entry.trajectory).pipe(Effect.map((chunk) => Array.from(chunk))),
+      Stream.runCollect(entry).pipe(Effect.map((chunk) => Array.from(chunk))),
     );
 
     const part = parts.find((part) => part._tag === "Session");
@@ -221,7 +221,9 @@ describe("Exchange", () => {
 
         const store = yield* Core.TrajectoryStore.make();
 
-        yield* store.set(kit)("trajectory", Core.Produce.Producer.asStream(producer));
+        yield* store
+          .set(kit)("trajectory", Core.Produce.Producer.asStream(producer))
+          .pipe(Effect.asVoid);
 
         return store;
       }),
