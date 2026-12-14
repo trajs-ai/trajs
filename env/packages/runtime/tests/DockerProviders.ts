@@ -7,22 +7,40 @@ import { NodeServices } from "@effect/platform-node";
 import { FileHandleEnv, FileSystemEnv, ProcessEnv } from "@trajs/env";
 import { BuildError, Builder, Template } from "@trajs/env-build";
 import { RpcFileHandleEnv, RpcFileSystemEnv, RpcProcessEnv } from "@trajs/env-rpc";
-import { InstanceError, Runtime, StartError } from "@trajs/env-runtime";
 import { Context, Effect, Formatter, Layer, Predicate } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { RpcClient, RpcSerialization } from "effect/rpc";
 import { Socket } from "effect/socket";
 
-import { docker, text } from "#/Docker.ts";
+import * as Runtime from "#/Runtime.ts";
+import { InstanceError, StartError } from "#/RuntimeError.ts";
 
-// The ports the agent listens on inside the container. A published port maps
-// each one to a host port the daemon picks.
-const agentPorts = { fileHandle: 9200, fileSystem: 9201, process: 9202 } as const;
+import { docker } from "./Docker.ts";
 
-const agentPath = "/opt/trajs/bin.mjs";
+// The port the agent listens on inside the container. A published port maps it
+// to a host port the daemon picks.
+const agentPort = 9200;
+
+// The agent carries every service, so each one answers on its own path of that
+// one port.
+const agentPaths = {
+  fileHandle: "/file-handle",
+  fileSystem: "/file-system",
+  process: "/process",
+} as const;
+
+const agentScript = "/opt/trajs/bin.mjs";
 
 const ok = (exit: ProcessEnv.Exit): boolean =>
   Predicate.isTagged(exit, "Exited") && Number(exit.code) === 0;
+
+// A build without a context gets a temporary directory the builder owns.
+const temporary = (prefix: string): Promise<string> => mkdtemp(join(tmpdir(), prefix));
+
+const buildContext = (options?: Builder.BuildOptions): Effect.Effect<string> =>
+  options?.context === undefined
+    ? Effect.promise(() => temporary("trajs-build-"))
+    : Effect.succeed(options.context);
 
 export const DockerBuilder = Builder.make(
   (template, options) =>
@@ -33,8 +51,7 @@ export const DockerBuilder = Builder.make(
 
       const run = (args: ReadonlyArray<string>) => d.run(args).pipe(Effect.mapError(failed));
 
-      const context =
-        options?.context ?? (yield* Effect.promise(() => mkdtemp(join(tmpdir(), "trajs-build-"))));
+      const context = yield* buildContext(options);
 
       const containerfile = join(context, "Containerfile");
 
@@ -47,16 +64,16 @@ export const DockerBuilder = Builder.make(
       const built = yield* run(["build", "--tag", reference, "--file", containerfile, context]);
 
       if (!ok(built.exit)) {
-        return yield* BuildError.failed(`${text(built.stdout)}\n${text(built.stderr)}`.trim());
+        return yield* BuildError.failed(`${built.stdout}\n${built.stderr}`.trim());
       }
 
       const inspected = yield* run(["image", "inspect", "--format", "{{.Id}}", reference]);
 
       if (!ok(inspected.exit)) {
-        return yield* BuildError.failed(text(inspected.stderr).trim());
+        return yield* BuildError.failed(inspected.stderr.trim());
       }
 
-      return { reference, digest: text(inspected.stdout).trim() };
+      return { reference, digest: inspected.stdout.trim() };
     }).pipe(Effect.provide(NodeServices.layer)),
   {
     capabilities: [
@@ -74,26 +91,27 @@ export const DockerBuilder = Builder.make(
 
 // A published port accepts a connection before the agent inside the container
 // listens, so readiness is the WebSocket handshake itself.
-const waitForAgent = (url: string): Effect.Effect<void, Error> => {
-  const attempt = (remaining: number): Effect.Effect<void, Error> =>
-    Effect.tryPromise({
-      try: () =>
-        new Promise<void>((resolve, reject) => {
-          const socket = new WebSocket(url);
+const opened = (url: string): Promise<boolean> =>
+  new Promise((resolve) => {
+    const socket = new WebSocket(url);
 
-          socket.addEventListener("open", () => {
-            socket.close();
-            resolve();
-          });
-          socket.addEventListener("error", () => reject(new Error(`no agent at ${url}`)));
-        }),
-      catch: (cause) => new Error(String(cause)),
-    }).pipe(
-      Effect.catch(() =>
-        remaining <= 0
-          ? Effect.fail(new Error(`no agent at ${url}`))
-          : Effect.sleep("100 millis").pipe(Effect.andThen(attempt(remaining - 1))),
-      ),
+    socket.addEventListener("open", () => {
+      socket.close();
+      resolve(true);
+    });
+    socket.addEventListener("error", () => resolve(false));
+  });
+
+const waitForAgent = (url: string): Effect.Effect<void, string> => {
+  const attempt = (remaining: number): Effect.Effect<void, string> =>
+    Effect.promise(() => opened(url)).pipe(
+      Effect.flatMap((open) => {
+        if (open) return Effect.void;
+
+        return remaining <= 0
+          ? Effect.fail(`no agent at ${url}`)
+          : Effect.sleep("100 millis").pipe(Effect.andThen(attempt(remaining - 1)));
+      }),
     );
 
   return attempt(150);
@@ -148,51 +166,41 @@ export const DockerRuntime = Runtime.make(
         args.push("-e", `${key}=${value}`);
       }
 
-      for (const port of Object.values(agentPorts)) {
-        args.push("-p", `127.0.0.1::${port}`);
-      }
+      args.push("-p", `127.0.0.1::${agentPort}`);
 
       args.push(artifact.reference, ...snapshot.start.cmd);
 
       const started = yield* run(args);
 
       if (!ok(started.exit)) {
-        return yield* failed(text(started.stderr).trim());
+        return yield* failed(started.stderr.trim());
       }
 
-      const container = text(started.stdout).trim();
+      const container = started.stdout.trim();
 
       yield* Effect.addFinalizer(() => run(["rm", "--force", container]).pipe(Effect.ignore));
 
       // The agent serves the container's own file system, file handles and
       // processes, so the instance carries real capabilities instead of a
       // wrapper that simulates them.
-      const serve = (service: string, port: number) =>
-        run([
-          "exec",
-          "--detach",
-          container,
-          "node",
-          agentPath,
-          service,
-          "--port",
-          String(port),
-          "--host",
-          "0.0.0.0",
-        ]).pipe(
-          Effect.flatMap((output) =>
-            ok(output.exit) ? Effect.void : failed(text(output.stderr).trim()),
-          ),
-        );
-
-      yield* serve("file-handle", agentPorts.fileHandle);
-      yield* serve("file-system", agentPorts.fileSystem);
-      yield* serve("process", agentPorts.process);
+      yield* run([
+        "exec",
+        "--detach",
+        container,
+        "node",
+        agentScript,
+        "--port",
+        String(agentPort),
+        "--host",
+        "0.0.0.0",
+      ]).pipe(
+        Effect.flatMap((output) => (ok(output.exit) ? Effect.void : failed(output.stderr.trim()))),
+      );
 
       const published = (port: number) =>
         run(["port", container, `${port}/tcp`]).pipe(
           Effect.flatMap((output) => {
-            const line = text(output.stdout).trim().split("\n")[0] ?? "";
+            const line = output.stdout.trim().split("\n")[0] ?? "";
             const hostPort = Number(line.slice(line.lastIndexOf(":") + 1));
 
             return Number.isFinite(hostPort) && hostPort > 0
@@ -201,31 +209,25 @@ export const DockerRuntime = Runtime.make(
           }),
         );
 
-      const ports = {
-        fileHandle: yield* published(agentPorts.fileHandle),
-        fileSystem: yield* published(agentPorts.fileSystem),
-        process: yield* published(agentPorts.process),
-      };
+      const origin = `ws://127.0.0.1:${yield* published(agentPort)}`;
 
       const urls = {
-        fileHandle: `ws://127.0.0.1:${ports.fileHandle}/rpc`,
-        fileSystem: `ws://127.0.0.1:${ports.fileSystem}/rpc`,
-        process: `ws://127.0.0.1:${ports.process}/rpc`,
+        fileHandle: `${origin}${agentPaths.fileHandle}`,
+        fileSystem: `${origin}${agentPaths.fileSystem}`,
+        process: `${origin}${agentPaths.process}`,
       };
 
-      yield* Effect.forEach(
-        Object.values(urls),
-        (url) => waitForAgent(url).pipe(Effect.mapError(failed)),
-        { concurrency: "unbounded", discard: true },
+      // The agent registers every path before it accepts connections, so one
+      // handshake proves all three are ready.
+      yield* waitForAgent(urls.fileSystem).pipe(Effect.mapError(failed));
+
+      const clients = Layer.mergeAll(
+        fileHandleClient(urls.fileHandle),
+        fileSystemClient(urls.fileSystem),
+        processClient(urls.process),
       );
 
-      const context = yield* Layer.build(
-        Layer.mergeAll(
-          fileHandleClient(urls.fileHandle),
-          fileSystemClient(urls.fileSystem),
-          processClient(urls.process),
-        ),
-      );
+      const context = yield* clients.pipe(Layer.build);
 
       const instanceFailed = (operation: "wait" | "stop") => (cause: unknown) =>
         new InstanceError({ id: container, operation, cause });
@@ -239,14 +241,14 @@ export const DockerRuntime = Runtime.make(
         // code of the CLI itself says nothing about the container.
         wait: d.run(["wait", container]).pipe(
           Effect.flatMap((output) => {
-            const code = Number(text(output.stdout).trim());
+            const code = Number(output.stdout.trim());
 
             return Number.isFinite(code)
               ? Effect.succeed({
                   _tag: "Exited" as const,
                   code: ChildProcessSpawner.ExitCode(code),
                 })
-              : Effect.fail(new Error(`docker wait answered '${text(output.stdout).trim()}'`));
+              : Effect.fail(`docker wait answered '${output.stdout.trim()}'`);
           }),
           Effect.mapError(instanceFailed("wait")),
         ),

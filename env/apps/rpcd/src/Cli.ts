@@ -1,20 +1,26 @@
 import { createServer } from "node:http";
 
 import { NodeHttpServer } from "@effect/platform-node";
-import { NodeFileSystemEnv, NodeProcessEnv } from "@trajs/env-platform-node";
+import { layer as nodeFileSystem } from "@trajs/env-platform-node/NodeFileSystemEnv";
+import { layer as nodeProcess } from "@trajs/env-platform-node/NodeProcessEnv";
 import { serverLayer as fileHandleServer } from "@trajs/env-rpc/RpcFileHandleEnv";
 import { serverLayer as fileSystemServer } from "@trajs/env-rpc/RpcFileSystemEnv";
 import { serverLayer as processServer } from "@trajs/env-rpc/RpcProcessEnv";
 import { Effect, Layer, Option } from "effect";
 import { Command, Flag } from "effect/cli";
-import { serve } from "effect/http/HttpRouter";
+import { serve, type HttpRouter, type PathInput } from "effect/http/HttpRouter";
 import type { ServeError } from "effect/http/HttpServerError";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 
 import * as RpcConfig from "#/RpcConfig.ts";
 
-// The client opens the same path over a WebSocket.
-const path = "/rpc";
+// One server carries every service, so each one is told apart by a path rather
+// than by a port. A client opens the same path over a WebSocket.
+const paths = {
+  fileSystem: "/file-system",
+  fileHandle: "/file-handle",
+  process: "/process",
+} as const;
 
 const config = Flag.String("config").pipe(Flag.withDefault(RpcConfig.defaultPath));
 
@@ -23,30 +29,23 @@ const port = Flag.Int("port").pipe(Flag.optional);
 
 const host = Flag.String("host").pipe(Flag.optional);
 
-interface Address {
-  readonly port: number;
-  readonly host: string;
-}
-
 interface Flags {
   readonly port: Option.Option<number>;
   readonly host: Option.Option<string>;
 }
 
-const addressOf = (
-  config: RpcConfig.RpcConfig,
-  server: RpcConfig.Server | undefined,
-  flags: Flags,
-): Address => ({
-  port: Option.isSome(flags.port) ? flags.port.value : (server?.port ?? config.port),
-  host: Option.isSome(flags.host) ? flags.host.value : (server?.host ?? config.host),
+const addressOf = (settings: RpcConfig.RpcConfig, flags: Flags) => ({
+  port: Option.isSome(flags.port) ? flags.port.value : settings.port,
+  host: Option.isSome(flags.host) ? flags.host.value : settings.host,
 });
 
-const serveWebsocket = <A, E, R>(
+// Registering a server adds its upgrade handler as a route of the enclosing
+// router, so every server shares the one HTTP server built below.
+const endpoint = <A, E, R>(
   server: Layer.Layer<A, E, R | RpcServer.Protocol>,
-  options: Address,
-) => {
-  const app = server.pipe(
+  path: PathInput,
+): Layer.Layer<A, E, R | HttpRouter> =>
+  server.pipe(
     Layer.provide(
       RpcServer.layerProtocolWebsocket({ path }).pipe(
         Layer.provide(RpcSerialization.layerSchemaBinary()),
@@ -54,66 +53,27 @@ const serveWebsocket = <A, E, R>(
     ),
   );
 
-  return serve(app).pipe(Layer.provide(NodeHttpServer.layer(() => createServer(), options)));
-};
-
-const fileSystem: Command.Command<
-  "file-system",
+export const command: Command.Command<
+  "env-rpcd",
   { readonly config: string } & Flags,
   {},
   ServeError | RpcConfig.RpcConfigError,
   never
-> = Command.make("file-system", { config, port, host }, ({ config, ...flags }) =>
+> = Command.make("env-rpcd", { config, port, host }, ({ config, ...flags }) =>
   Effect.gen(function* () {
     const settings = yield* RpcConfig.read(config);
 
-    return yield* serveWebsocket(
-      fileSystemServer,
-      addressOf(settings, settings.filesystem, flags),
-    ).pipe(Layer.launch, Effect.provide(NodeFileSystemEnv.layerFileSystem));
-  }),
-);
+    // Every service registers its own route on the router that `serve` builds.
+    const app = Layer.mergeAll(
+      endpoint(fileSystemServer, paths.fileSystem),
+      endpoint(fileHandleServer, paths.fileHandle),
+      endpoint(processServer, paths.process),
+    );
 
-// A handle outlives the request that opens it, so its server keeps one scope
-// per handle and closes it when the client does.
-const fileHandle: Command.Command<
-  "file-handle",
-  { readonly config: string } & Flags,
-  {},
-  ServeError | RpcConfig.RpcConfigError,
-  never
-> = Command.make("file-handle", { config, port, host }, ({ config, ...flags }) =>
-  Effect.gen(function* () {
-    const settings = yield* RpcConfig.read(config);
-
-    return yield* serveWebsocket(
-      fileHandleServer,
-      addressOf(settings, settings.fileHandle, flags),
-    ).pipe(Layer.launch, Effect.provide(NodeFileSystemEnv.layerFileHandle));
-  }),
-);
-
-const process: Command.Command<
-  "process",
-  { readonly config: string } & Flags,
-  {},
-  ServeError | RpcConfig.RpcConfigError,
-  never
-> = Command.make("process", { config, port, host }, ({ config, ...flags }) =>
-  Effect.gen(function* () {
-    const settings = yield* RpcConfig.read(config);
-
-    return yield* serveWebsocket(processServer, addressOf(settings, settings.process, flags)).pipe(
+    return yield* serve(app).pipe(
+      Layer.provide(NodeHttpServer.layer(() => createServer(), addressOf(settings, flags))),
+      Layer.provide(Layer.mergeAll(nodeFileSystem, nodeProcess)),
       Layer.launch,
-      Effect.provide(NodeProcessEnv.layer),
     );
   }),
 );
-
-export const command: Command.Command<
-  "env-rpcd",
-  {},
-  {},
-  ServeError | RpcConfig.RpcConfigError,
-  never
-> = Command.make("env-rpcd").pipe(Command.withSubcommands([fileHandle, fileSystem, process]));
