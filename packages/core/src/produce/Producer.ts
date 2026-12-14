@@ -35,18 +35,16 @@ type SessionExtra<Extkits extends ExtensionKits.Any> = ReturnType<
   typeof Trajectory.SessionPart<Extkits["extra"]>
 >["~type.make.in"]["extra"];
 
-// A caller may omit `extra` only when its schema accepts an empty object.
-type ExtraInput<Extra> = {} extends Extra ? { readonly extra?: Extra } : { readonly extra: Extra };
-
 const extraOf = <Extra>(extra: Extra | undefined): Extra =>
-  // SAFETY: callers may omit `extra` only when its schema accepts an empty object.
+  // SAFETY: every extension value is optional, so an empty object is a valid `extra`.
   (extra ?? {}) as Extra;
 
 export type ResponseInput<Extkits extends ExtensionKits.Any> = Pick<
   ResponsePart<Extkits>,
   "response"
-> &
-  ExtraInput<ResponseExtra<Extkits>>;
+> & {
+  readonly extra?: ResponseExtra<Extkits>;
+};
 
 export type EventInput<Ext extends EventExtension.Any> = Pick<
   Event.UnknownEvent,
@@ -76,17 +74,15 @@ export interface MetricWriter<Ext extends MetricExtension.Any, Extkits extends E
 
 // A session states its name and description in its declaration, so a reader
 // has them without decoding any part body.
-type SessionOptions<Extkits extends ExtensionKits.Any> = ExtraInput<SessionExtra<Extkits>> &
-  Readonly<{
-    readonly name?: string;
-    readonly description?: string;
-  }>;
+type SessionOptions<Extkits extends ExtensionKits.Any> = Readonly<{
+  readonly extra?: SessionExtra<Extkits>;
+  readonly name?: string;
+  readonly description?: string;
+}>;
 
 type ForkOptions<Extkits extends ExtensionKits.Any> = SessionOptions<Extkits> & {
   readonly from?: string;
 };
-
-type Args<Options> = {} extends Options ? [options?: Options] : [options: Options];
 
 export interface SessionWriter<Extkits extends ExtensionKits.Any> {
   readonly sessionId: number;
@@ -112,7 +108,7 @@ export interface SessionWriter<Extkits extends ExtensionKits.Any> {
     part: Session.SessionParts<Extkits>,
   ) => Effect.Effect<Session.SessionParts<Extkits>, ProduceError>;
   readonly fork: (
-    ...args: Args<ForkOptions<Extkits>>
+    options?: ForkOptions<Extkits>,
   ) => Effect.Effect<SessionWriter<Extkits>, ProduceError>;
 }
 
@@ -124,7 +120,7 @@ export interface Producer<Extkits extends ExtensionKits.Any> extends SessionWrit
 
 export const make = <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
-  ...[options]: Args<SessionOptions<Extkits>>
+  options?: SessionOptions<Extkits>,
 ): Effect.Effect<Producer<Extkits>, ProduceError> =>
   Effect.gen(function* () {
     const queue = yield* Queue.unbounded<Trajectory.TrajectoryPart<Extkits>, Cause.Done>();
@@ -145,7 +141,7 @@ export const make = <Extkits extends ExtensionKits.Any>(
           description: options?.description,
         }),
         toolkitPatch: Toolkit.toRepresentation(extkits.toolkit),
-        extra: extraOf<SessionExtra<Extkits>>(options?.extra),
+        extra: extraOf(options?.extra),
       })
       .pipe(Effect.mapError(ProduceError.invalidPart));
 
@@ -227,7 +223,7 @@ export const make = <Extkits extends ExtensionKits.Any>(
                 ...meta,
                 sessionId,
                 response: input.response,
-                extra: extraOf<ResponseExtra<Extkits>>(input.extra),
+                extra: extraOf(input.extra),
               })
               .pipe(Effect.mapError(ProduceError.invalidPart));
 
@@ -301,7 +297,7 @@ export const make = <Extkits extends ExtensionKits.Any>(
           };
         },
         produce,
-        fork: (...[options]) =>
+        fork: (options) =>
           Effect.gen(function* () {
             yield* ensureOpen();
 
@@ -324,7 +320,7 @@ export const make = <Extkits extends ExtensionKits.Any>(
                   name: options?.name,
                   description: options?.description,
                 }),
-                extra: extraOf<SessionExtra<Extkits>>(options?.extra),
+                extra: extraOf(options?.extra),
               })
               .pipe(
                 Effect.mapError(ProduceError.invalidPart),
