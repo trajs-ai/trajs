@@ -12,21 +12,19 @@ import type { ProduceError } from "./ProduceError.ts";
 
 // A producer reads one kind of part and emits one metric. The parts need nothing,
 // so `R` is only what the producer adds, and their error only passes through.
-// Consuming and producing name separate kits, so a plugin writes only the metrics
-// it declares.
+// It writes metrics alone, so `Produce` names a metric kit while `Consume` names
+// the whole kit a part carries.
 type Reads<Part, Result, R = never> = <ETrajectory>(
   source: Stream.Stream<Part, TrajectoryError | ETrajectory>,
 ) => Stream.Stream<Result, ProduceError | TrajectoryError | ETrajectory, R>;
 
 // `attach` names the parts the metric was derived from.
-export type MetricResult<Produce extends ExtensionKits.Any> = MetricExtensionKit.Metrics<
-  Produce["metric"]
-> &
-  Metric.MetricAttach;
+export type MetricResult<Produce extends MetricExtensionKit.Any> =
+  MetricExtensionKit.Metrics<Produce> & Metric.MetricAttach;
 
 export type MetricProducer<
   Consume extends ExtensionKits.Any,
-  Produce extends ExtensionKits.Any = Consume,
+  Produce extends MetricExtensionKit.Any,
   R = never,
 > = Reads<Trajectory.TrajectoryPart<Consume>, MetricResult<Produce>, R>;
 
@@ -38,7 +36,7 @@ export type MetricProducerOf<
 
 export type SessionMetricProducer<
   Consume extends ExtensionKits.Any,
-  Produce extends ExtensionKits.Any = Consume,
+  Produce extends MetricExtensionKit.Any,
   R = never,
 > = Reads<Session.SessionParts<Consume>, MetricResult<Produce>, R>;
 

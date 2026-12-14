@@ -108,3 +108,32 @@ export const merge = <Kits extends ReadonlyArray<Any>>(...extkits: Kits): Merge<
 export const empty = merge();
 
 export type Empty = typeof empty;
+
+// An `ExtensionKits` type built from one kit, the other fields empty.
+export type FromToolkit<Kit extends Toolkit.Any> = ExtensionKits<
+  Kit,
+  Empty["event"],
+  Empty["metric"],
+  Empty["extra"]
+>;
+
+export type FromEvent<Kit extends EventExtensionKit.Any> = ExtensionKits<
+  Empty["toolkit"],
+  Kit,
+  Empty["metric"],
+  Empty["extra"]
+>;
+
+export type FromMetric<Kit extends MetricExtensionKit.Any> = ExtensionKits<
+  Empty["toolkit"],
+  Empty["event"],
+  Kit,
+  Empty["extra"]
+>;
+
+export type FromExtra<Kit extends ExtraExtensionKit.Any> = ExtensionKits<
+  Empty["toolkit"],
+  Empty["event"],
+  Empty["metric"],
+  Kit
+>;

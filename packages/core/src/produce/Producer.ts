@@ -344,7 +344,7 @@ export const make = <Extkits extends ExtensionKits.Any>(
 
 export const asStream = <Extkits extends ExtensionKits.Any>(
   producer: Producer<Extkits>,
-  execute?: MetricProducer.MetricProducer<Extkits>,
+  execute?: MetricProducer.MetricProducer<Extkits, Extkits["metric"]>,
 ): Trajectory.TrajectoryStream<Extkits, ProduceError> => {
   if (execute === undefined) return producer.stream;
 

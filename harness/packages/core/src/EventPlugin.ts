@@ -1,48 +1,41 @@
 import {
   ExtensionKits,
+  TrajectoryError,
   type Event,
   type EventExtensionKit,
   type Prompt,
   type SessionFile,
 } from "@trajs/core";
-import type { ExtensionKits as Extkits } from "@trajs/core/ExtensionKits";
 import { Effect, Effectable } from "effect";
 
 import type { PluginError } from "#/PluginError.ts";
 
 export const EventPluginTypeId = "~trajs/harness/EventPlugin";
 
-type Produced<Produce extends EventExtensionKit.Any> = Extkits<
-  typeof ExtensionKits.empty.toolkit,
-  Produce,
-  typeof ExtensionKits.empty.metric,
-  typeof ExtensionKits.empty.extra
->;
+export type Produced<Produce extends EventExtensionKit.Any> = ExtensionKits.FromEvent<Produce>;
+
+export type MapHistory = (history: Prompt.Prompt) => Prompt.Prompt;
 
 type SessionView<
   Consume extends ExtensionKits.Any,
   Produce extends EventExtensionKit.Any,
 > = ExtensionKits.Merge<[Consume, Produced<Produce>]>;
 
-type EventResult<Produce extends EventExtensionKit.Any> = {
-  readonly prompt?: Prompt.Prompt;
-  readonly events?: ReadonlyArray<Event.Event<Produce["exts"][keyof Produce["exts"]]>>;
-  readonly mapHistory?: (history: Prompt.Prompt) => Prompt.Prompt;
-};
+type EventResult<Produce extends EventExtensionKit.Any> = Readonly<{
+  prompt?: Prompt.Prompt;
+  events?: ReadonlyArray<Event.Event<Produce["exts"][keyof Produce["exts"]]>>;
+  mapHistory?: MapHistory;
+}>;
 
-export type OnResponse<
-  Consume extends ExtensionKits.Any,
-  Produce extends EventExtensionKit.Any,
-  R = never,
-> = (
-  session: SessionFile.SessionFile<SessionView<Consume, Produce>>,
-) => Effect.Effect<EventResult<Produce>, PluginError, R>;
+export type OnResponse<Consume extends ExtensionKits.Any, Produce extends EventExtensionKit.Any> = (
+  session: SessionFile.SessionFile<SessionView<Consume, Produce>, TrajectoryError>,
+) => Effect.Effect<EventResult<Produce>, PluginError>;
 
 type OnResponseEffect<
   Consume extends ExtensionKits.Any,
   Produce extends EventExtensionKit.Any,
   R = never,
-> = Effect.Effect<OnResponse<Consume, Produce, R>, PluginError, R>;
+> = Effect.Effect<OnResponse<Consume, Produce>, PluginError, R>;
 
 export class EventPlugin<
   Pkg extends string,
@@ -85,7 +78,7 @@ export class EventPlugin<
     return Effect.all([onResponse, Effect.context<R>()]).pipe(
       Effect.map(
         ([handler, context]) =>
-          (session: SessionFile.SessionFile<SessionView<Consume, Produce>>) =>
+          (session) =>
             handler(session).pipe(Effect.provideContext(context)),
       ),
     );

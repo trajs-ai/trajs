@@ -1,5 +1,4 @@
 import { ExtensionKits, type MetricExtensionKit } from "@trajs/core";
-import type { ExtensionKits as Extkits } from "@trajs/core/ExtensionKits";
 import type { MetricProducer } from "@trajs/core/produce";
 import { Effect, Effectable, Stream } from "effect";
 
@@ -7,12 +6,7 @@ import type { PluginError } from "#/PluginError.ts";
 
 export const MetricPluginTypeId = "~trajs/harness/MetricPlugin";
 
-type Produced<Produce extends MetricExtensionKit.Any> = Extkits<
-  typeof ExtensionKits.empty.toolkit,
-  typeof ExtensionKits.empty.event,
-  Produce,
-  typeof ExtensionKits.empty.extra
->;
+type Produced<Produce extends MetricExtensionKit.Any> = ExtensionKits.FromMetric<Produce>;
 
 type SessionView<
   Consume extends ExtensionKits.Any,
@@ -23,7 +17,7 @@ export type MapMetric<
   Consume extends ExtensionKits.Any,
   Produce extends MetricExtensionKit.Any,
   R = never,
-> = MetricProducer.MetricProducer<SessionView<Consume, Produce>, Produced<Produce>, R>;
+> = MetricProducer.MetricProducer<SessionView<Consume, Produce>, Produce, R>;
 
 type MapMetricEffect<
   Consume extends ExtensionKits.Any,
