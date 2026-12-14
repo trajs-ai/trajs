@@ -109,7 +109,6 @@ export const empty = merge();
 
 export type Empty = typeof empty;
 
-// An `ExtensionKits` type built from one kit, the other fields empty.
 export type FromToolkit<Kit extends Toolkit.Any> = ExtensionKits<
   Kit,
   Empty["event"],

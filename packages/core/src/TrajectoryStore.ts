@@ -115,7 +115,6 @@ export class TrajectoryStoreError extends Data.TaggedError("TrajectoryStoreError
   }
 }
 
-// A store writes its files, so its options state the format it writes.
 export type TrajectoryStoreOptions = Exchange.EncodeOptions;
 
 const encodeFooter = Schema.encodeEffect(Exchange.FooterCodec);

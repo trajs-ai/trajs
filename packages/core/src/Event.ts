@@ -12,7 +12,6 @@ export type EventPrompt = Schema.Schema.Type<typeof EventPrompt>;
 
 export type EventPromptEncoded = Schema.Codec.Encoded<typeof EventPrompt>;
 
-// The fields an event holds outside its extension's data.
 const EventFields = {
   prompt: Schema.optional(EventPrompt),
   patch: Schema.optional(Patch),
@@ -47,7 +46,6 @@ export interface EventEncoded {
   readonly data: unknown;
 }
 
-// Distributes over a union of extensions, so every event keeps its own tag and data.
 export type EventSchema<Ext extends EventExtension.Any> = Ext extends EventExtension.Any
   ? Schema.Codec<
       Event<Ext>,

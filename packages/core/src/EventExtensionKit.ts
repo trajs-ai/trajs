@@ -66,7 +66,6 @@ export type DecodingServices<Kit extends Any> = DataSchemas<Kit>["DecodingServic
 
 export type EncodingServices<Kit extends Any> = DataSchemas<Kit>["EncodingServices"];
 
-// Every event the kit can carry, one per extension plus the unknown fallback.
 export type Events<Kit extends Any> = Event.Event<ValuesOf<Kit["exts"]>> | Event.UnknownEvent;
 
 export const Events = <Kit extends Any>(

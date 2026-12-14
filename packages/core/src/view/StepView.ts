@@ -21,7 +21,6 @@ export class EventStep<Extkits extends ExtensionKits.Any> extends Data.TaggedCla
 
 export type Step<Extkits extends ExtensionKits.Any> = ResponseStep<Extkits> | EventStep<Extkits>;
 
-// The responses a part leaves open, and the steps it closed.
 type Assembly<Extkits extends ExtensionKits.Any> = readonly [
   Array<ResponsePartOf<Extkits>>,
   ReadonlyArray<Step<Extkits>>,

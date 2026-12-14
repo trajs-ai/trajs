@@ -12,8 +12,6 @@ import { TrajectoryError } from "#/TrajectoryError.ts";
 
 export const mainSessionId = 0;
 
-// The body states the toolkit the session wrote with, so a reader decodes a
-// trajectory without an outside copy of the tools.
 export const MainSession = Schema.TaggedStruct("main", {
   id: Schema.Literal(mainSessionId),
   name: Schema.optional(Schema.String),

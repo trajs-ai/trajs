@@ -44,7 +44,6 @@ export type EncodingServices<Kit extends Any> =
   | ValuesOf<Kit["exts"]>["success"]["EncodingServices"]
   | ValuesOf<Kit["exts"]>["failure"]["EncodingServices"];
 
-// Every metric the kit can carry, one per extension plus the unknown fallback.
 export type Metrics<Kit extends Any> = Metric.Metric<ValuesOf<Kit["exts"]>> | Metric.UnknownMetric;
 
 export const Metrics = <Kit extends Any>(

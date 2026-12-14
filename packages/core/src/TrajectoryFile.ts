@@ -171,7 +171,6 @@ export const cache: {
   ): TrajectoryFile<Extkits, E, R> => internal.make(self, capacity),
 );
 
-// A file over the parts the selection names, in their stored order.
 const fromSelection = <Extkits extends ExtensionKits.Any, E, E2, R>(
   self: Pick<TrajectoryFile<Extkits, E, R>, "at" | "atRange">,
   selection: Effect.Effect<ReadonlyArray<readonly [number, Trajectory.TrajectoryPartMeta]>, E2, R>,

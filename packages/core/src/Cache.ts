@@ -7,7 +7,6 @@ import * as Trajectory from "#/Trajectory.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
 import * as TrajectoryFile from "#/TrajectoryFile.ts";
 
-// A part sits at a position, so the index states where its uuid sits in the file.
 const IndexEntry = Schema.Struct({
   uuid: Schema.String,
   meta: Trajectory.TrajectoryPartMeta,

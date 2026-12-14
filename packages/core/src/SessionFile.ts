@@ -112,7 +112,6 @@ const fromSelection = <Extkits extends ExtensionKits.Any, E, E2, R>(
   });
 };
 
-// A file over the session parts a trajectory-shaped source holds at the given positions, in that order.
 export const fromIndexes: {
   <Extkits extends ExtensionKits.Any>(
     indexes: ReadonlyArray<number>,

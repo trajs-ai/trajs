@@ -159,7 +159,6 @@ export const make = <Extkits extends ExtensionKits.Any, E, R>(
     return build(rootId, Option.none());
   });
 
-// A tree is read from its root, so walking it visits every session it holds.
 export const sessions = <Extkits extends ExtensionKits.Any, E, R>(
   tree: SessionTree<Extkits, E, R>,
 ): ReadonlyArray<SessionTree<Extkits, E, R>> => [

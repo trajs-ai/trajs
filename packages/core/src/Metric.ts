@@ -33,7 +33,6 @@ export interface MetricEncoded {
   readonly data: unknown;
 }
 
-// Distributes over a union of extensions, so every metric keeps its own tag and data.
 export type MetricSchema<Ext extends MetricExtension.Any> = Ext extends MetricExtension.Any
   ? Schema.Codec<
       Metric<Ext>,
