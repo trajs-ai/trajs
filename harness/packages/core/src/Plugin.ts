@@ -6,20 +6,13 @@ import type { PluginError } from "#/PluginError.ts";
 
 export const PluginTypeId = "~trajs/harness/Plugin";
 
-// A session part carries the values of the kits its reader declares, so a plugin
-// reads the session through what it consumes and what it produces.
 type Extkits<
   Consume extends ExtensionKits.Any,
   Produce extends ExtensionKits.Any,
 > = ExtensionKits.Merge<[Consume, Produce]>;
 
-// A toolkit only runs once its handlers are provided, so producing through a kit
-// declares them as a requirement the same way the toolkit itself does.
 type ToolkitHandlers<Extkits extends ExtensionKits.Any> = Effect.Services<Extkits["toolkit"]>;
 
-// A plugin handles one session, reading `Consume` and answering with the parts of
-// its produce kit. A tool call needs the toolkit's handlers, so the author's
-// handler states them and the one yielding a plugin gives back needs nothing.
 export type OnResponse<
   Consume extends ExtensionKits.Any,
   Produce extends ExtensionKits.Any,
@@ -40,8 +33,6 @@ type OnResponseEffect<
   R
 >;
 
-// A harness runs both what answers a turn and what measures it, so yielding a
-// plugin answers with the pair.
 type PluginHandlers<
   Consume extends ExtensionKits.Any,
   Produce extends ExtensionKits.Any,
@@ -50,9 +41,6 @@ type PluginHandlers<
   readonly mapMetric: MetricProducer.MetricProducer<Extkits<Consume, Produce>, Produce>;
 }>;
 
-// A plugin holds the handler its author wrote, and yields it with the toolkit's
-// handlers and its metrics' producers bound, so the requirements of building it
-// are the requirements of yielding it.
 export class Plugin<
   Pkg extends string,
   Id extends string,
@@ -108,9 +96,8 @@ export class Plugin<
       ).asEffect(),
       Effect.context<MetricProducerKit.ProducersFor<Produce>>(),
     ]).pipe(
-      // The toolkit's handlers and the producers of the declared metrics are
-      // bound here, so a tool call or a metric needs nothing once the plugin is
-      // yielded.
+      // The toolkit's handlers and the metric producers are bound here, so a
+      // yielded plugin needs nothing.
       Effect.map(([handler, handlers, producer, producers]): PluginHandlers<Consume, Produce> => ({
         onResponse: (session) => handler(session).pipe(Effect.provideContext(handlers)),
         mapMetric: (source) => Stream.provideContext(producer(source), producers),
@@ -121,8 +108,6 @@ export class Plugin<
 
 export type Any = Plugin<string, string, any, any, any>;
 
-// A plugin declares the kit it produces, and the kit it reads only when it reads
-// one, so a declaration names `consume` only when it consumes something.
 export function make<
   const Pkg extends string,
   const Id extends string,
@@ -139,8 +124,7 @@ export function make<
   },
 ): Plugin<Pkg, Id, Produce, Consume, RHandler>;
 // An omitted consume kit merges no key, so the implementation reads the handler
-// over whichever kit it is given and lets the empty kit stand in for the one a
-// declaration leaves out.
+// over whichever kit it is given and lets the empty kit stand in.
 export function make<Pkg extends string, Id extends string, RHandler = never>(
   packageName: Pkg,
   id: Id,

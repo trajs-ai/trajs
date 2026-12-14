@@ -12,7 +12,6 @@ import type { PluginError } from "#/PluginError.ts";
 
 export const EventPluginTypeId = "~trajs/harness/EventPlugin";
 
-// The empty kits stand in for the ones a plugin does not produce.
 type Produced<Produce extends EventExtensionKit.Any> = Extkits<
   typeof ExtensionKits.empty.toolkit,
   Produce,
@@ -20,18 +19,15 @@ type Produced<Produce extends EventExtensionKit.Any> = Extkits<
   typeof ExtensionKits.empty.extra
 >;
 
-// A session part carries the values of the kits its reader declares.
 type SessionView<
   Consume extends ExtensionKits.Any,
   Produce extends EventExtensionKit.Any,
 > = ExtensionKits.Merge<[Consume, Produced<Produce>]>;
 
-// `mapPrompt` rewrites history before `prompt` is appended, and only `prompt`
-// asks the harness for another turn.
 type EventResult<Produce extends EventExtensionKit.Any> = {
-  readonly mapPrompt?: (prompt: Prompt.Prompt) => Prompt.Prompt;
   readonly prompt?: Prompt.Prompt;
   readonly events?: ReadonlyArray<Event.Event<Produce["exts"][keyof Produce["exts"]]>>;
+  readonly mapHistory?: (history: Prompt.Prompt) => Prompt.Prompt;
 };
 
 export type OnResponse<
@@ -42,17 +38,12 @@ export type OnResponse<
   session: SessionFile.SessionFile<SessionView<Consume, Produce>>,
 ) => Effect.Effect<EventResult<Produce>, PluginError, R>;
 
-// An author writes the handler as an effect, because building it may need
-// services, which yielding the plugin provides.
 type OnResponseEffect<
   Consume extends ExtensionKits.Any,
   Produce extends EventExtensionKit.Any,
   R = never,
 > = Effect.Effect<OnResponse<Consume, Produce, R>, PluginError, R>;
 
-// A plugin holds the handler its author wrote, and yields it with the services
-// it reads bound, so the requirements of building it are the requirements of
-// yielding it.
 export class EventPlugin<
   Pkg extends string,
   Id extends string,
@@ -92,8 +83,6 @@ export class EventPlugin<
     const { onResponse } = this;
 
     return Effect.all([onResponse, Effect.context<R>()]).pipe(
-      // The services the handler reads are bound here, so handling a session
-      // needs nothing once the plugin is yielded.
       Effect.map(
         ([handler, context]) =>
           (session: SessionFile.SessionFile<SessionView<Consume, Produce>>) =>
@@ -105,8 +94,6 @@ export class EventPlugin<
 
 export type Any = EventPlugin<string, string, EventExtensionKit.Any, ExtensionKits.Any, any>;
 
-// A plugin declares the event kit it produces, and the kit it reads only when it
-// reads one, so a declaration names `consume` only when it consumes something.
 export const make = <
   const Pkg extends string,
   const Id extends string,

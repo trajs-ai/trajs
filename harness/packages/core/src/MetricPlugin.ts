@@ -7,7 +7,6 @@ import type { PluginError } from "#/PluginError.ts";
 
 export const MetricPluginTypeId = "~trajs/harness/MetricPlugin";
 
-// The empty kits stand in for the ones a plugin does not produce.
 type Produced<Produce extends MetricExtensionKit.Any> = Extkits<
   typeof ExtensionKits.empty.toolkit,
   typeof ExtensionKits.empty.event,
@@ -15,31 +14,23 @@ type Produced<Produce extends MetricExtensionKit.Any> = Extkits<
   typeof ExtensionKits.empty.extra
 >;
 
-// A session part carries the values of the kits its reader declares.
 type SessionView<
   Consume extends ExtensionKits.Any,
   Produce extends MetricExtensionKit.Any,
 > = ExtensionKits.Merge<[Consume, Produced<Produce>]>;
 
-// A producer sees no metric part, so its output never flows back as its input,
-// and it answers only with the metrics of its own produce kit.
 export type MapMetric<
   Consume extends ExtensionKits.Any,
   Produce extends MetricExtensionKit.Any,
   R = never,
 > = MetricProducer.MetricProducer<SessionView<Consume, Produce>, Produced<Produce>, R>;
 
-// An author writes the producer as an effect, because measuring may need
-// services, which yielding the plugin binds.
 type MapMetricEffect<
   Consume extends ExtensionKits.Any,
   Produce extends MetricExtensionKit.Any,
   R = never,
 > = Effect.Effect<MapMetric<Consume, Produce, R>, PluginError, R>;
 
-// A plugin holds the producer its author wrote, and yields it with the services
-// it needs bound, so the requirements of building it are the requirements of
-// yielding it.
 export class MetricPlugin<
   Pkg extends string,
   Id extends string,
@@ -79,8 +70,8 @@ export class MetricPlugin<
     const { mapMetric } = this;
 
     return Effect.all([mapMetric, Effect.context<R>()]).pipe(
-      // The services the producer needs are bound here, so measuring needs
-      // nothing once the plugin is yielded.
+      // The producer's services are bound here, so a yielded plugin's metric
+      // needs nothing.
       Effect.map(
         ([map, context]) =>
           (source) =>
@@ -92,8 +83,6 @@ export class MetricPlugin<
 
 export type Any = MetricPlugin<string, string, MetricExtensionKit.Any, ExtensionKits.Any, any>;
 
-// A plugin declares the metric kit it produces, and the kit it reads only when
-// it reads one, so a declaration names `consume` only when it consumes something.
 export const make = <
   const Pkg extends string,
   const Id extends string,

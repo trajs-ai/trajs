@@ -27,8 +27,6 @@ export type Requirements<Roles extends ReadonlyArray<Key<unknown>>> = Roles[numb
 
 // A kind is one AI service; roles of a kind bind that service and nothing else.
 export interface Kind<Service, KindName extends string> {
-  // The runtime key carries the kind, so the same `pkg/name` in two kinds
-  // cannot share a slot.
   readonly role: <const Pkg extends string, const Name extends string>(
     pkg: Pkg,
     name: Name,
