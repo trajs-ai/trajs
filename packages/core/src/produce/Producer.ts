@@ -20,7 +20,7 @@ import type * as MetricExtension from "#/MetricExtension.ts";
 import type * as MetricProducerKit from "#/produce/MetricProducerKit.ts";
 import { ProduceError } from "#/produce/ProduceError.ts";
 import * as Session from "#/Session.ts";
-import * as Toolkit from "#/Toolkit.ts";
+import * as ToolExtensionKit from "#/ToolExtensionKit.ts";
 import * as Trajectory from "#/Trajectory.ts";
 import type { TrajectoryError } from "#/TrajectoryError.ts";
 
@@ -29,7 +29,7 @@ export type Meta = Partial<Pick<Session.SessionPartMetas, "uuid" | "timestamp" |
 export type MetricMeta = Meta & Metric.MetricAttach;
 
 type ResponsePart<Extkits extends ExtensionKits.Any> = Session.ResponsePart<
-  Extkits["toolkit"],
+  ExtensionKits.ToolkitOf<Extkits>,
   Extkits["extra"]
 >;
 
@@ -44,7 +44,7 @@ export type ResponseInput<Extkits extends ExtensionKits.Any> = Pick<
   "response"
 > & {
   readonly extra?: ReturnType<
-    typeof Session.ResponsePart<Extkits["toolkit"], Extkits["extra"]>
+    typeof Session.ResponsePart<ExtensionKits.ToolkitOf<Extkits>, Extkits["extra"]>
   >["~type.make.in"]["extra"];
 };
 
@@ -142,7 +142,12 @@ export const make = Effect.fnUntraced(function* <Extkits extends ExtensionKits.A
   let nextId = Trajectory.mainSessionId + 1;
 
   const declarationSchema = Trajectory.SessionPart<Extkits["extra"]>(extkits.extra);
-  const responseSchema = Session.ResponsePart<Extkits["toolkit"], Extkits["extra"]>(extkits);
+
+  const responseSchema = Session.ResponsePart<ExtensionKits.ToolkitOf<Extkits>, Extkits["extra"]>({
+    toolkit: ToolExtensionKit.toToolkit(extkits.tool),
+    extra: extkits.extra,
+  });
+
   const eventSchema = Session.EventPart<Extkits["event"]>(extkits);
   const metricPart = makeMetricPart(extkits);
 
@@ -176,7 +181,8 @@ export const make = Effect.fnUntraced(function* <Extkits extends ExtensionKits.A
 
       return yield* declarationSchema.makeEffect({
         session,
-        toolkitPatch: from === undefined ? Toolkit.toRepresentation(extkits.toolkit) : undefined,
+        toolkitPatch:
+          from === undefined ? ToolExtensionKit.toRepresentation(extkits.tool) : undefined,
         extra,
       });
     },

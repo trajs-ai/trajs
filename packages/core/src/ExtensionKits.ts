@@ -1,32 +1,32 @@
 import * as EventExtensionKit from "#/EventExtensionKit.ts";
 import * as ExtraExtensionKit from "#/ExtraExtensionKit.ts";
 import * as MetricExtensionKit from "#/MetricExtensionKit.ts";
-import * as Toolkit from "#/Toolkit.ts";
+import * as ToolExtensionKit from "#/ToolExtensionKit.ts";
+import type * as Toolkit from "#/Toolkit.ts";
 import type * as Trajectory from "#/Trajectory.ts";
 
 export interface ExtensionKits<
-  Toolkit extends Toolkit.Any,
+  ToolExtkit extends ToolExtensionKit.Any,
   EventExtkit extends EventExtensionKit.Any = never,
   MetricExtkit extends MetricExtensionKit.Any = never,
   ExtraExtkit extends ExtraExtensionKit.Any = never,
 > {
-  toolkit: Toolkit;
+  tool: ToolExtkit;
   event: EventExtkit;
   metric: MetricExtkit;
   extra: ExtraExtkit;
 }
 
 export type Any = ExtensionKits<
-  Toolkit.Any,
+  ToolExtensionKit.Any,
   EventExtensionKit.Any,
   MetricExtensionKit.Any,
   ExtraExtensionKit.Any
 >;
 
-export type ToolkitOf<Extkits> =
-  Extkits extends ExtensionKits<infer Toolkit extends Toolkit.Any, any, any, any> ? Toolkit : never;
-
-export type ToolOf<Extkits, ToolName extends string> = ToolkitOf<Extkits>["tools"][ToolName];
+export type ToolkitOf<Extkits extends Any> = Toolkit.Toolkit<
+  ToolExtensionKit.Tools<Extkits["tool"]>
+>;
 
 export type EventExtensionKitOf<Extkits> =
   Extkits extends ExtensionKits<any, infer Kit extends EventExtensionKit.Any, any, any>
@@ -56,8 +56,8 @@ export type EncodingServices<Extkits extends Any> = ReturnType<
   typeof Trajectory.TrajectoryPart<Extkits>
 >["EncodingServices"];
 
-type ToolkitsOf<Kits extends ReadonlyArray<Any>> = {
-  [Index in keyof Kits]: ToolkitOf<Kits[Index]>;
+type ToolExtensionKitsOf<Kits extends ReadonlyArray<Any>> = {
+  [Index in keyof Kits]: Kits[Index]["tool"];
 };
 
 type EventExtensionKitsOf<Kits extends ReadonlyArray<Any>> = {
@@ -73,15 +73,15 @@ type ExtraExtensionKitsOf<Kits extends ReadonlyArray<Any>> = {
 };
 
 export type Merge<Kits extends ReadonlyArray<Any>> = ExtensionKits<
-  Toolkit.Toolkit<Toolkit.MergedTools<ToolkitsOf<Kits>>>,
+  ToolExtensionKit.Merged<ToolExtensionKitsOf<Kits>>,
   EventExtensionKit.Merged<EventExtensionKitsOf<Kits>>,
   MetricExtensionKit.Merged<MetricExtensionKitsOf<Kits>>,
   ExtraExtensionKit.Merged<ExtraExtensionKitsOf<Kits>>
 >;
 
 export const merge = <Kits extends ReadonlyArray<Any>>(...extkits: Kits): Merge<Kits> => {
-  // SAFETY: `map` keeps the order and length of `Kits`, matching `ToolkitsOf`.
-  const toolkits = extkits.map((extkit) => extkit.toolkit) as ToolkitsOf<Kits>;
+  // SAFETY: `map` keeps the order and length of `Kits`, matching `ToolExtensionKitsOf`.
+  const toolExtkits = extkits.map((extkit) => extkit.tool) as ToolExtensionKitsOf<Kits>;
 
   // SAFETY: `map` keeps the order and length of `Kits`, matching `EventExtensionKitsOf`.
   const eventExtkits = extkits.map((extkit) => extkit.event) as EventExtensionKitsOf<Kits>;
@@ -93,7 +93,7 @@ export const merge = <Kits extends ReadonlyArray<Any>>(...extkits: Kits): Merge<
   const extraExtkits = extkits.map((extkit) => extkit.extra) as ExtraExtensionKitsOf<Kits>;
 
   return {
-    toolkit: Toolkit.merge(...toolkits),
+    tool: ToolExtensionKit.merge(...toolExtkits),
     event: EventExtensionKit.merge(...eventExtkits),
     metric: MetricExtensionKit.merge(...metricExtkits),
     extra: ExtraExtensionKit.merge(...extraExtkits),
@@ -104,7 +104,7 @@ export const empty = merge();
 
 export type Empty = typeof empty;
 
-export type FromToolkit<Kit extends Toolkit.Any> = ExtensionKits<
+export type FromTool<Kit extends ToolExtensionKit.Any> = ExtensionKits<
   Kit,
   Empty["event"],
   Empty["metric"],
@@ -112,21 +112,21 @@ export type FromToolkit<Kit extends Toolkit.Any> = ExtensionKits<
 >;
 
 export type FromEvent<Kit extends EventExtensionKit.Any> = ExtensionKits<
-  Empty["toolkit"],
+  Empty["tool"],
   Kit,
   Empty["metric"],
   Empty["extra"]
 >;
 
 export type FromMetric<Kit extends MetricExtensionKit.Any> = ExtensionKits<
-  Empty["toolkit"],
+  Empty["tool"],
   Empty["event"],
   Kit,
   Empty["extra"]
 >;
 
 export type FromExtra<Kit extends ExtraExtensionKit.Any> = ExtensionKits<
-  Empty["toolkit"],
+  Empty["tool"],
   Empty["event"],
   Empty["metric"],
   Kit

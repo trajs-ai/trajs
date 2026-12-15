@@ -32,6 +32,10 @@ export * as SessionTree from "#/SessionTree.ts";
 
 export * as Tool from "#/Tool.ts";
 
+export * as ToolExtension from "#/ToolExtension.ts";
+
+export * as ToolExtensionKit from "#/ToolExtensionKit.ts";
+
 export * as Toolkit from "#/Toolkit.ts";
 
 export * as Trajectory from "#/Trajectory.ts";

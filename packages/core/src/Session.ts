@@ -12,6 +12,7 @@ import * as Metric from "#/Metric.ts";
 import * as MetricExtensionKit from "#/MetricExtensionKit.ts";
 import * as Prompt from "#/Prompt.ts";
 import * as Response from "#/Response.ts";
+import * as ToolExtensionKit from "#/ToolExtensionKit.ts";
 import * as Toolkit from "#/Toolkit.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
 
@@ -179,8 +180,8 @@ export type EventPartEncoded = Schema.Codec.Encoded<
 
 export const SessionParts = <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
   Schema.Union([
-    ResponsePart<Extkits["toolkit"], Extkits["extra"]>({
-      toolkit: extkits.toolkit,
+    ResponsePart<ExtensionKits.ToolkitOf<Extkits>, Extkits["extra"]>({
+      toolkit: ToolExtensionKit.toToolkit(extkits.tool),
       extra: extkits.extra,
     }),
     MetricPart<Extkits["metric"]>(extkits),
@@ -204,8 +205,8 @@ export type SessionPartMetasEncoded = Schema.Codec.Encoded<typeof SessionPartMet
 export const PromptPart = EventPart({ event: EventExtensionKit.core });
 
 export const parts = <Extkits extends ExtensionKits.Any>(extkits: Extkits) => {
-  const respSchema = ResponsePart<Extkits["toolkit"], Extkits["extra"]>({
-    toolkit: extkits.toolkit,
+  const respSchema = ResponsePart<ExtensionKits.ToolkitOf<Extkits>, Extkits["extra"]>({
+    toolkit: ToolExtensionKit.toToolkit(extkits.tool),
     extra: extkits.extra,
   });
 

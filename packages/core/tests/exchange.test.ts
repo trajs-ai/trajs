@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { BytesStore } from "@trajs/bytes";
-import { Compress, Digest } from "@trajs/utils";
+import { Compress, Digest, VersionedSchema } from "@trajs/utils";
 import { Effect, Layer, Schema, Stream } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -30,16 +30,21 @@ const compress = Compress.make(() => Effect.undefined);
 
 const layers = Layer.mergeAll(BytesStore.layerMemory, digest, compress);
 
-const echo = (parameters: Schema.Struct.Fields) =>
-  Core.Tool.make("echo", {
-    parameters: Schema.Struct(parameters),
-    success: Schema.Struct(parameters),
-    failure: Schema.TaggedStruct("EchoFailure", { message: Schema.String }),
+const versioned = (fields: Schema.Struct.Fields) =>
+  VersionedSchema.make(Schema.Struct({ version: Schema.tag("1"), ...fields }));
+
+const echo = (fields: Schema.Struct.Fields) =>
+  Core.ToolExtension.make({
+    packageName: "@trajs/core",
+    id: "echo",
+    parameters: versioned(fields),
+    success: versioned(fields),
+    failure: versioned({ message: Schema.String }),
   });
 
-const kits = (toolkit: Core.Toolkit.Any) =>
+const kits = <Kit extends Core.ToolExtensionKit.Any>(tool: Kit) =>
   Core.ExtensionKits.merge({
-    toolkit,
+    tool,
     event: Core.EventExtensionKit.empty,
     metric: Core.MetricExtensionKit.empty,
     extra: Core.ExtraExtensionKit.empty,
@@ -50,7 +55,7 @@ const call = (params: Record<string, unknown>, id: string) =>
 
 const declaration = (
   session: Core.Trajectory.MainSession | Core.Trajectory.SubSession | Core.Trajectory.ResumeSession,
-  toolkitPatch: Core.Toolkit.ToolkitRepresentationPatch = {},
+  toolkitPatch: Core.ToolExtensionKit.ToolkitRepresentationPatch = {},
 ) =>
   Core.Trajectory.SessionPart(Core.ExtraExtensionKit.empty).make({
     session,
@@ -58,8 +63,15 @@ const declaration = (
     extra: {},
   });
 
-const response = (toolkit: Core.Toolkit.Any, sessionId: number, value: Core.Response.AnyPart) =>
-  Core.Session.ResponsePart({ toolkit, extra: Core.ExtraExtensionKit.empty }).make({
+const response = <Kit extends Core.ToolExtensionKit.Any>(
+  tool: Kit,
+  sessionId: number,
+  value: Core.Response.AnyPart,
+) =>
+  Core.Session.ResponsePart({
+    toolkit: Core.ToolExtensionKit.toToolkit(tool),
+    extra: Core.ExtraExtensionKit.empty,
+  }).make({
     sessionId,
     response: value,
     extra: {},
@@ -103,29 +115,36 @@ describe("Exchange", () => {
     const writer = echo({ a: Schema.String });
 
     const store = await program(
-      write(kits(Core.Toolkit.make(writer)), [
+      write(kits(Core.ToolExtensionKit.make(writer)), [
         declaration(
           { _tag: "main", id: 0 },
-          Core.Toolkit.toRepresentation(Core.Toolkit.make(writer)),
+          Core.ToolExtensionKit.toRepresentation(Core.ToolExtensionKit.make(writer)),
         ),
-        response(Core.Toolkit.make(writer), 0, call({ a: "one" }, "call-1")),
+        response(Core.ToolExtensionKit.make(writer), 0, call({ version: "1", a: "one" }, "call-1")),
       ]),
     );
 
     const parts = await program(decode(store, Core.ExtensionKits.empty));
 
-    expect(toolCalls(parts)).toEqual([[0, { a: "one" }]]);
+    expect(toolCalls(parts)).toEqual([[0, { version: "1", a: "one" }]]);
   });
 
   it("states the toolkit in the declaration body, not in the footer metadata", async () => {
     const writer = echo({ a: Schema.String });
-    const representation = Core.Toolkit.toRepresentation(Core.Toolkit.make(writer));
+
+    const representation = Core.ToolExtensionKit.toRepresentation(
+      Core.ToolExtensionKit.make(writer),
+    );
 
     const entry = await program(
       Effect.gen(function* () {
-        const store = yield* write(kits(Core.Toolkit.make(writer)), [
+        const store = yield* write(kits(Core.ToolExtensionKit.make(writer)), [
           declaration({ _tag: "main", id: 0 }, representation),
-          response(Core.Toolkit.make(writer), 0, call({ a: "one" }, "call-1")),
+          response(
+            Core.ToolExtensionKit.make(writer),
+            0,
+            call({ version: "1", a: "one" }, "call-1"),
+          ),
         ]);
 
         return yield* store.get(Core.ExtensionKits.empty)("trajectory");
@@ -148,71 +167,76 @@ describe("Exchange", () => {
   it("decodes each session with the toolkit that session declared", async () => {
     const first = echo({ a: Schema.String });
     const second = echo({ b: Schema.Finite });
-    const firstKit = Core.Toolkit.make(first);
-    const secondKit = Core.Toolkit.make(second);
+    const firstKit = Core.ToolExtensionKit.make(first);
+    const secondKit = Core.ToolExtensionKit.make(second);
 
-    const call1 = response(firstKit, 0, call({ a: "one" }, "call-1"));
+    const call1 = response(firstKit, 0, call({ version: "1", a: "one" }, "call-1"));
 
     const store = await program(
       write(kits(firstKit), [
-        declaration({ _tag: "main", id: 0 }, Core.Toolkit.toRepresentation(firstKit)),
+        declaration({ _tag: "main", id: 0 }, Core.ToolExtensionKit.toRepresentation(firstKit)),
         call1,
         declaration(
           { _tag: "sub", id: 1, fork: call1.uuid },
-          Core.Toolkit.toRepresentation(secondKit),
+          Core.ToolExtensionKit.toRepresentation(secondKit),
         ),
-        response(secondKit, 1, call({ b: 2 }, "call-2")),
+        response(secondKit, 1, call({ version: "1", b: 2 }, "call-2")),
       ]),
     );
 
     const parts = await program(decode(store, Core.ExtensionKits.empty));
 
     expect(toolCalls(parts)).toEqual([
-      [0, { a: "one" }],
-      [1, { b: 2 }],
+      [0, { version: "1", a: "one" }],
+      [1, { version: "1", b: 2 }],
     ]);
   });
 
   it("changes the toolkit a session uses from a resume onward", async () => {
     const before = echo({ a: Schema.String });
     const after = echo({ b: Schema.Finite });
-    const first = response(Core.Toolkit.make(before), 0, call({ a: "one" }, "call-1"));
+
+    const first = response(
+      Core.ToolExtensionKit.make(before),
+      0,
+      call({ version: "1", a: "one" }, "call-1"),
+    );
 
     const store = await program(
-      write(kits(Core.Toolkit.make(before)), [
+      write(kits(Core.ToolExtensionKit.make(before)), [
         declaration(
           { _tag: "main", id: 0 },
-          Core.Toolkit.toRepresentation(Core.Toolkit.make(before)),
+          Core.ToolExtensionKit.toRepresentation(Core.ToolExtensionKit.make(before)),
         ),
         first,
         declaration(
           { _tag: "resume", id: first.sessionId },
-          Core.Toolkit.toRepresentation(Core.Toolkit.make(after)),
+          Core.ToolExtensionKit.toRepresentation(Core.ToolExtensionKit.make(after)),
         ),
-        response(Core.Toolkit.make(after), 0, call({ b: 2 }, "call-2")),
+        response(Core.ToolExtensionKit.make(after), 0, call({ version: "1", b: 2 }, "call-2")),
       ]),
     );
 
     const parts = await program(decode(store, Core.ExtensionKits.empty));
 
     expect(toolCalls(parts)).toEqual([
-      [0, { a: "one" }],
-      [0, { b: 2 }],
+      [0, { version: "1", a: "one" }],
+      [0, { version: "1", b: 2 }],
     ]);
   });
 
   it("decodes a fork with the toolkit of the session it continues", async () => {
     const writer = echo({ a: Schema.String });
-    const kit = kits(Core.Toolkit.make(writer));
+    const kit = kits(Core.ToolExtensionKit.make(writer));
 
     const store = await program(
       Effect.gen(function* () {
         const producer = yield* Core.Produce.Producer.make(kit, { name: "main" });
 
-        yield* producer.produceResponse({ response: call({ a: "one" }, "call-1") });
+        yield* producer.produceResponse({ response: call({ version: "1", a: "one" }, "call-1") });
         const fork = yield* producer.fork({ name: "fork" });
 
-        yield* fork.produceResponse({ response: call({ a: "two" }, "call-2") });
+        yield* fork.produceResponse({ response: call({ version: "1", a: "two" }, "call-2") });
         yield* producer.end;
 
         const store = yield* Core.TrajectoryStore.make();
@@ -228,8 +252,8 @@ describe("Exchange", () => {
     const parts = await program(decode(store, Core.ExtensionKits.empty));
 
     expect(toolCalls(parts)).toEqual([
-      [0, { a: "one" }],
-      [1, { a: "two" }],
+      [0, { version: "1", a: "one" }],
+      [1, { version: "1", a: "two" }],
     ]);
   });
 
@@ -238,16 +262,18 @@ describe("Exchange", () => {
     const reader = echo({ a: Schema.String, extra: Schema.String });
 
     const store = await program(
-      write(kits(Core.Toolkit.make(writer)), [
+      write(kits(Core.ToolExtensionKit.make(writer)), [
         declaration(
           { _tag: "main", id: 0 },
-          Core.Toolkit.toRepresentation(Core.Toolkit.make(writer)),
+          Core.ToolExtensionKit.toRepresentation(Core.ToolExtensionKit.make(writer)),
         ),
-        response(Core.Toolkit.make(writer), 0, call({ a: "one" }, "call-1")),
+        response(Core.ToolExtensionKit.make(writer), 0, call({ version: "1", a: "one" }, "call-1")),
       ]),
     );
 
-    const exit = await program(Effect.exit(decode(store, kits(Core.Toolkit.make(reader)))));
+    const exit = await program(
+      Effect.exit(decode(store, kits(Core.ToolExtensionKit.make(reader)))),
+    );
 
     expect(exit._tag).toBe("Failure");
   });

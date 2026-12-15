@@ -7,7 +7,7 @@ import * as Attach from "#/internal/attach.ts";
 import * as Extra from "#/internal/extra.ts";
 import { Uuid, UuidFromByte } from "#/internal/schema.ts";
 import * as Session from "#/Session.ts";
-import * as Toolkit from "#/Toolkit.ts";
+import * as ToolExtensionKit from "#/ToolExtensionKit.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
 
 export const mainSessionId = 0;
@@ -52,7 +52,7 @@ export type SessionPartMetaEncoded = Schema.Codec.Encoded<typeof SessionPartMeta
 
 export const SessionPartBody = <ExtraExtkit extends ExtraExtensionKit.Any>(extra: ExtraExtkit) =>
   Schema.Struct({
-    toolkitPatch: Schema.optional(Toolkit.ToolkitRepresentationPatch),
+    toolkitPatch: Schema.optional(ToolExtensionKit.ToolkitRepresentationPatch),
     extra: Extra.fields(extra, "session"),
   });
 
