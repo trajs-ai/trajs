@@ -1,4 +1,4 @@
-import { Array, Schema } from "effect";
+import { Array, Predicate, Schema } from "effect";
 
 import { Capability } from "#/Capability.ts";
 import { Instruction, requirements as requirementsOf } from "#/Instruction.ts";
@@ -203,6 +203,8 @@ export const copy = <
     readonly chown?: string | undefined;
     readonly chmod?: string | undefined;
     readonly link?: boolean | undefined;
+    readonly exclude?: Array.NonEmptyReadonlyArray<string> | undefined;
+    readonly parents?: boolean | undefined;
   } = {},
 >(
   src: Array.NonEmptyReadonlyArray<string>,
@@ -217,6 +219,8 @@ export const copy = <
       chown: options?.chown,
       chmod: options?.chmod,
       link: options?.link,
+      exclude: options?.exclude,
+      parents: options?.parents,
     }),
   );
 
@@ -226,6 +230,78 @@ export const env = (env: Record<string, string>) =>
 export const workdir = (path: string) => append<never>(Instruction.cases.Workdir.make({ path }));
 
 export const user = (user: string) => append<never>(Instruction.cases.User.make({ user }));
+
+export const add = (
+  src: Array.NonEmptyReadonlyArray<string>,
+  dest: string,
+  options: {
+    readonly chown?: string | undefined;
+    readonly chmod?: string | undefined;
+    readonly link?: boolean | undefined;
+    readonly exclude?: Array.NonEmptyReadonlyArray<string> | undefined;
+    readonly keepGitDir?: boolean | undefined;
+    readonly checksum?: string | undefined;
+  } = {},
+) =>
+  append<"add">(
+    Instruction.cases.Add.make({
+      src,
+      dest,
+      chown: options.chown,
+      chmod: options.chmod,
+      link: options.link,
+      exclude: options.exclude,
+      keepGitDir: options.keepGitDir,
+      checksum: options.checksum,
+    }),
+  );
+
+export const arg = (
+  name: string,
+  options: { readonly default?: string | undefined; readonly global?: boolean | undefined } = {},
+) =>
+  append<"arg">(
+    Instruction.cases.Arg.make({ name, default: options.default, global: options.global }),
+  );
+
+export const expose = (
+  port: number,
+  options: { readonly protocol?: "tcp" | "udp" | "sctp" | undefined } = {},
+) => append<"expose">(Instruction.cases.Expose.make({ port, protocol: options.protocol }));
+
+export const healthcheck = (
+  cmd: Array.NonEmptyReadonlyArray<string>,
+  options: {
+    readonly interval?: string | undefined;
+    readonly timeout?: string | undefined;
+    readonly startPeriod?: string | undefined;
+    readonly retries?: number | undefined;
+  } = {},
+) =>
+  append<"healthcheck">(
+    Instruction.cases.Healthcheck.make({
+      cmd,
+      interval: options.interval,
+      timeout: options.timeout,
+      startPeriod: options.startPeriod,
+      retries: options.retries,
+    }),
+  );
+
+export const disableHealthcheck = () =>
+  append<"healthcheck">(Instruction.cases.HealthcheckNone.make({}));
+
+export const label = (labels: Record<string, string>) =>
+  append<"label">(Instruction.cases.Label.make({ labels }));
+
+export const shell = (shell: Array.NonEmptyReadonlyArray<string>) =>
+  append<"shell">(Instruction.cases.Shell.make({ shell }));
+
+export const stopsignal = (signal: string) =>
+  append<"stopsignal">(Instruction.cases.Stopsignal.make({ signal }));
+
+export const volume = (...paths: Array.NonEmptyReadonlyArray<string>) =>
+  append<"volume">(Instruction.cases.Volume.make({ paths }));
 
 export const start =
   (cmd: Snapshot["start"]["cmd"], options?: Pick<Snapshot["start"], "ready">) =>
@@ -269,7 +345,7 @@ export const available = (...programs: Array.NonEmptyReadonlyArray<string>) =>
 
 const parts = (values: ReadonlyArray<string>): string => values.join(",");
 
-const given = (value: string | undefined, key: string): ReadonlyArray<string> =>
+const given = (value: string | number | undefined, key: string): ReadonlyArray<string> =>
   value === undefined ? [] : [`${key}=${value}`];
 
 const mountFlag = (mount: Mount): string =>
@@ -280,6 +356,50 @@ const mountFlag = (mount: Mount): string =>
       `--mount=${parts(["type=tmpfs", `target=${target}`, ...given(size, "size")])}`,
   });
 
+const assignments = (record: Record<string, string>): string =>
+  Object.keys(record)
+    .sort()
+    .map((key) => `${key}=${JSON.stringify(record[key])}`)
+    .join(" ");
+
+interface CopyFlags {
+  readonly from?: string | undefined;
+  readonly chown?: string | undefined;
+  readonly chmod?: string | undefined;
+  readonly link?: boolean | undefined;
+  readonly exclude?: ReadonlyArray<string> | undefined;
+  readonly parents?: boolean | undefined;
+  readonly keepGitDir?: boolean | undefined;
+  readonly checksum?: string | undefined;
+}
+
+const copyFlags = ({
+  from,
+  chown,
+  chmod,
+  link,
+  exclude,
+  parents,
+  keepGitDir,
+  checksum,
+}: CopyFlags): ReadonlyArray<string> => [
+  ...given(from, "--from"),
+  ...given(chown, "--chown"),
+  ...given(chmod, "--chmod"),
+  ...(link === true ? ["--link"] : []),
+  ...(exclude ?? []).map((pattern) => `--exclude=${pattern}`),
+  ...(parents === true ? ["--parents"] : []),
+  ...(keepGitDir === true ? ["--keep-git-dir=true"] : []),
+  ...given(checksum, "--checksum"),
+];
+
+const copyLike = (
+  instruction: "ADD" | "COPY",
+  flags: ReadonlyArray<string>,
+  src: ReadonlyArray<string>,
+  dest: string,
+): string => [instruction, ...flags, JSON.stringify([...src, dest])].join(" ");
+
 const render = (instruction: Instruction): string =>
   Instruction.match(instruction, {
     Run: ({ cmd, mounts, network }) =>
@@ -289,29 +409,40 @@ const render = (instruction: Instruction): string =>
         ...(network === undefined ? [] : [`--network=${network}`]),
         cmd,
       ].join(" "),
-    Copy: ({ src, dest, from, chown, chmod, link }) =>
-      [
-        "COPY",
-        ...(from === undefined ? [] : [`--from=${from}`]),
-        ...(chown === undefined ? [] : [`--chown=${chown}`]),
-        ...(chmod === undefined ? [] : [`--chmod=${chmod}`]),
-        ...(link === true ? ["--link"] : []),
-        JSON.stringify([...src, dest]),
-      ].join(" "),
-    Env: ({ env }) =>
-      `ENV ${Object.keys(env)
-        .sort()
-        .map((key) => `${key}=${JSON.stringify(env[key])}`)
-        .join(" ")}`,
+    Copy: ({ src, dest, ...flags }) => copyLike("COPY", copyFlags(flags), src, dest),
+    Add: ({ src, dest, ...flags }) => copyLike("ADD", copyFlags(flags), src, dest),
+    Env: ({ env }) => `ENV ${assignments(env)}`,
     Workdir: ({ path }) => `WORKDIR ${path}`,
     User: ({ user }) => `USER ${user}`,
+    Arg: ({ name, default: value }) =>
+      value === undefined ? `ARG ${name}` : `ARG ${name}=${value}`,
+    Expose: ({ port, protocol }) => `EXPOSE ${port}${protocol === undefined ? "" : `/${protocol}`}`,
+    Healthcheck: ({ cmd, interval, timeout, startPeriod, retries }) =>
+      [
+        "HEALTHCHECK",
+        ...given(interval, "--interval"),
+        ...given(timeout, "--timeout"),
+        ...given(startPeriod, "--start-period"),
+        ...given(retries, "--retries"),
+        "CMD",
+        JSON.stringify(cmd),
+      ].join(" "),
+    HealthcheckNone: () => "HEALTHCHECK NONE",
+    Label: ({ labels }) => `LABEL ${assignments(labels)}`,
+    Shell: ({ shell }) => `SHELL ${JSON.stringify(shell)}`,
+    Stopsignal: ({ signal }) => `STOPSIGNAL ${signal}`,
+    Volume: ({ paths }) => `VOLUME ${JSON.stringify(paths)}`,
     Stage: ({ image, name }) => `FROM ${image}${name === undefined ? "" : ` AS ${name}`}`,
   });
 
+const globalArg = (instruction: Instruction): boolean =>
+  Predicate.isTagged(instruction, "Arg") && instruction.global === true;
+
 export const toContainerfile = (template: Template<Capability>): string => {
   const lines = [
+    ...template.instructions.filter(globalArg).map(render),
     `FROM ${template.image}${template.name === undefined ? "" : ` AS ${template.name}`}`,
-    ...template.instructions.map(render),
+    ...template.instructions.filter((instruction) => !globalArg(instruction)).map(render),
     `CMD ${JSON.stringify(template.start.cmd)}`,
   ];
 
