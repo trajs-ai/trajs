@@ -1,6 +1,17 @@
+import { Predicate } from "effect";
+
+import type * as Metric from "#/Metric.ts";
+
+export const isContent = Predicate.or(Predicate.isTagged("Event"), Predicate.isTagged("Response"));
+
+export const firstMissing = (
+  attach: Metric.MetricAttach["attach"],
+  exists: (uuid: string) => boolean,
+) => attach?.find((uuid) => !exists(uuid));
+
 // An explicit attachment with no matching content measures nothing, not the whole trajectory.
 export const targetsOf = <Target>(
-  attach: ReadonlyArray<string> | undefined,
+  attach: Metric.MetricAttach["attach"],
   universe: Iterable<Target>,
   content: (uuid: string) => Target | undefined,
 ): Iterable<Target> => {

@@ -125,19 +125,28 @@ export const register: {
     ]),
 );
 
-// Every read sees every part, so one copy of the trajectory feeds them all and
-// the metrics they read merge into one stream.
 const producerOf =
   <Consume extends ExtensionKits.Any, Produce extends MetricExtensionKit.Any>(
     reads: ReadonlyArray<MetricProducer<Consume, Produce>>,
   ): MetricProducer<Consume, Produce> =>
-  (stream) =>
-    reads.length === 0
-      ? // Nothing reads the parts, so a kit without a read drains them.
-        stream.pipe(Stream.drain)
-      : stream.pipe(
-          Stream.broadcastN({ n: reads.length, capacity: 16 }),
-          Effect.map((copies) => copies.map((copy, index) => reads[index](copy))),
-          Effect.map(Stream.mergeAll({ concurrency: "unbounded" })),
+  (stream) => {
+    if (reads.length === 0) return Stream.empty;
+
+    if (reads.length === 1) return reads[0](stream);
+
+    return Effect.gen(function* () {
+      const copies = yield* stream.pipe(Stream.broadcastN({ n: reads.length, capacity: 16 }));
+
+      // Acquire each subscription in its reader's scope even if it never pulls.
+      const metrics = copies.map((copy, index) =>
+        copy.pipe(
+          Stream.toPull,
+          Effect.map((pull) => Stream.fromPull(Effect.succeed(pull))),
+          Effect.map(reads[index]),
           Stream.unwrap,
-        );
+        ),
+      );
+
+      return Stream.mergeAll(metrics, { concurrency: "unbounded" });
+    }).pipe(Stream.unwrap);
+  };

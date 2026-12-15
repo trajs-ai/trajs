@@ -33,7 +33,7 @@ const indexesByUuid = (
   const held = new Set<string>();
 
   for (const meta of metas) {
-    if (meta !== undefined && !Predicate.isTagged(meta, "Metric")) held.add(meta.uuid);
+    if (meta !== undefined && Attach.isContent(meta)) held.add(meta.uuid);
   }
 
   const content = (uuid: string) => (held.has(uuid) ? uuid : undefined);
@@ -86,7 +86,7 @@ export const makeAttached = <Extkits extends ExtensionKits.Any, E = never, R = n
       TrajectoryError | E,
       R
     > => {
-      if (Predicate.isTagged(part, "Metric")) return Effect.succeed(Result.fail(part));
+      if (!Attach.isContent(part)) return Effect.succeed(Result.fail(part));
 
       return Effect.forEach(indexes.get(part.uuid) ?? [], (index) => metricAt(file, index)).pipe(
         Effect.map((metrics) => Result.succeed({ ...part, metrics: Arr.getSomes(metrics) })),

@@ -61,9 +61,9 @@ export const make = <Extkits extends ExtensionKits.Any, E, R>(
         partIndexes.push(index);
         forkPoints.set(
           meta.uuid,
-          Predicate.isTagged(meta, "Metric")
-            ? undefined
-            : { sessionId: meta.sessionId, boundary: partIndexes.length },
+          Attach.isContent(meta)
+            ? { sessionId: meta.sessionId, boundary: partIndexes.length }
+            : undefined,
         );
       }
     }
