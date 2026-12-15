@@ -45,6 +45,10 @@ release. Add a tool name to select part of the graph. For example, run
 - Match the surrounding code exactly in style: function, variable, and generic names, and any domain vocabulary you introduce.
 - Never widen a module's export surface while implementing a feature; every new export needs explicit user approval first.
 
+## Communication
+
+- When discussing an API design, showing what implemented code does, or analyzing a design, illustrate the point with verified, easy-to-read code snippets instead of prose alone.
+
 ## Testing
 
 - Run the tests the change touches, named by file, directory, or test name. A bare `vp test` is forbidden.
