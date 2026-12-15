@@ -13,6 +13,7 @@ class TemplateClass extends Schema.Class<TemplateClass, { readonly brand: unique
   "Template",
 )({
   image: Schema.String,
+  name: Schema.optional(Schema.String),
   instructions: Schema.Array(Instruction),
   start: Snapshot.fields.start,
 }) {
@@ -145,6 +146,7 @@ const append =
   <T extends Capability>(template: Template<T>): Template<T | N> =>
     new TemplateClass({
       image: template.image,
+      name: template.name,
       instructions: [...template.instructions, instruction],
       start: template.start,
     });
@@ -164,12 +166,19 @@ type RunNeeds<O> =
         : never);
 
 type CopyNeeds<O> =
+  | (O extends { readonly from: string } ? "copy.from" : never)
   | (O extends { readonly chown: string } ? "copy.chown" : never)
   | (O extends { readonly chmod: string } ? "copy.chmod" : never)
   | (O extends { readonly link: true } ? "copy.link" : never);
 
-export const fromImage = (image: string): Template =>
-  new TemplateClass({ image, instructions: [], start: { cmd: idling } });
+export const fromImage = (
+  image: string,
+  options?: { readonly name?: string | undefined },
+): Template =>
+  new TemplateClass({ image, name: options?.name, instructions: [], start: { cmd: idling } });
+
+export const stage = (image: string, options?: { readonly name?: string | undefined }) =>
+  append<"build.stage.multiple">(Instruction.cases.Stage.make({ image, name: options?.name }));
 
 export const run = <
   const O extends {
@@ -190,6 +199,7 @@ export const run = <
 
 export const copy = <
   const O extends {
+    readonly from?: string | undefined;
     readonly chown?: string | undefined;
     readonly chmod?: string | undefined;
     readonly link?: boolean | undefined;
@@ -203,6 +213,7 @@ export const copy = <
     Instruction.cases.Copy.make({
       src,
       dest,
+      from: options?.from,
       chown: options?.chown,
       chmod: options?.chmod,
       link: options?.link,
@@ -221,6 +232,7 @@ export const start =
   <T extends Capability>(template: Template<T>): Template<T> =>
     new TemplateClass({
       image: template.image,
+      name: template.name,
       instructions: template.instructions,
       start: options?.ready === undefined ? { cmd } : { cmd, ready: options.ready },
     });
@@ -277,9 +289,10 @@ const render = (instruction: Instruction): string =>
         ...(network === undefined ? [] : [`--network=${network}`]),
         cmd,
       ].join(" "),
-    Copy: ({ src, dest, chown, chmod, link }) =>
+    Copy: ({ src, dest, from, chown, chmod, link }) =>
       [
         "COPY",
+        ...(from === undefined ? [] : [`--from=${from}`]),
         ...(chown === undefined ? [] : [`--chown=${chown}`]),
         ...(chmod === undefined ? [] : [`--chmod=${chmod}`]),
         ...(link === true ? ["--link"] : []),
@@ -292,11 +305,12 @@ const render = (instruction: Instruction): string =>
         .join(" ")}`,
     Workdir: ({ path }) => `WORKDIR ${path}`,
     User: ({ user }) => `USER ${user}`,
+    Stage: ({ image, name }) => `FROM ${image}${name === undefined ? "" : ` AS ${name}`}`,
   });
 
 export const toContainerfile = (template: Template<Capability>): string => {
   const lines = [
-    `FROM ${template.image}`,
+    `FROM ${template.image}${template.name === undefined ? "" : ` AS ${template.name}`}`,
     ...template.instructions.map(render),
     `CMD ${JSON.stringify(template.start.cmd)}`,
   ];

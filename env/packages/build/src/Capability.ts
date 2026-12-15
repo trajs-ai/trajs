@@ -1,8 +1,10 @@
 import { Schema } from "effect";
 
 export const Capability = Schema.Literals([
+  "build.stage.multiple",
   "copy.chmod",
   "copy.chown",
+  "copy.from",
   "copy.link",
   "env.persist",
   "run.mount.cache",

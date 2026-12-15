@@ -72,8 +72,10 @@ export const DockerBuilder = Builder.make(
     }).pipe(Effect.provide(NodeServices.layer)),
   {
     capabilities: [
+      "build.stage.multiple",
       "copy.chmod",
       "copy.chown",
+      "copy.from",
       "copy.link",
       "env.persist",
       "run.mount.cache",

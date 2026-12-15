@@ -9,9 +9,14 @@ export const Instruction = Schema.TaggedUnion({
     mounts: Schema.optional(Schema.NonEmptyArray(Mount)),
     network: Schema.optional(Schema.Literals(["none", "host"])),
   },
+  Stage: {
+    image: Schema.String,
+    name: Schema.optional(Schema.String),
+  },
   Copy: {
     src: Schema.NonEmptyArray(Schema.String),
     dest: Schema.String,
+    from: Schema.optional(Schema.String),
     chown: Schema.optional(Schema.String),
     chmod: Schema.optional(Schema.String),
     link: Schema.optional(Schema.Boolean),
@@ -36,11 +41,13 @@ const networkRequirements = (network: "none" | "host"): ReadonlyArray<Capability
 
 export const requirements = (instruction: Instruction): ReadonlyArray<Capability> =>
   Instruction.match(instruction, {
+    Stage: () => requirement("build.stage.multiple"),
     Run: ({ mounts, network }) => [
       ...(mounts ?? []).flatMap(mountRequirements),
       ...(network === undefined ? [] : networkRequirements(network)),
     ],
-    Copy: ({ chown, chmod, link }) => [
+    Copy: ({ from, chown, chmod, link }) => [
+      ...(from === undefined ? [] : requirement("copy.from")),
       ...(chown === undefined ? [] : requirement("copy.chown")),
       ...(chmod === undefined ? [] : requirement("copy.chmod")),
       ...(link === true ? requirement("copy.link") : []),
