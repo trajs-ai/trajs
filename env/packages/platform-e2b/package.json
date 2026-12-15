@@ -41,7 +41,7 @@
     "prepublishOnly": "vp run build"
   },
   "dependencies": {
-    "@alchemy.run/e2b": "catalog:"
+    "e2b": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
