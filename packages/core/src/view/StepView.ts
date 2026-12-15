@@ -51,8 +51,7 @@ export const steps = <Extkits extends ExtensionKits.Any, E = never, R = never>(
             return [run, []];
           }),
           Match.tag("Event", (part): Assembly<Extkits> => [[], eventStep(run, part)]),
-          // A metric result stays out of the conversation, since `MetricView`
-          // hands it to the parts it names.
+          // A metric states a measurement, not a turn of the conversation.
           Match.tag("Metric", (): Assembly<Extkits> => [run, []]),
           Match.exhaustive,
         ),

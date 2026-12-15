@@ -9,16 +9,13 @@ import type { TrajectoryError } from "#/TrajectoryError.ts";
 
 // A metric names in `attach` the parts it measures, so the view turns that
 // relation around and gives each part the metrics taken from it. A metric that
-// names a metric or a session declaration names no part, so it stays off the
-// view. The metric parts themselves drop out, since their data now sits on the
-// parts they measure.
-export type AttachedSessionParts<Extkits extends ExtensionKits.Any> = Exclude<
-  Session.SessionParts<Extkits>,
-  Session.MetricPart<Extkits["metric"]>
-> &
-  Readonly<{
-    metrics: ReadonlyArray<MetricExtensionKit.Metrics<Extkits["metric"]>>;
-  }>;
+// names none of them stays where it was recorded, so every metric stays visible
+// exactly once: on the parts it names, or at its own position.
+export type AttachedSessionParts<Extkits extends ExtensionKits.Any> =
+  Session.SessionParts<Extkits> &
+    Readonly<{
+      metrics: ReadonlyArray<MetricExtensionKit.Metrics<Extkits["metric"]>>;
+    }>;
 
 export type AttachedSessionStream<
   Extkits extends ExtensionKits.Any,
@@ -26,25 +23,31 @@ export type AttachedSessionStream<
   R = never,
 > = Stream.Stream<AttachedSessionParts<Extkits>, TrajectoryError | E, R>;
 
-// An unattached metric measures the whole file, including content that follows it.
-const indexesByUuid = (
-  metas: ReadonlyArray<Session.SessionPartMetas>,
-): ReadonlyMap<string, ReadonlyArray<number>> => {
+// An explicit attachment reaches the parts it names, so a metric that names none
+// of them moves nowhere.
+const attachmentOf = (metas: ReadonlyArray<Session.SessionPartMetas>) => {
   const held = new Set<string>();
 
   for (const meta of metas) {
     if (meta !== undefined && Attach.isContent(meta)) held.add(meta.uuid);
   }
 
-  const content = (uuid: string) => (held.has(uuid) ? uuid : undefined);
   const indexes = new Map<string, Array<number>>();
+  const moved = new Set<string>();
 
   for (let index = 0; index < metas.length; index++) {
     const meta = metas[index];
 
-    if (meta === undefined || !Predicate.isTagged(meta, "Metric")) continue;
+    if (meta === undefined || !Predicate.isTagged(meta, "Metric") || meta.attach === undefined)
+      continue;
 
-    for (const uuid of Attach.targetsOf(meta.attach, held, content)) {
+    for (const uuid of meta.attach) {
+      if (!held.has(uuid)) continue;
+
+      // A metric that reaches a part hands its data over, so the part carries it
+      // and the metric keeps no place of its own.
+      moved.add(meta.uuid);
+
       const measured = indexes.get(uuid);
 
       if (measured === undefined) indexes.set(uuid, [index]);
@@ -52,7 +55,7 @@ const indexesByUuid = (
     }
   }
 
-  return indexes;
+  return { indexes, moved };
 };
 
 const metricAt = <Extkits extends ExtensionKits.Any, E, R>(
@@ -77,16 +80,19 @@ export const makeAttached = <Extkits extends ExtensionKits.Any, E = never, R = n
   file: SessionFile.SessionFile<Extkits, E, R>,
 ): AttachedSessionStream<Extkits, E, R> =>
   Effect.gen(function* () {
-    const indexes = indexesByUuid(yield* file.metas);
+    const { indexes, moved } = attachmentOf(yield* file.metas);
 
     const attach = (
       part: Session.SessionParts<Extkits>,
     ): Effect.Effect<
-      Result.Result<AttachedSessionParts<Extkits>, Session.MetricPart<Extkits["metric"]>>,
+      Result.Result<AttachedSessionParts<Extkits>, void>,
       TrajectoryError | E,
       R
     > => {
-      if (!Attach.isContent(part)) return Effect.succeed(Result.fail(part));
+      if (!Attach.isContent(part))
+        return Effect.succeed(
+          moved.has(part.uuid) ? Result.failVoid : Result.succeed({ ...part, metrics: [] }),
+        );
 
       return Effect.forEach(indexes.get(part.uuid) ?? [], (index) => metricAt(file, index)).pipe(
         Effect.map((metrics) => Result.succeed({ ...part, metrics: Arr.getSomes(metrics) })),
