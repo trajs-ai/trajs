@@ -139,7 +139,7 @@ const makeRoute = <Extkits extends ExtensionKits.Any>(): Route<Extkits> => {
 
       return Effect.succeed([]);
     }),
-    Match.tag("Response", "Event", (part) => {
+    Match.when(Attach.isContent, (part) => {
       const owner = declared.get(part.sessionId);
 
       if (owner === undefined)

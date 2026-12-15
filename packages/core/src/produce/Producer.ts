@@ -1,16 +1,28 @@
-import { Effect, Predicate, Queue, Schema, Sink, Stream, type Cause } from "effect";
+import {
+  Effect,
+  Predicate,
+  Queue,
+  Semaphore,
+  Sink,
+  Stream,
+  type Cause,
+  type Schema,
+  type SchemaIssue,
+} from "effect";
 import { validate as isUuid } from "uuid";
 
 import * as Event from "#/Event.ts";
 import * as EventExtension from "#/EventExtension.ts";
 import type * as ExtensionKits from "#/ExtensionKits.ts";
-import * as Metric from "#/Metric.ts";
+import * as Attach from "#/internal/attach.ts";
+import type * as Metric from "#/Metric.ts";
 import type * as MetricExtension from "#/MetricExtension.ts";
-import * as MetricProducerKit from "#/produce/MetricProducerKit.ts";
+import type * as MetricProducerKit from "#/produce/MetricProducerKit.ts";
 import { ProduceError } from "#/produce/ProduceError.ts";
 import * as Session from "#/Session.ts";
 import * as Toolkit from "#/Toolkit.ts";
 import * as Trajectory from "#/Trajectory.ts";
+import type { TrajectoryError } from "#/TrajectoryError.ts";
 
 export type Meta = Partial<Pick<Session.SessionPartMetas, "uuid" | "timestamp" | "startTimestamp">>;
 
@@ -27,54 +39,39 @@ type MetricPart<Extkits extends ExtensionKits.Any> = Session.MetricPart<Extkits[
 
 type Declaration<Extkits extends ExtensionKits.Any> = Trajectory.SessionPart<Extkits["extra"]>;
 
-type ResponseExtra<Extkits extends ExtensionKits.Any> = ReturnType<
-  typeof Session.ResponsePart<Extkits["toolkit"], Extkits["extra"]>
->["~type.make.in"]["extra"];
-
-type SessionExtra<Extkits extends ExtensionKits.Any> = ReturnType<
-  typeof Trajectory.SessionPart<Extkits["extra"]>
->["~type.make.in"]["extra"];
-
 export type ResponseInput<Extkits extends ExtensionKits.Any> = Pick<
   ResponsePart<Extkits>,
   "response"
 > & {
-  readonly extra?: ResponseExtra<Extkits>;
+  readonly extra?: ReturnType<
+    typeof Session.ResponsePart<Extkits["toolkit"], Extkits["extra"]>
+  >["~type.make.in"]["extra"];
 };
 
 export type EventInput<Ext extends EventExtension.Any> = Pick<
   Event.UnknownEvent,
   "prompt" | "patch"
 > &
-  Schema.Struct<{ readonly data: Ext["dataSchema"] }>["~type.make.in"];
-
-// The fields a metric of `Ext` records for one of its two outcomes. The writer
-// states the outcome as the tag, so a payload's own tag is not its to give.
-type OutcomeFields<
-  Ext extends MetricExtension.Any,
-  Outcome extends "Success" | "Failure",
-> = Outcome extends "Success"
-  ? Omit<Metric.SuccessOf<Ext>["~type.make.in"], "_tag">
-  : Omit<Metric.FailureOf<Ext>["~type.make.in"], "_tag">;
+  Schema.Struct.MakeIn<{ readonly data: Ext["dataSchema"] }>;
 
 export interface MetricWriter<Ext extends MetricExtension.Any, Extkits extends ExtensionKits.Any> {
   readonly success: (
-    fields: OutcomeFields<Ext, "Success">,
+    fields: Omit<Metric.SuccessOf<Ext>["~type.make.in"], "_tag">,
     meta?: MetricMeta,
   ) => Effect.Effect<MetricPart<Extkits>, ProduceError>;
   readonly failure: (
-    fields: OutcomeFields<Ext, "Failure">,
+    fields: Omit<Metric.FailureOf<Ext>["~type.make.in"], "_tag">,
     meta?: MetricMeta,
   ) => Effect.Effect<MetricPart<Extkits>, ProduceError>;
 }
 
-// A session states its name and description in its declaration, so a reader
-// has them without decoding any part body.
-type SessionOptions<Extkits extends ExtensionKits.Any> = Readonly<{
-  readonly extra?: SessionExtra<Extkits>;
+interface SessionOptions<Extkits extends ExtensionKits.Any> {
+  readonly extra?: ReturnType<
+    typeof Trajectory.SessionPart<Extkits["extra"]>
+  >["~type.make.in"]["extra"];
   readonly name?: string;
   readonly description?: string;
-}>;
+}
 
 type ForkOptions<Extkits extends ExtensionKits.Any> = SessionOptions<Extkits> & {
   readonly from?: string;
@@ -114,233 +111,175 @@ export interface Producer<Extkits extends ExtensionKits.Any> extends SessionWrit
   readonly stream: Stream.Stream<Trajectory.TrajectoryPart<Extkits>, ProduceError>;
 }
 
-export const make = <Extkits extends ExtensionKits.Any>(
+const capacity = 16;
+
+const makeMetricPart = <Extkits extends ExtensionKits.Any>(extkits: Extkits) => {
+  const schema = Session.MetricPart<Extkits["metric"]>(extkits);
+
+  return Effect.fnUntraced(function* (tag: string, data: Metric.Any["data"], meta?: MetricMeta) {
+    if (!Object.hasOwn(extkits.metric.exts, tag))
+      return yield* ProduceError.invalidPart(`Unknown metric '${tag}'`);
+
+    return yield* schema
+      .makeEffect({ ...meta, extTag: tag, metric: { _tag: tag, data } })
+      .pipe(Effect.mapError(ProduceError.invalidPart));
+  });
+};
+
+export const make = Effect.fnUntraced(function* <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
   options?: SessionOptions<Extkits>,
-): Effect.Effect<Producer<Extkits>, ProduceError> =>
-  Effect.gen(function* () {
-    const queue = yield* Queue.unbounded<Trajectory.TrajectoryPart<Extkits>, Cause.Done>();
+): Effect.fn.Return<Producer<Extkits>, ProduceError> {
+  const queue = yield* Queue.bounded<Trajectory.TrajectoryPart<Extkits>, Cause.Done>(capacity);
+  const lock = yield* Semaphore.make(1);
 
-    const declarationSchema = Trajectory.SessionPart<Extkits["extra"]>(extkits.extra);
+  const serialized = <A>(effect: Effect.Effect<A, ProduceError>) =>
+    Effect.suspend(() =>
+      Predicate.isTagged(queue.state, "Open") ? effect : Effect.fail(ProduceError.ended()),
+    ).pipe(Semaphore.withPermit(lock));
 
-    const responsePartSchema = Session.ResponsePart<Extkits["toolkit"], Extkits["extra"]>(extkits);
+  // Only events and responses have an owner, but every part reserves its UUID.
+  const owners = new Map<string, number | undefined>();
+  let nextId = Trajectory.mainSessionId + 1;
 
-    const eventPartSchema = Session.EventPart<Extkits["event"]>(extkits);
-    const metricPartSchema = Session.MetricPart<Extkits["metric"]>(extkits);
+  const declarationSchema = Trajectory.SessionPart<Extkits["extra"]>(extkits.extra);
+  const responseSchema = Session.ResponsePart<Extkits["toolkit"], Extkits["extra"]>(extkits);
+  const eventSchema = Session.EventPart<Extkits["event"]>(extkits);
+  const metricPart = makeMetricPart(extkits);
 
-    // The main session declares the trajectory, so its declaration opens the stream.
-    const main = yield* declarationSchema
-      .makeEffect({
-        session: Trajectory.MainSession.make({
-          id: Trajectory.mainSessionId,
-          name: options?.name,
-          description: options?.description,
-        }),
-        toolkitPatch: Toolkit.toRepresentation(extkits.toolkit),
-        extra: options?.extra,
-      })
-      .pipe(Effect.mapError(ProduceError.invalidPart));
+  const append = Effect.fnUntraced(function* (part: Trajectory.TrajectoryPart<Extkits>) {
+    if (!isUuid(part.uuid) || owners.has(part.uuid))
+      return yield* ProduceError.invalidPart(`Invalid or duplicate UUID '${part.uuid}'`);
 
-    yield* Queue.offer(queue, main);
+    if (Predicate.isTagged(part, "Metric")) {
+      const missing = Attach.firstMissing(part.attach, (uuid) => owners.get(uuid) !== undefined);
 
-    // Every uuid is reserved, but only content can be forked.
-    const owners = new Map<string, number | undefined>([[main.uuid, undefined]]);
-    let nextId = Trajectory.mainSessionId + 1;
-    let claimed = false;
+      if (missing !== undefined) return yield* ProduceError.notFound(missing);
+    }
 
-    // A writer stops taking parts once the recording ends.
-    const ensureOpen = (): Effect.Effect<void, ProduceError> =>
-      Predicate.isTagged(queue.state, "Open") ? Effect.void : Effect.fail(ProduceError.ended());
+    if (!(yield* Queue.offer(queue, part))) return yield* ProduceError.ended();
 
-    const write = <Part extends Trajectory.TrajectoryPart<Extkits>>(part: Part, owner?: number) =>
-      Effect.gen(function* () {
-        yield* ensureOpen();
+    owners.set(part.uuid, Attach.isContent(part) ? part.sessionId : undefined);
+  });
 
-        if (!isUuid(part.uuid) || owners.has(part.uuid))
-          return yield* ProduceError.invalidPart(`Invalid or duplicate UUID '${part.uuid}'`);
+  const declare = Effect.fnUntraced(
+    function* (options: SessionOptions<Extkits> | undefined, from?: string) {
+      const { name, description, extra } = options ?? {};
 
-        if (Predicate.isTagged(part, "Metric")) {
-          const missing = (part.attach ?? []).find((uuid) => !owners.has(uuid));
+      const session =
+        from === undefined
+          ? yield* Trajectory.MainSession.makeEffect({
+              id: Trajectory.mainSessionId,
+              name,
+              description,
+            })
+          : yield* Trajectory.SubSession.makeEffect({ id: nextId, fork: from, name, description });
 
-          if (missing !== undefined) return yield* ProduceError.notFound(missing);
-        }
-
-        Queue.offerUnsafe(queue, part);
-        owners.set(part.uuid, owner);
-
-        return part;
+      return yield* declarationSchema.makeEffect({
+        session,
+        toolkitPatch: from === undefined ? Toolkit.toRepresentation(extkits.toolkit) : undefined,
+        extra,
       });
+    },
+    (effect) => effect.pipe(Effect.mapError(ProduceError.invalidPart), Effect.tap(append)),
+  );
 
-    const writer = (sessionId: number, start: Declaration<Extkits>): SessionWriter<Extkits> => {
-      let latest: string | undefined;
+  const writer = (declaration: Declaration<Extkits>): SessionWriter<Extkits> => {
+    const sessionId = declaration.session.id;
+    let latest: string | undefined;
 
-      const content = <Part extends EventPart<Extkits> | ResponsePart<Extkits>>(part: Part) =>
-        write(part, sessionId).pipe(
-          Effect.tap((written) =>
-            Effect.sync(() => {
-              latest = written.uuid;
-            }),
-          ),
+    const produce = Effect.fnUntraced(function* (part: Session.SessionParts<Extkits>) {
+      const isContent = Attach.isContent(part);
+
+      if (isContent && part.sessionId !== sessionId)
+        return yield* ProduceError.invalidPart(
+          `Session '${sessionId}' cannot produce a part of session '${part.sessionId}'`,
         );
 
-      const produce = (part: Session.SessionParts<Extkits>) =>
-        Predicate.isTagged(part, "Metric")
-          ? write(part)
-          : part.sessionId === sessionId
-            ? content(part)
-            : Effect.fail(
-                ProduceError.invalidPart(
-                  `Session '${sessionId}' cannot produce a part of session '${part.sessionId}'`,
-                ),
-              );
+      yield* append(part);
 
-      return {
-        sessionId,
-        declaration: start,
-        producePrompt: (input, meta) =>
-          Effect.gen(function* () {
-            const prompt = yield* Event.EventPrompt.makeEffect(input).pipe(
-              Effect.mapError(ProduceError.invalidPart),
-            );
+      if (isContent) latest = part.uuid;
 
-            const part = yield* Session.PromptPart.makeEffect({
-              ...meta,
-              sessionId,
-              extTag: EventExtension.UserInput.tag,
-              event: Event.Event(EventExtension.UserInput).make({ prompt, data: {} }),
-            }).pipe(Effect.mapError(ProduceError.invalidPart));
+      return part;
+    }, serialized);
 
-            return yield* content(part);
-          }),
-        produceResponse: (input, meta) =>
-          Effect.gen(function* () {
-            const part = yield* responsePartSchema
-              .makeEffect({
-                ...meta,
-                sessionId,
-                response: input.response,
-                extra: input.extra,
-              })
-              .pipe(Effect.mapError(ProduceError.invalidPart));
-
-            return yield* content(part);
-          }),
-        produceEvent: <Tag extends keyof Extkits["event"]["exts"] & string>(tag: Tag) => {
-          const ext = Object.hasOwn(extkits.event.exts, tag) ? extkits.event.exts[tag] : undefined;
-
-          if (ext === undefined)
-            return () => Effect.fail(ProduceError.invalidPart(`Unknown event '${tag}'`));
-
-          const payloadSchema = Schema.Struct<{
-            readonly data: Extkits["event"]["exts"][Tag]["dataSchema"];
-          }>({ data: ext.dataSchema });
-
-          return (input, meta) =>
-            Effect.gen(function* () {
-              const payload = yield* payloadSchema
-                .makeEffect(input)
-                .pipe(Effect.mapError(ProduceError.invalidPart));
-
-              const part = yield* eventPartSchema
-                .makeEffect({
-                  ...meta,
-                  sessionId,
-                  extTag: tag,
-                  event: {
-                    ...input,
-                    _tag: tag,
-                    data: "data" in payload ? payload.data : undefined,
-                  },
-                })
-                .pipe(Effect.mapError(ProduceError.invalidPart));
-
-              return yield* content(part);
-            });
-        },
-        produceMetric: (tag) => {
-          const ext = Object.hasOwn(extkits.metric.exts, tag)
-            ? extkits.metric.exts[tag]
-            : undefined;
-
-          if (ext === undefined) {
-            const fail = () => Effect.fail(ProduceError.invalidPart(`Unknown metric '${tag}'`));
-
-            return { success: fail, failure: fail };
-          }
-
-          const metricSchema = Metric.Metric(ext);
-
-          const record = <Outcome extends "Success" | "Failure">(
-            outcome: Outcome,
-            fields: OutcomeFields<typeof ext, Outcome>,
-            meta?: MetricMeta,
-          ) =>
-            Effect.gen(function* () {
-              const metric = yield* metricSchema
-                .makeEffect({ _tag: tag, data: { ...fields, _tag: outcome } })
-                .pipe(Effect.mapError(ProduceError.invalidPart));
-
-              const part = yield* metricPartSchema
-                .makeEffect({ ...meta, extTag: tag, metric })
-                .pipe(Effect.mapError(ProduceError.invalidPart));
-
-              return yield* write(part);
-            });
-
-          return {
-            success: (fields, meta) => record("Success", fields, meta),
-            failure: (fields, meta) => record("Failure", fields, meta),
-          };
-        },
-        produce,
-        fork: (options) =>
-          Effect.gen(function* () {
-            yield* ensureOpen();
-
-            const from = options?.from ?? latest;
-
-            if (from === undefined)
-              return yield* ProduceError.invalidPart(
-                `Session '${sessionId}' has no content to fork`,
-              );
-
-            if (owners.get(from) !== sessionId) return yield* ProduceError.notFound(from);
-
-            const id = nextId++;
-
-            const part = yield* declarationSchema
-              .makeEffect({
-                session: Trajectory.SubSession.make({
-                  id,
-                  fork: from,
-                  name: options?.name,
-                  description: options?.description,
-                }),
-                extra: options?.extra,
-              })
-              .pipe(
-                Effect.mapError(ProduceError.invalidPart),
-                Effect.flatMap((declaration) => write(declaration)),
-              );
-
-            return writer(id, part);
-          }),
-      };
-    };
+    const record = <Part extends Session.SessionParts<Extkits>>(
+      part: Effect.Effect<Part, SchemaIssue.Issue>,
+    ) => part.pipe(Effect.mapError(ProduceError.invalidPart), Effect.tap(produce));
 
     return {
-      extkits,
-      ...writer(Trajectory.mainSessionId, main),
-      end: Queue.end(queue),
-      stream: Stream.suspend(() => {
-        if (claimed) return Stream.fail(ProduceError.streamConsumed());
+      sessionId,
+      declaration,
+      produce,
+      producePrompt: Effect.fnUntraced(function* (input: Event.EventPrompt, meta?: Meta) {
+        const tag = EventExtension.UserInput.tag;
+        const prompt = yield* Event.EventPrompt.makeEffect(input);
 
-        claimed = true;
+        return yield* Session.PromptPart.makeEffect({
+          ...meta,
+          sessionId,
+          extTag: tag,
+          event: { _tag: tag, prompt, data: {} },
+        });
+      }, record),
+      produceResponse: (input, meta) =>
+        responseSchema
+          .makeEffect({ ...meta, sessionId, response: input.response, extra: input.extra })
+          .pipe(record),
+      produceEvent: (tag) => {
+        if (!Object.hasOwn(extkits.event.exts, tag))
+          return () => Effect.fail(ProduceError.invalidPart(`Unknown event '${tag}'`));
 
-        return Stream.fromQueue(queue).pipe(Stream.ensuring(Queue.shutdown(queue)));
-      }),
+        return (input, meta) =>
+          eventSchema
+            .makeEffect({ ...meta, sessionId, extTag: tag, event: { ...input, _tag: tag } })
+            .pipe(record);
+      },
+      produceMetric: (tag) => {
+        const write = (
+          outcome: "Success" | "Failure",
+          fields: Omit<Metric.Any["data"], "_tag">,
+          meta?: MetricMeta,
+        ) => metricPart(tag, { ...fields, _tag: outcome }, meta).pipe(Effect.tap(produce));
+
+        return {
+          success: (fields, meta) => write("Success", fields, meta),
+          failure: (fields, meta) => write("Failure", fields, meta),
+        };
+      },
+      fork: Effect.fnUntraced(function* (options?: ForkOptions<Extkits>) {
+        const from = options?.from ?? latest;
+
+        if (from === undefined)
+          return yield* ProduceError.invalidPart(`Session '${sessionId}' has no content to fork`);
+
+        if (owners.get(from) !== sessionId) return yield* ProduceError.notFound(from);
+
+        const fork = yield* declare(options, from);
+
+        nextId++;
+
+        return writer(fork);
+      }, serialized),
     };
-  });
+  };
+
+  const main = yield* declare(options);
+  let claimed = false;
+
+  return {
+    ...writer(main),
+    extkits,
+    end: Queue.end(queue),
+    stream: Stream.suspend(() => {
+      if (claimed) return Stream.fail(ProduceError.streamConsumed());
+
+      claimed = true;
+
+      return Stream.fromQueue(queue).pipe(Stream.ensuring(Queue.shutdown(queue)));
+    }),
+  };
+});
 
 export const asStream = <Extkits extends ExtensionKits.Any>(
   producer: Producer<Extkits>,
@@ -348,60 +287,50 @@ export const asStream = <Extkits extends ExtensionKits.Any>(
 ): Trajectory.TrajectoryStream<Extkits, ProduceError> => {
   if (execute === undefined) return producer.stream;
 
-  const metricPartSchema = Session.MetricPart<Extkits["metric"]>(producer.extkits);
+  type Part = Trajectory.TrajectoryPart<Extkits>;
 
-  return Stream.callback(
-    (output) =>
-      Effect.gen(function* () {
-        const [first, rest] = yield* producer.stream.pipe(Stream.peel(Sink.take(1)));
-        // The uuids already emitted, so an attachment only names a part a reader has.
-        const published = new Set<string>();
+  return Stream.callback<Part, ProduceError | TrajectoryError>(
+    Effect.fnUntraced(function* (output) {
+      const input = yield* Queue.bounded<Part, Cause.Done>(capacity);
+      const content = new Set<string>();
+      const metricPart = makeMetricPart(producer.extkits);
+      const publish = (parts: ReadonlyArray<Part>) => Queue.offerAll(output, parts);
 
-        const emit = (part: Trajectory.TrajectoryPart<Extkits>) =>
-          Effect.gen(function* () {
-            if (published.has(part.uuid))
-              return yield* ProduceError.invalidPart(`Duplicate UUID '${part.uuid}'`);
+      // Publish each chunk before a reader can emit metrics that refer to it.
+      const [first, rest] = yield* producer.stream.pipe(
+        Stream.mapArrayEffect(
+          Effect.fnUntraced(function* (parts) {
+            yield* publish(parts);
 
-            published.add(part.uuid);
-            yield* Queue.offer(output, part);
-          });
+            for (const part of parts) {
+              if (Attach.isContent(part)) content.add(part.uuid);
+            }
 
-        // A metric producer can emit before it reads its input, so the declaration goes first.
-        yield* Effect.forEach(first, emit, { discard: true });
+            return parts;
+          }),
+        ),
+        Stream.filter((part) => !Predicate.isTagged(part, "Metric")),
+        Stream.peel(Sink.take(1)),
+      );
 
-        const parts = Stream.fromArray(first).pipe(
-          Stream.concat(rest.pipe(Stream.tap(emit))),
-          Stream.filter((part) => !Predicate.isTagged(part, "Metric")),
-        );
+      const forward = rest.pipe(Stream.run(Sink.fromQueue(input)));
 
-        yield* execute(parts).pipe(
-          Stream.runForEach(({ attach, ...result }) =>
-            Effect.gen(function* () {
-              const missing = (attach ?? []).find((uuid) => !published.has(uuid));
+      const metrics = Stream.fromQueue(input).pipe(
+        Stream.prepend(first),
+        execute,
+        Stream.mapEffect(({ _tag, data, attach }) => {
+          const missing = Attach.firstMissing(attach, (uuid) => content.has(uuid));
 
-              if (missing !== undefined) return yield* ProduceError.notFound(missing);
+          return missing === undefined
+            ? metricPart(_tag, data, { attach })
+            : Effect.fail(ProduceError.notFound(missing));
+        }),
+        Stream.runForEachArray(publish),
+        Effect.ensuring(Queue.shutdown(input)),
+      );
 
-              const exts = producer.extkits.metric.exts;
-              const ext = Object.hasOwn(exts, result._tag) ? exts[result._tag] : undefined;
-
-              if (ext === undefined)
-                return yield* ProduceError.invalidPart(`Unknown metric '${result._tag}'`);
-
-              const metric = yield* Metric.Metric(ext)
-                .makeEffect(result)
-                .pipe(Effect.mapError(ProduceError.invalidPart));
-
-              const part = yield* metricPartSchema
-                .makeEffect({ attach, extTag: result._tag, metric })
-                .pipe(Effect.mapError(ProduceError.invalidPart));
-
-              yield* emit(part);
-            }),
-          ),
-        );
-
-        yield* Queue.end(output);
-      }),
-    { bufferSize: 16 },
+      yield* Effect.all([forward, metrics], { concurrency: 2 }).pipe(Queue.into(output));
+    }),
+    { bufferSize: capacity },
   );
 };
