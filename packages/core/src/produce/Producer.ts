@@ -6,7 +6,7 @@ import * as EventExtension from "#/EventExtension.ts";
 import type * as ExtensionKits from "#/ExtensionKits.ts";
 import * as Metric from "#/Metric.ts";
 import type * as MetricExtension from "#/MetricExtension.ts";
-import * as MetricProducer from "#/produce/MetricProducer.ts";
+import * as MetricProducerKit from "#/produce/MetricProducerKit.ts";
 import { ProduceError } from "#/produce/ProduceError.ts";
 import * as Session from "#/Session.ts";
 import * as Toolkit from "#/Toolkit.ts";
@@ -344,7 +344,7 @@ export const make = <Extkits extends ExtensionKits.Any>(
 
 export const asStream = <Extkits extends ExtensionKits.Any>(
   producer: Producer<Extkits>,
-  execute?: MetricProducer.MetricProducer<Extkits, Extkits["metric"]>,
+  execute?: MetricProducerKit.MetricProducer<Extkits, Extkits["metric"]>,
 ): Trajectory.TrajectoryStream<Extkits, ProduceError> => {
   if (execute === undefined) return producer.stream;
 

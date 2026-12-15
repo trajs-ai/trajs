@@ -1,5 +1,11 @@
-import { ExtensionKits, type MetricExtensionKit } from "@trajs/core";
-import type { MetricProducer } from "@trajs/core/produce";
+import {
+  ExtensionKits,
+  type MetricExtensionKit,
+  type ProduceError,
+  Trajectory,
+  type TrajectoryError,
+} from "@trajs/core";
+import type { MetricProducerKit } from "@trajs/core/produce";
 import { Effect, Effectable, Stream } from "effect";
 
 import type { PluginError } from "#/PluginError.ts";
@@ -13,11 +19,15 @@ type SessionView<
   Produce extends MetricExtensionKit.Any,
 > = ExtensionKits.Merge<[Consume, Produced<Produce>]>;
 
+// A plugin maps a trajectory to the metrics it declares; `R` is what the map
+// adds, and `asEffect` binds it.
 export type MapMetric<
   Consume extends ExtensionKits.Any,
   Produce extends MetricExtensionKit.Any,
   R = never,
-> = MetricProducer.MetricProducer<SessionView<Consume, Produce>, Produce, R>;
+> = (
+  stream: Trajectory.TrajectoryStream<SessionView<Consume, Produce>, ProduceError, R>,
+) => Stream.Stream<MetricProducerKit.MetricResult<Produce>, ProduceError | TrajectoryError, R>;
 
 type MapMetricEffect<
   Consume extends ExtensionKits.Any,
