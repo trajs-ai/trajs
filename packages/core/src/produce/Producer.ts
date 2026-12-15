@@ -108,7 +108,10 @@ export interface SessionWriter<Extkits extends ExtensionKits.Any> {
 export interface Producer<Extkits extends ExtensionKits.Any> extends SessionWriter<Extkits> {
   readonly extkits: Extkits;
   readonly end: Effect.Effect<boolean>;
-  readonly stream: Stream.Stream<Trajectory.TrajectoryPart<Extkits>, ProduceError>;
+  readonly stream: Effect.Effect<
+    Stream.Stream<Trajectory.TrajectoryPart<Extkits>, ProduceError>,
+    ProduceError
+  >;
 }
 
 const capacity = 16;
@@ -272,36 +275,37 @@ export const make = Effect.fnUntraced(function* <Extkits extends ExtensionKits.A
   const main = yield* declare(options);
   let claimed = false;
 
+  const stream = Effect.suspend(() => {
+    if (claimed) return Effect.fail(ProduceError.streamConsumed());
+
+    claimed = true;
+
+    return Effect.succeed(Stream.fromQueue(queue).pipe(Stream.ensuring(Queue.shutdown(queue))));
+  });
+
   return {
     ...writer(main),
     extkits,
     end: Queue.end(queue),
-    stream: Stream.suspend(() => {
-      if (claimed) return Stream.fail(ProduceError.streamConsumed());
-
-      claimed = true;
-
-      return Stream.fromQueue(queue).pipe(Stream.ensuring(Queue.shutdown(queue)));
-    }),
+    stream,
   };
 });
 
-export const asStream = <Extkits extends ExtensionKits.Any>(
-  producer: Producer<Extkits>,
-  execute?: MetricProducerKit.MetricProducer<Extkits, Extkits["metric"]>,
+const withMetrics = <Extkits extends ExtensionKits.Any>(
+  extkits: Extkits,
+  stream: Stream.Stream<Trajectory.TrajectoryPart<Extkits>, ProduceError>,
+  execute: MetricProducerKit.MetricProducer<Extkits, Extkits["metric"]>,
 ): Trajectory.TrajectoryStream<Extkits, ProduceError> => {
-  if (execute === undefined) return producer.stream;
-
   type Part = Trajectory.TrajectoryPart<Extkits>;
 
   return Stream.callback<Part, ProduceError | TrajectoryError>(
     Effect.fnUntraced(function* (output) {
       const input = yield* Queue.bounded<Part, Cause.Done>(capacity);
       const content = new Set<string>();
-      const metricPart = makeMetricPart(producer.extkits);
+      const metricPart = makeMetricPart(extkits);
       const publish = (parts: ReadonlyArray<Part>) => Queue.offerAll(output, parts);
 
-      const [first, rest] = yield* producer.stream.pipe(
+      const [first, rest] = yield* stream.pipe(
         Stream.mapArrayEffect(
           Effect.fnUntraced(function* (parts) {
             yield* publish(parts);
@@ -338,3 +342,9 @@ export const asStream = <Extkits extends ExtensionKits.Any>(
     { bufferSize: capacity },
   );
 };
+
+export const asStream = <Extkits extends ExtensionKits.Any>(
+  producer: Producer<Extkits>,
+  execute: MetricProducerKit.MetricProducer<Extkits, Extkits["metric"]>,
+): Effect.Effect<Trajectory.TrajectoryStream<Extkits, ProduceError>, ProduceError> =>
+  producer.stream.pipe(Effect.map((stream) => withMetrics(producer.extkits, stream, execute)));
