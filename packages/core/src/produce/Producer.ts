@@ -138,7 +138,6 @@ export const make = Effect.fnUntraced(function* <Extkits extends ExtensionKits.A
       Predicate.isTagged(queue.state, "Open") ? effect : Effect.fail(ProduceError.ended()),
     ).pipe(Semaphore.withPermit(lock));
 
-  // Only events and responses have an owner, but every part reserves its UUID.
   const owners = new Map<string, number | undefined>();
   let nextId = Trajectory.mainSessionId + 1;
 
@@ -296,7 +295,6 @@ export const asStream = <Extkits extends ExtensionKits.Any>(
       const metricPart = makeMetricPart(producer.extkits);
       const publish = (parts: ReadonlyArray<Part>) => Queue.offerAll(output, parts);
 
-      // Publish each chunk before a reader can emit metrics that refer to it.
       const [first, rest] = yield* producer.stream.pipe(
         Stream.mapArrayEffect(
           Effect.fnUntraced(function* (parts) {

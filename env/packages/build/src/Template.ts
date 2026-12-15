@@ -5,11 +5,8 @@ import { Instruction, requirements as requirementsOf } from "#/Instruction.ts";
 import { Mount } from "#/Mount.ts";
 import { Snapshot } from "#/Snapshot.ts";
 
-// A sandbox idles until a process host spawns a command, so a template that
-// says nothing else keeps it alive.
 const idling: Array.NonEmptyReadonlyArray<string> = ["sleep", "infinity"];
 
-// A type-only key keeps inferred capabilities out of serialized templates.
 declare const Requirements: unique symbol;
 
 class TemplateClass extends Schema.Class<TemplateClass, { readonly brand: unique symbol }>(
@@ -19,7 +16,6 @@ class TemplateClass extends Schema.Class<TemplateClass, { readonly brand: unique
   instructions: Schema.Array(Instruction),
   start: Snapshot.fields.start,
 }) {
-  // Each overload preserves the capabilities inferred at every stage.
   pipe<C extends Capability>(this: Template<C>): Template<C>;
 
   pipe<C extends Capability, C1 extends Capability>(
@@ -142,8 +138,6 @@ export type Template<C extends Capability = never> = TemplateClass & {
   readonly [Requirements]?: C;
 };
 
-// What `Schema.decode` answers. A decoded template demands nothing in its type,
-// so the runtime check is what a template from a trajectory meets.
 export { TemplateClass as schema };
 
 const append =
@@ -231,14 +225,8 @@ export const start =
       start: options?.ready === undefined ? { cmd } : { cmd, ready: options.ready },
     });
 
-// Package names and URLs come from callers, so every interpolated value is
-// quoted before it reaches the shell.
 const quoted = (value: string): string => `'${value.replaceAll("'", "'\\''")}'`;
 
-// `apt-get update` shares the `RUN` with the install so a stale list cannot be
-// reused from an earlier layer, and the lists are dropped before the layer
-// closes. `DEBIAN_FRONTEND` is set on the install command only: an `ENV` would
-// keep it in the image for every later command.
 export const aptInstall = (...packages: Array.NonEmptyReadonlyArray<string>) =>
   run(
     `apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ${packages.map(quoted).join(" ")} && rm -rf /var/lib/apt/lists/*`,
@@ -306,7 +294,6 @@ const render = (instruction: Instruction): string =>
     User: ({ user }) => `USER ${user}`,
   });
 
-// The runtime reads the readiness command from the snapshot.
 export const toContainerfile = (template: Template<Capability>): string => {
   const lines = [
     `FROM ${template.image}`,
@@ -317,6 +304,5 @@ export const toContainerfile = (template: Template<Capability>): string => {
   return `${lines.join("\n")}\n`;
 };
 
-// Stable ordering keeps capability errors consistent across builds.
 export const requirements = (template: Template<Capability>): ReadonlyArray<Capability> =>
   [...new Set(template.instructions.flatMap(requirementsOf))].sort();

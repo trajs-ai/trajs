@@ -11,7 +11,6 @@ export const make = <Part, Meta, E, R>(
 ): PartsFile<Part, Meta, E, R> => {
   const cache = Cache.makeWith(self.at, {
     capacity: Math.max(1, Math.floor(capacity) || 0),
-    // A failed read is retried rather than retained.
     timeToLive: (exit) => (Exit.isSuccess(exit) ? Infinity : 0),
     requireServicesAt: "lookup",
   }).pipe(Effect.runSync);
@@ -34,7 +33,6 @@ export const make = <Part, Meta, E, R>(
           continue;
         }
 
-        // Read one run for the parts the cache lacks, so a warm range decodes only its misses.
         let runEnd = index + 1;
 
         while (runEnd < until) {
@@ -58,7 +56,6 @@ export const make = <Part, Meta, E, R>(
 
   return internal.make({
     length: self.length,
-    // A cached file reads length through to the source, so it changes with it.
     changes: self.changes,
     metas: self.metas,
     at: (index) => Cache.get(cache, index),

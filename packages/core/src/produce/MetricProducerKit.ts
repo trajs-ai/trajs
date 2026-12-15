@@ -9,8 +9,6 @@ import type { TrajectoryError } from "#/TrajectoryError.ts";
 
 import { ProduceError } from "./ProduceError.ts";
 
-// A kit reads the metrics it declares; `attach` names the parts they came from.
-// Naming one tag asks for that tag's metric alone.
 export type MetricResult<
   Produce extends MetricExtensionKit.Any,
   Tag extends MetricExtensionKit.Tags<Produce> = MetricExtensionKit.Tags<Produce>,
@@ -26,9 +24,6 @@ export type MetricProducer<
   stream: Stream.Stream<Trajectory.TrajectoryPart<Consume>, ProduceError | TrajectoryError>,
 ) => Stream.Stream<Result, ProduceError | TrajectoryError>;
 
-// Yielding a kit answers one producer for the whole trajectory. A read states
-// the services it was registered with, so the kit states them as its own
-// requirement.
 export class MetricProducerKit<
   Consume extends ExtensionKits.Any,
   Produce extends MetricExtensionKit.Any,
@@ -58,8 +53,6 @@ export class MetricProducerKit<
   asEffect(): Effect.Effect<MetricProducer<Consume, Produce>, ProduceError, R> {
     const exts = this.produce.exts;
 
-    // A tag the kit does not declare names no metric, so a kit built past the
-    // types fails here rather than reading nothing.
     return Effect.forEach(this.reads, ([tag, read]) =>
       Object.hasOwn(exts, tag)
         ? read
@@ -73,9 +66,6 @@ export const make = <Consume extends ExtensionKits.Any, Produce extends MetricEx
   produce: Produce,
 ): MetricProducerKit<Consume, Produce> => new MetricProducerKit(consume, produce);
 
-// Registering answers the kit holding the new read, so the read's services join
-// the kit's requirement without the kit changing in place. The tag the read is
-// registered under fixes what it may emit.
 export const register: {
   <
     Consume extends ExtensionKits.Any,
@@ -137,7 +127,6 @@ const producerOf =
     return Effect.gen(function* () {
       const copies = yield* stream.pipe(Stream.broadcastN({ n: reads.length, capacity: 16 }));
 
-      // Acquire each subscription in its reader's scope even if it never pulls.
       const metrics = copies.map((copy, index) =>
         copy.pipe(
           Stream.toPull,

@@ -67,8 +67,6 @@ export const clientLayer: Layer.Layer<Client, never, RpcClient.Protocol> = Layer
   RpcClient.make(fileSystemRpc),
 );
 
-// A failure before the handler answers means the host is unreachable, which stays
-// distinct from a file system reason.
 const errorOf =
   (path: string) =>
   (error: FileSystemError | RpcClientError): FileSystemError =>

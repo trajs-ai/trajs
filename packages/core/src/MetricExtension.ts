@@ -31,8 +31,7 @@ export class MetricExtension<
   success: Success;
   failure: Failure;
 }> {
-  // SAFETY: `TaggedUnion` replaces each payload's tag and fills it in when
-  // constructing the payload, which is the shape `Outcome` states.
+  // SAFETY: `TaggedUnion` fills each payload's tag on construct, which is the `Outcome` shape.
   readonly dataSchema = VersionedSchema.TaggedUnion({
     Success: this.success,
     Failure: this.failure,

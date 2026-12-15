@@ -107,7 +107,6 @@ describe("SchemaField", () => {
       BinaryLayout.Struct({ value: BinaryLayout.SchemaField(Scoped) }),
     );
 
-    // Compile-time: both requirements are carried by the struct codec.
     const assertType = <_T extends true>(): void => undefined;
     assertType<DecodePrefix extends DecodingServices<typeof codec> ? true : false>();
     assertType<EncodeSuffix extends EncodingServices<typeof codec> ? true : false>();

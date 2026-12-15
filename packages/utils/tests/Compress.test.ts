@@ -7,9 +7,6 @@ const abc = new TextEncoder().encode("abc");
 
 const text = new TextDecoder();
 
-// Stands in for a runtime: it passes each fed chunk back out, and ends with
-// every byte fed, reversed when compressing, so a test sees the order and the
-// direction.
 const layer = Compress.make((algorithm, direction) =>
   Effect.sync(() => {
     if (algorithm !== Compress.gzip) {

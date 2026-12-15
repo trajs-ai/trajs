@@ -1,18 +1,13 @@
 import { littleEndian, makeTable } from "#/internal/crc32.ts";
 
-// A module-level constant keeps V8 table loads specialized in the hot loop.
 const table = makeTable(0xedb88320);
 
-// A running checksum is fed one chunk at a time: the first starts from `0`, and
-// each later one continues from the number the chunk before it read.
 export const update = (crc: number, bytes: Uint8Array): number => {
   const t = table;
   let c = ~crc;
   let i = 0;
   const length = bytes.length;
 
-  // Words are read off the buffer only where it is little endian and the bytes
-  // sit word-aligned, so the first bytes are folded one at a time.
   if (littleEndian && length >= 64) {
     for (; ((bytes.byteOffset + i) & 3) !== 0; i++) {
       c = t[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
@@ -78,5 +73,4 @@ export const update = (crc: number, bytes: Uint8Array): number => {
   return ~c >>> 0;
 };
 
-// The checksum of the bytes as a whole, stated as an unsigned 32-bit integer.
 export const compute = (bytes: Uint8Array): number => update(0, bytes);

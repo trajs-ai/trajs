@@ -2,8 +2,6 @@ import { Array, Schema } from "effect";
 
 import { Capability } from "#/Capability.ts";
 
-// The provider ran and the build did not produce a snapshot, so the output it
-// left behind is the whole explanation a caller gets.
 export class BuildFailed extends Schema.TaggedError<
   BuildFailed,
   { readonly brand: unique symbol }
@@ -15,8 +13,6 @@ export class BuildFailed extends Schema.TaggedError<
   }
 }
 
-// The provider never ran: the template names parameters it is not built to
-// execute, and `missing` is what the caller drops or the backend learns.
 export class BuildUnsupported extends Schema.TaggedError<
   BuildUnsupported,
   { readonly brand: unique symbol }
@@ -28,8 +24,6 @@ export class BuildUnsupported extends Schema.TaggedError<
   }
 }
 
-// A caller catches one tag for every build failure and reads `reason`, while the
-// statics keep the nesting out of the call site.
 const Reason = Schema.Union([BuildFailed, BuildUnsupported]);
 
 export class BuildError extends Schema.TaggedError<BuildError, { readonly brand: unique symbol }>()(

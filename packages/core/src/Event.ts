@@ -17,8 +17,6 @@ const EventFields = {
   patch: Schema.optional(Patch),
 };
 
-// An event of an extension the reader does not declare holds the fields outside
-// that extension's data.
 export const UnknownEvent = Schema.Struct({
   _tag: Schema.String,
   ...EventFields,
@@ -28,8 +26,6 @@ export type UnknownEvent = Schema.Schema.Type<typeof UnknownEvent>;
 
 export type UnknownEventEncoded = Schema.Codec.Encoded<typeof UnknownEvent>;
 
-// Distributes over a union of extensions: the `extends` check raises one member
-// per extension, so every event keeps its own tag and data.
 export type Event<Ext extends EventExtension.Any> = Ext extends EventExtension.Any
   ? {
       readonly _tag: Ext["tag"];
@@ -56,8 +52,7 @@ export type EventSchema<Ext extends EventExtension.Any> = Ext extends EventExten
   : never;
 
 export const Event = <Ext extends EventExtension.Any>({ tag, dataSchema }: Ext): EventSchema<Ext> =>
-  // SAFETY: `Event` describes exactly `EventSchema`'s tagged shape; the cast
-  // only states the distributivity over the extension union that `Schema` cannot.
+  // SAFETY: `Event` describes `EventSchema`'s tagged shape; the cast only states distributivity.
   Schema.TaggedStruct(tag, {
     ...EventFields,
     data: dataSchema,

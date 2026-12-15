@@ -24,7 +24,6 @@ export class FileSystemAlreadyExists extends Schema.TaggedError<
   }
 }
 
-// The path names the other kind of entry than the operation needs.
 export class FileSystemTypeMismatch extends Schema.TaggedError<
   FileSystemTypeMismatch,
   { readonly brand: unique symbol }
@@ -70,7 +69,6 @@ export class FileSystemInvalidPath extends Schema.TaggedError<
   }
 }
 
-// The host the file system lives on could not be reached.
 export class FileSystemUnavailable extends Schema.TaggedError<
   FileSystemUnavailable,
   { readonly brand: unique symbol }
@@ -83,7 +81,6 @@ export class FileSystemUnavailable extends Schema.TaggedError<
   }
 }
 
-// The file system failed for a reason the abstraction does not name.
 export class FileSystemFailed extends Schema.TaggedError<
   FileSystemFailed,
   { readonly brand: unique symbol }

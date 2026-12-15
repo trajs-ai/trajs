@@ -42,7 +42,6 @@ const unsupported = (algorithm: Algorithm) =>
     }),
   });
 
-// A running digest is read once, and every later read answers the same bytes.
 const makeHasher = (algorithm: Algorithm, state: Omit<Hasher, "algorithm">): Hasher => {
   let digest: Uint8Array | undefined;
 
@@ -89,8 +88,6 @@ export class Digest extends Context.Service<
   }
 >()("@trajs/utils/Digest") {}
 
-// The hasher is fed every chunk, so reading it once the stream ends reads the
-// digest of the whole stream.
 export const sink = (
   algorithm: Algorithm,
 ): Sink.Sink<Uint8Array, Uint8Array, never, CryptoError.CryptoError, Digest> =>
@@ -104,9 +101,6 @@ export const sink = (
     Sink.unwrap,
   );
 
-// A platform states what its runtime runs each algorithm with, and answers
-// `undefined` for the ones it does not run. The algorithm is the one asked
-// for, so a state states none of its own.
 export const make = (
   state: (algorithm: Algorithm) => Effect.Effect<Omit<Hasher, "algorithm"> | undefined>,
 ): Layer.Layer<Digest> => {

@@ -52,8 +52,6 @@ const findMiddleSnake = (
   const m = bEnd - bStart;
   const maxD = Math.ceil((n + m) / 2);
 
-  // Diagonals are `k = x - y`. The extra slots keep `k - 1` and `k + 1`
-  // in bounds for the extreme diagonals.
   const offset = maxD + 1;
   const size = 2 * maxD + 3;
   const forward = new Int32Array(size).fill(-1);
@@ -211,8 +209,6 @@ export const diff = (
 
   if (sourceContent === targetContent) return gaps;
 
-  // Trim equal ends before hashing. This keeps the append-only case linear and
-  // avoids paying for hashes of messages that are common to both prompts.
   let prefix = 0;
   const shortest = Math.min(sourceContent.length, targetContent.length);
 
@@ -249,7 +245,6 @@ export const diff = (
   }
 
   const targetIds: Array<number> = [];
-  // IDs below this boundary were assigned to messages present in the source.
   const sourceIdCount = interner.size;
   let hasCommonMessage = false;
 

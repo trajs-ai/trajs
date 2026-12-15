@@ -10,7 +10,6 @@ export type MetricAttach = Schema.Schema.Type<typeof MetricAttach>;
 
 export type MetricAttachEncoded = Schema.Codec.Encoded<typeof MetricAttach>;
 
-// A metric of an extension the reader does not declare holds the tag alone.
 export const UnknownMetric = Schema.Struct({
   _tag: Schema.String,
 });
@@ -19,8 +18,6 @@ export type UnknownMetric = Schema.Schema.Type<typeof UnknownMetric>;
 
 export type UnknownMetricEncoded = Schema.Codec.Encoded<typeof UnknownMetric>;
 
-// Distributes over a union of extensions, so a metric keeps the tag of the
-// extension whose data it holds.
 export type Metric<Ext extends MetricExtension.Any> = Ext extends MetricExtension.Any
   ? {
       readonly _tag: Ext["tag"];
@@ -42,9 +39,8 @@ export type MetricSchema<Ext extends MetricExtension.Any> = Ext extends MetricEx
     >
   : never;
 
-// SAFETY: the tagged fields are exactly the handwritten `Metric` and
-// `MetricEncoded` shapes; TypeScript cannot relate the generic data union to
-// `Schema.Codec`.
+// SAFETY: the tagged fields are exactly the handwritten `Metric` and `MetricEncoded` shapes,
+// which TypeScript cannot relate to `Schema.Codec` through the generic data union.
 export const Metric = <Ext extends MetricExtension.Any>(ext: Ext): MetricSchema<Ext> =>
   Schema.TaggedStruct(ext.tag, { data: ext.dataSchema }) as any;
 

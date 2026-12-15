@@ -5,8 +5,6 @@ import * as Response from "#/Response.ts";
 import type * as Session from "#/Session.ts";
 import type { TrajectoryError } from "#/TrajectoryError.ts";
 
-// A stored response may call a tool the reading toolkit does not declare, so a
-// call carries no parameter type.
 export type ToolCallOf = Response.ToolCallPart<string, unknown>;
 
 export type ToolResultOf = Response.ToolResultPart<string, unknown, unknown>;
@@ -27,7 +25,6 @@ export const toolCalls = <Extkits extends ExtensionKits.Any, E = never, R = neve
     ),
   );
 
-// A preliminary result states a call still running, so it pairs with nothing.
 export const toolTurns = <Extkits extends ExtensionKits.Any, E = never, R = never>(
   stream: Session.SessionStream<Extkits, E, R>,
 ): Stream.Stream<ToolTurn, TrajectoryError | E, R> =>

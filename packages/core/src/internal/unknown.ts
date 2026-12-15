@@ -1,8 +1,5 @@
 import { Schema } from "effect";
 
-// The fallback of a kit holds the tag of an extension that kit does not declare.
-// Taking a declared tag too would turn a payload that fails to read into an empty
-// part.
 export const undeclared = <
   Fallback extends Schema.Top & { readonly Type: { readonly _tag: string } },
 >(

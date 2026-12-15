@@ -55,7 +55,7 @@ export class Model<Extra extends ExtraExtensionKit.Any = ExtraExtensionKit.Empty
   ): WithExtra<A, Extra> => {
     const content = result.content.map(this.part);
 
-    // SAFETY: Effect derives reasoning, tool calls and tool results by filtering `content` without copying its parts.
+    // SAFETY: `extend` derives the extra fields from `content` without copying its parts.
     return extend(result, { content }) as WithExtra<A, Extra>;
   };
 

@@ -1,8 +1,7 @@
 import { Compress } from "@trajs/utils";
 import { Effect, Layer } from "effect";
 
-// SAFETY: `CompressionStream` is a transform stream at runtime; `@types/node`
-// declares its two sides with the equivalent `node:stream/web` streams.
+// SAFETY: the browser's `CompressionStream` is a `TransformStream`.
 const codec = (stream: CompressionStream | DecompressionStream) =>
   stream as TransformStream<Uint8Array, Uint8Array>;
 

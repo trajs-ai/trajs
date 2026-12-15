@@ -29,7 +29,6 @@ type Assembly<Extkits extends ExtensionKits.Any> = readonly [
 const close = <Extkits extends ExtensionKits.Any>(
   run: Array<ResponsePartOf<Extkits>>,
 ): ReadonlyArray<Step<Extkits>> =>
-  // The step copies the run, so the fold may keep filling the array it hands on.
   run.length === 0 ? [] : [new ResponseStep<Extkits>({ response: [...run] })];
 
 const eventStep = <Extkits extends ExtensionKits.Any>(
@@ -51,7 +50,6 @@ export const steps = <Extkits extends ExtensionKits.Any, E = never, R = never>(
             return [run, []];
           }),
           Match.tag("Event", (part): Assembly<Extkits> => [[], eventStep(run, part)]),
-          // A metric states a measurement, not a turn of the conversation.
           Match.tag("Metric", (): Assembly<Extkits> => [run, []]),
           Match.exhaustive,
         ),

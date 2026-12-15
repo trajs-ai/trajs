@@ -24,14 +24,12 @@ export interface Toolkits {
   resolve: (
     part: Trajectory.TrajectoryPart<ExtensionKits.Any>,
   ) => Effect.Effect<void, TrajectoryError>;
-  // A session the file states no tools for is one the reader states them for.
   tools: (sessionId: number) => Record<string, Tool.Any>;
 }
 
 export const make = (): Toolkits => {
   const representations = new Map<number, Toolkit.ToolkitRepresentation>();
   const tools = new Map<number, Record<string, Tool.Any>>();
-  // A fork may name content written before a later resume changed the session's toolkit.
   const content = new Map<string, Toolkit.ToolkitRepresentation>();
 
   return {

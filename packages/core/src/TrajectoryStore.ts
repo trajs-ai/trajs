@@ -16,8 +16,6 @@ import * as Exchange from "#/Exchange.ts";
 import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as Trajectory from "#/Trajectory.ts";
 
-// A stored trajectory reads as its parts and the metadata that states them. The
-// algorithms a footer indexes and the bytes it checks stay with the exchange.
 export interface TrajectoryStoreStream<
   Extkits extends ExtensionKits.Any,
 > extends Trajectory.TrajectoryStream<
@@ -122,8 +120,6 @@ const encodeEof = Schema.encodeEffect(Exchange.EofCodec);
 
 const isEnd = (error: unknown): error is Exchange.End => error instanceof Exchange.End;
 
-// A stored trajectory is an exchange file: its body bytes, then the footer and
-// EOF bytes the encoder states once the trajectory ends.
 const encodeBytes =
   <Extkits extends ExtensionKits.Any>(extkits: Extkits, options: Exchange.EncodeOptions) =>
   <E, R>(trajectory: Trajectory.TrajectoryStream<Extkits, E, R>) =>
@@ -155,9 +151,6 @@ export const make = (
     const asStoreError = (key: string | undefined) =>
       Effect.mapError(TrajectoryStoreError.from(key));
 
-    // The decoded parts read lazily, so the stream carries the services a read
-    // needs: the digest it states its checks with, and the compression algorithm
-    // it holds its parts in.
     const decoded = <Extkits extends ExtensionKits.Any>(
       extkits: Extkits,
       key: string,

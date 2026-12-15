@@ -19,8 +19,6 @@ type SessionView<
   Produce extends MetricExtensionKit.Any,
 > = ExtensionKits.Merge<[Consume, Produced<Produce>]>;
 
-// A plugin maps a trajectory to the metrics it declares; `R` is what the map
-// adds, and `asEffect` binds it.
 export type MapMetric<
   Consume extends ExtensionKits.Any,
   Produce extends MetricExtensionKit.Any,
@@ -74,8 +72,6 @@ export class MetricPlugin<
     const { mapMetric } = this;
 
     return Effect.all([mapMetric, Effect.context<R>()]).pipe(
-      // The producer's services are bound here, so a yielded plugin's metric
-      // needs nothing.
       Effect.map(
         ([map, context]) =>
           (source) =>
@@ -106,8 +102,7 @@ export const make = <
     packageName,
     id,
     produce,
-    // SAFETY: an omitted consume kit merges no key, so the empty kit stands in
-    // for any `Consume` a declaration leaves out.
+    // SAFETY: an omitted consume kit merges no key, so the empty kit fits any `Consume`.
     consume: (options.consume ?? ExtensionKits.empty) as Consume,
     mapMetric: options.mapMetric,
   });

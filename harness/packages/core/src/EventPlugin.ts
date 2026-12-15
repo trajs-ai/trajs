@@ -106,8 +106,7 @@ export const make = <
     packageName,
     id,
     produce,
-    // SAFETY: an omitted consume kit merges no key, so the empty kit stands in
-    // for any `Consume` a declaration leaves out.
+    // SAFETY: an omitted consume kit merges no key, so the empty kit fits any `Consume`.
     consume: (options.consume ?? ExtensionKits.empty) as Consume,
     onResponse: options.onResponse,
   });

@@ -1,7 +1,5 @@
 export const littleEndian = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 
-// The table is 16 slices deep, so `update` folds sixteen bytes with one lookup
-// per byte rather than one shift per byte.
 export const makeTable = (polynomial: number): Int32Array => {
   const table = new Int32Array(16 * 256);
 

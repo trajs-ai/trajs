@@ -3,10 +3,6 @@ import { SchemaBinary } from "effect/encoding";
 
 import * as internal from "#/internal/binary-layout.ts";
 
-/**
- * A byte or element count: either a literal length, or the name of a preceding
- * unsigned numeric field that carries the length.
- */
 export type LengthSpec = number | string;
 
 export type BinaryInfo = Data.TaggedEnum<{
@@ -29,9 +25,6 @@ export type BinaryInfo = Data.TaggedEnum<{
   Struct: {
     readonly fields: Readonly<Record<string, BinaryInfo>>;
   };
-  /**
-   * A `SchemaBinary` frame, which carries its own length.
-   */
   Schema: {};
 }>;
 
@@ -108,14 +101,6 @@ export const LiteralBytes = (
   return Literal(Uint8Array.from(bytes));
 };
 
-/**
- * Embeds an arbitrary Effect Schema as a field, encoded with `SchemaBinary`.
- *
- * The returned schema has `Uint8Array` on its encoded side, which is what the
- * binary layer reads and writes. `SchemaBinary` handles the conversion between
- * those bytes and the original schema's value, and every frame carries its own
- * length, so the field declares no size in the layout.
- */
 export const SchemaField = <A, I, RD, RE>(
   schema: Schema.Codec<A, I, RD, RE>,
 ): Schema.Codec<A, Uint8Array, RD, RE> =>

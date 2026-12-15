@@ -103,9 +103,6 @@ export const layerMemory: Layer.Layer<ByteStore> = Layer.sync(ByteStore)(() => {
   };
 });
 
-// A stored value is one file. Names carry the key under a prefix, so an empty
-// key, `.` and `..` never name the directory itself, and files the store did not
-// write are left alone.
 const namePrefix = "key-";
 
 export const layerFileSystem = (
@@ -144,7 +141,6 @@ export const layerFileSystem = (
             Effect.map((info) => info.size),
             Effect.mapError(ByteStoreError.from(key)),
           ),
-          // No handle outlives the call, so a read opens the file for itself.
           read: (buffer, options) =>
             fs.open(fileOf(key)).pipe(
               Effect.flatMap((file) => makeFromFile(file).read(buffer, options)),
@@ -181,7 +177,6 @@ export const layerFileSystem = (
     }),
   );
 
-// The directory goes with the scope of the layer.
 export const layerTempFileSystem = (
   prefix: string,
 ): Layer.Layer<ByteStore, PlatformError.PlatformError, FileSystem.FileSystem> =>

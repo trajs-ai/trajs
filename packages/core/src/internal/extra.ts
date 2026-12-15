@@ -12,7 +12,6 @@ type Fields<Exts extends ExtraExtensionKit.Any["exts"], Phase extends Target> = 
   ]: Schema.optional<NonNullable<Exts[Tag][Phase]>>;
 };
 
-// The file format holds only declared tags, so undeclared tags never reach disk.
 const undeclared = Schema.Unknown.pipe(
   Schema.encode({ decode: SchemaGetter.passthrough(), encode: SchemaGetter.omit() }),
 );

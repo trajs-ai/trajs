@@ -18,8 +18,6 @@ const codecs = {
   gzip: { compress: createGzip, decompress: createGunzip },
 } satisfies Record<Compress.Algorithm, Record<Compress.Direction, () => Duplex>>;
 
-// zlib runs a frame as a duplex stream. The web streams a codec is stated as
-// are the two halves of that stream.
 const web = (stream: Duplex): TransformStream<Uint8Array, Uint8Array> => ({
   readable: Readable.toWeb(stream),
   writable: Writable.toWeb(stream),

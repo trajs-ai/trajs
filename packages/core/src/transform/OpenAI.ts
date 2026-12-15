@@ -1,4 +1,3 @@
-// `openai` options on a prompt part are declared by this module.
 import type {} from "@effect/ai-openai/OpenAiLanguageModel";
 import type * as OpenAiSchema from "@effect/ai-openai/OpenAiSchema";
 import { Predicate } from "effect";
@@ -7,8 +6,6 @@ import type { DeepMutable } from "effect/Types";
 
 import * as Prompt from "#/Prompt.ts";
 
-// An input item keeps the encoded shape the request body takes, which is also
-// the shape a part's options hold.
 // @effect-diagnostics unstableApiUsage:off
 type InputItem = typeof OpenAiSchema.InputItem.Encoded;
 
@@ -16,8 +13,6 @@ type InputContent = typeof OpenAiSchema.InputContent.Encoded;
 
 type ReasoningItem = Extract<InputItem, { type: "reasoning" }>;
 
-// Bytes and bare base64 reach the model as a data URI, and a part that already
-// states one stands as it is.
 const toDataUri = (mediaType: string, data: string | Uint8Array): string =>
   data instanceof Uint8Array
     ? `data:${mediaType};base64,${Base64.encode(data)}`
@@ -25,7 +20,6 @@ const toDataUri = (mediaType: string, data: string | Uint8Array): string =>
       ? data
       : `data:${mediaType};base64,${data}`;
 
-// An image reaches the model either as inline data or as the URL it lives at.
 const toImageUrl = (part: Prompt.FilePart): string => {
   const data = part.data instanceof URL ? part.data.toString() : part.data;
 
@@ -34,7 +28,6 @@ const toImageUrl = (part: Prompt.FilePart): string => {
     : toDataUri(part.mediaType, data);
 };
 
-// A response reads an image, and reads any other file as a PDF.
 const toFileContent = (part: Prompt.FilePart, index: number): InputContent => {
   const data = part.data instanceof URL ? part.data.toString() : part.data;
 
@@ -46,7 +39,6 @@ const toFileContent = (part: Prompt.FilePart, index: number): InputContent => {
     throw new Error(`A response cannot read a ${part.mediaType} file`);
   }
 
-  // A PDF the prompt points a URL at stays a URL, and inline data needs a name.
   if (Predicate.isString(data) && /^https?:\/\//i.test(data)) {
     return { type: "input_file", file_url: data };
   }
@@ -73,15 +65,12 @@ const toToolOutput = (part: Prompt.ToolResultPart): string | ReadonlyArray<Input
 
 export const toInput = (prompt: Prompt.Prompt): ReadonlyArray<InputItem> => {
   const items: Array<InputItem> = [];
-  // One reasoning item collects every summary part its turn streamed.
   const reasoningItems = new Map<string, DeepMutable<ReasoningItem>>();
-  // An approval travels once, however many results it covers.
   const approvals = new Set<string>();
 
   for (const message of prompt.content) {
     switch (message.role) {
       case "system": {
-        // A reasoning model wants `developer` here, which a prompt does not say.
         items.push({ role: "system", content: [{ type: "input_text", text: message.content }] });
         break;
       }
@@ -92,15 +81,11 @@ export const toInput = (prompt: Prompt.Prompt): ReadonlyArray<InputItem> => {
       }
 
       case "assistant": {
-        // A turn of text, reasoning and calls is several items here, in the
-        // order the parts ran.
         for (const part of message.content) {
           switch (part.type) {
             case "text": {
               const id = part.options.openai?.itemId;
 
-              // An item the provider stored replays by id; text the prompt
-              // assembled itself travels as a message item that needs none.
               if (Predicate.isNullish(id)) {
                 items.push({
                   role: "assistant",
@@ -130,8 +115,6 @@ export const toInput = (prompt: Prompt.Prompt): ReadonlyArray<InputItem> => {
               const id = part.options.openai?.itemId;
               const encrypted = part.options.openai?.encryptedContent ?? null;
 
-              // Reasoning replays as the item the provider stored, so a part
-              // that names no item stays out of the input.
               if (Predicate.isNullish(id)) break;
 
               const item = reasoningItems.get(id);
@@ -159,7 +142,6 @@ export const toInput = (prompt: Prompt.Prompt): ReadonlyArray<InputItem> => {
             }
 
             case "tool-call": {
-              // A call the provider executed has no function call to replay.
               if (!part.providerExecuted) {
                 const id = part.options.openai?.itemId;
                 const status = part.options.openai?.status;

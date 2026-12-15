@@ -9,8 +9,6 @@ const pipes = {
   stderr: "pipe",
 } as const;
 
-// The docker CLI is the only handle on the daemon, so every operation is one
-// invocation of it.
 export const docker = Effect.gen(function* () {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
 
@@ -18,9 +16,7 @@ export const docker = Effect.gen(function* () {
     spawner.spawn(ChildProcess.make("docker", args, pipes));
 
   return {
-    // A caller that outlives the call owns the scope of the process.
     handle,
-    // The CLI answers text, so a run decodes both pipes.
     run: (args: ReadonlyArray<string>) =>
       handle(args).pipe(
         Effect.flatMap((process) =>
@@ -39,7 +35,5 @@ export const docker = Effect.gen(function* () {
   };
 });
 
-// Probing for the daemon and reading the result of a run stay outside an
-// Effect.
 export const dockerCli = (...args: ReadonlyArray<string>): string =>
   execFileSync("docker", [...args], { encoding: "utf8" });

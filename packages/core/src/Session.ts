@@ -87,7 +87,6 @@ export const MetricPartMeta = Schema.TaggedStruct("Metric", {
   uuid: Uuid,
   timestamp: TimestampString,
   startTimestamp: Schema.optional(TimestampString),
-  // A reader without the extension cannot decode the body's member, so the tag sits in the meta.
   extTag: Schema.String,
   ...Metric.MetricAttach.fields,
 });
@@ -136,7 +135,6 @@ export const EventPartMeta = Schema.TaggedStruct("Event", {
   sessionId: Schema.Finite,
   timestamp: TimestampString,
   startTimestamp: Schema.optional(TimestampString),
-  // A reader without the extension cannot decode the body's member, so the tag sits in the meta.
   extTag: Schema.String,
 });
 
@@ -203,8 +201,6 @@ export type SessionPartMetas = Schema.Schema.Type<typeof SessionPartMetas>;
 
 export type SessionPartMetasEncoded = Schema.Codec.Encoded<typeof SessionPartMetas>;
 
-// A prompt sits outside an extension's data, so the core tag states it and a
-// reader needs no declared extension to read it.
 export const PromptPart = EventPart({ event: EventExtensionKit.core });
 
 export const parts = <Extkits extends ExtensionKits.Any>(extkits: Extkits) => {

@@ -17,12 +17,8 @@ import { InstanceError, StartError } from "#/RuntimeError.ts";
 
 import { docker } from "./Docker.ts";
 
-// The port the agent listens on inside the container. A published port maps it
-// to a host port the daemon picks.
 const agentPort = 9200;
 
-// The agent carries every service, so each one answers on its own path of that
-// one port.
 const agentPaths = {
   fileHandle: "/file-handle",
   fileSystem: "/file-system",
@@ -34,7 +30,6 @@ const agentScript = "/opt/trajs/bin.mjs";
 const ok = (exit: ProcessEnv.Exit): boolean =>
   Predicate.isTagged(exit, "Exited") && Number(exit.code) === 0;
 
-// A build without a context gets a temporary directory the builder owns.
 const temporary = (prefix: string): Promise<string> => mkdtemp(join(tmpdir(), prefix));
 
 const buildContext = (options?: Builder.BuildOptions): Effect.Effect<string> =>
@@ -89,8 +84,6 @@ export const DockerBuilder = Builder.make(
   },
 );
 
-// A published port accepts a connection before the agent inside the container
-// listens, so readiness is the WebSocket handshake itself.
 const opened = (url: string): Promise<boolean> =>
   new Promise((resolve) => {
     const socket = new WebSocket(url);
@@ -180,9 +173,6 @@ export const DockerRuntime = Runtime.make(
 
       yield* Effect.addFinalizer(() => run(["rm", "--force", container]).pipe(Effect.ignore));
 
-      // The agent serves the container's own file system, file handles and
-      // processes, so the instance carries real capabilities instead of a
-      // wrapper that simulates them.
       yield* run([
         "exec",
         "--detach",
@@ -217,8 +207,6 @@ export const DockerRuntime = Runtime.make(
         process: `${origin}${agentPaths.process}`,
       };
 
-      // The agent registers every path before it accepts connections, so one
-      // handshake proves all three are ready.
       yield* waitForAgent(urls.fileSystem).pipe(Effect.mapError(failed));
 
       const clients = Layer.mergeAll(
@@ -237,8 +225,6 @@ export const DockerRuntime = Runtime.make(
         process: Context.get(context, ProcessEnv.Process),
         fileSystem: Context.get(context, FileSystemEnv.FileSystem),
         fileHandle: Context.get(context, FileHandleEnv.FileHandle),
-        // `docker wait` answers the container's exit code on stdout, and the
-        // code of the CLI itself says nothing about the container.
         wait: d.run(["wait", container]).pipe(
           Effect.flatMap((output) => {
             const code = Number(output.stdout.trim());

@@ -108,7 +108,6 @@ export type SessionStreams<Extkits extends ExtensionKits.Any, E = never, R = nev
 >;
 
 export interface SessionsOptions {
-  // `groupBy` buffers 4096 parts per session by default.
   readonly bufferSize?: number;
 }
 
@@ -158,7 +157,6 @@ const makeRoute = <Extkits extends ExtensionKits.Any>(): Route<Extkits> => {
   );
 };
 
-// A full queue stalls the trajectory, so readers must drain session streams concurrently.
 // FIXME: a part type cannot state its kits, so `Extkits` widens to
 // `ExtensionKits.Any` unless the stream is annotated `TrajectoryStream<Kits>`.
 export const sessions: {

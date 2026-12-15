@@ -48,7 +48,6 @@ export type MetricExtensionOf<
   Tag extends keyof MetricExtensionKitOf<Extkits>["exts"],
 > = MetricExtensionKitOf<Extkits>["exts"][Tag];
 
-// A trajectory part carries every kit's values, so its codec needs every service.
 export type DecodingServices<Extkits extends Any> = ReturnType<
   typeof Trajectory.TrajectoryPart<Extkits>
 >["DecodingServices"];
@@ -81,20 +80,16 @@ export type Merge<Kits extends ReadonlyArray<Any>> = ExtensionKits<
 >;
 
 export const merge = <Kits extends ReadonlyArray<Any>>(...extkits: Kits): Merge<Kits> => {
-  // SAFETY: `map` keeps the order and length of `Kits`, so the array holds one
-  // toolkit per extkit, in the tuple positions `ToolkitsOf` names.
+  // SAFETY: `map` keeps the order and length of `Kits`, matching `ToolkitsOf`.
   const toolkits = extkits.map((extkit) => extkit.toolkit) as ToolkitsOf<Kits>;
 
-  // SAFETY: `map` keeps the order and length of `Kits`, so the array holds one
-  // event kit per extkit, in the tuple positions `EventExtensionKitsOf` names.
+  // SAFETY: `map` keeps the order and length of `Kits`, matching `EventExtensionKitsOf`.
   const eventExtkits = extkits.map((extkit) => extkit.event) as EventExtensionKitsOf<Kits>;
 
-  // SAFETY: `map` keeps the order and length of `Kits`, so the array holds one
-  // metric kit per extkit, in the tuple positions `MetricExtensionKitsOf` names.
+  // SAFETY: `map` keeps the order and length of `Kits`, matching `MetricExtensionKitsOf`.
   const metricExtkits = extkits.map((extkit) => extkit.metric) as MetricExtensionKitsOf<Kits>;
 
-  // SAFETY: `map` keeps the order and length of `Kits`, so the array holds one
-  // extra kit per extkit, in the tuple positions `ExtraExtensionKitsOf` names.
+  // SAFETY: `map` keeps the order and length of `Kits`, matching `ExtraExtensionKitsOf`.
   const extraExtkits = extkits.map((extkit) => extkit.extra) as ExtraExtensionKitsOf<Kits>;
 
   return {

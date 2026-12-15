@@ -66,8 +66,6 @@ export const applyPatch = (source: Prompt.Prompt, patch: Patch): Prompt.Prompt =
     }
 
     if (index < output.length) {
-      // The target is already part of `output`, so an out-of-order operation
-      // edits the emitted prefix directly. This is the only case that splices.
       Match.value(op).pipe(
         Match.tag("add", (op) => {
           output.splice(index, 0, op.value);
@@ -84,8 +82,6 @@ export const applyPatch = (source: Prompt.Prompt, patch: Patch): Prompt.Prompt =
       continue;
     }
 
-    // The current array is `output` followed by the unread source suffix, so
-    // copy the source prefix up to `index`.
     const copyCount = index - output.length;
 
     for (let end = sourceIndex + copyCount; sourceIndex < end; sourceIndex++) {

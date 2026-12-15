@@ -38,7 +38,6 @@ const readText = (path: string): Effect.Effect<Option.Option<string>, RpcConfigE
       try {
         return Option.some(await readFile(path, "utf8"));
       } catch (cause) {
-        // The default path need not exist, so a missing file states no config.
         if (isMissing(cause)) {
           return Option.none<string>();
         }
@@ -49,8 +48,6 @@ const readText = (path: string): Effect.Effect<Option.Option<string>, RpcConfigE
     catch: (cause) => new RpcConfigError({ path, reason: reasonOf(cause) }),
   });
 
-// A missing file reads as the empty table, so every setting falls back to its
-// default.
 const inputOf = (path: string): Effect.Effect<unknown, RpcConfigError> =>
   readText(path).pipe(
     Effect.flatMap(
@@ -67,7 +64,6 @@ const inputOf = (path: string): Effect.Effect<unknown, RpcConfigError> =>
 
 export const read = (path: string): Effect.Effect<RpcConfig, RpcConfigError> =>
   inputOf(path).pipe(
-    // A misspelled setting is a mistake, so it fails instead of being ignored.
     Effect.flatMap(Schema.decodeUnknownEffect(RpcConfig, { onExcessProperty: "error" })),
     Effect.mapError((error) =>
       error instanceof RpcConfigError ? error : new RpcConfigError({ path, reason: error.message }),

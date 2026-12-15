@@ -2,8 +2,6 @@ import { Schema } from "effect";
 
 const Sharing = Schema.Literals(["shared", "private", "locked"]);
 
-// A directory one `Run` sees. A cache outlives the build, a tmpfs never
-// reaches the image, and neither is a fact about the image.
 export const Mount = Schema.TaggedUnion({
   Cache: {
     target: Schema.String,
@@ -18,8 +16,6 @@ export const Mount = Schema.TaggedUnion({
 
 export type Mount = typeof Mount.Type;
 
-// The two kinds as names, so a provider narrows with `Mount.CacheMount` instead
-// of `Extract<Mount, { _tag: "Cache" }>`.
 export type CacheMount = Extract<Mount, { readonly _tag: "Cache" }>;
 
 export type TmpfsMount = Extract<Mount, { readonly _tag: "Tmpfs" }>;

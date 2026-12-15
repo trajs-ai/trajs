@@ -17,7 +17,6 @@ import type { ChildProcess } from "effect/process";
 import { Rpc, RpcClient, RpcGroup, RpcServer } from "effect/rpc";
 import type { RpcClientError } from "effect/rpc/RpcClientError";
 
-// The signals `ChildProcess` names, so an exit and a kill carry the same set.
 const Signal = Schema.Literals([
   "SIGABRT",
   "SIGALRM",
@@ -66,8 +65,6 @@ const Command = Schema.Struct({
   environment: Schema.optional(Schema.Record(Schema.String, Schema.String)),
 });
 
-// The exit carries the brand `ChildProcessSpawner` gives an exit code, so a
-// decoded value is the status a process reports.
 const ExitCode = Schema.Finite.pipe(Schema.brand("ExitCode"));
 
 const ExitStatus = Schema.Union([
@@ -82,8 +79,6 @@ const KillOptions = Schema.Struct({
 
 const ProcessId = Schema.Struct({ id: Schema.String });
 
-// A process outlives the request that spawned it, so a spawned process answers
-// an id and every later call names that id.
 export const processRpc = RpcGroup.make(
   Rpc.make("spawn", {
     payload: { command: Command },
@@ -126,8 +121,6 @@ interface Spawned {
   readonly process: ProcessEnv.ProcessHandle;
 }
 
-// The handlers answer for a process that outlives the request that spawned it,
-// so the layer keeps one scope per process and closes it when the client does.
 export const handlerLayer = processRpc.toLayer(
   Effect.gen(function* () {
     const processHost = yield* ProcessEnv.Process;
@@ -206,15 +199,11 @@ export const Client: Context.Service<Client, Client> = Context.Service<Client, C
   "@trajs/env-rpc/ProcessRpcClient",
 );
 
-// The client writes for the scope of the layer, so every caller shares one
-// connection.
 export const clientLayer: Layer.Layer<Client, never, RpcClient.Protocol> = Layer.effect(
   Client,
   RpcClient.make(processRpc),
 );
 
-// A request that never reached a handler means the host is unreachable, which
-// stays distinct from a process failure.
 const errorOf =
   (program: string) =>
   (error: ProcessEnv.ProcessError | RpcClientError): ProcessEnv.ProcessError =>
@@ -232,8 +221,6 @@ const toCommand = (command: ProcessEnv.Command): typeof Command.Type => ({
   environment: command.environment,
 });
 
-// A remote kill waits on a duration the wire states as a duration, so an input
-// the duration module cannot read fails before the request leaves.
 const toKillOptions = (
   program: string,
   options: ChildProcess.KillOptions,
@@ -268,14 +255,11 @@ export const layer: Layer.Layer<ProcessEnv.Process, never, Client> = Layer.effec
             .spawn({ command: toCommand(command) })
             .pipe(Effect.mapError(failed));
 
-          // The server keeps the process until the caller's scope ends.
           yield* Effect.addFinalizer(() => client.close({ id }).pipe(Effect.ignore));
 
           return {
             stdout: client.stdout({ id }).pipe(Stream.mapError(failed)),
             stderr: client.stderr({ id }).pipe(Stream.mapError(failed)),
-            // The sink's input ends when it ends, so one request carries it all
-            // and closes it.
             stdin: Sink.collect<Uint8Array>().pipe(
               Sink.mapEffect((chunks) =>
                 client.stdin({ id, data: Bytes.concat(chunks) }).pipe(Effect.mapError(failed)),

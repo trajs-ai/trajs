@@ -36,7 +36,6 @@ export const makeScratch = <Exts extends ReadonlyArray<EventExtension.Any>>(...e
   }
 
   // SAFETY: `output` holds the last extension of every tag in `Exts`.
-  // `ExtsByTagMerged` reads the extensions given as that record.
   return { exts: output } as EventExtensionKit<ExtsByTagMerged<Exts>>;
 };
 
@@ -45,9 +44,8 @@ export const core = makeScratch(EventExtension.UserInput);
 export type Core = typeof core;
 
 export const make = <Exts extends ReadonlyArray<EventExtension.Any>>(...exts: Exts) => {
-  // SAFETY: `makeScratch` holds the last extension of every tag in `Exts`, and
-  // spreading it after `core.exts` makes it override the core extensions.
-  // `ExtsByTagMerged` reads the extensions given as that record.
+  // SAFETY: `makeScratch` holds the last extension per tag, and spreading it after
+  // `core.exts` overrides the core ones.
   return { exts: { ...core.exts, ...makeScratch(...exts).exts } } as EventExtensionKit<
     ExtsByTagMerged<Exts, Core["exts"]>
   >;
@@ -61,7 +59,6 @@ export type Empty = typeof empty;
 
 type DataSchemas<Kit extends Any> = ValuesOf<Kit["exts"]>["dataSchema"];
 
-// `UnknownEvent` needs no services, so the extensions state them all.
 export type DecodingServices<Kit extends Any> = DataSchemas<Kit>["DecodingServices"];
 
 export type EncodingServices<Kit extends Any> = DataSchemas<Kit>["EncodingServices"];
@@ -78,10 +75,8 @@ export const Events = <Kit extends Any>(
 > => {
   const unknown = Undeclared.undeclared(Event.UnknownEvent, Object.keys(kit.exts), "Event");
 
-  // SAFETY: every extension of the kit becomes one member of the union, and
-  // `UnknownEvent` is the fallback member, so the schema's type is exactly the
-  // union `Events` names. TypeScript leaves the union's own `Type` unresolved
-  // while `Kit` is generic, so it cannot relate the two.
+  // SAFETY: every extension is a union member and `UnknownEvent` is the fallback, so the
+  // schema's type is exactly `Events`; TypeScript cannot relate them while `Kit` is generic.
   return Schema.Union([
     ...Object.values(kit.exts).map((ext) => Event.Event(ext)),
     unknown,
@@ -103,9 +98,7 @@ type ExtsMerged<
 export type Merged<Kits extends ReadonlyArray<Any>> = EventExtensionKit<ExtsMerged<Kits>>;
 
 export const merge = <Kits extends ReadonlyArray<Any>>(...kits: Kits): Merged<Kits> => {
-  // SAFETY: the core extensions and every extension of every kit are inserted
-  // under their own tags below, so the record holds one extension per tag the
-  // kits name.
+  // SAFETY: the core and every kit's extensions are inserted under their own tags below.
   const exts = {} as Record<string, EventExtension.Any>;
 
   Object.assign(exts, core.exts);
@@ -114,8 +107,6 @@ export const merge = <Kits extends ReadonlyArray<Any>>(...kits: Kits): Merged<Ki
     Object.assign(exts, kit.exts);
   }
 
-  // SAFETY: `exts` holds the core extensions and one extension per tag in `Kits`.
-  // Where several kits name one tag, the latest kit keeps its extension.
-  // `ExtsMerged` reads the kits as that record.
+  // SAFETY: `exts` holds the core extensions plus one per tag in `Kits`, latest winning.
   return { exts } as Merged<Kits>;
 };

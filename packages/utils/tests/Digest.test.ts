@@ -6,8 +6,6 @@ import * as Digest from "#/Digest.ts";
 
 const abc = new TextEncoder().encode("abc");
 
-// Stands in for a runtime: it reads back the chunks it was fed, so a test sees
-// what arrived.
 const layer = Digest.make((algorithm) =>
   Effect.sync(() => {
     if (algorithm.name !== "SHA-256") {

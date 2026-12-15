@@ -14,8 +14,6 @@ import { RpcSerialization, RpcServer } from "effect/rpc";
 
 import * as RpcConfig from "#/RpcConfig.ts";
 
-// One server carries every service, so each one is told apart by a path rather
-// than by a port. A client opens the same path over a WebSocket.
 const paths = {
   fileSystem: "/file-system",
   fileHandle: "/file-handle",
@@ -24,7 +22,6 @@ const paths = {
 
 const config = Flag.String("config").pipe(Flag.withDefault(RpcConfig.defaultPath));
 
-// A flag states an address for one run, so it wins over the file.
 const port = Flag.Int("port").pipe(Flag.optional);
 
 const host = Flag.String("host").pipe(Flag.optional);
@@ -39,8 +36,6 @@ const addressOf = (settings: RpcConfig.RpcConfig, flags: Flags) => ({
   host: Option.isSome(flags.host) ? flags.host.value : settings.host,
 });
 
-// Registering a server adds its upgrade handler as a route of the enclosing
-// router, so every server shares the one HTTP server built below.
 const endpoint = <A, E, R>(
   server: Layer.Layer<A, E, R | RpcServer.Protocol>,
   path: PathInput,
@@ -63,7 +58,6 @@ export const command: Command.Command<
   Effect.gen(function* () {
     const settings = yield* RpcConfig.read(config);
 
-    // Every service registers its own route on the router that `serve` builds.
     const app = Layer.mergeAll(
       endpoint(fileSystemServer, paths.fileSystem),
       endpoint(fileHandleServer, paths.fileHandle),

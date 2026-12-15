@@ -28,9 +28,6 @@ export interface SessionFile<Extkits extends ExtensionKits.Any, E = never, R = n
   readonly metas: Effect.Effect<ReadonlyArray<Session.SessionPartMetas>, E, R>;
 }
 
-// A file over the session parts a reader holds: the parts sit at positions, so
-// the range defaults to reading them through `at`. `changes` defaults to the
-// length the file holds, because such a file appends nothing.
 export const make = <Extkits extends ExtensionKits.Any, E = never, R = never>(file: {
   readonly length: Effect.Effect<number, E, R>;
   readonly changes?: Stream.Stream<number, E, R>;

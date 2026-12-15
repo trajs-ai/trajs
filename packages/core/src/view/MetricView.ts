@@ -7,10 +7,6 @@ import type * as Session from "#/Session.ts";
 import * as SessionFile from "#/SessionFile.ts";
 import type { TrajectoryError } from "#/TrajectoryError.ts";
 
-// A metric names in `attach` the parts it measures, so the view turns that
-// relation around and gives each part the metrics taken from it. A metric that
-// names none of them stays where it was recorded, so every metric stays visible
-// exactly once: on the parts it names, or at its own position.
 export type AttachedSessionParts<Extkits extends ExtensionKits.Any> =
   Session.SessionParts<Extkits> &
     Readonly<{
@@ -23,8 +19,6 @@ export type AttachedSessionStream<
   R = never,
 > = Stream.Stream<AttachedSessionParts<Extkits>, TrajectoryError | E, R>;
 
-// An explicit attachment reaches the parts it names, so a metric that names none
-// of them moves nowhere.
 const attachmentOf = (metas: ReadonlyArray<Session.SessionPartMetas>) => {
   const held = new Set<string>();
 
@@ -44,8 +38,6 @@ const attachmentOf = (metas: ReadonlyArray<Session.SessionPartMetas>) => {
     for (const uuid of meta.attach) {
       if (!held.has(uuid)) continue;
 
-      // A metric that reaches a part hands its data over, so the part carries it
-      // and the metric keeps no place of its own.
       moved.add(meta.uuid);
 
       const measured = indexes.get(uuid);

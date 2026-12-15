@@ -17,8 +17,6 @@ type InputMessage = typeof Generated.BetaInputMessage.Encoded;
 
 type ToolUseInput = (typeof Generated.BetaRequestToolUseBlock.Encoded)["input"];
 
-// The Messages API takes one turn per role, so consecutive messages of a role
-// become one turn.
 type ContentGroup = SystemGroup | AssistantGroup | UserGroup;
 
 interface SystemGroup {
@@ -78,14 +76,12 @@ const groupMessages = (prompt: Prompt.Prompt): ReadonlyArray<ContentGroup> => {
   return groups;
 };
 
-// Anthropic reads base64, so a string keeps only what follows a data URI prefix.
 const toBase64 = (data: string | Uint8Array): string =>
   Predicate.isString(data) ? data.replace(/^data:[^;]+;base64,/, "") : Base64.encode(data);
 
 const toUrl = (data: string | Uint8Array): string | undefined =>
   Predicate.isString(data) && /^https?:\/\//i.test(data) ? data : undefined;
 
-// Anthropic reads four image types, and `image/*` names none of them.
 const toImageMediaType = (
   mediaType: string,
 ): "image/jpeg" | "image/png" | "image/gif" | "image/webp" | undefined => {
@@ -162,8 +158,6 @@ export const toMessages = (prompt: Prompt.Prompt): MessagesRequest => {
 
     switch (group.type) {
       case "system": {
-        // An inline instruction is read where it stands, out of order with the
-        // ones above it, so every instruction travels in the top-level field.
         for (const message of group.messages) {
           system.push({ type: "text", text: message.content });
         }
@@ -188,7 +182,6 @@ export const toMessages = (prompt: Prompt.Prompt): MessagesRequest => {
 
             case "tool": {
               for (const part of message.content) {
-                // An approval answer has no block of its own.
                 if (part.type === "tool-approval-response") continue;
 
                 content.push({
@@ -227,8 +220,6 @@ export const toMessages = (prompt: Prompt.Prompt): MessagesRequest => {
               case "text": {
                 content.push({
                   type: "text",
-                  // Anthropic rejects trailing whitespace on the final assistant
-                  // block of a request.
                   text:
                     isLastMessage && partIndex === message.content.length - 1
                       ? part.text.trim()
@@ -239,7 +230,6 @@ export const toMessages = (prompt: Prompt.Prompt): MessagesRequest => {
               }
 
               case "reasoning": {
-                // A thinking block replays only with the signature Anthropic returned.
                 const info = part.options.anthropic?.info;
 
                 if (info === null || info === undefined) break;
@@ -254,15 +244,13 @@ export const toMessages = (prompt: Prompt.Prompt): MessagesRequest => {
               }
 
               case "tool-call": {
-                // A call the provider executed has no block of its own here.
                 if (part.providerExecuted) break;
 
                 content.push({
                   type: "tool_use",
                   id: part.id,
                   name: part.name,
-                  // SAFETY: a recorded call holds the JSON the model produced, which
-                  // the schema leaves `unknown` because the tool is not known here.
+                  // SAFETY: a recorded call holds the JSON the model produced.
                   input: part.params as ToolUseInput,
                 });
 

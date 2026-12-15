@@ -10,7 +10,6 @@ import * as LanguageModel from "#/Model.ts";
 
 declare const RoleTypeId: unique symbol;
 
-// Roles of different kinds must never unify, so `Service` is part of the brand.
 export interface Role<Service, Name extends string> {
   readonly [RoleTypeId]: readonly [Service, Name];
 }
@@ -22,18 +21,14 @@ export interface Model<Service> {
 
 export type Key<Service> = Context.Key<Role<Service, string>, Model<Service>>;
 
-// A role is required by its identity, not by the instance bound to it.
 export type Requirements<Roles extends ReadonlyArray<Key<unknown>>> = Roles[number]["Identifier"];
 
-// A kind is one AI service; roles of a kind bind that service and nothing else.
 export interface Kind<Service, KindName extends string> {
   readonly role: <const Pkg extends string, const Name extends string>(
     pkg: Pkg,
     name: Name,
   ) => Context.Service<Role<Service, `${Pkg}/${KindName}/${Name}`>, Model<Service>>;
 
-  // A model may also provide services its kind does not name, like the
-  // `EmbeddingModel.Dimensions` every embedding model is built with.
   readonly layer: <Self, Provider extends string, Extra, R>(
     key: Context.Key<Self, Model<Service>>,
     aiModel: AiModel.Model<Provider, Service | Extra, R>,
@@ -106,5 +101,4 @@ export const embedding = kind("embedding", AiEmbeddingModel.EmbeddingModel);
 
 export const transcription = kind("transcription", AiTranscriptionModel.TranscriptionModel);
 
-// The official role a `Harness` answers with when a turn declares no `modelId`.
 export const Default = language.role("@trajs/harness", "Default");

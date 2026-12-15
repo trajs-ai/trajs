@@ -21,8 +21,6 @@ const parts = [data.subarray(0, 7), data.subarray(7, 700), data.subarray(700)];
 
 const algorithms = [Compress.deflate, Compress.deflateRaw, Compress.gzip];
 
-// What the runtime writes each algorithm with on its own, so a test checks
-// both directions against it.
 const natives = {
   deflate: { compress: deflateSync, decompress: inflateSync },
   "deflate-raw": { compress: deflateRawSync, decompress: inflateRawSync },

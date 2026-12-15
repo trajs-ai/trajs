@@ -14,8 +14,6 @@ const parts = [data.subarray(0, 7), data.subarray(7, 700), data.subarray(700)];
 
 const algorithms = [Compress.deflate, Compress.deflateRaw, Compress.gzip];
 
-// What `node:zlib` reads each algorithm with on its own, so a test checks a
-// frame this layer wrote against it.
 const natives = {
   deflate: inflateSync,
   "deflate-raw": inflateRawSync,

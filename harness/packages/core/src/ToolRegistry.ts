@@ -62,7 +62,7 @@ const native = <Kits extends Toolkits>(
       }
     }
 
-    // SAFETY: each exposed name maps to the original tool with only its name changed.
+    // SAFETY: each exposed name maps to the same tool with only its name changed.
     return {
       tools,
       handle: (name: string, params, toolCallId, options) => {

@@ -27,7 +27,7 @@ export const make = <Exts extends ReadonlyArray<ExtraExtension.Any>>(
 ): ExtraExtensionKit<Merge<ByTag<Exts>>> => {
   const exts = Object.fromEntries(extensions.map((ext) => [ext.tag, ext]));
 
-  // SAFETY: each entry uses its declaration's tag, and `fromEntries` keeps the last entry for each tag.
+  // SAFETY: each entry uses its declaration's tag, and `fromEntries` keeps the last one.
   return { exts: exts as Merge<ByTag<Exts>> };
 };
 
@@ -46,6 +46,6 @@ export const merge = <Kits extends ReadonlyArray<Any>>(...kits: Kits): Merged<Ki
 
   for (const kit of kits) Object.assign(exts, kit.exts);
 
-  // SAFETY: assignment visits the kits in order and replaces each duplicate tag with its last declaration.
+  // SAFETY: assignment visits the kits in order, so the last declaration of a tag wins.
   return { exts: exts as Merge<RecordsOf<Kits>> };
 };

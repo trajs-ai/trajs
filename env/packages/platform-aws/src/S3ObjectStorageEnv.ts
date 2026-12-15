@@ -56,7 +56,6 @@ export const layerObjectStorage = (
           Effect.flatMap((output) => infoOf(key, output.ContentLength, output.LastModified)),
         );
 
-      // S3 errors on a range that starts at the end, so the end reads as the end.
       const bytesOf = (
         key: string,
         size: ByteSize.ByteSize,

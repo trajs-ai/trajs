@@ -37,6 +37,4 @@ export const TimestampInt = Schema.DateTimeUtcFromMillis.pipe(
   Schema.withConstructorDefault(DateTime.now),
 );
 
-// A payload that declares no fields still states its version, which a
-// constructor default fills in for callers with nothing else to say.
 export const Empty = Schema.Struct({ version: Schema.tag("1") }).pipe(VersionedSchema.make);

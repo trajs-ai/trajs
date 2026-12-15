@@ -186,8 +186,6 @@ export const concat = <E, R>(chunks: ReadonlyArray<Bytes<E, R>>): Bytes<E, R> =>
             const read = yield* chunk.read(buffer.subarray(total), { position });
 
             if (read === 0) {
-              // The chunk ended before its declared length, so there is nothing
-              // more to read from it.
               position = length;
               break;
             }

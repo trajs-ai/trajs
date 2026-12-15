@@ -67,7 +67,6 @@ const probe = (processHost: ProcessEnv.Process, [program, ...args]: Snapshot["st
   Effect.gen(function* () {
     const process = yield* processHost.spawn({ program, args });
 
-    // Drain both pipes without waiting for descendants to close them after exit.
     const pipes = Effect.all(
       [
         process.stdout.pipe(Stream.runDrain),
@@ -96,7 +95,6 @@ const manage = (acquire: Effect.Effect<Instance, StartError, Scope.Scope>) =>
         Effect.cachedWithTTL((exit) => (Exit.isSuccess(exit) ? Duration.infinity : Duration.zero)),
       );
 
-      // The readiness race and later callers share one observation of the main process.
       const main = yield* Effect.forkScoped(instance.wait, { startImmediately: true });
 
       yield* Effect.addFinalizer(() => stop.pipe(Effect.ignore({ log: true })));

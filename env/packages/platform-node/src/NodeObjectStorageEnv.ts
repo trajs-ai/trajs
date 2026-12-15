@@ -83,7 +83,6 @@ export const layerObjectStorage = (
               Effect.mapError(errorOf(prefix)),
             );
 
-            // Only a name this layer wrote decodes back into itself.
             const keys = names
               .filter((name) => nameOf(keyOf(name)) === name)
               .map(keyOf)

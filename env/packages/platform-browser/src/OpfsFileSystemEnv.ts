@@ -2,9 +2,6 @@ import { FileSystemEnv, type FileSystemTypes } from "@trajs/env";
 import { FileSystemError } from "@trajs/env/FileSystemError";
 import { Effect, Layer, Option, Stream } from "effect";
 
-// OPFS addresses an entry by handle, so a path resolves from the root handle one
-// segment at a time. An empty segment and `.` name the directory itself, and
-// `..` would leave the root, so it is an invalid path.
 const segmentsOf = (path: string): Effect.Effect<ReadonlyArray<string>, FileSystemError> => {
   const segments = path.split("/").filter((segment) => segment !== "" && segment !== ".");
 
@@ -16,9 +13,6 @@ const segmentsOf = (path: string): Effect.Effect<ReadonlyArray<string>, FileSyst
 const nameOf = (cause: unknown): string | undefined =>
   cause instanceof DOMException ? cause.name : undefined;
 
-// OPFS states a failure as a `DOMException` whose name is the reason. An
-// operation that needs one kind names that kind, since the platform reports both
-// a missing entry and the other kind as failures of its own.
 const errorOf =
   (path: string, expected?: FileSystemTypes.EntryType) =>
   (cause: unknown): FileSystemError => {
@@ -44,8 +38,6 @@ type Entry =
   | { readonly kind: "directory"; readonly handle: FileSystemDirectoryHandle }
   | { readonly kind: "file"; readonly handle: FileSystemFileHandle };
 
-// Asking for a directory is the only way to learn whether a name holds one: OPFS
-// answers a name of the other kind with a `TypeMismatchError`.
 const childOf = async (parent: FileSystemDirectoryHandle, name: string): Promise<Entry> => {
   try {
     return { kind: "directory", handle: await parent.getDirectoryHandle(name) };
@@ -96,8 +88,6 @@ const entryAt = async (
   return name === undefined ? { kind: "directory", handle: parent } : await childOf(parent, name);
 };
 
-// Creating a directory creates the parents it walks, which a recursive creation
-// wants and a stated one must refuse.
 const createDirectoryAt = async (
   root: FileSystemDirectoryHandle,
   segments: ReadonlyArray<string>,
@@ -109,7 +99,6 @@ const createDirectoryAt = async (
   }
 };
 
-// OPFS has no rename, so a move copies the entry and then removes it.
 const copyInto = async (
   entry: Entry,
   parent: FileSystemDirectoryHandle,
@@ -131,8 +120,6 @@ const copyInto = async (
 };
 
 export const make = (root: FileSystemDirectoryHandle): FileSystemEnv.FileSystem => {
-  // Walking from the root states the directory a path names, which is either the
-  // entry itself or the parent of the entry its last segment names.
   const directoryOf = (path: string, segments: ReadonlyArray<string>) =>
     Effect.tryPromise({
       try: () => directoryAt(root, segments),
@@ -143,8 +130,6 @@ export const make = (root: FileSystemDirectoryHandle): FileSystemEnv.FileSystem 
     Effect.gen(function* () {
       const segments = yield* segmentsOf(path);
 
-      // Every segment but the last one names a directory, so a name that holds a
-      // file there is the wrong kind rather than a failure of its own.
       return yield* Effect.tryPromise({
         try: () => entryAt(root, segments),
         catch: errorOf(path, "directory"),
@@ -168,8 +153,6 @@ export const make = (root: FileSystemDirectoryHandle): FileSystemEnv.FileSystem 
       return yield* dataOf(path, entry.handle);
     });
 
-  // A write replaces whatever the path held, so a directory there is the wrong
-  // kind, and a missing parent stays missing.
   const writableOf = (path: string) =>
     Effect.gen(function* () {
       const segments = yield* segmentsOf(path);
@@ -181,8 +164,6 @@ export const make = (root: FileSystemDirectoryHandle): FileSystemEnv.FileSystem 
 
       const parent = yield* directoryOf(path, segments.slice(0, -1));
 
-      // Asking for a file states the kind, so a directory of that name fails as
-      // the wrong kind.
       return yield* Effect.tryPromise({
         try: async () => {
           const handle = await parent.getFileHandle(name, { create: true });
@@ -193,7 +174,6 @@ export const make = (root: FileSystemDirectoryHandle): FileSystemEnv.FileSystem 
       });
     });
 
-  // A creation and a move both state a path that nothing holds yet.
   const absentOf = (path: string, parent: FileSystemDirectoryHandle, name: string) =>
     Effect.gen(function* () {
       const existing = yield* Effect.tryPromise({
@@ -211,7 +191,6 @@ export const make = (root: FileSystemDirectoryHandle): FileSystemEnv.FileSystem 
       const segments = yield* segmentsOf(path);
       const name = segments.at(-1);
 
-      // A removal states an entry, and the root is not one.
       if (name === undefined) {
         return yield* FileSystemError.invalidPath(path);
       }
@@ -268,7 +247,6 @@ export const make = (root: FileSystemDirectoryHandle): FileSystemEnv.FileSystem 
         const segments = yield* segmentsOf(path);
         const name = segments.at(-1);
 
-        // The root already exists, so only a recursive creation accepts it.
         if (name === undefined) {
           return options?.recursive === true
             ? undefined
@@ -300,7 +278,6 @@ export const make = (root: FileSystemDirectoryHandle): FileSystemEnv.FileSystem 
         const target = yield* segmentsOf(to);
         const name = target.at(-1);
 
-        // A move states an entry on either side, and the root is not one.
         if (source.length === 0) {
           return yield* FileSystemError.invalidPath(from);
         }
@@ -309,7 +286,6 @@ export const make = (root: FileSystemDirectoryHandle): FileSystemEnv.FileSystem 
           return yield* FileSystemError.invalidPath(to);
         }
 
-        // Copying a directory into itself would never finish.
         if (
           source.length < target.length &&
           source.every((segment, index) => target[index] === segment)
@@ -356,8 +332,6 @@ export const make = (root: FileSystemDirectoryHandle): FileSystemEnv.FileSystem 
   };
 };
 
-// The origin's storage manager states the root handle, and a context without
-// OPFS states the failure when the layer builds.
 export const layer: Layer.Layer<FileSystemEnv.FileSystem, FileSystemError> = Layer.effect(
   FileSystemEnv.FileSystem,
   Effect.tryPromise({

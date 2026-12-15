@@ -160,8 +160,6 @@ test("refuses a template the backend lacks capabilities for", async () => {
     Template.copy(["./a"], "/a", { chmod: "0755" }),
   );
 
-  // A template read back from a trajectory carries no capability in its type, so
-  // the runtime check is what it meets.
   const decoded = built as Template.Template;
 
   const error = await Effect.runPromise(Effect.flip(builder.build(decoded)));

@@ -9,7 +9,6 @@ export const firstMissing = (
   exists: (uuid: string) => boolean,
 ) => attach?.find((uuid) => !exists(uuid));
 
-// An explicit attachment with no matching content measures nothing, not the whole trajectory.
 export const targetsOf = <Target>(
   attach: Metric.MetricAttach["attach"],
   universe: Iterable<Target>,

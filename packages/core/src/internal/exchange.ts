@@ -31,15 +31,12 @@ const invalidFile = (message: string) => Effect.fail(invalidFileError(message));
 const encodeBinary = <Codec extends Schema.Constraint>(schema: Codec) =>
   Schema.encodeEffect(SchemaBinary.toCodec(schema));
 
-// A session states the toolkit it wrote with, so its parts encode with the
-// schema that toolkit holds.
 const makeBodyEncoder = <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
   sessions: SessionToolkits.Toolkits,
 ) => {
   const codecOf = once((declared: Record<string, Tool.Any>) => {
-    // SAFETY: the session's toolkit holds every tool the writer's toolkit does, so
-    // the schema it compiles covers the parts the writer's type names.
+    // SAFETY: the session's toolkit contains the writer's, so its schema covers the typed parts.
     const writer = {
       ...extkits,
       toolkit: Toolkit.make(...Object.values({ ...extkits.toolkit.tools, ...declared })),
@@ -48,8 +45,6 @@ const makeBodyEncoder = <Extkits extends ExtensionKits.Any>(
     return encodeBinary(Session.ResponsePartBody<Extkits["toolkit"], Extkits["extra"]>(writer));
   });
 
-  // A resume amends a session the writer already encoded parts of, so the codec
-  // follows the toolkit the session uses rather than the session alone.
   const responseOf = (sessionId: number) => codecOf(sessions.tools(sessionId));
 
   return Match.typeTags<
@@ -98,7 +93,6 @@ export const makeEncoder = (
 
       const bytes = yield* encodeFooter(footer);
 
-      // The CRC covers the fields before the digest, not the crc field itself.
       footer.crc = Crc32.compute(bytes.subarray(Uint32Array.BYTES_PER_ELEMENT, -footer.digestLen));
 
       return yield* new format.End({
@@ -125,20 +119,15 @@ export const makeEncoder = (
             yield* sessions.resolve(part);
 
             const body = yield* encodeBody(part);
-            // The round trip strips the body fields before the footer retains the meta.
             metas.push(yield* encodeMeta(part).pipe(Effect.flatMap(decodeMeta)));
 
             return body;
           }),
         );
 
-        // The digest names the bytes as stored, so a reader verifies it before it
-        // decompresses.
         const compressed = Compress.compressStream(codec)(encoded);
         const bodies = Stream.tap(compressed, (bytes) => hasher.update(bytes));
 
-        // The footer states the digest of every body byte, so it is read once the
-        // bodies end.
         const footer = Stream.fromEffect(
           hasher.digest.pipe(
             Effect.flatMap((digest) => end(codec, digestAlgorithm, metas, digest)),
@@ -160,8 +149,6 @@ const read = <E, R>(source: Bytes.Bytes<E, R>, position: bigint, length: number)
     ),
   );
 
-// Bodies arrive in chunks, so a body spans several of them and its bytes are
-// kept until it is complete.
 interface BodyBuffer {
   bytes: Uint8Array;
   filled: number;
@@ -190,8 +177,6 @@ const dropBody = (state: BodyBuffer, count: number): void => {
 const decodeBinary = <Codec extends Schema.Constraint>(schema: Codec) =>
   Schema.decodeUnknownEffect(SchemaBinary.toCodec(schema));
 
-// A session reuses one toolkit record, so its codec compiles once rather than
-// per part.
 const once = <Key, Value>(build: (key: Key) => Value) => {
   const built = new Map<Key, Value>();
 
@@ -210,13 +195,8 @@ const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
   sessions: SessionToolkits.Toolkits,
 ) => {
-  // A tool the reader declares keeps the schema the reader states for it, and the
-  // file states the tools the reader leaves out.
   const codecOf = once((declared: Record<string, Tool.Any>) => {
-    // SAFETY: the resolved toolkit holds every tool the reader's toolkit does, so
-    // the schema it compiles covers the parts the reader's type names. The tools
-    // the session states only reach the reader as a call that carries no parameter
-    // type, which the response schema already holds.
+    // SAFETY: the resolved toolkit contains the reader's, so its schema covers the typed parts.
     const session = {
       ...extkits,
       toolkit: Toolkit.make(...Object.values({ ...declared, ...extkits.toolkit.tools })),
@@ -225,8 +205,6 @@ const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(
     return decodeBinary(Session.ResponsePartBody<Extkits["toolkit"], Extkits["extra"]>(session));
   });
 
-  // A resume amends a session the reader already decoded parts of, so the codec
-  // follows the toolkit the session uses rather than the session alone.
   const responseOf = (sessionId: number) => codecOf(sessions.tools(sessionId));
 
   const metric = decodeBinary(Session.MetricPartBody<Extkits["metric"]>(extkits));
@@ -234,10 +212,6 @@ const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(
 
   const session = decodeBinary(Trajectory.SessionPartBody<Extkits["extra"]>(extkits.extra));
 
-  // A tag the reader does not declare reaches it only through the footer, so the
-  // member of such a part is rebuilt around that tag. The rebuilt member keeps
-  // the union frame of the body and holds the fields outside the extension's
-  // data.
   const { prompt, patch } = Event.UnknownEvent.fields;
 
   const unreadEvent = once((tag: string) =>
@@ -319,12 +293,9 @@ export const makeDecoder = (
       if (algorithm.outputLength !== footer.digestLen)
         return yield* invalidFile("Digest length disagrees with its algorithm");
 
-      // The CRC covers the fields before the digest, not the crc field itself.
       const payload = bytes.subarray(Uint32Array.BYTES_PER_ELEMENT, -footer.digestLen);
 
       if (Crc32.compute(payload) !== footer.crc) return yield* invalidFile("Invalid footer CRC");
-      // The compression algorithm, digest algorithm and digest length precede
-      // the metas.
       const metasFrame = payload.subarray(3 * Uint8Array.BYTES_PER_ELEMENT);
 
       if ((yield* Effect.fromResult(frameLength(metasFrame))) !== metasFrame.length)
@@ -339,8 +310,6 @@ export const makeDecoder = (
         const { footer, footerAt, codec, algorithm } = yield* readFooter(source);
         const { metas } = footer;
 
-        // The parts are what the reader consumes, so they are the value the
-        // footer states them with.
         const stream = Effect.gen(function* () {
           const hasher = yield* Digest.Digest.use((service) => service.hasher(algorithm));
           const sessions = SessionToolkits.make();
@@ -352,8 +321,6 @@ export const makeDecoder = (
             index: 0,
           };
 
-          // The digest names the bytes as stored, so it is checked before a body
-          // is decompressed.
           const stored = Stream.tap(source.stream({ bytesToRead: footerAt }), (bytes) =>
             hasher.update(bytes),
           );
@@ -392,8 +359,6 @@ export const makeDecoder = (
               }),
           );
 
-          // A body left unfinished, a count that disagrees with the footer, and a
-          // digest of other bytes all state a truncated or corrupt exchange.
           const verified = Effect.suspend(() =>
             Effect.gen(function* () {
               if (state.filled !== 0 || state.index !== metas.length)

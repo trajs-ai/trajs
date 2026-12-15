@@ -8,34 +8,26 @@ export interface Command {
 
   readonly args?: ReadonlyArray<string> | undefined;
 
-  // A relative directory resolves against the process host's working directory.
   readonly directory?: string | undefined;
 
-  // The variables are added to the process host's environment.
   readonly environment?: Readonly<Record<string, string>> | undefined;
 }
 
 export type Exit = ChildProcessSpawner.ExitStatus;
 
 export interface ProcessHandle {
-  // A stream reports the bytes once, and a second run reports none.
   readonly stdout: Stream.Stream<Uint8Array, ProcessError>;
 
   readonly stderr: Stream.Stream<Uint8Array, ProcessError>;
 
-  // Input ends when the stream written to this sink ends, so a program that
-  // reads to the end of its input ends with it.
   readonly stdin: Sink.Sink<void, Uint8Array, never, ProcessError>;
 
   readonly exit: Effect.Effect<Exit, ProcessError>;
 
-  // A kill sends `SIGTERM` unless the caller names another signal, and waits
-  // the stated time before it sends `SIGKILL`.
   readonly kill: (options?: ChildProcess.KillOptions) => Effect.Effect<void, ProcessError>;
 }
 
 export interface Process {
-  // The process ends with the scope that spawned it.
   readonly spawn: (command: Command) => Effect.Effect<ProcessHandle, ProcessError, Scope>;
 }
 
@@ -151,8 +143,6 @@ export const layer: Layer.Layer<Process, never, ChildProcessSpawner.ChildProcess
               stdout: handle.stdout.pipe(Stream.mapError(failed)),
               stderr: handle.stderr.pipe(Stream.mapError(failed)),
               stdin: handle.stdin.pipe(
-                // A program that exits before its input ends closes the pipe, so a
-                // write to it fails. The exit is the result, so the write is dropped.
                 Sink.orElse(() => Sink.drain),
                 Sink.mapError(failed),
               ),
@@ -165,16 +155,12 @@ export const layer: Layer.Layer<Process, never, ChildProcessSpawner.ChildProcess
     }),
   );
 
-// What a command that ran to its end produced. A non-zero code is a result and
-// not a failure, because the program ran and reported how it ended.
 export interface Result {
   readonly stdout: Uint8Array;
   readonly stderr: Uint8Array;
   readonly exit: Exit;
 }
 
-// A whole command, for a caller that waits for it and holds all of its output.
-// The command gets no input, so a program that reads to the end of it ends.
 export const run = (command: Command): Effect.Effect<Result, ProcessError, Process> =>
   Process.use((process) => process.spawn(command)).pipe(
     Effect.flatMap((process) =>

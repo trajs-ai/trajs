@@ -15,8 +15,6 @@ const applyPatch = (
     catch: (error) => TrajectoryError.promptPatch(error as Prompt.PatchError),
   });
 
-// A part advances the prompt a reader holds: a patch rewrites it, and a prompt
-// appends after the rewrite, so both are replayed in that order.
 export const advance = <Extkits extends ExtensionKits.Any>(
   prompt: Prompt.Prompt,
   part: Session.SessionParts<Extkits>,

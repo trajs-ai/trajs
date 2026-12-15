@@ -7,8 +7,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import * as Core from "#/index.ts";
 
-// A trajectory is written as an exchange, so the digest runs here the way a
-// platform runs it.
 const names = {
   MD5: "md5",
   "SHA-1": "sha1",
@@ -28,7 +26,6 @@ const digest = Digest.make((algorithm) =>
   }),
 );
 
-// The exchanges here keep their bodies as they are, so no codec is opened.
 const compress = Compress.make(() => Effect.undefined);
 
 const layers = Layer.mergeAll(BytesStore.layerMemory, digest, compress);
@@ -208,7 +205,6 @@ describe("Exchange", () => {
     const writer = echo({ a: Schema.String });
     const kit = kits(Core.Toolkit.make(writer));
 
-    // A fork states no patch of its own, so it continues with the parent's tools.
     const store = await program(
       Effect.gen(function* () {
         const producer = yield* Core.Produce.Producer.make(kit, { name: "main" });

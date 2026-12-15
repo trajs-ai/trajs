@@ -3,9 +3,6 @@ import { Schema } from "effect";
 import { Capability } from "#/Capability.ts";
 import { Mount } from "#/Mount.ts";
 
-// Every fact about how an environment is built. A parameter only some backends
-// can execute stays in the language: the instruction demands the capability
-// instead of the language hiding the parameter.
 export const Instruction = Schema.TaggedUnion({
   Run: {
     cmd: Schema.String,
@@ -37,10 +34,6 @@ const mountRequirements = (mount: Mount): ReadonlyArray<Capability> =>
 const networkRequirements = (network: "none" | "host"): ReadonlyArray<Capability> =>
   requirement(network === "none" ? "run.network.none" : "run.network.host");
 
-// Naming a parameter is what asks for its capability, so requirements are read
-// from the instruction instead of declared beside it: the two cannot drift.
-// `Env` asks unconditionally: the statement sets a variable of the image, and a
-// backend that only sets build-scoped variables cannot express it.
 export const requirements = (instruction: Instruction): ReadonlyArray<Capability> =>
   Instruction.match(instruction, {
     Run: ({ mounts, network }) => [

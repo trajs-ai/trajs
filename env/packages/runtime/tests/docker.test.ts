@@ -14,8 +14,6 @@ import { DockerBuilder, DockerRuntime } from "./DockerProviders.ts";
 
 const minutes = (count: number) => count * 60_000;
 
-// The image carries the agent as one file, so the service entry is bundled here
-// rather than in the container.
 const prepareContext = async (): Promise<string> => {
   const context = await mkdtemp(join(tmpdir(), "trajs-docker-"));
 
@@ -34,8 +32,6 @@ const prepareContext = async (): Promise<string> => {
     logLevel: "warning",
   });
 
-  // A workload that lives long enough for the agent to observe it, and reports
-  // an exit code of its own.
   await writeFile(
     join(context, "app/main.mjs"),
     [
@@ -206,8 +202,6 @@ describe.skipIf(!hasDocker())("a docker host", () => {
       expect(codeOf(observed.first)).toBe(7);
       expect(observed.second).toEqual(observed.first);
 
-      // The scope that started the instance closed above, so its container is
-      // gone.
       expect(
         dockerCli("ps", "--all", "--filter", "name=trajs-", "--format", "{{.Names}}").trim(),
       ).toBe("");

@@ -19,7 +19,6 @@ import { frameLength as schemaFrameLength } from "#/SchemaBinary.ts";
 export const LayoutKey = "~trajs/bytes/BinaryLayout/layout";
 
 export function getBinaryInfo({ ast }: Schema.Constraint): BinaryInfo | undefined {
-  // Adding a check changes the target of annotate(), but does not change the wire layout.
   if (ast.checks) {
     for (let i = ast.checks.length - 1; i >= 0; i--) {
       const layout = ast.checks[i].annotations?.[LayoutKey];
@@ -231,8 +230,6 @@ function bits(width: number): Field {
   };
 }
 
-// A binding's position in the enclosing field list is its slot in Cursor.lengths.
-// Nested structs extend that list; array elements reuse the same slots on every iteration.
 interface Binding {
   readonly key: string;
   readonly info: BinaryInfo;

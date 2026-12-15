@@ -1,6 +1,5 @@
 import { Bytes, Channel, Context, Data, Effect, Layer, Stream } from "effect";
 
-// The algorithm names are the ones a browser and `node:zlib` state them with.
 export type Algorithm = "deflate" | "deflate-raw" | "gzip";
 
 export const deflate: Algorithm = "deflate";
@@ -9,7 +8,6 @@ export const deflateRaw: Algorithm = "deflate-raw";
 
 export const gzip: Algorithm = "gzip";
 
-// A body kept as it is.
 export const none = "none";
 
 export type Codec = Algorithm | typeof none;
@@ -68,8 +66,6 @@ const open = (direction: Direction) => (algorithm: Algorithm) =>
     direction === "compress" ? service.compressor(algorithm) : service.decompressor(algorithm),
   );
 
-// The codec is written a chunk at a time and read as it produces, so a stream
-// is compressed without being collected first.
 const channel = <E>(direction: Direction, algorithm: Algorithm) =>
   open(direction)(algorithm).pipe(
     Effect.map((codec) =>
@@ -81,8 +77,6 @@ const channel = <E>(direction: Direction, algorithm: Algorithm) =>
     Channel.unwrap,
   );
 
-// A codec of `none` is resolved here, so a platform states one codec per
-// algorithm and nothing else.
 const stream =
   (direction: Direction, codec: Codec) =>
   <E, R>(
@@ -118,14 +112,10 @@ const once =
           Effect.map(Bytes.concat),
         );
 
-// A direct read writes its bytes as one chunk of the same codec a stream writes.
 export const compress = once("compress");
 
 export const decompress = once("decompress");
 
-// A platform states what its runtime runs each algorithm with, in a direction.
-// It answers `undefined` for the ones it does not run. The algorithm and the
-// direction are the ones asked for, so a codec states none of its own.
 export const make = (
   state: (
     algorithm: Algorithm,

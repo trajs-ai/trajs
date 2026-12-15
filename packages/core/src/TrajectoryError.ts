@@ -2,8 +2,6 @@ import { Data } from "effect";
 
 import type * as Prompt from "#/Prompt.ts";
 
-// A patch of the trajectory does not address the prompt the reader holds, so the
-// history the event states cannot be reached.
 export class PromptPatchFailed extends Data.TaggedError("PromptPatchFailed")<{
   readonly error: Prompt.PatchError;
 }> {

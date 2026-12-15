@@ -17,8 +17,6 @@ export interface FileSystem {
 
   readonly readDirectory: (path: string) => Effect.Effect<ReadonlyArray<Entry>, FileSystemError>;
 
-  // A recursive creation creates the parents it needs and accepts an existing
-  // directory. Without it, a missing parent and an existing path both fail.
   readonly makeDirectory: (
     path: string,
     options?: {
@@ -26,7 +24,6 @@ export interface FileSystem {
     },
   ) => Effect.Effect<void, FileSystemError>;
 
-  // Without `recursive`, a directory is removed only when it is empty.
   readonly remove: (
     path: string,
     options?: {
@@ -38,8 +35,6 @@ export interface FileSystem {
 
   readonly read: (path: string) => Stream.Stream<Uint8Array, FileSystemError>;
 
-  // A write carries the whole file, creating the path and replacing whatever it
-  // held.
   readonly write: (path: string, data: Uint8Array) => Effect.Effect<void, FileSystemError>;
 }
 
@@ -48,8 +43,6 @@ export const FileSystem = Context.Service<FileSystem, FileSystem>()("@trajs/env/
 const entryTypeOf = (type: EffectFileSystem.File.Type): EntryType =>
   type === "Directory" ? "directory" : "file";
 
-// A host provides effect's `FileSystem`, and this layer adapts it to the
-// abstraction.
 export const layer: Layer.Layer<FileSystem, never, EffectFileSystem.FileSystem> = Layer.effect(
   FileSystem,
   Effect.gen(function* () {
@@ -80,8 +73,6 @@ export const layer: Layer.Layer<FileSystem, never, EffectFileSystem.FileSystem> 
         host.makeDirectory(path, options).pipe(Effect.mapError(internal.errorOf(path))),
       remove: (path, options) =>
         host.remove(path, options).pipe(Effect.mapError(internal.errorOf(path))),
-      // A rename failure can name either path, so it stays unnamed and keeps the
-      // platform error.
       rename: (from, to) =>
         host.rename(from, to).pipe(Effect.mapError((error) => FileSystemError.failed(from, error))),
       read: (path) => host.stream(path).pipe(Stream.mapError(internal.errorOf(path))),
@@ -91,18 +82,14 @@ export const layer: Layer.Layer<FileSystem, never, EffectFileSystem.FileSystem> 
   }),
 );
 
-// An absent path answers `false`, and every other failure still fails.
 export const exists = (path: string): Effect.Effect<boolean, FileSystemError, FileSystem> =>
   FileSystem.use((fileSystem) => fileSystem.stat(path)).pipe(
     Effect.as(true),
     Effect.catchReason("FileSystemError", "FileSystemNotFound", () => Effect.succeed(false)),
   );
 
-// A stream settles the service when it runs, so a caller passes the service to
-// the run rather than to the call that states the path.
 export const read = (path: string): Stream.Stream<Uint8Array, FileSystemError, FileSystem> =>
   FileSystem.use((fileSystem) => Effect.succeed(fileSystem.read(path))).pipe(Stream.unwrap);
 
-// The bytes of a whole file, for a reader that holds all of them at once.
 export const readFile = (path: string): Effect.Effect<Uint8Array, FileSystemError, FileSystem> =>
   read(path).pipe(Stream.runCollect, Effect.map(Bytes.concat));

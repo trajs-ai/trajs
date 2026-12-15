@@ -33,8 +33,6 @@ const truncatePayload = Schema.Struct({
   length: Schema.optional(Schema.Finite),
 });
 
-// A file outlives the request that opened it and holds a cursor, so opening
-// answers an id and every later call names that id.
 export const fileHandleRpc = RpcGroup.make(
   Rpc.make("open", { payload: openPayload, success: FileId, error: FileSystemError }),
   Rpc.make("write", { payload: writePayload, error: FileSystemError }),
@@ -53,8 +51,6 @@ interface Opened {
   readonly file: FileHandleEnv.File;
 }
 
-// The handlers answer for a file that outlives the request that opened it, so
-// the layer keeps one scope per handle and closes it when the client does.
 export const handlerLayer = fileHandleRpc.toLayer(
   Effect.gen(function* () {
     const fileHandle = yield* FileHandleEnv.FileHandle;
@@ -125,8 +121,6 @@ export const clientLayer: Layer.Layer<Client, never, RpcClient.Protocol> = Layer
   RpcClient.make(fileHandleRpc),
 );
 
-// A failure before the handler answers means the host is unreachable, which stays
-// distinct from a file system reason.
 const errorOf =
   (path: string) =>
   (error: FileSystemError | RpcClientError): FileSystemError =>
@@ -149,7 +143,6 @@ export const layer: Layer.Layer<FileHandleEnv.FileHandle, never, Client> = Layer
             .open({ path, access: options?.access })
             .pipe(Effect.mapError(failed));
 
-          // The server keeps the handle until the caller's scope ends.
           yield* Effect.addFinalizer(() => client.close({ id }).pipe(Effect.ignore));
 
           return {

@@ -26,9 +26,6 @@ export interface TrajectoryFile<Extkits extends ExtensionKits.Any, E = never, R 
   readonly metas: Effect.Effect<ReadonlyArray<Trajectory.TrajectoryPartMeta>, E, R>;
 }
 
-// A file over the parts a reader holds: the parts sit at positions, so the range
-// defaults to reading them through `at`. `changes` defaults to the length the
-// file holds, because such a file appends nothing.
 export const make = <Extkits extends ExtensionKits.Any, E = never, R = never>(file: {
   readonly length: Effect.Effect<number, E, R>;
   readonly changes?: Stream.Stream<number, E, R>;
@@ -42,8 +39,6 @@ export const make = <Extkits extends ExtensionKits.Any, E = never, R = never>(fi
   readonly metas: Effect.Effect<ReadonlyArray<Trajectory.TrajectoryPartMeta>, E, R>;
 }): TrajectoryFile<Extkits, E, R> => makeFile(file);
 
-// A part sits at a position, so a reader that walks the whole file reads ranges
-// rather than parts.
 export const toStream: {
   (options?: {
     readonly chunkSize?: number;
@@ -94,8 +89,6 @@ export const filterByMeta: {
   ): TrajectoryFile<Extkits, E, R> =>
     fromSelection(
       self,
-      // A meta states what a part is without its body, so this selection decodes
-      // no part.
       self.metas.pipe(
         Effect.map((metas) => {
           const selected: Array<readonly [number, Trajectory.TrajectoryPartMeta]> = [];
@@ -128,8 +121,6 @@ export const filter: {
   ): TrajectoryFile<Extkits, E | TrajectoryError, R> =>
     fromSelection(
       self,
-      // The predicate reads parts, so the selection reads them in ranges rather
-      // than one at a time.
       Effect.gen(function* () {
         const length = yield* self.length;
         const metas = yield* self.metas;
@@ -197,8 +188,6 @@ const fromSelection = <Extkits extends ExtensionKits.Any, E, E2, R>(
 
             if (!(from < until) || first === undefined) return [];
 
-            // A selected range holds runs of the source, so it reads one range
-            // per run.
             const parts: Array<Trajectory.TrajectoryPart<Extkits>> = [];
             let rangeStart = first;
             let rangeEnd = first + 1;

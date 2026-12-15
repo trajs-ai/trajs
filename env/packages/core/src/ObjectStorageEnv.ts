@@ -10,8 +10,6 @@ export interface Entry extends Info {
   readonly key: string;
 }
 
-// Keys name objects in one flat keyspace. A `/` is part of the name, not a
-// directory, so only a prefix groups keys.
 export interface ObjectStorage {
   readonly stat: (key: string) => Effect.Effect<Info, ObjectStorageError>;
 
@@ -21,11 +19,8 @@ export interface ObjectStorage {
 
   readonly get: (key: string) => Effect.Effect<Bytes.Bytes<ObjectStorageError>, ObjectStorageError>;
 
-  // A write replaces whatever the key held.
   readonly write: (key: string, data: Uint8Array) => Effect.Effect<void, ObjectStorageError>;
 
-  // Removing a key that names no object succeeds, since the object is absent
-  // either way.
   readonly remove: (key: string) => Effect.Effect<void, ObjectStorageError>;
 }
 
@@ -33,7 +28,6 @@ export const ObjectStorage = Context.Service<ObjectStorage, ObjectStorage>()(
   "@trajs/env/ObjectStorage",
 );
 
-// The host holds the objects, so its layer comes from a platform.
 export const layer: Layer.Layer<ObjectStorage> = Layer.effect(
   ObjectStorage,
   Effect.die("Not implemented"),
@@ -65,7 +59,6 @@ export class ObjectStoragePermissionDenied extends Data.TaggedError(
   }
 }
 
-// The storage failed for a reason the abstraction does not name.
 export class ObjectStorageFailed extends Data.TaggedError("ObjectStorageFailed")<{
   readonly key: string;
   readonly cause: unknown;
@@ -101,8 +94,6 @@ export class ObjectStorageError extends Data.TaggedError("ObjectStorageError")<{
   }
 }
 
-// A key is absent when a stat states it is not found, and any other failure is
-// still an error.
 export const exists = (key: string): Effect.Effect<boolean, ObjectStorageError, ObjectStorage> =>
   ObjectStorage.use((storage) => storage.stat(key)).pipe(
     Effect.as(true),

@@ -16,17 +16,13 @@ const encodeMeta = Schema.encodeEffect(Trajectory.TrajectoryPartMeta);
 
 const decodeMeta = Schema.decodeEffect(Trajectory.TrajectoryPartMeta);
 
-// The round trip strips the body fields before a file retains the meta.
 const metaOf = <Extkits extends ExtensionKits.Any>(part: Trajectory.TrajectoryPart<Extkits>) =>
   encodeMeta(part).pipe(Effect.flatMap(decodeMeta));
 
-// A cached file holds 1024 parts in memory by default.
 export interface CacheOptions {
   readonly capacity?: number;
 }
 
-// A uuid names one part, so the bodies sit under their uuid and the index keeps
-// the order a reader walks them in.
 export const cache =
   <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
   <E, R>(
@@ -51,8 +47,6 @@ export const cache =
 
       const index = KeyValueStore.toSchemaStore(KeyValueStore.prefix(store, "index/"), IndexEntry);
 
-      // A cache that already holds parts continues after the last position, so a
-      // replay adds to the file instead of overwriting it.
       const next = yield* index.size;
 
       yield* Stream.runFoldEffect(
@@ -96,12 +90,9 @@ export const cache =
         }),
       });
 
-      // A reader revisits scattered positions, so the parts it read last stay in
-      // memory and only the misses reach the store.
       return internal.make(file, options.capacity);
     });
 
-// An in-memory file holds the parts the stream read, so it needs no store.
 // FIXME: a part type cannot state its kits, so `Extkits` widens to
 // `ExtensionKits.Any` unless the stream is annotated `TrajectoryStream<Kits>`.
 export const cacheInMemory = <Extkits extends ExtensionKits.Any, E, R>(

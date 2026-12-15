@@ -161,8 +161,6 @@ export const SessionPart = <Extkits extends ExtensionKits.Any>(
     ...Trajectory.SessionPartBody<Extkits["extra"]>(extkits.extra).fields,
   });
 
-// A footer states an algorithm by its index in a listed order, so an entry is
-// appended, never inserted.
 export const CompressionAlgorithms: ReadonlyArray<Compress.Codec> = [
   Compress.none,
   Compress.deflate,
@@ -178,8 +176,6 @@ export const DigestAlgorithms: ReadonlyArray<Digest.Algorithm> = [
   Digest.sha512,
 ];
 
-// The digest states its algorithm and its length, so a reader of another width
-// reads the footer without a table of the sizes it may hold.
 export const Footer = BytesLayout.Struct({
   crc: BytesLayout.Uint32,
   compressionAlgorithm: BytesLayout.Uint8,
@@ -206,15 +202,12 @@ export const EofCodec: Schema.Codec<Eof, Uint8Array> = BytesLayout.toCodec(Eof);
 
 export const EofLen = 6;
 
-// The stream ends by failing with this value, so a consumer catches it the way
-// it catches any other stated error.
 export class End extends Data.TaggedError("End")<{
   readonly footer: Footer;
   readonly eof: Eof;
 }> {}
 
 export interface EncodeOptions {
-  // Omitting the algorithm stores the bodies as they are, and the footer states `none`.
   compressionAlgorithm?: Compress.Algorithm;
   digestAlgorithm?: Digest.Algorithm;
 }

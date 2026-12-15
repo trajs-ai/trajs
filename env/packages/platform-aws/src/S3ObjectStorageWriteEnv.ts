@@ -4,7 +4,6 @@ import { Bytes as ByteArray, Effect, Layer } from "effect";
 
 import { errorOf } from "#/internal/object-storage-error.ts";
 
-// S3 refuses a part under 5 MiB unless it is the last one.
 const partSize = 5 * 1024 * 1024;
 
 interface Part {
@@ -85,7 +84,6 @@ export const layerObjectStorageWrite = (
                 parts.push({ ETag: output.ETag ?? "", PartNumber: number });
               });
 
-            // An abandoned scope aborts the upload instead of publishing it.
             yield* Effect.addFinalizer(() =>
               closed || uploadId === undefined
                 ? Effect.void
@@ -111,8 +109,6 @@ export const layerObjectStorageWrite = (
 
                 return flush().pipe(
                   Effect.flatMap(() => {
-                    // S3 completes only an upload with a part, so an object with no
-                    // bytes takes one plain request.
                     if (parts.length === 0 || uploadId === undefined) {
                       return s3
                         .putObject({ Bucket: bucket, Key: key, Body: new Uint8Array(0) })
