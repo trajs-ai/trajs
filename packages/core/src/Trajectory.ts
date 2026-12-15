@@ -1,4 +1,4 @@
-import { Effect, Match, Predicate, Schema, Stream } from "effect";
+import { Effect, Iterable, Match, Predicate, Schema, Stream } from "effect";
 import { dual } from "effect/Function";
 
 import * as ExtensionKits from "#/ExtensionKits.ts";
@@ -107,65 +107,58 @@ export type SessionStreams<Extkits extends ExtensionKits.Any, E = never, R = nev
   R
 >;
 
-// `groupByKey` holds 4096 parts per session by default.
 export interface SessionsOptions {
+  // `groupBy` buffers 4096 parts per session by default.
   readonly bufferSize?: number;
 }
 
-type Routing = {
-  readonly declared: Map<number, SessionPartMeta>;
-  readonly content: Map<string, SessionPartMeta>;
-};
-
-type Routed<Extkits extends ExtensionKits.Any> = readonly [
-  SessionPartMeta,
-  Session.SessionParts<Extkits>,
-];
-
-const route = <Extkits extends ExtensionKits.Any>(
-  routing: Routing,
+type Route<Extkits extends ExtensionKits.Any> = (
   part: TrajectoryPart<Extkits>,
-): Effect.Effect<readonly [Routing, ReadonlyArray<Routed<Extkits>>], TrajectoryError> =>
-  Match.value(part).pipe(
+) => Effect.Effect<
+  Iterable<readonly [SessionPartMeta, Session.SessionParts<Extkits>]>,
+  TrajectoryError
+>;
+
+const makeRoute = <Extkits extends ExtensionKits.Any>(): Route<Extkits> => {
+  const declared = new Map<number, SessionPartMeta>();
+  const content = new Map<string, SessionPartMeta>();
+  const ownerOf = (uuid: string) => content.get(uuid);
+
+  return Match.type<TrajectoryPart<Extkits>>().pipe(
     Match.tag("Session", ({ uuid, session }) => {
-      if (Predicate.isTagged(session, "resume") && !routing.declared.has(session.id))
-        return Effect.fail(TrajectoryError.sessionNotDeclared(session.id));
-
-      if (Predicate.isTagged(session, "sub") && !routing.content.has(session.fork))
-        return Effect.fail(TrajectoryError.sessionNotDeclared(session.id, session.fork));
-
-      if (!Predicate.isTagged(session, "resume")) {
-        routing.declared.set(session.id, SessionPartMeta.make({ uuid, session }));
+      if (Predicate.isTagged(session, "resume")) {
+        return declared.has(session.id)
+          ? Effect.succeed([])
+          : Effect.fail(TrajectoryError.sessionNotDeclared(session.id));
       }
 
-      return Effect.succeed([routing, []] as const);
+      if (Predicate.isTagged(session, "sub") && !content.has(session.fork))
+        return Effect.fail(TrajectoryError.sessionNotDeclared(session.id, session.fork));
+
+      declared.set(session.id, SessionPartMeta.make({ uuid, session }));
+
+      return Effect.succeed([]);
     }),
     Match.tag("Response", "Event", (part) => {
-      const owner = routing.declared.get(part.sessionId);
+      const owner = declared.get(part.sessionId);
 
       if (owner === undefined)
         return Effect.fail(TrajectoryError.sessionNotDeclared(part.sessionId));
 
-      routing.content.set(part.uuid, owner);
+      content.set(part.uuid, owner);
 
-      return Effect.succeed([routing, [[owner, part]]] as const);
+      return Effect.succeed([[owner, part] as const]);
     }),
     Match.tag("Metric", (part) => {
-      const owners = Attach.targetsOf(part.attach, routing.declared.values(), (uuid) =>
-        routing.content.get(uuid),
-      );
+      const owners = Attach.targetsOf(part.attach, declared.values(), ownerOf);
 
-      return Effect.succeed([
-        routing,
-        Array.from(owners, (owner) => [owner, part] as const),
-      ] as const);
+      return Effect.succeed(Iterable.map(owners, (owner) => [owner, part] as const));
     }),
     Match.exhaustive,
   );
+};
 
-// A session stream is filled by a queue `groupByKey` writes to, so a reader
-// drains each session it takes while it reads this stream. A session left
-// undrained stalls the trajectory once the queue is full.
+// A full queue stalls the trajectory, so readers must drain session streams concurrently.
 export const sessions: {
   (
     options?: SessionsOptions,
@@ -182,12 +175,11 @@ export const sessions: {
     self: TrajectoryStream<Extkits, E, R>,
     options?: SessionsOptions,
   ): SessionStreams<Extkits, E, R> =>
-    self.pipe(
-      Stream.mapAccumEffect((): Routing => ({ declared: new Map(), content: new Map() }), route),
-      Stream.groupByKey(([declaration]) => declaration, options),
-      Stream.map(
-        ([declaration, parts]) =>
-          [declaration, parts.pipe(Stream.map(([, part]) => part))] as const,
+    Stream.suspend(() =>
+      self.pipe(
+        Stream.mapEffect(makeRoute<Extkits>()),
+        Stream.flattenIterable,
+        Stream.groupBy(Effect.succeed, options),
       ),
     ),
 );
