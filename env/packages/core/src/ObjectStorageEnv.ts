@@ -22,7 +22,7 @@ export interface ObjectStorage {
   readonly get: (key: string) => Effect.Effect<Bytes.Bytes<ObjectStorageError>, ObjectStorageError>;
 
   // A write replaces whatever the key held.
-  readonly write: (key: string) => Bytes.BytesSink<ObjectStorageError>;
+  readonly write: (key: string, data: Uint8Array) => Effect.Effect<void, ObjectStorageError>;
 
   // Removing a key that names no object succeeds, since the object is absent
   // either way.
@@ -107,13 +107,4 @@ export const exists = (key: string): Effect.Effect<boolean, ObjectStorageError, 
   ObjectStorage.use((storage) => storage.stat(key)).pipe(
     Effect.as(true),
     Effect.catchReason("ObjectStorageError", "ObjectStorageNotFound", () => Effect.succeed(false)),
-  );
-
-// The bytes are written as one chunk, for a caller that holds them all.
-export const put = (
-  key: string,
-  data: Uint8Array,
-): Effect.Effect<void, ObjectStorageError, ObjectStorage> =>
-  ObjectStorage.use((storage) => Stream.run(Stream.make(data), storage.write(key))).pipe(
-    Effect.asVoid,
   );

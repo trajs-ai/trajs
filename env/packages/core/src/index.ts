@@ -10,6 +10,8 @@ export * as FileSystemWatchEnv from "#/FileSystemWatchEnv.ts";
 
 export * as ObjectStorageEnv from "#/ObjectStorageEnv.ts";
 
+export * as ObjectStorageWriteEnv from "#/ObjectStorageWriteEnv.ts";
+
 export * as ProcessEnv from "#/ProcessEnv.ts";
 
 export * as PtyEnv from "#/PtyEnv.ts";

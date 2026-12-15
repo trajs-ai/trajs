@@ -42,6 +42,7 @@
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",
+    "@trajs/bytes": "workspace:*",
     "@trajs/env": "workspace:*",
     "effect": "catalog:",
     "node-pty": "catalog:"
