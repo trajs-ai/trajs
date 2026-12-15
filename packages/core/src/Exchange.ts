@@ -7,6 +7,7 @@ import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as internal from "#/internal/exchange.ts";
 import { TimestampInt, UuidFromByte } from "#/internal/schema.ts";
 import * as Session from "#/Session.ts";
+import * as ToolExtensionKit from "#/ToolExtensionKit.ts";
 import * as Trajectory from "#/Trajectory.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
 
@@ -84,13 +85,16 @@ export const PartMetaArray = Schema.Array(PartMeta);
 export type PartMetaArray = Schema.Schema.Type<typeof PartMetaArray>;
 
 export const PartBody = <Extkits extends ExtensionKits.Any>({
-  toolkit,
+  tool,
   event,
   metric,
   extra,
 }: Extkits) =>
   Schema.Union([
-    Session.ResponsePartBody({ toolkit, extra }),
+    Session.ResponsePartBody<ExtensionKits.ToolkitOf<Extkits>, Extkits["extra"]>({
+      toolkit: ToolExtensionKit.toToolkit(tool),
+      extra,
+    }),
     Session.MetricPartBody({ metric }),
     Session.EventPartBody({ event }),
     Trajectory.SessionPartBody(extra),
@@ -105,15 +109,15 @@ export type PartBodyEncoded = Schema.Codec.Encoded<PartBody<ExtensionKits.Any>>;
 export const ResponsePart = <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
 ): Schema.Codec<
-  Session.ResponsePart<Extkits["toolkit"], Extkits["extra"]>,
+  Session.ResponsePart<ExtensionKits.ToolkitOf<Extkits>, Extkits["extra"]>,
   ResponsePartMetaEncoded & Session.ResponsePartBodyEncoded,
   ExtensionKits.DecodingServices<Extkits>,
   ExtensionKits.EncodingServices<Extkits>
 > =>
   Schema.Struct({
     ...ResponsePartMeta.fields,
-    ...Session.ResponsePartBody<Extkits["toolkit"], Extkits["extra"]>({
-      toolkit: extkits.toolkit,
+    ...Session.ResponsePartBody<ExtensionKits.ToolkitOf<Extkits>, Extkits["extra"]>({
+      toolkit: ToolExtensionKit.toToolkit(extkits.tool),
       extra: extkits.extra,
     }).fields,
   });

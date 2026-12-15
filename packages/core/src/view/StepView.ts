@@ -5,7 +5,7 @@ import type * as Session from "#/Session.ts";
 import type { TrajectoryError } from "#/TrajectoryError.ts";
 
 type ResponsePartOf<Extkits extends ExtensionKits.Any> = Session.ResponsePart<
-  Extkits["toolkit"],
+  ExtensionKits.ToolkitOf<Extkits>,
   Extkits["extra"]
 >;
 

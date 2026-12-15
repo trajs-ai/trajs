@@ -1,20 +1,19 @@
 import { Effect, Match, Predicate } from "effect";
 
 import type * as ExtensionKits from "#/ExtensionKits.ts";
-import type * as Tool from "#/Tool.ts";
-import * as Toolkit from "#/Toolkit.ts";
+import * as ToolExtensionKit from "#/ToolExtensionKit.ts";
 import type * as Trajectory from "#/Trajectory.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
 
 const applyPatch = (
-  source: Toolkit.ToolkitRepresentation,
-  patch: Toolkit.ToolkitRepresentationPatch,
-): Toolkit.ToolkitRepresentation => {
+  source: ToolExtensionKit.ToolkitRepresentation,
+  patch: ToolExtensionKit.ToolkitRepresentationPatch,
+): ToolExtensionKit.ToolkitRepresentation => {
   const representation = { ...source };
 
-  for (const [name, tool] of Object.entries(patch)) {
-    if (tool === null) delete representation[name];
-    else representation[name] = tool;
+  for (const [tag, ext] of Object.entries(patch)) {
+    if (ext === null) delete representation[tag];
+    else representation[tag] = ext;
   }
 
   return representation;
@@ -24,13 +23,13 @@ export interface Toolkits {
   resolve: (
     part: Trajectory.TrajectoryPart<ExtensionKits.Any>,
   ) => Effect.Effect<void, TrajectoryError>;
-  tools: (sessionId: number) => Record<string, Tool.Any>;
+  kits: (sessionId: number) => ToolExtensionKit.Any;
 }
 
 export const make = (): Toolkits => {
-  const representations = new Map<number, Toolkit.ToolkitRepresentation>();
-  const tools = new Map<number, Record<string, Tool.Any>>();
-  const content = new Map<string, Toolkit.ToolkitRepresentation>();
+  const representations = new Map<number, ToolExtensionKit.ToolkitRepresentation>();
+  const cache = new Map<number, ToolExtensionKit.Any>();
+  const content = new Map<string, ToolExtensionKit.ToolkitRepresentation>();
 
   return {
     resolve: (part) =>
@@ -45,12 +44,12 @@ export const make = (): Toolkits => {
 
         const { session, toolkitPatch } = part;
 
-        const amend = (base: Toolkit.ToolkitRepresentation | undefined, fork?: string) => {
+        const amend = (base: ToolExtensionKit.ToolkitRepresentation | undefined, fork?: string) => {
           if (base === undefined)
             return Effect.fail(TrajectoryError.sessionNotDeclared(session.id, fork));
 
           representations.set(session.id, applyPatch(base, toolkitPatch ?? {}));
-          tools.delete(session.id);
+          cache.delete(session.id);
 
           return Effect.void;
         };
@@ -62,14 +61,14 @@ export const make = (): Toolkits => {
           Match.exhaustive,
         );
       }),
-    tools: (sessionId) => {
-      const cached = tools.get(sessionId);
+    kits: (sessionId) => {
+      const cached = cache.get(sessionId);
 
       if (cached !== undefined) return cached;
 
-      const built = Toolkit.fromRepresentation(representations.get(sessionId) ?? {});
+      const built = ToolExtensionKit.fromRepresentation(representations.get(sessionId) ?? {});
 
-      tools.set(sessionId, built);
+      cache.set(sessionId, built);
 
       return built;
     },

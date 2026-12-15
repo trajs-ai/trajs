@@ -19,8 +19,7 @@ import type * as Exchange from "#/Exchange.ts";
 import type * as ExtensionKits from "#/ExtensionKits.ts";
 import * as SessionToolkits from "#/internal/toolkits.ts";
 import * as Session from "#/Session.ts";
-import type * as Tool from "#/Tool.ts";
-import * as Toolkit from "#/Toolkit.ts";
+import * as ToolExtensionKit from "#/ToolExtensionKit.ts";
 import * as Trajectory from "#/Trajectory.ts";
 
 const invalidFileError = (message: string) =>
@@ -35,17 +34,22 @@ const makeBodyEncoder = <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
   sessions: SessionToolkits.Toolkits,
 ) => {
-  const codecOf = once((declared: Record<string, Tool.Any>) => {
-    // SAFETY: the session's toolkit contains the writer's, so its schema covers the typed parts.
+  const codecOf = once((declared: ToolExtensionKit.Any) => {
+    // SAFETY: the session's kit contains the writer's, so its schema covers the typed parts.
     const writer = {
       ...extkits,
-      toolkit: Toolkit.make(...Object.values({ ...extkits.toolkit.tools, ...declared })),
+      tool: ToolExtensionKit.merge(extkits.tool, declared),
     } as Extkits;
 
-    return encodeBinary(Session.ResponsePartBody<Extkits["toolkit"], Extkits["extra"]>(writer));
+    return encodeBinary(
+      Session.ResponsePartBody<ExtensionKits.ToolkitOf<Extkits>, Extkits["extra"]>({
+        toolkit: ToolExtensionKit.toToolkit(writer.tool),
+        extra: writer.extra,
+      }),
+    );
   });
 
-  const responseOf = (sessionId: number) => codecOf(sessions.tools(sessionId));
+  const responseOf = (sessionId: number) => codecOf(sessions.kits(sessionId));
 
   return Match.typeTags<
     Trajectory.TrajectoryPart<Extkits>,
@@ -195,17 +199,22 @@ const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
   sessions: SessionToolkits.Toolkits,
 ) => {
-  const codecOf = once((declared: Record<string, Tool.Any>) => {
-    // SAFETY: the resolved toolkit contains the reader's, so its schema covers the typed parts.
+  const codecOf = once((declared: ToolExtensionKit.Any) => {
+    // SAFETY: the reader's kit contains the session's, so its schema covers the typed parts.
     const session = {
       ...extkits,
-      toolkit: Toolkit.make(...Object.values({ ...declared, ...extkits.toolkit.tools })),
+      tool: ToolExtensionKit.merge(declared, extkits.tool),
     } as Extkits;
 
-    return decodeBinary(Session.ResponsePartBody<Extkits["toolkit"], Extkits["extra"]>(session));
+    return decodeBinary(
+      Session.ResponsePartBody<ExtensionKits.ToolkitOf<Extkits>, Extkits["extra"]>({
+        toolkit: ToolExtensionKit.toToolkit(session.tool),
+        extra: session.extra,
+      }),
+    );
   });
 
-  const responseOf = (sessionId: number) => codecOf(sessions.tools(sessionId));
+  const responseOf = (sessionId: number) => codecOf(sessions.kits(sessionId));
 
   const metric = decodeBinary(Session.MetricPartBody<Extkits["metric"]>(extkits));
   const event = decodeBinary(Session.EventPartBody<Extkits["event"]>(extkits));
