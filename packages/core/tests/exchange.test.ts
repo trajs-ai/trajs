@@ -242,7 +242,7 @@ describe("Exchange", () => {
         const store = yield* Core.TrajectoryStore.make();
 
         yield* store
-          .set(kit)("trajectory", Core.Produce.Producer.asStream(producer))
+          .set(kit)("trajectory", yield* producer.stream)
           .pipe(Effect.asVoid);
 
         return store;
