@@ -182,6 +182,9 @@ catalogs:
     '@effect/ai-anthropic':
       specifier: ^4.2.1
       version: 4.2.1
+    '@effect/ai-openai':
+      specifier: ^4.2.1
+      version: 4.2.1
     '@effect/ai-openai-compat':
       specifier: ^4.2.1
       version: 4.2.1
@@ -615,6 +618,9 @@ importers:
       '@effect/ai-anthropic':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)
+      '@effect/ai-openai':
+        specifier: 'catalog:'
+        version: 4.2.1(effect@4.2.1)
       '@effect/ai-openai-compat':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)
@@ -980,6 +986,11 @@ packages:
 
   '@effect/ai-openai-compat@4.2.1':
     resolution: {integrity: sha512-wcLlc+Z2eiZBJ+JlaihPgSnv0orTCNf//hzNaXjwyHG0S5gUuS3UHerXXxfVGomRQf1EHPTMZPMcuMc9ocpxKw==}
+    peerDependencies:
+      effect: ^4.2.1
+
+  '@effect/ai-openai@4.2.1':
+    resolution: {integrity: sha512-+BIQrddpazg6lvS96MJ8jVYq832vHi3hVriRQQmXyi2IHFkkVQBl7aHe7avYFOke06YNDqglqCa9JvIDnBUnVA==}
     peerDependencies:
       effect: ^4.2.1
 
@@ -3077,6 +3088,10 @@ snapshots:
       effect: 4.2.1
 
   '@effect/ai-openai-compat@4.2.1(effect@4.2.1)':
+    dependencies:
+      effect: 4.2.1
+
+  '@effect/ai-openai@4.2.1(effect@4.2.1)':
     dependencies:
       effect: 4.2.1
 
