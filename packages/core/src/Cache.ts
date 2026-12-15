@@ -101,33 +101,23 @@ export const cache =
       return internal.make(file, options.capacity);
     });
 
-// An in-memory file holds the parts the stream read, so it needs no store and no
-// codec. The kits state the part type of the file.
-export const cacheInMemory =
-  <Extkits extends ExtensionKits.Any>(_extkits: Extkits) =>
-  <E, R>(
-    stream: Trajectory.TrajectoryStream<Extkits, E, R>,
-  ): Effect.Effect<
-    TrajectoryFile.TrajectoryFile<Extkits>,
-    TrajectoryError | E | Schema.SchemaError,
-    R
-  > =>
-    Effect.gen(function* () {
-      const parts: Array<Trajectory.TrajectoryPart<Extkits>> = [];
-      const metas: Array<Trajectory.TrajectoryPartMeta> = [];
+// An in-memory file holds the parts the stream read, so it needs no store.
+// FIXME: a part type cannot state its kits, so `Extkits` widens to
+// `ExtensionKits.Any` unless the stream is annotated `TrajectoryStream<Kits>`.
+export const cacheInMemory = <Extkits extends ExtensionKits.Any, E, R>(
+  stream: Trajectory.TrajectoryStream<Extkits, E, R>,
+): Effect.Effect<
+  TrajectoryFile.TrajectoryFile<Extkits>,
+  TrajectoryError | E | Schema.SchemaError,
+  R
+> =>
+  Effect.gen(function* () {
+    const parts = yield* stream.pipe(Stream.runCollect);
+    const metas = yield* Effect.forEach(parts, metaOf);
 
-      yield* Stream.runForEach(stream, (part) =>
-        metaOf(part).pipe(
-          Effect.map((meta) => {
-            parts.push(part);
-            metas.push(meta);
-          }),
-        ),
-      );
-
-      return TrajectoryFile.make({
-        length: Effect.succeed(parts.length),
-        at: (position) => Effect.succeed(Arr.get(parts, position)),
-        metas: Effect.succeed(metas),
-      });
+    return TrajectoryFile.make({
+      length: Effect.succeed(parts.length),
+      at: (position) => Effect.succeed(Arr.get(parts, position)),
+      metas: Effect.succeed(metas),
     });
+  });

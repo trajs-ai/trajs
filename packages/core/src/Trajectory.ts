@@ -159,6 +159,8 @@ const makeRoute = <Extkits extends ExtensionKits.Any>(): Route<Extkits> => {
 };
 
 // A full queue stalls the trajectory, so readers must drain session streams concurrently.
+// FIXME: a part type cannot state its kits, so `Extkits` widens to
+// `ExtensionKits.Any` unless the stream is annotated `TrajectoryStream<Kits>`.
 export const sessions: {
   (
     options?: SessionsOptions,
