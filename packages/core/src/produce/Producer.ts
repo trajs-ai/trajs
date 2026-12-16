@@ -313,7 +313,7 @@ const withMetrics = <Extkits extends ExtensionKits.Any>(
   schema: MetricPartSchema<Extkits>,
   tags: ReadonlySet<string>,
   stream: Stream.Stream<Trajectory.TrajectoryPart<Extkits>, ProduceError>,
-  execute: MetricProducerKit.MetricProducer<Extkits, Extkits["metric"]>,
+  execute: MetricProducerKit.MetricProducer<Extkits["metric"]>,
 ): Trajectory.TrajectoryStream<Extkits, ProduceError> => {
   type Part = Trajectory.TrajectoryPart<Extkits>;
 
@@ -364,7 +364,7 @@ const withMetrics = <Extkits extends ExtensionKits.Any>(
 
 export const asStream = <Extkits extends ExtensionKits.Any>(
   producer: Producer<Extkits>,
-  execute: MetricProducerKit.MetricProducer<Extkits, Extkits["metric"]>,
+  execute: MetricProducerKit.MetricProducer<Extkits["metric"]>,
 ): Effect.Effect<Trajectory.TrajectoryStream<Extkits, ProduceError>, ProduceError> =>
   producer.stream.pipe(
     Effect.map((stream) => {
