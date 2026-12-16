@@ -3,7 +3,7 @@ packages:
   - apps/*
   - bytes/packages/*
   - env/packages/*
-  - env/apps/*
+  - env/rpc/*
   - env/alchemy/*
   - eval/packages/*
   - harness/packages/*
@@ -31,7 +31,7 @@ catalog:
   e2b: ^2.68.0
   effect: ^4.2.1
   esbuild: 0.28.2
-  node-pty: ^1.1.0
+  node-pty: ^1.2.0-beta.19
   pkg-pr-new: ^0.0.94
   portless: ^0.19.0
   smol-toml: ^1.9.1

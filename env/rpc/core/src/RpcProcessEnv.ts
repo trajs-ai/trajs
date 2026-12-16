@@ -1,98 +1,25 @@
 import { ProcessEnv } from "@trajs/env";
-import {
-  Bytes,
-  Context,
-  Duration,
-  Effect,
-  Exit,
-  Formatter,
-  Layer,
-  Match,
-  Schema,
-  Scope,
-  Sink,
-  Stream,
-} from "effect";
+import { Bytes, Context, Effect, Exit, Layer, Match, Schema, Scope, Sink, Stream } from "effect";
 import type { ChildProcess } from "effect/process";
 import { Rpc, RpcClient, RpcGroup, RpcServer } from "effect/rpc";
 import type { RpcClientError } from "effect/rpc/RpcClientError";
 
-const Signal = Schema.Literals([
-  "SIGABRT",
-  "SIGALRM",
-  "SIGBUS",
-  "SIGCHLD",
-  "SIGCONT",
-  "SIGEMT",
-  "SIGFPE",
-  "SIGHUP",
-  "SIGILL",
-  "SIGINT",
-  "SIGIO",
-  "SIGIOT",
-  "SIGKILL",
-  "SIGPIPE",
-  "SIGPOLL",
-  "SIGPROF",
-  "SIGPWR",
-  "SIGQUIT",
-  "SIGSEGV",
-  "SIGSTKFLT",
-  "SIGSTOP",
-  "SIGSYS",
-  "SIGTERM",
-  "SIGTRAP",
-  "SIGTSTP",
-  "SIGTTIN",
-  "SIGTTOU",
-  "SIGUNUSED",
-  "SIGURG",
-  "SIGUSR1",
-  "SIGUSR2",
-  "SIGVTALRM",
-  "SIGWINCH",
-  "SIGXCPU",
-  "SIGXFSZ",
-  "SIGBREAK",
-  "SIGLOST",
-  "SIGINFO",
-]);
-
-const Command = Schema.Struct({
-  program: Schema.String,
-  args: Schema.optional(Schema.Array(Schema.String)),
-  directory: Schema.optional(Schema.String),
-  environment: Schema.optional(Schema.Record(Schema.String, Schema.String)),
-});
-
-const ExitCode = Schema.Finite.pipe(Schema.brand("ExitCode"));
-
-const ExitStatus = Schema.Union([
-  Schema.TaggedStruct("Exited", { code: ExitCode }),
-  Schema.TaggedStruct("Signaled", { signal: Signal }),
-]);
-
-const KillOptions = Schema.Struct({
-  killSignal: Schema.optional(Signal),
-  forceKillAfter: Schema.optional(Schema.Duration),
-});
-
-const ProcessId = Schema.Struct({ id: Schema.String });
+import * as processWire from "#/internal/process-wire.ts";
 
 export const processRpc = RpcGroup.make(
   Rpc.make("spawn", {
-    payload: { command: Command },
-    success: ProcessId,
+    payload: { command: processWire.Command },
+    success: processWire.Id,
     error: ProcessEnv.ProcessError,
   }),
   Rpc.make("stdout", {
-    payload: ProcessId,
+    payload: processWire.Id,
     success: Schema.Uint8Array,
     error: ProcessEnv.ProcessError,
     stream: true,
   }),
   Rpc.make("stderr", {
-    payload: ProcessId,
+    payload: processWire.Id,
     success: Schema.Uint8Array,
     error: ProcessEnv.ProcessError,
     stream: true,
@@ -102,16 +29,19 @@ export const processRpc = RpcGroup.make(
     error: ProcessEnv.ProcessError,
   }),
   Rpc.make("exit", {
-    payload: ProcessId,
-    success: ExitStatus,
+    payload: processWire.Id,
+    success: processWire.ExitStatus,
     error: ProcessEnv.ProcessError,
   }),
   Rpc.make("kill", {
-    payload: { id: Schema.String, options: Schema.optional(KillOptions) },
+    payload: {
+      id: Schema.String,
+      options: Schema.optional(processWire.KillOptions),
+    },
     error: ProcessEnv.ProcessError,
   }),
   Rpc.make("close", {
-    payload: ProcessId,
+    payload: processWire.Id,
     error: ProcessEnv.ProcessError,
   }),
 );
@@ -214,7 +144,7 @@ const errorOf =
       Match.orElse((error) => error),
     );
 
-const toCommand = (command: ProcessEnv.Command): typeof Command.Type => ({
+const toCommand = (command: ProcessEnv.Command): typeof processWire.Command.Type => ({
   program: command.program,
   args: command.args === undefined ? undefined : [...command.args],
   directory: command.directory,
@@ -224,22 +154,8 @@ const toCommand = (command: ProcessEnv.Command): typeof Command.Type => ({
 const toKillOptions = (
   program: string,
   options: ChildProcess.KillOptions,
-): Effect.Effect<typeof KillOptions.Type, ProcessEnv.ProcessError> =>
-  Effect.gen(function* () {
-    const input = options.forceKillAfter;
-
-    if (input === undefined) {
-      return { killSignal: options.killSignal, forceKillAfter: undefined };
-    }
-
-    const forceKillAfter = yield* Effect.fromOption(Duration.fromInput(input)).pipe(
-      Effect.mapError(() =>
-        ProcessEnv.ProcessError.failed(program, `Invalid duration: ${Formatter.format(input)}`),
-      ),
-    );
-
-    return { killSignal: options.killSignal, forceKillAfter };
-  });
+): Effect.Effect<typeof processWire.KillOptions.Type, ProcessEnv.ProcessError> =>
+  processWire.toKillOptions(options, (reason) => ProcessEnv.ProcessError.failed(program, reason));
 
 export const layer: Layer.Layer<ProcessEnv.Process, never, Client> = Layer.effect(
   ProcessEnv.Process,

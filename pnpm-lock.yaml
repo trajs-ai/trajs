@@ -222,8 +222,8 @@ catalogs:
       specifier: 0.28.2
       version: 0.28.2
     node-pty:
-      specifier: ^1.1.0
-      version: 1.1.0
+      specifier: ^1.2.0-beta.19
+      version: 1.2.0-beta.19
     pkg-pr-new:
       specifier: ^0.0.94
       version: 0.0.94
@@ -365,40 +365,6 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.2.1
-    devDependencies:
-      '@types/node':
-        specifier: 'catalog:'
-        version: 26.6.12
-      typescript:
-        specifier: 'catalog:'
-        version: 7.0.2
-      vite:
-        specifier: 'catalog:'
-        version: '@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsrs@7.1.0-beta.tsrs7)(typescript@7.0.2)(yaml@2.9.1)'
-      vite-plus:
-        specifier: 'catalog:'
-        version: 1.9.0(@types/node@26.6.12)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@7.0.2)(yaml@2.9.1)
-
-  env/apps/rpcd:
-    dependencies:
-      '@effect/platform-node':
-        specifier: 'catalog:'
-        version: 4.2.1(effect@4.2.1)(redis@6.4.0)
-      '@trajs/env':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@trajs/env-platform-node':
-        specifier: workspace:*
-        version: link:../../packages/platform-node
-      '@trajs/env-rpc':
-        specifier: workspace:*
-        version: link:../../packages/rpc
-      effect:
-        specifier: 'catalog:'
-        version: 4.2.1
-      smol-toml:
-        specifier: 'catalog:'
-        version: 1.9.1
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -570,29 +536,7 @@ importers:
         version: 4.2.1
       node-pty:
         specifier: 'catalog:'
-        version: 1.1.0
-    devDependencies:
-      '@types/node':
-        specifier: 'catalog:'
-        version: 26.6.12
-      typescript:
-        specifier: 'catalog:'
-        version: 7.0.2
-      vite:
-        specifier: 'catalog:'
-        version: '@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsrs@7.1.0-beta.tsrs7)(typescript@7.0.2)(yaml@2.9.1)'
-      vite-plus:
-        specifier: 'catalog:'
-        version: 1.9.0(@types/node@26.6.12)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@7.0.2)(yaml@2.9.1)
-
-  env/packages/rpc:
-    dependencies:
-      '@trajs/env':
-        specifier: workspace:*
-        version: link:../core
-      effect:
-        specifier: 'catalog:'
-        version: 4.2.1
+        version: 1.2.0-beta.19
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -624,16 +568,72 @@ importers:
         version: 4.2.1(effect@4.2.1)(redis@6.4.0)
       '@trajs/env-rpc':
         specifier: workspace:*
-        version: link:../rpc
+        version: link:../../rpc/core
       '@trajs/env-rpcd':
         specifier: workspace:*
-        version: link:../../apps/rpcd
+        version: link:../../rpc/rpcd
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
       esbuild:
         specifier: 'catalog:'
         version: 0.28.2
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsrs@7.1.0-beta.tsrs7)(typescript@7.0.2)(yaml@2.9.1)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.9.0(@types/node@26.6.12)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@7.0.2)(yaml@2.9.1)
+
+  env/rpc/core:
+    dependencies:
+      '@trajs/env':
+        specifier: workspace:*
+        version: link:../../packages/core
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.4.0(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsrs@7.1.0-beta.tsrs7)(typescript@7.0.2)(yaml@2.9.1)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.9.0(@types/node@26.6.12)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@7.0.2)(yaml@2.9.1)
+
+  env/rpc/rpcd:
+    dependencies:
+      '@effect/platform-node':
+        specifier: 'catalog:'
+        version: 4.2.1(effect@4.2.1)(redis@6.4.0)
+      '@trajs/env':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@trajs/env-platform-node':
+        specifier: workspace:*
+        version: link:../../packages/platform-node
+      '@trajs/env-rpc':
+        specifier: workspace:*
+        version: link:../core
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+      smol-toml:
+        specifier: 'catalog:'
+        version: 1.9.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -2809,8 +2809,8 @@ packages:
   node-addon-api@7.1.1:
     resolution: {integrity: sha512-5m3bsyrjFWE1xf7nz7YXdN4udnVtXK6/Yfgn5qnahL6bCkf2yKt4k3nuTKAtT4r3IG8JNR2ncsIMdZuAzJjHQQ==}
 
-  node-pty@1.1.0:
-    resolution: {integrity: sha512-20JqtutY6JPXTUnL0ij1uad7Qe1baT46lyolh2sSENDd4sTzKZ4nmAFkeAARDKwmlLjPx6XKRlwRUxwjOy+lUg==}
+  node-pty@1.2.0-beta.19:
+    resolution: {integrity: sha512-0+5A9oLX4GYEaPTNAxhVKe8AF4yCnJWdR7V5l4LO9crYafPtJyU73pLDxNxpYvXVuT+4JxxRXZmq4fPTI6630A==}
 
   node@runtime:26.11.1:
     resolution:
@@ -4933,7 +4933,7 @@ snapshots:
 
   node-addon-api@7.1.1: {}
 
-  node-pty@1.1.0:
+  node-pty@1.2.0-beta.19:
     dependencies:
       node-addon-api: 7.1.1
 
