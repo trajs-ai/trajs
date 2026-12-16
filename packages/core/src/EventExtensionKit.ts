@@ -40,10 +40,7 @@ export type Extensions<Kit extends Any> = {
 
 export type Tags<Kit extends Any> = keyof Extensions<Kit>;
 
-export type ExtensionOfTag<Kit extends Any, Tag extends Tags<Kit>> = Extract<
-  ExtensionOf<Kit>,
-  { readonly tag: Tag }
-> &
+export type ExtensionOfTag<Kit extends Any, Tag extends Tags<Kit>> = Extensions<Kit>[Tag] &
   EventExtension.Any;
 
 export type Requirements<Kit extends Any> = ExtensionOf<Kit>;
