@@ -1,3 +1,5 @@
+import { Context } from "effect";
+
 import * as EventExtensionKit from "#/EventExtensionKit.ts";
 import * as ExtraExtensionKit from "#/ExtraExtensionKit.ts";
 import * as MetricExtensionKit from "#/MetricExtensionKit.ts";
@@ -103,6 +105,27 @@ export const merge = <Kits extends ReadonlyArray<Any>>(...extkits: Kits): Merge<
 export const empty = merge();
 
 export type Empty = typeof empty;
+
+export type Requirements<Extkits extends Any> =
+  | ToolExtensionKit.Requirements<Extkits["tool"]>
+  | EventExtensionKit.Requirements<Extkits["event"]>
+  | MetricExtensionKit.Requirements<Extkits["metric"]>
+  | ExtraExtensionKit.Requirements<Extkits["extra"]>;
+
+export const toContext = <Extkits extends Any>(
+  extkits: Extkits,
+): Context.Context<Requirements<Extkits>> => {
+  const exts = [
+    ...Object.values(extkits.tool.exts),
+    ...Object.values(extkits.event.exts),
+    ...Object.values(extkits.metric.exts),
+    ...Object.values(extkits.extra.exts),
+  ];
+
+  return Context.makeUnsafe<Requirements<Extkits>>(
+    new Map(exts.map((ext) => [ext.service.key, ext])),
+  );
+};
 
 export type FromTool<Kit extends ToolExtensionKit.Any> = ExtensionKits<
   Kit,

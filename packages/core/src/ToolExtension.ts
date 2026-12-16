@@ -1,7 +1,14 @@
 import { VersionedSchema } from "@trajs/utils";
-import { Data, Schema } from "effect";
+import { Context, Data, Schema } from "effect";
 
+import * as Internal from "#/internal/extension.ts";
 import * as Tool from "#/Tool.ts";
+
+declare const RefTypeId: unique symbol;
+
+export interface Ref<Ext> {
+  readonly [RefTypeId]: Ext;
+}
 
 export class ToolExtension<
   Pkg extends string,
@@ -20,7 +27,11 @@ export class ToolExtension<
   failureMode: Mode;
 }> {
   get tag(): `${Pkg}/${Id}` {
-    return `${this.packageName}/${this.id}`;
+    return Internal.tagOf(this);
+  }
+
+  get service(): Context.Key<Ref<this>, this> {
+    return Internal.service<Ref<this>, this>("tool", this);
   }
 }
 

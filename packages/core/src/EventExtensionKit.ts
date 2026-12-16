@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Context, Schema } from "effect";
 
 import * as Event from "#/Event.ts";
 import * as EventExtension from "#/EventExtension.ts";
@@ -56,6 +56,17 @@ export type Any = EventExtensionKit<Record<string, EventExtension.Any>>;
 export const empty = make();
 
 export type Empty = typeof empty;
+
+export type Requirements<Kit extends Any> = Kit extends Any
+  ? {
+      readonly [Tag in keyof Kit["exts"]]: EventExtension.Ref<Kit["exts"][Tag]>;
+    }[keyof Kit["exts"]]
+  : never;
+
+export const toContext = <Kit extends Any>(kit: Kit): Context.Context<Requirements<Kit>> =>
+  Context.makeUnsafe<Requirements<Kit>>(
+    new Map(Object.values(kit.exts).map((ext) => [ext.service.key, ext])),
+  );
 
 type DataSchemas<Kit extends Any> = ValuesOf<Kit["exts"]>["dataSchema"];
 

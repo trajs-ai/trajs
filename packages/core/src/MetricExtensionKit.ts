@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Context, Schema } from "effect";
 
 import type { IndexByKey, ValuesOf } from "#/internal/types.ts";
 import * as Undeclared from "#/internal/unknown.ts";
@@ -28,6 +28,17 @@ export type Any = MetricExtensionKit<Record<string, MetricExtension.Any>>;
 export const empty = make();
 
 export type Empty = typeof empty;
+
+export type Requirements<Kit extends Any> = Kit extends Any
+  ? {
+      readonly [Tag in keyof Kit["exts"]]: MetricExtension.Ref<Kit["exts"][Tag]>;
+    }[keyof Kit["exts"]]
+  : never;
+
+export const toContext = <Kit extends Any>(kit: Kit): Context.Context<Requirements<Kit>> =>
+  Context.makeUnsafe<Requirements<Kit>>(
+    new Map(Object.values(kit.exts).map((ext) => [ext.service.key, ext])),
+  );
 
 export type Extensions<Kit> = Kit extends MetricExtensionKit<infer Exts> ? Exts : never;
 

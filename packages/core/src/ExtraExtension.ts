@@ -1,5 +1,13 @@
 import { VersionedSchema } from "@trajs/utils";
-import { Data, Schema } from "effect";
+import { Context, Data, Schema } from "effect";
+
+import * as Internal from "#/internal/extension.ts";
+
+declare const RefTypeId: unique symbol;
+
+export interface Ref<Ext> {
+  readonly [RefTypeId]: Ext;
+}
 
 export class ExtraExtensionMetadata extends Schema.Class<
   ExtraExtensionMetadata,
@@ -22,7 +30,11 @@ export class ExtraExtension<
   session?: Session;
 }> {
   get tag(): `${Pkg}/${Id}` {
-    return `${this.packageName}/${this.id}`;
+    return Internal.tagOf(this);
+  }
+
+  get service(): Context.Key<Ref<this>, this> {
+    return Internal.service<Ref<this>, this>("extra", this);
   }
 }
 

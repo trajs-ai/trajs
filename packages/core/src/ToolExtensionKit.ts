@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Context, Schema } from "effect";
 
 import type { IndexByKey } from "#/internal/types.ts";
 import * as Tool from "#/Tool.ts";
@@ -27,6 +27,17 @@ export type Any = ToolExtensionKit<Record<string, ToolExtension.Any>>;
 export const empty = make();
 
 export type Empty = typeof empty;
+
+export type Requirements<Kit extends Any> = Kit extends Any
+  ? {
+      readonly [Tag in keyof Kit["exts"]]: ToolExtension.Ref<Kit["exts"][Tag]>;
+    }[keyof Kit["exts"]]
+  : never;
+
+export const toContext = <Kit extends Any>(kit: Kit): Context.Context<Requirements<Kit>> =>
+  Context.makeUnsafe<Requirements<Kit>>(
+    new Map(Object.values(kit.exts).map((ext) => [ext.service.key, ext])),
+  );
 
 type Extensions = Readonly<Record<string, ToolExtension.Any>>;
 
