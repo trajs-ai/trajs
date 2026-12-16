@@ -126,6 +126,43 @@ test("keeps readiness in the snapshot without requiring it from the builder", as
   });
 });
 
+test("builds ready probes for common readiness checks", async () => {
+  expect(Template.waitForFile("/tmp/ready")).toEqual({ cmd: ["test", "-f", "/tmp/ready"] });
+  expect(Template.waitForProcess("nginx")).toEqual({ cmd: ["pgrep", "nginx"] });
+  expect(Template.waitForPort(3000)).toEqual({
+    cmd: ["sh", "-c", '[ -n "$(ss -Htuln sport = :3000)" ]'],
+  });
+  expect(Template.waitForURL("http://localhost:3000/health")).toEqual({
+    cmd: [
+      "sh",
+      "-c",
+      'curl -s -o /dev/null -w "%{http_code}" \'http://localhost:3000/health\' | grep -q "200"',
+    ],
+  });
+  expect(Template.waitForURL("http://localhost:3000/health", 204)).toEqual({
+    cmd: [
+      "sh",
+      "-c",
+      'curl -s -o /dev/null -w "%{http_code}" \'http://localhost:3000/health\' | grep -q "204"',
+    ],
+  });
+  expect(Template.waitForTimeout(10)).toEqual({ cmd: ["sleep", "10"] });
+
+  const builder = Builder.make(() => Effect.succeed({ reference: "example", digest: "v1" }), {
+    capabilities: [],
+  });
+
+  const snapshot = await Effect.runPromise(
+    builder.build(
+      Template.fromImage("alpine:latest").pipe(
+        Template.start(["nginx"], { ready: Template.waitForPort(80) }),
+      ),
+    ),
+  );
+
+  expect(snapshot.start.ready).toEqual(Template.waitForPort(80));
+});
+
 test("lowers recipes to base instructions", () => {
   const containerfile = Template.fromImage("ubuntu:24.04").pipe(
     Template.aptInstall("git", "ripgrep"),

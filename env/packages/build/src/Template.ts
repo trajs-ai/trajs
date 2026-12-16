@@ -315,6 +315,28 @@ export const start =
 
 const quoted = (value: string): string => `'${value.replaceAll("'", "'\\''")}'`;
 
+type Ready = NonNullable<Snapshot["start"]["ready"]>;
+
+export const waitForFile = (path: string): Ready => ({
+  cmd: ["test", "-f", path],
+});
+
+export const waitForProcess = (name: string): Ready => ({
+  cmd: ["pgrep", name],
+});
+
+export const waitForPort = (port: number): Ready => ({
+  cmd: ["sh", "-c", `[ -n "$(ss -Htuln sport = :${port})" ]`],
+});
+
+export const waitForURL = (url: string, status = 200): Ready => ({
+  cmd: ["sh", "-c", `curl -s -o /dev/null -w "%{http_code}" ${quoted(url)} | grep -q "${status}"`],
+});
+
+export const waitForTimeout = (seconds: number): Ready => ({
+  cmd: ["sleep", String(seconds)],
+});
+
 export const aptInstall = (...packages: Array.NonEmptyReadonlyArray<string>) =>
   run(
     `apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ${packages.map(quoted).join(" ")} && rm -rf /var/lib/apt/lists/*`,
