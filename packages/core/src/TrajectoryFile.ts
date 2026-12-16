@@ -39,6 +39,26 @@ export const make = <Extkits extends ExtensionKits.Any, E = never, R = never>(fi
   readonly metas: Effect.Effect<ReadonlyArray<Trajectory.TrajectoryPartMeta>, E, R>;
 }): TrajectoryFile<Extkits, E, R> => makeFile(file);
 
+// Retypes only: nothing is decoded, so a payload keeps whatever the writer produced.
+// Declarations in `extkits` win over `self`'s on a shared tag.
+export const withKits: {
+  <Kits extends ExtensionKits.Any>(
+    extkits: Kits,
+  ): <Extkits extends ExtensionKits.Any, E, R>(
+    self: TrajectoryFile<Extkits, E, R>,
+  ) => TrajectoryFile<ExtensionKits.Merge<[Extkits, Kits]>, E, R>;
+  <Extkits extends ExtensionKits.Any, Kits extends ExtensionKits.Any, E, R>(
+    self: TrajectoryFile<Extkits, E, R>,
+    extkits: Kits,
+  ): TrajectoryFile<ExtensionKits.Merge<[Extkits, Kits]>, E, R>;
+} = dual(
+  (args) => isFile(args[0]),
+  <Extkits extends ExtensionKits.Any, Kits extends ExtensionKits.Any, E, R>(
+    self: TrajectoryFile<Extkits, E, R>,
+    _extkits: Kits,
+  ): TrajectoryFile<ExtensionKits.Merge<[Extkits, Kits]>, E, R> => self,
+);
+
 export const toStream: {
   (options?: {
     readonly chunkSize?: number;

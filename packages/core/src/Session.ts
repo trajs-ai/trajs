@@ -1,4 +1,5 @@
 import { Effect, Schema, Sink, Stream } from "effect";
+import { dual } from "effect/Function";
 
 import * as Event from "#/Event.ts";
 import * as EventExtension from "#/EventExtension.ts";
@@ -253,6 +254,26 @@ export type SessionStream<Extkits extends ExtensionKits.Any, E = never, R = neve
   TrajectoryError | E,
   R
 >;
+
+// Retypes only: nothing is decoded, so a payload keeps whatever the writer produced.
+// Declarations in `extkits` win over `self`'s on a shared tag.
+export const withKits: {
+  <Kits extends ExtensionKits.Any>(
+    extkits: Kits,
+  ): <Extkits extends ExtensionKits.Any, E, R>(
+    self: SessionStream<Extkits, E, R>,
+  ) => SessionStream<ExtensionKits.Merge<[Extkits, Kits]>, E, R>;
+  <Extkits extends ExtensionKits.Any, Kits extends ExtensionKits.Any, E, R>(
+    self: SessionStream<Extkits, E, R>,
+    extkits: Kits,
+  ): SessionStream<ExtensionKits.Merge<[Extkits, Kits]>, E, R>;
+} = dual(
+  (args) => Stream.isStream(args[0]),
+  <Extkits extends ExtensionKits.Any, Kits extends ExtensionKits.Any, E, R>(
+    self: SessionStream<Extkits, E, R>,
+    _extkits: Kits,
+  ): SessionStream<ExtensionKits.Merge<[Extkits, Kits]>, E, R> => self,
+);
 
 export const toPrompt = <Extkits extends ExtensionKits.Any, E = never, R = never>(
   stream: SessionStream<Extkits, E, R>,

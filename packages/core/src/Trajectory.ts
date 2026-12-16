@@ -183,3 +183,23 @@ export const sessions: {
       ),
     ),
 );
+
+// Retypes only: nothing is decoded, so a payload keeps whatever the writer produced.
+// Declarations in `extkits` win over `self`'s on a shared tag.
+export const withKits: {
+  <Kits extends ExtensionKits.Any>(
+    extkits: Kits,
+  ): <Extkits extends ExtensionKits.Any, E, R>(
+    self: TrajectoryStream<Extkits, E, R>,
+  ) => TrajectoryStream<ExtensionKits.Merge<[Extkits, Kits]>, E, R>;
+  <Extkits extends ExtensionKits.Any, Kits extends ExtensionKits.Any, E, R>(
+    self: TrajectoryStream<Extkits, E, R>,
+    extkits: Kits,
+  ): TrajectoryStream<ExtensionKits.Merge<[Extkits, Kits]>, E, R>;
+} = dual(
+  (args) => Stream.isStream(args[0]),
+  <Extkits extends ExtensionKits.Any, Kits extends ExtensionKits.Any, E, R>(
+    self: TrajectoryStream<Extkits, E, R>,
+    _extkits: Kits,
+  ): TrajectoryStream<ExtensionKits.Merge<[Extkits, Kits]>, E, R> => self,
+);

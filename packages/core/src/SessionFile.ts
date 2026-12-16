@@ -41,6 +41,26 @@ export const make = <Extkits extends ExtensionKits.Any, E = never, R = never>(fi
   readonly metas: Effect.Effect<ReadonlyArray<Session.SessionPartMetas>, E, R>;
 }): SessionFile<Extkits, E, R> => makeFile(file);
 
+// Retypes only: nothing is decoded, so a payload keeps whatever the writer produced.
+// Declarations in `extkits` win over `self`'s on a shared tag.
+export const withKits: {
+  <Kits extends ExtensionKits.Any>(
+    extkits: Kits,
+  ): <Extkits extends ExtensionKits.Any, E, R>(
+    self: SessionFile<Extkits, E, R>,
+  ) => SessionFile<ExtensionKits.Merge<[Extkits, Kits]>, E, R>;
+  <Extkits extends ExtensionKits.Any, Kits extends ExtensionKits.Any, E, R>(
+    self: SessionFile<Extkits, E, R>,
+    extkits: Kits,
+  ): SessionFile<ExtensionKits.Merge<[Extkits, Kits]>, E, R>;
+} = dual(
+  (args) => isFile(args[0]),
+  <Extkits extends ExtensionKits.Any, Kits extends ExtensionKits.Any, E, R>(
+    self: SessionFile<Extkits, E, R>,
+    _extkits: Kits,
+  ): SessionFile<ExtensionKits.Merge<[Extkits, Kits]>, E, R> => self,
+);
+
 const isSessionPart = <Extkits extends ExtensionKits.Any>(
   part: Trajectory.TrajectoryPart<Extkits>,
 ): part is Session.SessionParts<Extkits> => !Predicate.isTagged(part, "Session");
