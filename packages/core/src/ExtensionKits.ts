@@ -1,12 +1,8 @@
-import { Context, Layer, Predicate } from "effect";
+import { Layer } from "effect";
 
-import * as EventExtension from "#/EventExtension.ts";
 import * as EventExtensionKit from "#/EventExtensionKit.ts";
-import * as ExtraExtension from "#/ExtraExtension.ts";
 import * as ExtraExtensionKit from "#/ExtraExtensionKit.ts";
-import * as MetricExtension from "#/MetricExtension.ts";
 import * as MetricExtensionKit from "#/MetricExtensionKit.ts";
-import * as ToolExtension from "#/ToolExtension.ts";
 import * as ToolExtensionKit from "#/ToolExtensionKit.ts";
 import type * as Toolkit from "#/Toolkit.ts";
 import type * as Trajectory from "#/Trajectory.ts";
@@ -154,60 +150,36 @@ export type FromExtra<Kit extends ExtraExtensionKit.Any> = ExtensionKits<
   Kit
 >;
 
-type ServiceOf<Ext> = Context.Key<Ext, Ext> &
-  Ext & {
-    readonly layer: Layer.Layer<any>;
-  };
-
-export type Service = Context.Key<any, any> & {
-  readonly layer: Layer.Layer<any>;
-};
-
-type KitOfService<S extends Service> =
-  S extends ServiceOf<ToolExtension.Any>
-    ? FromTool<ReturnType<typeof ToolExtensionKit.make<[Extract<S, ServiceOf<ToolExtension.Any>>]>>>
-    : S extends ServiceOf<MetricExtension.Any>
-      ? FromMetric<
-          ReturnType<typeof MetricExtensionKit.make<[Extract<S, ServiceOf<MetricExtension.Any>>]>>
-        >
-      : S extends ServiceOf<EventExtension.Any>
-        ? FromEvent<
-            ReturnType<typeof EventExtensionKit.make<[Extract<S, ServiceOf<EventExtension.Any>>]>>
-          >
-        : S extends ServiceOf<ExtraExtension.Any>
-          ? FromExtra<
-              ReturnType<typeof ExtraExtensionKit.make<[Extract<S, ServiceOf<ExtraExtension.Any>>]>>
-            >
-          : never;
-
-type KitsOfServices<Services extends ReadonlyArray<Service>> = {
-  [Index in keyof Services]: KitOfService<Services[Index]>;
-};
-
-export type KitsOf<Services extends ReadonlyArray<Service>> = Merge<KitsOfServices<Services>>;
-
-export const make = <const Services extends ReadonlyArray<Service>>(
-  ...services: Services
-): KitsOf<Services> => {
-  const tool: Array<any> = [];
-  const event: Array<any> = [];
-  const metric: Array<any> = [];
-  const extra: Array<any> = [];
-
-  for (const service of services) {
-    if (Predicate.hasProperty(service, "parameters")) tool.push(service);
-    else if (Predicate.hasProperty(service, "success")) metric.push(service);
-    else if (Predicate.hasProperty(service, "dataSchema")) event.push(service);
-    else extra.push(service);
-  }
-
-  const extkits = merge({
-    tool: ToolExtensionKit.make(...tool),
-    event: EventExtensionKit.make(...event),
-    metric: MetricExtensionKit.make(...metric),
-    extra: ExtraExtensionKit.make(...extra),
-  });
-
-  // SAFETY: each service maps to one extension of its kind, as `KitsOf` assumes.
-  return extkits as any;
-};
+export const make = <
+  ToolExtkit extends ToolExtensionKit.Any = ToolExtensionKit.Empty,
+  EventExtkit extends EventExtensionKit.Any = EventExtensionKit.Empty,
+  MetricExtkit extends MetricExtensionKit.Any = MetricExtensionKit.Empty,
+  ExtraExtkit extends ExtraExtensionKit.Any = ExtraExtensionKit.Empty,
+>({
+  tool,
+  event,
+  metric,
+  extra,
+}: {
+  readonly tool?: ToolExtkit;
+  readonly event?: EventExtkit;
+  readonly metric?: MetricExtkit;
+  readonly extra?: ExtraExtkit;
+} = {}): ExtensionKits<
+  NoInfer<ToolExtkit>,
+  NoInfer<EventExtkit>,
+  NoInfer<MetricExtkit>,
+  NoInfer<ExtraExtkit>
+> =>
+  // SAFETY: an omitted kit falls back to that kind's empty kit, matching the default type argument.
+  ({
+    tool: tool ?? ToolExtensionKit.empty,
+    event: event ?? EventExtensionKit.empty,
+    metric: metric ?? MetricExtensionKit.empty,
+    extra: extra ?? ExtraExtensionKit.empty,
+  }) as ExtensionKits<
+    NoInfer<ToolExtkit>,
+    NoInfer<EventExtkit>,
+    NoInfer<MetricExtkit>,
+    NoInfer<ExtraExtkit>
+  >;

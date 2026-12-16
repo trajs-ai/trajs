@@ -3,13 +3,15 @@ import { dual } from "effect/Function";
 
 import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as internal from "#/internal/cache.ts";
-import { FileTypeId, isFile, make as makeFile } from "#/internal/file.ts";
+import { type AnyFile, isFile, make as makeFile } from "#/internal/file.ts";
 import * as Trajectory from "#/Trajectory.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
 
-export interface TrajectoryFile<Extkits extends ExtensionKits.Any, E = never, R = never> {
-  readonly [FileTypeId]: typeof FileTypeId;
-
+export interface TrajectoryFile<
+  Extkits extends ExtensionKits.Any,
+  E = never,
+  R = never,
+> extends AnyFile {
   readonly length: Effect.Effect<number, E, R>;
 
   readonly changes: Stream.Stream<number, E, R>;

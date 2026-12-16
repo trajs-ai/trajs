@@ -245,7 +245,7 @@ export const make = Effect.fnUntraced(function* <Extkits extends ExtensionKits.A
           ...meta,
           sessionId,
           extTag: userInput.tag,
-          event: Event.Event(userInput).make({ prompt, data: {} }),
+          event: userInput.make({ prompt, data: {} }),
         });
       }, record),
       produceResponse: (input, meta) =>

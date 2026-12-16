@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-import * as EventExtension from "#/EventExtension.ts";
+import type * as EventExtension from "#/EventExtension.ts";
 import { Message, Patch, type PatchEncoded } from "#/Prompt.ts";
 
 export const EventPrompt = Schema.Struct({
@@ -42,13 +42,23 @@ export interface EventEncoded {
   readonly data: unknown;
 }
 
+type EventMakeInput<Ext extends EventExtension.Any> = {
+  readonly _tag?: Ext["tag"];
+  readonly prompt?: EventPrompt;
+  readonly patch?: Patch;
+  readonly data: Ext["dataSchema"]["~type.make"];
+};
+
 export type EventSchema<Ext extends EventExtension.Any> = Ext extends EventExtension.Any
   ? Schema.Codec<
       Event<Ext>,
       EventEncoded,
       Ext["dataSchema"]["DecodingServices"],
       Ext["dataSchema"]["EncodingServices"]
-    >
+    > & {
+      readonly "~type.make.in": EventMakeInput<Ext>;
+      readonly "~type.make": EventMakeInput<Ext>;
+    }
   : never;
 
 export const Event = <Ext extends EventExtension.Any>({ tag, dataSchema }: Ext): EventSchema<Ext> =>

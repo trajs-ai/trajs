@@ -1,10 +1,10 @@
-import { Effect, Option, Predicate, Stream } from "effect";
+import { Effect, Option, Pipeable, Predicate, Stream } from "effect";
 
 import type { TrajectoryError } from "#/TrajectoryError.ts";
 
 export const FileTypeId = "~trajs/file" as const;
 
-export interface AnyFile {
+export interface AnyFile extends Pipeable.Pipeable {
   readonly [FileTypeId]: typeof FileTypeId;
 }
 
@@ -32,14 +32,15 @@ export const make = <Part, Meta, E, R>(file: {
     end: number,
   ) => Effect.Effect<ReadonlyArray<Part>, TrajectoryError | E, R>;
   readonly metas: Effect.Effect<ReadonlyArray<Meta>, E, R>;
-}): PartsFile<Part, Meta, E, R> => ({
-  [FileTypeId]: FileTypeId,
-  length: file.length,
-  changes: file.changes ?? Stream.fromEffect(file.length),
-  at: file.at,
-  atRange: file.atRange ?? rangeByPosition(file.length, file.at),
-  metas: file.metas,
-});
+}): PartsFile<Part, Meta, E, R> =>
+  Object.assign(Object.create(Pipeable.Prototype), {
+    [FileTypeId]: FileTypeId,
+    length: file.length,
+    changes: file.changes ?? Stream.fromEffect(file.length),
+    at: file.at,
+    atRange: file.atRange ?? rangeByPosition(file.length, file.at),
+    metas: file.metas,
+  });
 
 const rangeByPosition =
   <Part, E, R>(

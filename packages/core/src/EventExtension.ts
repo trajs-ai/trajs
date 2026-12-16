@@ -1,6 +1,7 @@
 import { VersionedSchema } from "@trajs/utils";
 import { Context, Layer, Schema } from "effect";
 
+import * as Event from "#/Event.ts";
 import { Empty } from "#/internal/schema.ts";
 
 export class EventExtensionMetadata extends Schema.Class<
@@ -51,8 +52,12 @@ export const make = <
   };
 
   const layer = Layer.succeed(Service, extension);
+  const eventSchema = Event.Event(extension);
 
-  return Object.assign(Service, extension, { layer });
+  return Object.assign(Service, extension, {
+    layer,
+    make: (...args: Parameters<typeof eventSchema.make>) => eventSchema.make(...args),
+  });
 };
 
 export const UserInput = make({

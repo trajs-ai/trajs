@@ -1,7 +1,7 @@
 import { Effect, Schema, Sink, Stream } from "effect";
 import { dual } from "effect/Function";
 
-import * as Event from "#/Event.ts";
+import type * as Event from "#/Event.ts";
 import * as EventExtension from "#/EventExtension.ts";
 import * as EventExtensionKit from "#/EventExtensionKit.ts";
 import * as ExtensionKits from "#/ExtensionKits.ts";
@@ -235,7 +235,7 @@ export const parts = <Extkits extends ExtensionKits.Any>(extkits: Extkits) => {
       return PromptPart.make({
         ...rest,
         extTag: EventExtension.UserInput.tag,
-        event: Event.Event(EventExtension.UserInput).make({
+        event: EventExtension.UserInput.make({
           prompt: { content, modelId },
           data: {},
         }),
