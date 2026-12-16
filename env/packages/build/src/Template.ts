@@ -320,6 +320,13 @@ export const aptInstall = (...packages: Array.NonEmptyReadonlyArray<string>) =>
     `apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ${packages.map(quoted).join(" ")} && rm -rf /var/lib/apt/lists/*`,
   );
 
+export const installBun = (
+  options: { readonly from?: string | undefined; readonly dest?: string | undefined } = {},
+) =>
+  copy(["/usr/local/bin/bun"], options.dest ?? "/usr/local/bin/bun", {
+    from: options.from ?? "oven/bun:1",
+  });
+
 export const gitClone = (
   url: string,
   options: {
