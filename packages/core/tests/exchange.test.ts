@@ -34,7 +34,7 @@ const versioned = (fields: Schema.Struct.Fields) =>
   VersionedSchema.make(Schema.Struct({ version: Schema.tag("1"), ...fields }));
 
 const echo = (fields: Schema.Struct.Fields) => {
-  const service = Core.ToolExtension.make({
+  const service = Core.ToolExtension.makeService({
     packageName: "@trajs/core",
     id: "echo",
     parameters: versioned(fields),

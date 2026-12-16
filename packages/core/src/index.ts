@@ -8,6 +8,8 @@ export * as Exchange from "#/Exchange.ts";
 
 export * as ExtensionKits from "#/ExtensionKits.ts";
 
+export * as ExtensionService from "#/ExtensionService.ts";
+
 export * as ExtraExtension from "#/ExtraExtension.ts";
 
 export * as ExtraExtensionKit from "#/ExtraExtensionKit.ts";

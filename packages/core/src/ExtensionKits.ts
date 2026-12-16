@@ -1,8 +1,13 @@
 import { Context } from "effect";
 
+import * as EventExtension from "#/EventExtension.ts";
 import * as EventExtensionKit from "#/EventExtensionKit.ts";
+import * as ExtraExtension from "#/ExtraExtension.ts";
 import * as ExtraExtensionKit from "#/ExtraExtensionKit.ts";
+import * as Internal from "#/internal/extension.ts";
+import * as MetricExtension from "#/MetricExtension.ts";
 import * as MetricExtensionKit from "#/MetricExtensionKit.ts";
+import * as ToolExtension from "#/ToolExtension.ts";
 import * as ToolExtensionKit from "#/ToolExtensionKit.ts";
 import type * as Toolkit from "#/Toolkit.ts";
 import type * as Trajectory from "#/Trajectory.ts";
@@ -150,3 +155,55 @@ export type FromExtra<Kit extends ExtraExtensionKit.Any> = ExtensionKits<
   Empty["metric"],
   Kit
 >;
+
+export type Service =
+  | EventExtension.Service<any, any, any>
+  | ExtraExtension.Service<any, any, any, any>
+  | MetricExtension.Service<any, any, any, any>
+  | ToolExtension.Service<any, any, any, any, any, any>;
+
+type ExtensionOf<Service> = Service extends Context.Key<any, infer Ext> ? Ext : never;
+
+type KitOfExtension<Ext> = Ext extends EventExtension.Any
+  ? FromEvent<ReturnType<typeof EventExtensionKit.make<[Ext]>>>
+  : Ext extends MetricExtension.Any
+    ? FromMetric<ReturnType<typeof MetricExtensionKit.make<[Ext]>>>
+    : Ext extends ToolExtension.Any
+      ? FromTool<ReturnType<typeof ToolExtensionKit.make<[Ext]>>>
+      : Ext extends ExtraExtension.Any
+        ? FromExtra<ReturnType<typeof ExtraExtensionKit.make<[Ext]>>>
+        : never;
+
+type KitsOfServices<Services extends ReadonlyArray<Service>> = {
+  [Index in keyof Services]: KitOfExtension<ExtensionOf<Services[Index]>>;
+};
+
+export type KitsOf<Services extends ReadonlyArray<Service>> = Merge<KitsOfServices<Services>>;
+
+export const fromServices = <const Services extends ReadonlyArray<Service>>(
+  ...services: Services
+): KitsOf<Services> => {
+  const tool: Array<ToolExtension.Any> = [];
+  const event: Array<EventExtension.Any> = [];
+  const metric: Array<MetricExtension.Any> = [];
+  const extra: Array<ExtraExtension.Any> = [];
+
+  for (const service of services) {
+    const ext = Internal.extensionOf(service);
+
+    if (ext instanceof ToolExtension.ToolExtension) tool.push(ext);
+    else if (ext instanceof EventExtension.EventExtension) event.push(ext);
+    else if (ext instanceof MetricExtension.MetricExtension) metric.push(ext);
+    else if (ext instanceof ExtraExtension.ExtraExtension) extra.push(ext);
+  }
+
+  const extkits = merge({
+    tool: ToolExtensionKit.make(...tool),
+    event: EventExtensionKit.make(...event),
+    metric: MetricExtensionKit.make(...metric),
+    extra: ExtraExtensionKit.make(...extra),
+  });
+
+  // SAFETY: each service maps to one extension of its kind, as `KitsOf` assumes.
+  return extkits as any;
+};

@@ -23,6 +23,17 @@ export const make = <Exts extends ReadonlyArray<ToolExtension.Any>>(...exts: Ext
   return { exts: output } as ToolExtensionKit<ExtsByTag<Exts>>;
 };
 
+export const fromServices = <
+  const Services extends ReadonlyArray<ToolExtension.Service<any, any, any, any, any, any>>,
+>(
+  ...services: Services
+): ReturnType<typeof make<Internal.ExtensionsOf<Services>>> => {
+  const exts = services.map((service) => Internal.extensionOf(service));
+
+  // SAFETY: `Internal.extensionOf` returns the extension each service was created from.
+  return make(...(exts as Internal.ExtensionsOf<Services>));
+};
+
 export type Any = ToolExtensionKit<Record<string, ToolExtension.Any>>;
 
 export const empty = make();

@@ -32,6 +32,10 @@ export const service = <
 type ExtensionOf<Service extends Context.Service.Any> =
   Service extends Context.Key<any, infer Extension> ? Extension : never;
 
+export type ExtensionsOf<Services extends ReadonlyArray<Context.Service.Any>> = {
+  [Index in keyof Services]: ExtensionOf<Services[Index]>;
+};
+
 export const extensionOf = <Service extends Context.Service.Any>(
   service: Service,
 ): ExtensionOf<Service> => {

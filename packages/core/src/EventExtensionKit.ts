@@ -40,7 +40,7 @@ export const makeScratch = <Exts extends ReadonlyArray<EventExtension.Any>>(...e
   return { exts: output } as EventExtensionKit<ExtsByTagMerged<Exts>>;
 };
 
-export const core = makeScratch(Internal.extensionOf(EventExtension.UserInput));
+export const core = makeScratch(Internal.extensionOf(EventExtension.UserInputService));
 
 export type Core = typeof core;
 
@@ -50,6 +50,17 @@ export const make = <Exts extends ReadonlyArray<EventExtension.Any>>(...exts: Ex
   return { exts: { ...core.exts, ...makeScratch(...exts).exts } } as EventExtensionKit<
     ExtsByTagMerged<Exts, Core["exts"]>
   >;
+};
+
+export const fromServices = <
+  const Services extends ReadonlyArray<EventExtension.Service<any, any, any>>,
+>(
+  ...services: Services
+): ReturnType<typeof make<Internal.ExtensionsOf<Services>>> => {
+  const exts = services.map((service) => Internal.extensionOf(service));
+
+  // SAFETY: `Internal.extensionOf` returns the extension each service was created from.
+  return make(...(exts as Internal.ExtensionsOf<Services>));
 };
 
 export type Any = EventExtensionKit<Record<string, EventExtension.Any>>;

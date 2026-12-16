@@ -73,7 +73,7 @@ export type Service<
   readonly tag: `${Pkg}/${Id}`;
 };
 
-export const make = <
+export const makeService = <
   const Pkg extends string,
   const Id extends string,
   Success extends VersionedSchema.Any,

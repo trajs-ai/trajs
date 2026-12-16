@@ -34,6 +34,17 @@ export const make = <Exts extends ReadonlyArray<ExtraExtension.Any>>(
   return { exts: exts as Merge<ByTag<Exts>> };
 };
 
+export const fromServices = <
+  const Services extends ReadonlyArray<ExtraExtension.Service<any, any, any, any>>,
+>(
+  ...services: Services
+): ReturnType<typeof make<Internal.ExtensionsOf<Services>>> => {
+  const exts = services.map((service) => Internal.extensionOf(service));
+
+  // SAFETY: `Internal.extensionOf` returns the extension each service was created from.
+  return make(...(exts as Internal.ExtensionsOf<Services>));
+};
+
 export const empty = make();
 
 export type Empty = typeof empty;

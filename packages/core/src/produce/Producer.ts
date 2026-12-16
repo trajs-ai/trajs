@@ -220,7 +220,7 @@ export const make = Effect.fnUntraced(function* <Extkits extends ExtensionKits.A
       declaration,
       produce,
       producePrompt: Effect.fnUntraced(function* (input: Event.EventPrompt, meta?: Meta) {
-        const tag = EventExtension.UserInput.tag;
+        const tag = EventExtension.UserInputService.tag;
         const prompt = yield* Event.EventPrompt.makeEffect(input);
 
         return yield* Session.PromptPart.makeEffect({

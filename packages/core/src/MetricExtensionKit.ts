@@ -24,6 +24,17 @@ export const make = <Exts extends ReadonlyArray<MetricExtension.Any>>(...exts: E
   return { exts: output } as MetricExtensionKit<ExtsByTag<Exts>>;
 };
 
+export const fromServices = <
+  const Services extends ReadonlyArray<MetricExtension.Service<any, any, any, any>>,
+>(
+  ...services: Services
+): ReturnType<typeof make<Internal.ExtensionsOf<Services>>> => {
+  const exts = services.map((service) => Internal.extensionOf(service));
+
+  // SAFETY: `Internal.extensionOf` returns the extension each service was created from.
+  return make(...(exts as Internal.ExtensionsOf<Services>));
+};
+
 export type Any = MetricExtensionKit<Record<string, MetricExtension.Any>>;
 
 export const empty = make();

@@ -49,7 +49,7 @@ export type Service<
   readonly tag: `${Pkg}/${Id}`;
 };
 
-export const make = <
+export const makeService = <
   const Pkg extends string,
   const Id extends string,
   DataSchema extends VersionedSchema.Any,
@@ -80,7 +80,7 @@ export type Any = EventExtension<string, string, VersionedSchema.Any>;
 
 export { Empty };
 
-export const UserInput = make({
+export const UserInputService = makeService({
   packageName: "@trajs/core",
   id: "user-input",
   data: Empty,
