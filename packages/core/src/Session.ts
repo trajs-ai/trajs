@@ -255,6 +255,8 @@ export type SessionStream<Extkits extends ExtensionKits.Any, E = never, R = neve
   R
 >;
 
+export type UnknownSessionStream<E = never, R = never> = SessionStream<ExtensionKits.Empty, E, R>;
+
 // Retypes only: nothing is decoded, so a payload keeps whatever the writer produced.
 // Declarations in `extkits` win over `self`'s on a shared tag.
 export const withKits: {
@@ -273,6 +275,26 @@ export const withKits: {
     self: SessionStream<Extkits, E, R>,
     _extkits: Kits,
   ): SessionStream<ExtensionKits.Merge<[Extkits, Kits]>, E, R> => self,
+);
+
+export const castKits: {
+  <Kits extends ExtensionKits.Any>(
+    extkits: Kits,
+  ): <Extkits extends ExtensionKits.Any, E, R>(
+    self: SessionStream<Extkits, E, R>,
+  ) => SessionStream<Kits, E, R>;
+  <Extkits extends ExtensionKits.Any, Kits extends ExtensionKits.Any, E, R>(
+    self: SessionStream<Extkits, E, R>,
+    extkits: Kits,
+  ): SessionStream<Kits, E, R>;
+} = dual(
+  (args) => Stream.isStream(args[0]),
+  <Extkits extends ExtensionKits.Any, Kits extends ExtensionKits.Any, E, R>(
+    self: SessionStream<Extkits, E, R>,
+    _extkits: Kits,
+  ): SessionStream<Kits, E, R> =>
+    // SAFETY: retyping only, so the parts keep whatever the writer produced.
+    self as any,
 );
 
 export const toPrompt = <Extkits extends ExtensionKits.Any, E = never, R = never>(

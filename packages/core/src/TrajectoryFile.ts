@@ -26,6 +26,8 @@ export interface TrajectoryFile<Extkits extends ExtensionKits.Any, E = never, R 
   readonly metas: Effect.Effect<ReadonlyArray<Trajectory.TrajectoryPartMeta>, E, R>;
 }
 
+export type UnknownTrajectoryFile<E = never, R = never> = TrajectoryFile<ExtensionKits.Empty, E, R>;
+
 export const make = <Extkits extends ExtensionKits.Any, E = never, R = never>(file: {
   readonly length: Effect.Effect<number, E, R>;
   readonly changes?: Stream.Stream<number, E, R>;
@@ -57,6 +59,26 @@ export const withKits: {
     self: TrajectoryFile<Extkits, E, R>,
     _extkits: Kits,
   ): TrajectoryFile<ExtensionKits.Merge<[Extkits, Kits]>, E, R> => self,
+);
+
+export const castKits: {
+  <Kits extends ExtensionKits.Any>(
+    extkits: Kits,
+  ): <Extkits extends ExtensionKits.Any, E, R>(
+    self: TrajectoryFile<Extkits, E, R>,
+  ) => TrajectoryFile<Kits, E, R>;
+  <Extkits extends ExtensionKits.Any, Kits extends ExtensionKits.Any, E, R>(
+    self: TrajectoryFile<Extkits, E, R>,
+    extkits: Kits,
+  ): TrajectoryFile<Kits, E, R>;
+} = dual(
+  (args) => isFile(args[0]),
+  <Extkits extends ExtensionKits.Any, Kits extends ExtensionKits.Any, E, R>(
+    self: TrajectoryFile<Extkits, E, R>,
+    _extkits: Kits,
+  ): TrajectoryFile<Kits, E, R> =>
+    // SAFETY: retyping only, so the parts keep whatever the writer produced.
+    self as any,
 );
 
 export const toStream: {

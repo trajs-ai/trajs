@@ -28,6 +28,8 @@ export interface SessionFile<Extkits extends ExtensionKits.Any, E = never, R = n
   readonly metas: Effect.Effect<ReadonlyArray<Session.SessionPartMetas>, E, R>;
 }
 
+export type UnknownSessionFile<E = never, R = never> = SessionFile<ExtensionKits.Empty, E, R>;
+
 export const make = <Extkits extends ExtensionKits.Any, E = never, R = never>(file: {
   readonly length: Effect.Effect<number, E, R>;
   readonly changes?: Stream.Stream<number, E, R>;
@@ -59,6 +61,26 @@ export const withKits: {
     self: SessionFile<Extkits, E, R>,
     _extkits: Kits,
   ): SessionFile<ExtensionKits.Merge<[Extkits, Kits]>, E, R> => self,
+);
+
+export const castKits: {
+  <Kits extends ExtensionKits.Any>(
+    extkits: Kits,
+  ): <Extkits extends ExtensionKits.Any, E, R>(
+    self: SessionFile<Extkits, E, R>,
+  ) => SessionFile<Kits, E, R>;
+  <Extkits extends ExtensionKits.Any, Kits extends ExtensionKits.Any, E, R>(
+    self: SessionFile<Extkits, E, R>,
+    extkits: Kits,
+  ): SessionFile<Kits, E, R>;
+} = dual(
+  (args) => isFile(args[0]),
+  <Extkits extends ExtensionKits.Any, Kits extends ExtensionKits.Any, E, R>(
+    self: SessionFile<Extkits, E, R>,
+    _extkits: Kits,
+  ): SessionFile<Kits, E, R> =>
+    // SAFETY: retyping only, so the parts keep whatever the writer produced.
+    self as any,
 );
 
 const isSessionPart = <Extkits extends ExtensionKits.Any>(

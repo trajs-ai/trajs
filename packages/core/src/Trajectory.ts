@@ -97,6 +97,12 @@ export type TrajectoryStream<
   R = never,
 > = Stream.Stream<TrajectoryPart<Extkits>, TrajectoryError | E, R>;
 
+export type UnknownTrajectoryStream<E = never, R = never> = TrajectoryStream<
+  ExtensionKits.Empty,
+  E,
+  R
+>;
+
 export type TrajectoryArray<Extkits extends ExtensionKits.Any> = ReadonlyArray<
   TrajectoryPart<Extkits>
 >;
@@ -202,4 +208,24 @@ export const withKits: {
     self: TrajectoryStream<Extkits, E, R>,
     _extkits: Kits,
   ): TrajectoryStream<ExtensionKits.Merge<[Extkits, Kits]>, E, R> => self,
+);
+
+export const castKits: {
+  <Kits extends ExtensionKits.Any>(
+    extkits: Kits,
+  ): <Extkits extends ExtensionKits.Any, E, R>(
+    self: TrajectoryStream<Extkits, E, R>,
+  ) => TrajectoryStream<Kits, E, R>;
+  <Extkits extends ExtensionKits.Any, Kits extends ExtensionKits.Any, E, R>(
+    self: TrajectoryStream<Extkits, E, R>,
+    extkits: Kits,
+  ): TrajectoryStream<Kits, E, R>;
+} = dual(
+  (args) => Stream.isStream(args[0]),
+  <Extkits extends ExtensionKits.Any, Kits extends ExtensionKits.Any, E, R>(
+    self: TrajectoryStream<Extkits, E, R>,
+    _extkits: Kits,
+  ): TrajectoryStream<Kits, E, R> =>
+    // SAFETY: retyping only, so the parts keep whatever the writer produced.
+    self as any,
 );
