@@ -1,75 +1,71 @@
-import { Context, Schema } from "effect";
+import { Context, Layer, Schema } from "effect";
 
-import * as Internal from "#/internal/extension.ts";
-import type { IndexByKey, ValuesOf } from "#/internal/types.ts";
-import * as Undeclared from "#/internal/unknown.ts";
 import * as Metric from "#/Metric.ts";
 import * as MetricExtension from "#/MetricExtension.ts";
 
-type ExtsByTag<Exts> = IndexByKey<Exts, "tag">;
+type Service = Context.Key<MetricExtension.Any, MetricExtension.Any> &
+  MetricExtension.Any & {
+    readonly layer: Layer.Layer<any>;
+  };
 
-export type MetricExtensionKit<Exts extends Record<string, MetricExtension.Any>> = Readonly<{
-  exts: ExtsByTag<Exts>;
+export type MetricExtensionKit<Exts extends ReadonlyArray<Service>> = Readonly<{
+  exts: Exts;
 }>;
 
-export const make = <Exts extends ReadonlyArray<MetricExtension.Any>>(...exts: Exts) => {
-  // SAFETY: each extension is inserted under its own tag, one per tag the kit names.
-  const output = {} as Record<string, MetricExtension.Any>;
+export type Any = MetricExtensionKit<ReadonlyArray<Service>>;
 
-  for (const ext of exts) {
-    output[ext.tag] = ext;
-  }
-
-  // SAFETY: `output` holds the extension of every tag in `Exts`.
-  return { exts: output } as MetricExtensionKit<ExtsByTag<Exts>>;
-};
-
-export const fromServices = <
-  const Services extends ReadonlyArray<MetricExtension.Service<any, any, any, any>>,
->(
+export const make = <const Services extends ReadonlyArray<Service>>(
   ...services: Services
-): ReturnType<typeof make<Internal.ExtensionsOf<Services>>> => {
-  const exts = services.map((service) => Internal.extensionOf(service));
-
-  // SAFETY: `Internal.extensionOf` returns the extension each service was created from.
-  return make(...(exts as Internal.ExtensionsOf<Services>));
-};
-
-export type Any = MetricExtensionKit<Record<string, MetricExtension.Any>>;
+): MetricExtensionKit<Services> => ({
+  exts: services,
+});
 
 export const empty = make();
 
 export type Empty = typeof empty;
 
-export type Requirements<Kit extends Any> = Kit extends Any
-  ? {
-      readonly [Tag in keyof Kit["exts"]]: MetricExtension.Ref<Kit["exts"][Tag]>;
-    }[keyof Kit["exts"]]
-  : never;
+type ExtensionOf<Kit extends Any> = Kit["exts"][number]["Identifier"];
 
-export const toContext = <Kit extends Any>(kit: Kit): Context.Context<Requirements<Kit>> =>
-  Context.makeUnsafe<Requirements<Kit>>(
-    new Map(
-      Object.values(kit.exts).map((ext) => [
-        Internal.serviceKey<MetricExtension.Ref<typeof ext>, typeof ext>("metric", ext).key,
-        ext,
-      ]),
-    ),
-  );
+export type Requirements<Kit extends Any> = ExtensionOf<Kit>;
 
-export type Extensions<Kit> = Kit extends MetricExtensionKit<infer Exts> ? Exts : never;
+export const toContext = <Kit extends Any>(kit: Kit): Layer.Layer<Requirements<Kit>> => {
+  const [first, ...rest] = kit.exts;
 
-export type Tags<Kit> = Kit extends MetricExtensionKit<infer Exts> ? keyof Exts : never;
+  if (first === undefined) {
+    // SAFETY: an empty kit has no requirements, so `Layer.empty` fits any `Requirements<Kit>`.
+    return Layer.empty as Layer.Layer<Requirements<Kit>>;
+  }
+
+  const layers: [Layer.Layer<any>, ...Array<Layer.Layer<any>>] = [
+    first.layer,
+    ...rest.map((service) => service.layer),
+  ];
+
+  // SAFETY: the merged layer provides exactly the identifier of every service in `kit`.
+  return Layer.mergeAll(...layers) as Layer.Layer<Requirements<Kit>>;
+};
+
+export type Extensions<Kit extends Any> = {
+  readonly [Extension in ExtensionOf<Kit> as Extension["tag"]]: Extension;
+};
+
+export type Tags<Kit extends Any> = keyof Extensions<Kit>;
+
+export type ExtensionOfTag<Kit extends Any, Tag extends Tags<Kit>> = Extract<
+  ExtensionOf<Kit>,
+  { readonly tag: Tag }
+> &
+  MetricExtension.Any;
 
 export type DecodingServices<Kit extends Any> =
-  | ValuesOf<Kit["exts"]>["success"]["DecodingServices"]
-  | ValuesOf<Kit["exts"]>["failure"]["DecodingServices"];
+  | ExtensionOf<Kit>["success"]["DecodingServices"]
+  | ExtensionOf<Kit>["failure"]["DecodingServices"];
 
 export type EncodingServices<Kit extends Any> =
-  | ValuesOf<Kit["exts"]>["success"]["EncodingServices"]
-  | ValuesOf<Kit["exts"]>["failure"]["EncodingServices"];
+  | ExtensionOf<Kit>["success"]["EncodingServices"]
+  | ExtensionOf<Kit>["failure"]["EncodingServices"];
 
-export type Metrics<Kit extends Any> = Metric.Metric<ValuesOf<Kit["exts"]>> | Metric.UnknownMetric;
+export type Metrics<Kit extends Any> = Metric.Metric<ExtensionOf<Kit>> | Metric.UnknownMetric;
 
 export const Metrics = <Kit extends Any>(
   kit: Kit,
@@ -79,13 +75,17 @@ export const Metrics = <Kit extends Any>(
   DecodingServices<Kit>,
   EncodingServices<Kit>
 > => {
-  const unknown = Undeclared.undeclared(Metric.UnknownMetric, Object.keys(kit.exts), "Metric");
+  const byTag = new Map<string, MetricExtension.Any>();
+
+  for (const extension of kit.exts) {
+    byTag.set(extension.tag, extension);
+  }
 
   // SAFETY: every extension is a union member and `UnknownMetric` is the fallback, so the
   // schema's type is exactly `Metrics`; TypeScript cannot relate them while `Kit` is generic.
   return Schema.Union([
-    ...Object.values(kit.exts).map((ext) => Metric.Metric(ext)),
-    unknown,
+    ...Array.from(byTag.values(), (extension) => Metric.Metric(extension)),
+    Metric.UnknownMetric,
   ]) as Schema.Codec<
     Metrics<Kit>,
     Metric.MetricEncoded | Metric.UnknownMetricEncoded,
@@ -98,19 +98,14 @@ type ExtsMerged<Kits extends ReadonlyArray<Any>> = Kits extends readonly [
   infer Head extends Any,
   ...infer Tail extends ReadonlyArray<Any>,
 ]
-  ? Omit<Head["exts"], keyof ExtsMerged<Tail>> & ExtsMerged<Tail>
-  : {};
+  ? readonly [...Head["exts"], ...ExtsMerged<Tail>]
+  : readonly [];
 
 export type Merged<Kits extends ReadonlyArray<Any>> = MetricExtensionKit<ExtsMerged<Kits>>;
 
 export const merge = <Kits extends ReadonlyArray<Any>>(...kits: Kits): Merged<Kits> => {
-  // SAFETY: every extension of every kit is inserted under its own tag below.
-  const exts = {} as Record<string, MetricExtension.Any>;
+  const exts: ReadonlyArray<Service> = kits.flatMap((kit) => kit.exts);
 
-  for (const kit of kits) {
-    Object.assign(exts, kit.exts);
-  }
-
-  // SAFETY: `exts` holds one extension per tag in `Kits`, the latest kit winning.
+  // SAFETY: `exts` holds every kit's services.
   return { exts } as Merged<Kits>;
 };

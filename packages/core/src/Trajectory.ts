@@ -64,24 +64,22 @@ export type SessionPartBodyEncoded = Schema.Codec.Encoded<
   ReturnType<typeof SessionPartBody<ExtraExtensionKit.Any>>
 >;
 
-const sessionPart = <Kit extends ExtraExtensionKit.Any>(extra: Kit) =>
+export const SessionPart = <Kit extends ExtraExtensionKit.Any>(extra: Kit) =>
   Schema.Struct({
     ...SessionPartMeta.fields,
     ...SessionPartBody(extra).fields,
   });
 
-export const SessionPart = <Kit extends ExtraExtensionKit.Any>(extra: Kit) => sessionPart(extra);
-
 export type SessionPart<Kit extends ExtraExtensionKit.Any> = Schema.Schema.Type<
-  ReturnType<typeof sessionPart<Kit>>
+  ReturnType<typeof SessionPart<Kit>>
 >;
 
 export type SessionPartEncoded = Schema.Codec.Encoded<
-  ReturnType<typeof sessionPart<ExtraExtensionKit.Any>>
+  ReturnType<typeof SessionPart<ExtraExtensionKit.Any>>
 >;
 
 export const TrajectoryPart = <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
-  Schema.Union([Session.SessionParts(extkits), sessionPart<Extkits["extra"]>(extkits.extra)]);
+  Schema.Union([Session.SessionParts(extkits), SessionPart(extkits.extra)]);
 
 export type TrajectoryPart<Extkits extends ExtensionKits.Any> = Schema.Schema.Type<
   ReturnType<typeof TrajectoryPart<Extkits>>
@@ -207,7 +205,9 @@ export const withKits: {
   <Extkits extends ExtensionKits.Any, Kits extends ExtensionKits.Any, E, R>(
     self: TrajectoryStream<Extkits, E, R>,
     _extkits: Kits,
-  ): TrajectoryStream<ExtensionKits.Merge<[Extkits, Kits]>, E, R> => self,
+  ): TrajectoryStream<ExtensionKits.Merge<[Extkits, Kits]>, E, R> =>
+    // SAFETY: retyping only, so the parts keep whatever the writer produced.
+    self as any,
 );
 
 export const castKits: {

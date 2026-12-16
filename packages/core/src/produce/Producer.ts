@@ -13,10 +13,12 @@ import { validate as isUuid } from "uuid";
 
 import * as Event from "#/Event.ts";
 import * as EventExtension from "#/EventExtension.ts";
+import type * as EventExtensionKit from "#/EventExtensionKit.ts";
 import type * as ExtensionKits from "#/ExtensionKits.ts";
 import * as Attach from "#/internal/attach.ts";
 import type * as Metric from "#/Metric.ts";
 import type * as MetricExtension from "#/MetricExtension.ts";
+import type * as MetricExtensionKit from "#/MetricExtensionKit.ts";
 import type * as MetricProducerKit from "#/produce/MetricProducerKit.ts";
 import { ProduceError } from "#/produce/ProduceError.ts";
 import * as Session from "#/Session.ts";
@@ -88,15 +90,15 @@ export interface SessionWriter<Extkits extends ExtensionKits.Any> {
     input: ResponseInput<Extkits>,
     meta?: Meta,
   ) => Effect.Effect<ResponsePart<Extkits>, ProduceError>;
-  readonly produceEvent: <Tag extends keyof Extkits["event"]["exts"] & string>(
+  readonly produceEvent: <Tag extends EventExtensionKit.Tags<Extkits["event"]> & string>(
     tag: Tag,
   ) => (
-    input: EventInput<Extkits["event"]["exts"][Tag]>,
+    input: EventInput<EventExtensionKit.ExtensionOfTag<Extkits["event"], Tag>>,
     meta?: Meta,
   ) => Effect.Effect<EventPart<Extkits>, ProduceError>;
-  readonly produceMetric: <Tag extends keyof Extkits["metric"]["exts"] & string>(
+  readonly produceMetric: <Tag extends MetricExtensionKit.Tags<Extkits["metric"]> & string>(
     tag: Tag,
-  ) => MetricWriter<Extkits["metric"]["exts"][Tag], Extkits>;
+  ) => MetricWriter<MetricExtensionKit.ExtensionOfTag<Extkits["metric"], Tag>, Extkits>;
   readonly produce: (
     part: Session.SessionParts<Extkits>,
   ) => Effect.Effect<Session.SessionParts<Extkits>, ProduceError>;
@@ -116,18 +118,29 @@ export interface Producer<Extkits extends ExtensionKits.Any> extends SessionWrit
 
 const capacity = 16;
 
-const makeMetricPart = <Extkits extends ExtensionKits.Any>(extkits: Extkits) => {
-  const schema = Session.MetricPart<Extkits["metric"]>(extkits);
+type MetricPartSchema<Extkits extends ExtensionKits.Any> = ReturnType<
+  typeof Session.MetricPart<Extkits["metric"]>
+>;
 
-  return Effect.fnUntraced(function* (tag: string, data: Metric.Any["data"], meta?: MetricMeta) {
-    if (!Object.hasOwn(extkits.metric.exts, tag))
-      return yield* ProduceError.invalidPart(`Unknown metric '${tag}'`);
+const metricSchemaOf = <Extkits extends ExtensionKits.Any>(extkits: Extkits) => ({
+  schema: Session.MetricPart<Extkits["metric"]>({ metric: extkits.metric }),
+  tags: new Set<string>(extkits.metric.exts.map((extension) => extension.tag)),
+});
+
+const eventTagsOf = <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
+  new Set<string>(extkits.event.exts.map((extension) => extension.tag));
+
+const makeMetricPart = <Extkits extends ExtensionKits.Any>(
+  schema: MetricPartSchema<Extkits>,
+  tags: ReadonlySet<string>,
+) =>
+  Effect.fnUntraced(function* (tag: string, data: Metric.Any["data"], meta?: MetricMeta) {
+    if (!tags.has(tag)) return yield* ProduceError.invalidPart(`Unknown metric '${tag}'`);
 
     return yield* schema
       .makeEffect({ ...meta, extTag: tag, metric: { _tag: tag, data } })
       .pipe(Effect.mapError(ProduceError.invalidPart));
   });
-};
 
 export const make = Effect.fnUntraced(function* <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
@@ -144,15 +157,22 @@ export const make = Effect.fnUntraced(function* <Extkits extends ExtensionKits.A
   const owners = new Map<string, number | undefined>();
   let nextId = Trajectory.mainSessionId + 1;
 
+  const toolkit = ToolExtensionKit.toToolkit(extkits.tool);
+  const toolkitRepresentation = ToolExtensionKit.toRepresentation(extkits.tool);
+
   const declarationSchema = Trajectory.SessionPart<Extkits["extra"]>(extkits.extra);
 
   const responseSchema = Session.ResponsePart<ExtensionKits.ToolkitOf<Extkits>, Extkits["extra"]>({
-    toolkit: ToolExtensionKit.toToolkit(extkits.tool),
+    toolkit,
     extra: extkits.extra,
   });
 
-  const eventSchema = Session.EventPart<Extkits["event"]>(extkits);
-  const metricPart = makeMetricPart(extkits);
+  const eventSchema = Session.EventPart<Extkits["event"]>({ event: extkits.event });
+  const promptSchema = Session.PromptPart;
+  const userInput = EventExtension.UserInput;
+  const eventTags = eventTagsOf(extkits);
+  const { schema: metricSchema, tags: metricTags } = metricSchemaOf(extkits);
+  const metricPart = makeMetricPart<Extkits>(metricSchema, metricTags);
 
   const append = Effect.fnUntraced(function* (part: Trajectory.TrajectoryPart<Extkits>) {
     if (!isUuid(part.uuid) || owners.has(part.uuid))
@@ -184,8 +204,7 @@ export const make = Effect.fnUntraced(function* <Extkits extends ExtensionKits.A
 
       return yield* declarationSchema.makeEffect({
         session,
-        toolkitPatch:
-          from === undefined ? ToolExtensionKit.toRepresentation(extkits.tool) : undefined,
+        toolkitPatch: from === undefined ? toolkitRepresentation : undefined,
         extra,
       });
     },
@@ -220,14 +239,13 @@ export const make = Effect.fnUntraced(function* <Extkits extends ExtensionKits.A
       declaration,
       produce,
       producePrompt: Effect.fnUntraced(function* (input: Event.EventPrompt, meta?: Meta) {
-        const tag = EventExtension.UserInputService.tag;
         const prompt = yield* Event.EventPrompt.makeEffect(input);
 
-        return yield* Session.PromptPart.makeEffect({
+        return yield* promptSchema.makeEffect({
           ...meta,
           sessionId,
-          extTag: tag,
-          event: { _tag: tag, prompt, data: {} },
+          extTag: userInput.tag,
+          event: Event.Event(userInput).make({ prompt, data: {} }),
         });
       }, record),
       produceResponse: (input, meta) =>
@@ -235,7 +253,7 @@ export const make = Effect.fnUntraced(function* <Extkits extends ExtensionKits.A
           .makeEffect({ ...meta, sessionId, response: input.response, extra: input.extra })
           .pipe(record),
       produceEvent: (tag) => {
-        if (!Object.hasOwn(extkits.event.exts, tag))
+        if (!eventTags.has(tag))
           return () => Effect.fail(ProduceError.invalidPart(`Unknown event '${tag}'`));
 
         return (input, meta) =>
@@ -292,7 +310,8 @@ export const make = Effect.fnUntraced(function* <Extkits extends ExtensionKits.A
 });
 
 const withMetrics = <Extkits extends ExtensionKits.Any>(
-  extkits: Extkits,
+  schema: MetricPartSchema<Extkits>,
+  tags: ReadonlySet<string>,
   stream: Stream.Stream<Trajectory.TrajectoryPart<Extkits>, ProduceError>,
   execute: MetricProducerKit.MetricProducer<Extkits, Extkits["metric"]>,
 ): Trajectory.TrajectoryStream<Extkits, ProduceError> => {
@@ -302,7 +321,7 @@ const withMetrics = <Extkits extends ExtensionKits.Any>(
     Effect.fnUntraced(function* (output) {
       const input = yield* Queue.bounded<Part, Cause.Done>(capacity);
       const content = new Set<string>();
-      const metricPart = makeMetricPart(extkits);
+      const metricPart = makeMetricPart<Extkits>(schema, tags);
       const publish = (parts: ReadonlyArray<Part>) => Queue.offerAll(output, parts);
 
       const [first, rest] = yield* stream.pipe(
@@ -347,4 +366,10 @@ export const asStream = <Extkits extends ExtensionKits.Any>(
   producer: Producer<Extkits>,
   execute: MetricProducerKit.MetricProducer<Extkits, Extkits["metric"]>,
 ): Effect.Effect<Trajectory.TrajectoryStream<Extkits, ProduceError>, ProduceError> =>
-  producer.stream.pipe(Effect.map((stream) => withMetrics(producer.extkits, stream, execute)));
+  producer.stream.pipe(
+    Effect.map((stream) => {
+      const { schema, tags } = metricSchemaOf(producer.extkits);
+
+      return withMetrics(schema, tags, stream, execute);
+    }),
+  );

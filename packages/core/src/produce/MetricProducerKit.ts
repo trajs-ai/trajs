@@ -13,7 +13,8 @@ export type MetricResult<
   Produce extends MetricExtensionKit.Any,
   Tag extends MetricExtensionKit.Tags<Produce> = MetricExtensionKit.Tags<Produce>,
 > = {
-  [Key in Tag]: Metric.Metric<MetricExtensionKit.Extensions<Produce>[Key]> & Metric.MetricAttach;
+  [Key in Tag]: Metric.Metric<MetricExtensionKit.ExtensionOfTag<Produce, Key>> &
+    Metric.MetricAttach;
 }[Tag];
 
 export type MetricProducer<
@@ -51,12 +52,10 @@ export class MetricProducerKit<
   }
 
   asEffect(): Effect.Effect<MetricProducer<Consume, Produce>, ProduceError, R> {
-    const exts = this.produce.exts;
+    const tags = new Set<string>(this.produce.exts.map((extension) => extension.tag));
 
     return Effect.forEach(this.reads, ([tag, read]) =>
-      Object.hasOwn(exts, tag)
-        ? read
-        : Effect.fail(ProduceError.invalidPart(`Unknown metric '${tag}'`)),
+      tags.has(tag) ? read : Effect.fail(ProduceError.invalidPart(`Unknown metric '${tag}'`)),
     ).pipe(Effect.map(producerOf));
   }
 }
@@ -111,7 +110,8 @@ export const register: {
   ) =>
     new MetricProducerKit<Consume, Produce, R | RRead>(self.consume, self.produce, [
       ...self.reads,
-      [tag, Effect.isEffect(read) ? read : Effect.succeed(read)],
+      // SAFETY: `Tag` is one of `Produce`'s tags, so its result is a member of the full union.
+      [tag, Effect.isEffect(read) ? read : Effect.succeed(read)] as any,
     ]),
 );
 

@@ -1,14 +1,7 @@
 import { VersionedSchema } from "@trajs/utils";
-import { Context, Data, Layer, Schema } from "effect";
+import { Context, Layer, Schema } from "effect";
 
-import * as Internal from "#/internal/extension.ts";
 import { Empty } from "#/internal/schema.ts";
-
-declare const RefTypeId: unique symbol;
-
-export interface Ref<Ext> {
-  readonly [RefTypeId]: Ext;
-}
 
 export class EventExtensionMetadata extends Schema.Class<
   EventExtensionMetadata,
@@ -18,38 +11,19 @@ export class EventExtensionMetadata extends Schema.Class<
   description: Schema.optional(Schema.String),
 }) {}
 
-export class EventExtension<
+export type EventExtension<
   Pkg extends string,
   Id extends string,
   DataSchema extends VersionedSchema.Any,
-> extends Data.Class<{
-  packageName: Pkg;
-  id: Id;
-  metadata?: EventExtensionMetadata;
+> = Readonly<{
+  tag: `${Pkg}/${Id}`;
   dataSchema: DataSchema;
-}> {
-  get tag(): `${Pkg}/${Id}` {
-    return Internal.tagOf(this);
-  }
+  metadata: EventExtensionMetadata;
+}>;
 
-  make(data: DataSchema["~type.make.in"]) {
-    return { _tag: this.tag, data: this.dataSchema.make(data) } as const;
-  }
-}
+export type Any = EventExtension<string, string, VersionedSchema.Any>;
 
-export type Service<
-  Pkg extends string,
-  Id extends string,
-  DataSchema extends VersionedSchema.Any,
-> = Context.Service<
-  Ref<EventExtension<Pkg, Id, DataSchema>>,
-  EventExtension<Pkg, Id, DataSchema>
-> & {
-  readonly layer: Layer.Layer<Ref<EventExtension<Pkg, Id, DataSchema>>>;
-  readonly tag: `${Pkg}/${Id}`;
-};
-
-export const makeService = <
+export const make = <
   const Pkg extends string,
   const Id extends string,
   DataSchema extends VersionedSchema.Any,
@@ -58,30 +32,31 @@ export const makeService = <
   id,
   name,
   description,
-  data,
-}: {
-  readonly packageName: Pkg;
-  readonly id: Id;
-  readonly name?: string;
-  readonly description?: string;
-  readonly data: DataSchema;
-}): Service<Pkg, Id, DataSchema> => {
-  const ext = new EventExtension({
-    packageName,
-    id,
-    metadata: new EventExtensionMetadata({ name, description }),
-    dataSchema: data,
-  });
+  dataSchema,
+}: Readonly<{
+  packageName: Pkg;
+  id: Id;
+  name?: string;
+  description?: string;
+  dataSchema: DataSchema;
+}>) => {
+  const Service = Context.Service<EventExtension<Pkg, Id, DataSchema>>(
+    `${packageName}/${id}/EventExtension`,
+  );
 
-  return Internal.service<Ref<typeof ext>, typeof ext>("event", ext);
+  const extension: EventExtension<Pkg, Id, DataSchema> = {
+    tag: `${packageName}/${id}` as const,
+    dataSchema,
+    metadata: new EventExtensionMetadata({ name, description }),
+  };
+
+  const layer = Layer.succeed(Service, extension);
+
+  return Object.assign(Service, extension, { layer });
 };
 
-export type Any = EventExtension<string, string, VersionedSchema.Any>;
-
-export { Empty };
-
-export const UserInputService = makeService({
+export const UserInput = make({
   packageName: "@trajs/core",
   id: "user-input",
-  data: Empty,
+  dataSchema: Empty,
 });

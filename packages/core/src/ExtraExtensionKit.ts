@@ -1,81 +1,61 @@
-import { Context } from "effect";
+import { Context, Layer } from "effect";
 
 import type * as ExtraExtension from "#/ExtraExtension.ts";
-import * as Internal from "#/internal/extension.ts";
 
-type Extensions = Readonly<Record<string, ExtraExtension.Any>>;
+type Service = Context.Key<ExtraExtension.Any, ExtraExtension.Any> &
+  ExtraExtension.Any & {
+    readonly layer: Layer.Layer<any>;
+  };
 
-export interface ExtraExtensionKit<Exts extends Extensions> {
-  readonly exts: Exts;
-}
+export type ExtraExtensionKit<Exts extends ReadonlyArray<Service>> = Readonly<{
+  exts: Exts;
+}>;
 
-export type Any = ExtraExtensionKit<Extensions>;
+export type Any = ExtraExtensionKit<ReadonlyArray<Service>>;
 
-type Merge<
-  Records extends ReadonlyArray<Extensions>,
-  Acc extends Extensions = {},
-> = Records extends readonly [
-  infer Head extends Extensions,
-  ...infer Tail extends ReadonlyArray<Extensions>,
-]
-  ? Merge<Tail, Omit<Acc, keyof Head> & Head>
-  : Acc;
-
-type ByTag<Exts extends ReadonlyArray<ExtraExtension.Any>> = {
-  [Index in keyof Exts]: { readonly [Tag in Exts[Index]["tag"]]: Exts[Index] };
-};
-
-export const make = <Exts extends ReadonlyArray<ExtraExtension.Any>>(
-  ...extensions: Exts
-): ExtraExtensionKit<Merge<ByTag<Exts>>> => {
-  const exts = Object.fromEntries(extensions.map((ext) => [ext.tag, ext]));
-
-  // SAFETY: each entry uses its declaration's tag, and `fromEntries` keeps the last one.
-  return { exts: exts as Merge<ByTag<Exts>> };
-};
-
-export const fromServices = <
-  const Services extends ReadonlyArray<ExtraExtension.Service<any, any, any, any>>,
->(
+export const make = <const Services extends ReadonlyArray<Service>>(
   ...services: Services
-): ReturnType<typeof make<Internal.ExtensionsOf<Services>>> => {
-  const exts = services.map((service) => Internal.extensionOf(service));
-
-  // SAFETY: `Internal.extensionOf` returns the extension each service was created from.
-  return make(...(exts as Internal.ExtensionsOf<Services>));
-};
+): ExtraExtensionKit<Services> => ({
+  exts: services,
+});
 
 export const empty = make();
 
 export type Empty = typeof empty;
 
-export type Requirements<Kit extends Any> = Kit extends Any
-  ? {
-      readonly [Tag in keyof Kit["exts"]]: ExtraExtension.Ref<Kit["exts"][Tag]>;
-    }[keyof Kit["exts"]]
-  : never;
+type ExtensionOf<Kit extends Any> = Kit["exts"][number]["Identifier"];
 
-export const toContext = <Kit extends Any>(kit: Kit): Context.Context<Requirements<Kit>> =>
-  Context.makeUnsafe<Requirements<Kit>>(
-    new Map(
-      Object.values(kit.exts).map((ext) => [
-        Internal.serviceKey<ExtraExtension.Ref<typeof ext>, typeof ext>("extra", ext).key,
-        ext,
-      ]),
-    ),
-  );
+export type Requirements<Kit extends Any> = ExtensionOf<Kit>;
 
-type RecordsOf<Kits extends ReadonlyArray<Any>> = {
-  [Index in keyof Kits]: Kits[Index]["exts"];
+export const toContext = <Kit extends Any>(kit: Kit): Layer.Layer<Requirements<Kit>> => {
+  const [first, ...rest] = kit.exts;
+
+  if (first === undefined) {
+    // SAFETY: an empty kit has no requirements, so `Layer.empty` fits any `Requirements<Kit>`.
+    return Layer.empty as Layer.Layer<Requirements<Kit>>;
+  }
+
+  const layers: [Layer.Layer<any>, ...Array<Layer.Layer<any>>] = [
+    first.layer,
+    ...rest.map((service) => service.layer),
+  ];
+
+  // SAFETY: the merged layer provides exactly the identifier of every service in `kit`.
+  return Layer.mergeAll(...layers) as Layer.Layer<Requirements<Kit>>;
 };
 
-export type Merged<Kits extends ReadonlyArray<Any>> = ExtraExtensionKit<Merge<RecordsOf<Kits>>>;
+type ExtsMerged<Kits extends ReadonlyArray<Any>> = Kits extends readonly [
+  infer Head extends Any,
+  ...infer Tail extends ReadonlyArray<Any>,
+]
+  ? readonly [...Head["exts"], ...ExtsMerged<Tail>]
+  : readonly [];
+
+export type Merged<Kits extends ReadonlyArray<Any>> = ExtraExtensionKit<ExtsMerged<Kits>>;
 
 export const merge = <Kits extends ReadonlyArray<Any>>(...kits: Kits): Merged<Kits> => {
-  const exts: Record<string, ExtraExtension.Any> = {};
+  const exts: ReadonlyArray<Service> = kits.flatMap((kit) => kit.exts);
 
-  for (const kit of kits) Object.assign(exts, kit.exts);
-
-  // SAFETY: assignment visits the kits in order, so the last declaration of a tag wins.
-  return { exts: exts as Merge<RecordsOf<Kits>> };
+  // SAFETY: `exts` holds every kit's services.
+  return { exts } as Merged<Kits>;
 };

@@ -1,23 +1,17 @@
 import { VersionedSchema } from "@trajs/utils";
-import { Context, Data, Layer, Schema } from "effect";
+import { Context, Layer, Schema } from "effect";
 
-import * as Internal from "#/internal/extension.ts";
 import * as Tool from "#/Tool.ts";
 
-declare const RefTypeId: unique symbol;
-
-export interface Ref<Ext> {
-  readonly [RefTypeId]: Ext;
-}
-
-export class ToolExtension<
+export type ToolExtension<
   Pkg extends string,
   Id extends string,
   Parameters extends VersionedSchema.Any,
   Success extends VersionedSchema.Any,
   Failure extends VersionedSchema.Any,
   Mode extends Tool.FailureMode = "error",
-> extends Data.Class<{
+> = Readonly<{
+  tag: `${Pkg}/${Id}`;
   packageName: Pkg;
   id: Id;
   description?: string;
@@ -25,28 +19,18 @@ export class ToolExtension<
   success: Success;
   failure: Failure;
   failureMode: Mode;
-}> {
-  get tag(): `${Pkg}/${Id}` {
-    return Internal.tagOf(this);
-  }
-}
+}>;
 
-export type Service<
-  Pkg extends string,
-  Id extends string,
-  Parameters extends VersionedSchema.Any,
-  Success extends VersionedSchema.Any,
-  Failure extends VersionedSchema.Any,
-  Mode extends Tool.FailureMode = "error",
-> = Context.Service<
-  Ref<ToolExtension<Pkg, Id, Parameters, Success, Failure, Mode>>,
-  ToolExtension<Pkg, Id, Parameters, Success, Failure, Mode>
-> & {
-  readonly layer: Layer.Layer<Ref<ToolExtension<Pkg, Id, Parameters, Success, Failure, Mode>>>;
-  readonly tag: `${Pkg}/${Id}`;
-};
+export type Any = ToolExtension<
+  string,
+  string,
+  VersionedSchema.Any,
+  VersionedSchema.Any,
+  VersionedSchema.Any,
+  Tool.FailureMode
+>;
 
-export const makeService = <
+export const make = <
   const Pkg extends string,
   const Id extends string,
   Parameters extends VersionedSchema.Any,
@@ -61,37 +45,35 @@ export const makeService = <
   success,
   failure,
   failureMode,
-}: {
-  readonly packageName: Pkg;
-  readonly id: Id;
-  readonly description?: string;
-  readonly parameters: Parameters;
-  readonly success: Success;
-  readonly failure: Failure;
-  readonly failureMode?: Mode;
-}): Service<Pkg, Id, Parameters, Success, Failure, Mode> => {
-  // SAFETY: an omitted `failureMode` leaves `Mode` at its "error" default.
-  const ext = new ToolExtension({
+}: Readonly<{
+  packageName: Pkg;
+  id: Id;
+  description?: string;
+  parameters: Parameters;
+  success: Success;
+  failure: Failure;
+  failureMode?: Mode;
+}>) => {
+  const Service = Context.Service<ToolExtension<Pkg, Id, Parameters, Success, Failure, Mode>>(
+    `${packageName}/${id}/ToolExtension`,
+  );
+
+  const extension: ToolExtension<Pkg, Id, Parameters, Success, Failure, Mode> = {
+    tag: `${packageName}/${id}` as const,
     packageName,
     id,
     description,
     parameters,
     success,
     failure,
+    // SAFETY: an omitted `failureMode` leaves `Mode` at its "error" default.
     failureMode: (failureMode ?? "error") as Mode,
-  });
+  };
 
-  return Internal.service<Ref<typeof ext>, typeof ext>("tool", ext);
+  const layer = Layer.succeed(Service, extension);
+
+  return Object.assign(Service, extension, { layer });
 };
-
-export type Any = ToolExtension<
-  string,
-  string,
-  VersionedSchema.Any,
-  VersionedSchema.Any,
-  VersionedSchema.Any,
-  Tool.FailureMode
->;
 
 export const ToolRepresentation = Schema.Struct({
   packageName: Schema.String,
@@ -134,11 +116,11 @@ const versioned = (schema: Schema.Top): Any["parameters"] =>
 export const fromRepresentation = (
   { packageName, ...representation }: ToolRepresentation,
   options?: Tool.FromRepresentationOptions,
-): Any => {
+) => {
   const { name, description, failureMode, parametersSchema, successSchema, failureSchema } =
     Tool.fromRepresentation(representation, options);
 
-  return new ToolExtension({
+  return make({
     packageName,
     id: name,
     description,

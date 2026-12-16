@@ -1,13 +1,5 @@
 import { VersionedSchema } from "@trajs/utils";
-import { Context, Data, Layer, Schema } from "effect";
-
-import * as Internal from "#/internal/extension.ts";
-
-declare const RefTypeId: unique symbol;
-
-export interface Ref<Ext> {
-  readonly [RefTypeId]: Ext;
-}
+import { Context, Layer, Schema } from "effect";
 
 export class ExtraExtensionMetadata extends Schema.Class<
   ExtraExtensionMetadata,
@@ -17,37 +9,21 @@ export class ExtraExtensionMetadata extends Schema.Class<
   description: Schema.optional(Schema.String),
 }) {}
 
-export class ExtraExtension<
+export type ExtraExtension<
   Pkg extends string,
   Id extends string,
   Response extends VersionedSchema.Any = never,
   Session extends VersionedSchema.Any = never,
-> extends Data.Class<{
-  packageName: Pkg;
-  id: Id;
-  metadata?: ExtraExtensionMetadata;
+> = Readonly<{
+  tag: `${Pkg}/${Id}`;
+  metadata: ExtraExtensionMetadata;
   response?: Response;
   session?: Session;
-}> {
-  get tag(): `${Pkg}/${Id}` {
-    return Internal.tagOf(this);
-  }
-}
+}>;
 
-export type Service<
-  Pkg extends string,
-  Id extends string,
-  Response extends VersionedSchema.Any = never,
-  Session extends VersionedSchema.Any = never,
-> = Context.Service<
-  Ref<ExtraExtension<Pkg, Id, Response, Session>>,
-  ExtraExtension<Pkg, Id, Response, Session>
-> & {
-  readonly layer: Layer.Layer<Ref<ExtraExtension<Pkg, Id, Response, Session>>>;
-  readonly tag: `${Pkg}/${Id}`;
-};
+export type Any = ExtraExtension<string, string, VersionedSchema.Any, VersionedSchema.Any>;
 
-export const makeService = <
+export const make = <
   const Pkg extends string,
   const Id extends string,
   Response extends VersionedSchema.Any = never,
@@ -59,23 +35,26 @@ export const makeService = <
   description,
   response,
   session,
-}: {
-  readonly packageName: Pkg;
-  readonly id: Id;
-  readonly name?: string;
-  readonly description?: string;
-  readonly response?: Response;
-  readonly session?: Session;
-}): Service<Pkg, Id, Response, Session> => {
-  const ext = new ExtraExtension({
-    packageName,
-    id,
+}: Readonly<{
+  packageName: Pkg;
+  id: Id;
+  name?: string;
+  description?: string;
+  response?: Response;
+  session?: Session;
+}>) => {
+  const Service = Context.Service<ExtraExtension<Pkg, Id, Response, Session>>(
+    `${packageName}/${id}/ExtraExtension`,
+  );
+
+  const extension: ExtraExtension<Pkg, Id, Response, Session> = {
+    tag: `${packageName}/${id}` as const,
     metadata: new ExtraExtensionMetadata({ name, description }),
     response,
     session,
-  });
+  };
 
-  return Internal.service<Ref<typeof ext>, typeof ext>("extra", ext);
+  const layer = Layer.succeed(Service, extension);
+
+  return Object.assign(Service, extension, { layer });
 };
-
-export type Any = ExtraExtension<string, string, VersionedSchema.Any, VersionedSchema.Any>;

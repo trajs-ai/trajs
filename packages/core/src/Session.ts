@@ -185,8 +185,8 @@ export const SessionParts = <Extkits extends ExtensionKits.Any>(extkits: Extkits
       toolkit: ToolExtensionKit.toToolkit(extkits.tool),
       extra: extkits.extra,
     }),
-    MetricPart<Extkits["metric"]>(extkits),
-    EventPart<Extkits["event"]>(extkits),
+    MetricPart<Extkits["metric"]>({ metric: extkits.metric }),
+    EventPart<Extkits["event"]>({ event: extkits.event }),
   ]);
 
 export type SessionParts<Extkits extends ExtensionKits.Any> = Schema.Schema.Type<
@@ -211,41 +211,39 @@ export const parts = <Extkits extends ExtensionKits.Any>(extkits: Extkits) => {
     extra: extkits.extra,
   });
 
-  const metricSchema = MetricPart<Extkits["metric"]>(extkits);
-  const eventSchema = EventPart<Extkits["event"]>(extkits);
+  const metricSchema = MetricPart<Extkits["metric"]>({
+    metric: extkits.metric,
+  });
+
+  const eventSchema = EventPart<Extkits["event"]>({
+    event: extkits.event,
+  });
 
   type ResponsePartInput = (typeof respSchema)["~type.make.in"];
 
-  type MetricPartInput<MetricExtkit extends MetricExtensionKit.Any> = ReturnType<
-    typeof MetricPart<MetricExtkit>
-  >["~type.make.in"];
+  type MetricPartInput = (typeof metricSchema)["~type.make.in"];
 
-  type EventPartInput<EventExtkit extends EventExtensionKit.Any> = ReturnType<
-    typeof EventPart<EventExtkit>
-  >["~type.make.in"];
+  type EventPartInput = (typeof eventSchema)["~type.make.in"];
 
-  type PromptPartInput<EventExtkit extends EventExtensionKit.Any> = Omit<
-    EventPartInput<EventExtkit>,
-    "event" | "extTag"
-  > &
+  type PromptPartInput = Omit<(typeof PromptPart)["~type.make.in"], "event" | "extTag"> &
     Event.EventPrompt;
 
   return {
-    prompt: (input: PromptPartInput<Extkits["event"]>) => {
+    prompt: (input: PromptPartInput) => {
       const { content, modelId, ...rest } = input;
 
       return PromptPart.make({
         ...rest,
-        extTag: EventExtension.UserInputService.tag,
-        event: Event.Event(EventExtensionKit.core.exts[EventExtension.UserInputService.tag]).make({
+        extTag: EventExtension.UserInput.tag,
+        event: Event.Event(EventExtension.UserInput).make({
           prompt: { content, modelId },
           data: {},
         }),
       });
     },
     response: (input: ResponsePartInput) => respSchema.make(input),
-    metric: (input: MetricPartInput<Extkits["metric"]>) => metricSchema.make(input),
-    event: (input: EventPartInput<Extkits["event"]>) => eventSchema.make(input),
+    metric: (input: MetricPartInput) => metricSchema.make(input),
+    event: (input: EventPartInput) => eventSchema.make(input),
   };
 };
 
@@ -274,7 +272,9 @@ export const withKits: {
   <Extkits extends ExtensionKits.Any, Kits extends ExtensionKits.Any, E, R>(
     self: SessionStream<Extkits, E, R>,
     _extkits: Kits,
-  ): SessionStream<ExtensionKits.Merge<[Extkits, Kits]>, E, R> => self,
+  ): SessionStream<ExtensionKits.Merge<[Extkits, Kits]>, E, R> =>
+    // SAFETY: retyping only, so the parts keep whatever the writer produced.
+    self as any,
 );
 
 export const castKits: {

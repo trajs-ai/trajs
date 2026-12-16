@@ -95,9 +95,9 @@ export const PartBody = <Extkits extends ExtensionKits.Any>({
       toolkit: ToolExtensionKit.toToolkit(tool),
       extra,
     }),
-    Session.MetricPartBody({ metric }),
-    Session.EventPartBody({ event }),
-    Trajectory.SessionPartBody(extra),
+    Session.MetricPartBody<Extkits["metric"]>({ metric }),
+    Session.EventPartBody<Extkits["event"]>({ event }),
+    Trajectory.SessionPartBody<Extkits["extra"]>(extra),
   ]);
 
 export type PartBody<Extkits extends ExtensionKits.Any> = Schema.Schema.Type<
@@ -132,9 +132,7 @@ export const MetricPart = <Extkits extends ExtensionKits.Any>(
 > =>
   Schema.Struct({
     ...MetricPartMeta.fields,
-    ...Session.MetricPartBody<Extkits["metric"]>({
-      metric: extkits.metric,
-    }).fields,
+    ...Session.MetricPartBody<Extkits["metric"]>({ metric: extkits.metric }).fields,
   });
 
 export const EventPart = <Extkits extends ExtensionKits.Any>(
@@ -147,9 +145,7 @@ export const EventPart = <Extkits extends ExtensionKits.Any>(
 > =>
   Schema.Struct({
     ...EventPartMeta.fields,
-    ...Session.EventPartBody<Extkits["event"]>({
-      event: extkits.event,
-    }).fields,
+    ...Session.EventPartBody<Extkits["event"]>({ event: extkits.event }).fields,
   });
 
 export const SessionPart = <Extkits extends ExtensionKits.Any>(

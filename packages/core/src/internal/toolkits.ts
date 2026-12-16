@@ -20,8 +20,8 @@ const applyPatch = (
 };
 
 export interface Toolkits {
-  resolve: (
-    part: Trajectory.TrajectoryPart<ExtensionKits.Any>,
+  resolve: <Extkits extends ExtensionKits.Any>(
+    part: Trajectory.TrajectoryPart<Extkits>,
   ) => Effect.Effect<void, TrajectoryError>;
   kits: (sessionId: number) => ToolExtensionKit.Any;
 }
@@ -32,7 +32,7 @@ export const make = (): Toolkits => {
   const content = new Map<string, ToolExtensionKit.ToolkitRepresentation>();
 
   return {
-    resolve: (part) =>
+    resolve: <Extkits extends ExtensionKits.Any>(part: Trajectory.TrajectoryPart<Extkits>) =>
       Effect.suspend(() => {
         if (Predicate.isTagged(part, "Metric")) return Effect.void;
 

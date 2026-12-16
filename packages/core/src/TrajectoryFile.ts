@@ -58,7 +58,9 @@ export const withKits: {
   <Extkits extends ExtensionKits.Any, Kits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile<Extkits, E, R>,
     _extkits: Kits,
-  ): TrajectoryFile<ExtensionKits.Merge<[Extkits, Kits]>, E, R> => self,
+  ): TrajectoryFile<ExtensionKits.Merge<[Extkits, Kits]>, E, R> =>
+    // SAFETY: retyping only, so the parts keep whatever the writer produced.
+    self as any,
 );
 
 export const castKits: {

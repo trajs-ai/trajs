@@ -1,5 +1,5 @@
 import { EventExtensionKit } from "@trajs/core";
-import { Context, Effect } from "effect";
+import { Effect, type Layer } from "effect";
 import { dual } from "effect/Function";
 
 import * as EventPlugin from "#/EventPlugin.ts";
@@ -54,9 +54,9 @@ export const register: {
 
       return [...handlers, handler] as const;
     }).pipe(
-      Effect.provideContext(
+      Effect.provide(
         // SAFETY: `toContext` provides exactly the plugin's produced extension requirements.
-        EventExtensionKit.toContext(plugin.produce) as Context.Context<
+        EventExtensionKit.toContext(plugin.produce) as Layer.Layer<
           EventExtensionKit.Requirements<ProduceOf<Plugin>>
         >,
       ),

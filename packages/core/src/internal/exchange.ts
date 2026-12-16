@@ -28,7 +28,25 @@ const invalidFileError = (message: string) =>
 const invalidFile = (message: string) => Effect.fail(invalidFileError(message));
 
 const encodeBinary = <Codec extends Schema.Constraint>(schema: Codec) =>
-  Schema.encodeEffect(SchemaBinary.toCodec(schema));
+  // SAFETY: `toCodec` keeps the schema's Type and EncodingServices, so the
+  // encoder's parameters are exactly its value and service channels.
+  Schema.encodeEffect(SchemaBinary.toCodec(schema)) as (
+    value: Codec["Type"],
+  ) => Effect.Effect<Uint8Array, Schema.SchemaError, Codec["EncodingServices"]>;
+
+const once = <Key, Value>(build: (key: Key) => Value) => {
+  const built = new Map<Key, Value>();
+
+  return (key: Key): Value => {
+    const cached = built.get(key);
+
+    if (cached !== undefined) return cached;
+    const value = build(key);
+    built.set(key, value);
+
+    return value;
+  };
+};
 
 const makeBodyEncoder = <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
@@ -60,9 +78,10 @@ const makeBodyEncoder = <Extkits extends ExtensionKits.Any>(
         try: () => responseOf(part.sessionId),
         catch: () => invalidFileError("Unreadable toolkit representation"),
       }).pipe(Effect.flatMap((encode) => encode(part))),
-    Metric: encodeBinary(Session.MetricPartBody(extkits)),
-    Event: encodeBinary(Session.EventPartBody(extkits)),
-    Session: encodeBinary(Trajectory.SessionPartBody(extkits.extra)),
+    Metric: encodeBinary(Session.MetricPartBody<Extkits["metric"]>({ metric: extkits.metric })),
+    Event: encodeBinary(Session.EventPartBody<Extkits["event"]>({ event: extkits.event })),
+    // SAFETY: the body schema covers the part's body fields; the extra record is generic.
+    Session: encodeBinary(Trajectory.SessionPartBody<Extkits["extra"]>(extkits.extra)) as any,
   });
 };
 
@@ -179,26 +198,19 @@ const dropBody = (state: BodyBuffer, count: number): void => {
 };
 
 const decodeBinary = <Codec extends Schema.Constraint>(schema: Codec) =>
-  Schema.decodeUnknownEffect(SchemaBinary.toCodec(schema));
-
-const once = <Key, Value>(build: (key: Key) => Value) => {
-  const built = new Map<Key, Value>();
-
-  return (key: Key): Value => {
-    const cached = built.get(key);
-
-    if (cached !== undefined) return cached;
-    const value = build(key);
-    built.set(key, value);
-
-    return value;
-  };
-};
+  // SAFETY: `toCodec` keeps the schema's Type and DecodingServices, so the
+  // decoder's input is a frame and its service channel matches the schema.
+  Schema.decodeUnknownEffect(SchemaBinary.toCodec(schema)) as (
+    input: Uint8Array,
+  ) => Effect.Effect<Codec["Type"], Schema.SchemaError, Codec["DecodingServices"]>;
 
 const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
   sessions: SessionToolkits.Toolkits,
 ) => {
+  const metricTags = new Set<string>(extkits.metric.exts.map((extension) => extension.tag));
+  const eventTags = new Set<string>(extkits.event.exts.map((extension) => extension.tag));
+
   const codecOf = once((declared: ToolExtensionKit.Any) => {
     // SAFETY: the reader's kit contains the session's, so its schema covers the typed parts.
     const session = {
@@ -216,9 +228,11 @@ const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(
 
   const responseOf = (sessionId: number) => codecOf(sessions.kits(sessionId));
 
-  const metric = decodeBinary(Session.MetricPartBody<Extkits["metric"]>(extkits));
-  const event = decodeBinary(Session.EventPartBody<Extkits["event"]>(extkits));
+  const metric = decodeBinary(
+    Session.MetricPartBody<Extkits["metric"]>({ metric: extkits.metric }),
+  );
 
+  const event = decodeBinary(Session.EventPartBody<Extkits["event"]>({ event: extkits.event }));
   const session = decodeBinary(Trajectory.SessionPartBody<Extkits["extra"]>(extkits.extra));
 
   const { prompt, patch } = Event.UnknownEvent.fields;
@@ -233,9 +247,16 @@ const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(
     decodeBinary(Schema.Struct({ metric: Schema.Union([Schema.TaggedStruct(tag, {})]) })),
   );
 
-  return Match.fn((_frame: Uint8Array, meta: Exchange.PartMeta) => meta).pipe(
-    Match.tagsExhaustive({
-      Response: (meta, frame) =>
+  return (
+    frame: Uint8Array,
+    meta: Exchange.PartMeta,
+  ): Effect.Effect<
+    Trajectory.TrajectoryPart<Extkits>,
+    Schema.SchemaError,
+    ExtensionKits.DecodingServices<Extkits>
+  > =>
+    Match.value(meta).pipe(
+      Match.tag("Response", (meta) =>
         Effect.try({
           try: () => responseOf(meta.sessionId),
           catch: () => invalidFileError("Unreadable toolkit representation"),
@@ -243,29 +264,34 @@ const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(
           Effect.flatMap((decode) => decode(frame)),
           Effect.map((body) => ({ ...meta, ...body })),
         ),
-      Metric: (meta, frame) =>
-        extkits.metric.exts[meta.extTag] === undefined
-          ? unreadMetric(meta.extTag)(frame).pipe(Effect.map((body) => ({ ...meta, ...body })))
-          : metric(frame).pipe(
+      ),
+      Match.tag("Metric", (meta) =>
+        metricTags.has(meta.extTag)
+          ? metric(frame).pipe(
               Effect.flatMap((body) =>
                 body.metric._tag === meta.extTag
                   ? Effect.succeed({ ...meta, ...body })
                   : invalidFile("Metric body disagrees with its footer metadata"),
               ),
-            ),
-      Event: (meta, frame) =>
-        extkits.event.exts[meta.extTag] === undefined
-          ? unreadEvent(meta.extTag)(frame).pipe(Effect.map((body) => ({ ...meta, ...body })))
-          : event(frame).pipe(
+            )
+          : unreadMetric(meta.extTag)(frame).pipe(Effect.map((body) => ({ ...meta, ...body }))),
+      ),
+      Match.tag("Event", (meta) =>
+        eventTags.has(meta.extTag)
+          ? event(frame).pipe(
               Effect.flatMap((body) =>
                 body.event._tag === meta.extTag
                   ? Effect.succeed({ ...meta, ...body })
                   : invalidFile("Event body disagrees with its footer metadata"),
               ),
-            ),
-      Session: (meta, frame) => session(frame).pipe(Effect.map((body) => ({ ...meta, ...body }))),
-    }),
-  );
+            )
+          : unreadEvent(meta.extTag)(frame).pipe(Effect.map((body) => ({ ...meta, ...body }))),
+      ),
+      Match.tag("Session", (meta) =>
+        session(frame).pipe(Effect.map((body) => ({ ...meta, ...body }))),
+      ),
+      Match.exhaustive,
+    );
 };
 
 export const makeDecoder = (
