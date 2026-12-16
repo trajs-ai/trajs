@@ -78,6 +78,15 @@ export class EventPlugin<
 
 export type Any = EventPlugin<string, string, EventExtensionKit.Any, any>;
 
+export type ProduceOf<Plugin> =
+  Plugin extends EventPlugin<any, any, infer Produce extends EventExtensionKit.Any, any>
+    ? Produce
+    : never;
+
+export type RequirementOf<Plugin> = Plugin extends EventPlugin<any, any, any, infer R> ? R : never;
+
+export type OnResponseOf<Plugin> = OnResponse<ProduceOf<Plugin>>;
+
 export const make = <
   const Pkg extends string,
   const Id extends string,
