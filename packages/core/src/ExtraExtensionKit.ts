@@ -1,6 +1,7 @@
 import { Context } from "effect";
 
 import type * as ExtraExtension from "#/ExtraExtension.ts";
+import * as Internal from "#/internal/extension.ts";
 
 type Extensions = Readonly<Record<string, ExtraExtension.Any>>;
 
@@ -45,7 +46,12 @@ export type Requirements<Kit extends Any> = Kit extends Any
 
 export const toContext = <Kit extends Any>(kit: Kit): Context.Context<Requirements<Kit>> =>
   Context.makeUnsafe<Requirements<Kit>>(
-    new Map(Object.values(kit.exts).map((ext) => [ext.service.key, ext])),
+    new Map(
+      Object.values(kit.exts).map((ext) => [
+        Internal.serviceKey<ExtraExtension.Ref<typeof ext>, typeof ext>("extra", ext).key,
+        ext,
+      ]),
+    ),
   );
 
 type RecordsOf<Kits extends ReadonlyArray<Any>> = {

@@ -1,5 +1,6 @@
 import { Context, Schema } from "effect";
 
+import * as Internal from "#/internal/extension.ts";
 import type { IndexByKey, ValuesOf } from "#/internal/types.ts";
 import * as Undeclared from "#/internal/unknown.ts";
 import * as Metric from "#/Metric.ts";
@@ -37,7 +38,12 @@ export type Requirements<Kit extends Any> = Kit extends Any
 
 export const toContext = <Kit extends Any>(kit: Kit): Context.Context<Requirements<Kit>> =>
   Context.makeUnsafe<Requirements<Kit>>(
-    new Map(Object.values(kit.exts).map((ext) => [ext.service.key, ext])),
+    new Map(
+      Object.values(kit.exts).map((ext) => [
+        Internal.serviceKey<MetricExtension.Ref<typeof ext>, typeof ext>("metric", ext).key,
+        ext,
+      ]),
+    ),
   );
 
 export type Extensions<Kit> = Kit extends MetricExtensionKit<infer Exts> ? Exts : never;

@@ -1,5 +1,6 @@
 import { Context, Schema } from "effect";
 
+import * as Internal from "#/internal/extension.ts";
 import type { IndexByKey } from "#/internal/types.ts";
 import * as Tool from "#/Tool.ts";
 import * as ToolExtension from "#/ToolExtension.ts";
@@ -36,7 +37,12 @@ export type Requirements<Kit extends Any> = Kit extends Any
 
 export const toContext = <Kit extends Any>(kit: Kit): Context.Context<Requirements<Kit>> =>
   Context.makeUnsafe<Requirements<Kit>>(
-    new Map(Object.values(kit.exts).map((ext) => [ext.service.key, ext])),
+    new Map(
+      Object.values(kit.exts).map((ext) => [
+        Internal.serviceKey<ToolExtension.Ref<typeof ext>, typeof ext>("tool", ext).key,
+        ext,
+      ]),
+    ),
   );
 
 type Extensions = Readonly<Record<string, ToolExtension.Any>>;

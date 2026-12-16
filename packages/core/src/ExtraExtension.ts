@@ -1,5 +1,5 @@
 import { VersionedSchema } from "@trajs/utils";
-import { Context, Data, Schema } from "effect";
+import { Context, Data, Layer, Schema } from "effect";
 
 import * as Internal from "#/internal/extension.ts";
 
@@ -32,11 +32,20 @@ export class ExtraExtension<
   get tag(): `${Pkg}/${Id}` {
     return Internal.tagOf(this);
   }
-
-  get service(): Context.Key<Ref<this>, this> {
-    return Internal.service<Ref<this>, this>("extra", this);
-  }
 }
+
+export type Service<
+  Pkg extends string,
+  Id extends string,
+  Response extends VersionedSchema.Any = never,
+  Session extends VersionedSchema.Any = never,
+> = Context.Service<
+  Ref<ExtraExtension<Pkg, Id, Response, Session>>,
+  ExtraExtension<Pkg, Id, Response, Session>
+> & {
+  readonly layer: Layer.Layer<Ref<ExtraExtension<Pkg, Id, Response, Session>>>;
+  readonly tag: `${Pkg}/${Id}`;
+};
 
 export const make = <
   const Pkg extends string,
@@ -57,13 +66,16 @@ export const make = <
   readonly description?: string;
   readonly response?: Response;
   readonly session?: Session;
-}): ExtraExtension<Pkg, Id, Response, Session> =>
-  new ExtraExtension({
+}): Service<Pkg, Id, Response, Session> => {
+  const ext = new ExtraExtension({
     packageName,
     id,
     metadata: new ExtraExtensionMetadata({ name, description }),
     response,
     session,
   });
+
+  return Internal.service<Ref<typeof ext>, typeof ext>("extra", ext);
+};
 
 export type Any = ExtraExtension<string, string, VersionedSchema.Any, VersionedSchema.Any>;

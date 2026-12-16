@@ -2,6 +2,7 @@ import { Context, Schema } from "effect";
 
 import * as Event from "#/Event.ts";
 import * as EventExtension from "#/EventExtension.ts";
+import * as Internal from "#/internal/extension.ts";
 import type { ValuesOf } from "#/internal/types.ts";
 import * as Undeclared from "#/internal/unknown.ts";
 
@@ -39,7 +40,7 @@ export const makeScratch = <Exts extends ReadonlyArray<EventExtension.Any>>(...e
   return { exts: output } as EventExtensionKit<ExtsByTagMerged<Exts>>;
 };
 
-export const core = makeScratch(EventExtension.UserInput);
+export const core = makeScratch(Internal.extensionOf(EventExtension.UserInput));
 
 export type Core = typeof core;
 
@@ -65,7 +66,12 @@ export type Requirements<Kit extends Any> = Kit extends Any
 
 export const toContext = <Kit extends Any>(kit: Kit): Context.Context<Requirements<Kit>> =>
   Context.makeUnsafe<Requirements<Kit>>(
-    new Map(Object.values(kit.exts).map((ext) => [ext.service.key, ext])),
+    new Map(
+      Object.values(kit.exts).map((ext) => [
+        Internal.serviceKey<EventExtension.Ref<typeof ext>, typeof ext>("event", ext).key,
+        ext,
+      ]),
+    ),
   );
 
 type DataSchemas<Kit extends Any> = ValuesOf<Kit["exts"]>["dataSchema"];

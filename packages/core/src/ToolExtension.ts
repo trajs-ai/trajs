@@ -1,5 +1,5 @@
 import { VersionedSchema } from "@trajs/utils";
-import { Context, Data, Schema } from "effect";
+import { Context, Data, Layer, Schema } from "effect";
 
 import * as Internal from "#/internal/extension.ts";
 import * as Tool from "#/Tool.ts";
@@ -29,11 +29,22 @@ export class ToolExtension<
   get tag(): `${Pkg}/${Id}` {
     return Internal.tagOf(this);
   }
-
-  get service(): Context.Key<Ref<this>, this> {
-    return Internal.service<Ref<this>, this>("tool", this);
-  }
 }
+
+export type Service<
+  Pkg extends string,
+  Id extends string,
+  Parameters extends VersionedSchema.Any,
+  Success extends VersionedSchema.Any,
+  Failure extends VersionedSchema.Any,
+  Mode extends Tool.FailureMode = "error",
+> = Context.Service<
+  Ref<ToolExtension<Pkg, Id, Parameters, Success, Failure, Mode>>,
+  ToolExtension<Pkg, Id, Parameters, Success, Failure, Mode>
+> & {
+  readonly layer: Layer.Layer<Ref<ToolExtension<Pkg, Id, Parameters, Success, Failure, Mode>>>;
+  readonly tag: `${Pkg}/${Id}`;
+};
 
 export const make = <
   const Pkg extends string,
@@ -58,9 +69,9 @@ export const make = <
   readonly success: Success;
   readonly failure: Failure;
   readonly failureMode?: Mode;
-}): ToolExtension<Pkg, Id, Parameters, Success, Failure, Mode> =>
-  // SAFETY: an omitted `failureMode` leaves `Mode` at its `"error"` default.
-  new ToolExtension({
+}): Service<Pkg, Id, Parameters, Success, Failure, Mode> => {
+  // SAFETY: an omitted `failureMode` leaves `Mode` at its "error" default.
+  const ext = new ToolExtension({
     packageName,
     id,
     description,
@@ -69,6 +80,9 @@ export const make = <
     failure,
     failureMode: (failureMode ?? "error") as Mode,
   });
+
+  return Internal.service<Ref<typeof ext>, typeof ext>("tool", ext);
+};
 
 export type Any = ToolExtension<
   string,

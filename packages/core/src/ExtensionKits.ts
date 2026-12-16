@@ -115,15 +115,11 @@ export type Requirements<Extkits extends Any> =
 export const toContext = <Extkits extends Any>(
   extkits: Extkits,
 ): Context.Context<Requirements<Extkits>> => {
-  const exts = [
-    ...Object.values(extkits.tool.exts),
-    ...Object.values(extkits.event.exts),
-    ...Object.values(extkits.metric.exts),
-    ...Object.values(extkits.extra.exts),
-  ];
-
-  return Context.makeUnsafe<Requirements<Extkits>>(
-    new Map(exts.map((ext) => [ext.service.key, ext])),
+  return Context.mergeAll(
+    ToolExtensionKit.toContext(extkits.tool),
+    EventExtensionKit.toContext(extkits.event),
+    MetricExtensionKit.toContext(extkits.metric),
+    ExtraExtensionKit.toContext(extkits.extra),
   );
 };
 

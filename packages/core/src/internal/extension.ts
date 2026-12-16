@@ -1,29 +1,49 @@
-import { Context } from "effect";
+import { Context, Layer } from "effect";
 
 export const tagOf = <Pkg extends string, Id extends string>(ext: {
   readonly packageName: Pkg;
   readonly id: Id;
 }): `${Pkg}/${Id}` => `${ext.packageName}/${ext.id}`;
 
-const services = new Map<string, Context.Key<any, any>>();
+const extensions = new WeakMap<object, unknown>();
 
-// A fresh key per access makes equal descriptors unequal under `Data` equality, so keys are
-// interned by their string identity.
 export const service = <
   Identifier,
   Self extends { readonly packageName: string; readonly id: string },
 >(
   kind: string,
   ext: Self,
-): Context.Key<Identifier, Self> => {
-  const key = `${ext.packageName}/${kind}/${ext.id}`;
-  const cached = services.get(key);
+): Context.Service<Identifier, Self> & {
+  readonly layer: Layer.Layer<Identifier>;
+  readonly tag: `${Self["packageName"]}/${Self["id"]}`;
+} => {
+  const key = Context.Service<Identifier, Self>(`${ext.packageName}/${kind}/${ext.id}`);
 
-  if (cached !== undefined) return cached;
+  const output = Object.assign(key, {
+    layer: Layer.succeed(key, ext),
+    tag: tagOf(ext),
+  });
 
-  const created = Context.Service<Identifier, Self>(key);
+  extensions.set(output, ext);
 
-  services.set(key, created);
-
-  return created;
+  return output;
 };
+
+type ExtensionOf<Service extends Context.Service.Any> =
+  Service extends Context.Key<any, infer Extension> ? Extension : never;
+
+export const extensionOf = <Service extends Context.Service.Any>(
+  service: Service,
+): ExtensionOf<Service> => {
+  // SAFETY: `service` is registered with its extension in `extensions`.
+  return extensions.get(service) as ExtensionOf<Service>;
+};
+
+export const serviceKey = <
+  Identifier,
+  Self extends { readonly packageName: string; readonly id: string },
+>(
+  kind: string,
+  ext: Self,
+): Context.Service<Identifier, Self> =>
+  Context.Service<Identifier, Self>(`${ext.packageName}/${kind}/${ext.id}`);

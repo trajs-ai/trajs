@@ -33,14 +33,23 @@ const layers = Layer.mergeAll(BytesStore.layerMemory, digest, compress);
 const versioned = (fields: Schema.Struct.Fields) =>
   VersionedSchema.make(Schema.Struct({ version: Schema.tag("1"), ...fields }));
 
-const echo = (fields: Schema.Struct.Fields) =>
-  Core.ToolExtension.make({
+const echo = (fields: Schema.Struct.Fields) => {
+  const service = Core.ToolExtension.make({
     packageName: "@trajs/core",
     id: "echo",
     parameters: versioned(fields),
     success: versioned(fields),
     failure: versioned({ message: Schema.String }),
   });
+
+  return Effect.runSync(
+    Effect.gen(function* () {
+      const extension = yield* service;
+
+      return extension;
+    }).pipe(Effect.provide(service.layer)),
+  );
+};
 
 const kits = <Kit extends Core.ToolExtensionKit.Any>(tool: Kit) =>
   Core.ExtensionKits.merge({

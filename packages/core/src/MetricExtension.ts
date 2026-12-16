@@ -1,5 +1,5 @@
 import { VersionedSchema } from "@trajs/utils";
-import { Context, Data, Schema } from "effect";
+import { Context, Data, Layer, Schema } from "effect";
 
 import * as Internal from "#/internal/extension.ts";
 import { Empty } from "#/internal/schema.ts";
@@ -51,10 +51,6 @@ export class MetricExtension<
     return Internal.tagOf(this);
   }
 
-  get service(): Context.Key<Ref<this>, this> {
-    return Internal.service<Ref<this>, this>("metric", this);
-  }
-
   makeSuccess(data: Omit<Success["~type.make.in"], "_tag">) {
     return { _tag: this.tag, data: this.dataSchema.table.Success.make(data) } as const;
   }
@@ -63,6 +59,19 @@ export class MetricExtension<
     return { _tag: this.tag, data: this.dataSchema.table.Failure.make(data) } as const;
   }
 }
+
+export type Service<
+  Pkg extends string,
+  Id extends string,
+  Success extends VersionedSchema.Any,
+  Failure extends VersionedSchema.Any,
+> = Context.Service<
+  Ref<MetricExtension<Pkg, Id, Success, Failure>>,
+  MetricExtension<Pkg, Id, Success, Failure>
+> & {
+  readonly layer: Layer.Layer<Ref<MetricExtension<Pkg, Id, Success, Failure>>>;
+  readonly tag: `${Pkg}/${Id}`;
+};
 
 export const make = <
   const Pkg extends string,
@@ -83,14 +92,17 @@ export const make = <
   readonly description?: string;
   readonly success: Success;
   readonly failure: Failure;
-}): MetricExtension<Pkg, Id, Success, Failure> =>
-  new MetricExtension({
+}): Service<Pkg, Id, Success, Failure> => {
+  const ext = new MetricExtension({
     packageName,
     id,
     metadata: new MetricExtensionMetadata({ name, description }),
     success,
     failure,
   });
+
+  return Internal.service<Ref<typeof ext>, typeof ext>("metric", ext);
+};
 
 export type Any = MetricExtension<string, string, VersionedSchema.Any, VersionedSchema.Any>;
 
