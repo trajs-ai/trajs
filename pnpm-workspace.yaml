@@ -13,6 +13,7 @@ catalogMode: prefer
 
 catalog:
   "@alchemy.run/cloudflare": ^2.0.0-beta.88
+  "@alchemy.run/daytona": ^2.0.0-beta.88
   "@alchemy.run/e2b": ^2.0.0-beta.88
   "@aws-sdk/client-s3": ^3.1189.0
   "@changesets/changelog-github": ^2.0.1
