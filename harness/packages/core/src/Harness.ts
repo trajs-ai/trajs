@@ -1,9 +1,28 @@
-import { EventExtensionKit } from "@trajs/core";
-import { Effect, type Layer } from "effect";
+import {
+  EventExtensionKit,
+  type ExtensionKits,
+  type ProduceError,
+  type Prompt,
+  type TrajectoryFile,
+} from "@trajs/core";
+import { Context, Effect, type Layer } from "effect";
 import { dual } from "effect/Function";
 
 import * as EventPlugin from "#/EventPlugin.ts";
 import type { PluginError } from "#/PluginError.ts";
+
+export type HarnessError = PluginError | ProduceError;
+
+export interface Harness {
+  readonly run: (input: Prompt.Prompt) => Effect.Effect<void, HarnessError>;
+
+  readonly trajectory: Effect.Effect<
+    TrajectoryFile.TrajectoryFile<ExtensionKits.Any>,
+    HarnessError
+  >;
+}
+
+export const Harness = Context.Service<Harness, Harness>()("@trajs/harness/Harness");
 
 type ProduceOf<Plugin extends EventPlugin.Any> =
   Plugin extends EventPlugin.EventPlugin<any, any, infer Produce, any> ? Produce : never;

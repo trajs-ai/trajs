@@ -18,6 +18,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./Task": "./src/Task.ts",
     "./package.json": "./package.json",
     "./*": "./src/*.ts",
     "./internal/*": null,
@@ -26,6 +27,7 @@
   "publishConfig": {
     "exports": {
       ".": "./dist/index.mjs",
+      "./Task": "./dist/Task.mjs",
       "./package.json": "./package.json",
       "./*": "./dist/*.mjs",
       "./internal/*": null,
@@ -40,7 +42,13 @@
     "check": "effect-tsgo vp check",
     "prepublishOnly": "vp run build"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@trajs/core": "workspace:*",
+    "@trajs/env-build": "workspace:*",
+    "@trajs/harness": "workspace:*",
+    "@trajs/utils": "workspace:*",
+    "effect": "catalog:"
+  },
   "devDependencies": {
     "@types/node": "catalog:",
     "typescript": "catalog:",

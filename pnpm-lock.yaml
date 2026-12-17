@@ -675,6 +675,22 @@ importers:
         version: 1.10.0(@types/node@26.6.12)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@7.0.2)(yaml@2.9.1)
 
   eval/packages/core:
+    dependencies:
+      '@trajs/core':
+        specifier: workspace:*
+        version: link:../../../packages/core
+      '@trajs/env-build':
+        specifier: workspace:*
+        version: link:../../../env/packages/build
+      '@trajs/harness':
+        specifier: workspace:*
+        version: link:../../../harness/packages/core
+      '@trajs/utils':
+        specifier: workspace:*
+        version: link:../../../packages/utils
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
