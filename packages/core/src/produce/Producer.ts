@@ -2,11 +2,11 @@ import {
   Effect,
   Predicate,
   Queue,
+  Schema,
   Semaphore,
   Sink,
   Stream,
   type Cause,
-  type Schema,
   type SchemaIssue,
 } from "effect";
 import { validate as isUuid } from "uuid";
@@ -14,7 +14,7 @@ import { validate as isUuid } from "uuid";
 import * as Event from "#/Event.ts";
 import * as EventExtension from "#/EventExtension.ts";
 import type * as EventExtensionKit from "#/EventExtensionKit.ts";
-import type * as ExtensionKits from "#/ExtensionKits.ts";
+import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as Attach from "#/internal/attach.ts";
 import type * as Metric from "#/Metric.ts";
 import type * as MetricExtension from "#/MetricExtension.ts";
@@ -308,6 +308,46 @@ export const make = Effect.fnUntraced(function* <Extkits extends ExtensionKits.A
     stream,
   };
 });
+
+interface UnknownSessionWriter {
+  readonly sessionId: number;
+  readonly declaration: Declaration<ExtensionKits.Empty>;
+  readonly produce: <Part>(
+    part: Part,
+  ) => Effect.Effect<Part & Session.SessionParts<ExtensionKits.Empty>, ProduceError>;
+  readonly fork: (
+    options?: ForkOptions<ExtensionKits.Empty>,
+  ) => Effect.Effect<UnknownSessionWriter, ProduceError>;
+}
+
+type UnknownProducer = UnknownSessionWriter & Pick<Producer<ExtensionKits.Empty>, "end" | "stream">;
+
+const isSessionPart = Schema.is(Session.SessionParts(ExtensionKits.empty));
+
+const unknownWriter = (writer: SessionWriter<ExtensionKits.Empty>): UnknownSessionWriter => ({
+  sessionId: writer.sessionId,
+  declaration: writer.declaration,
+  produce: Effect.fnUntraced(function* <Part>(part: Part) {
+    if (!isSessionPart(part))
+      return yield* ProduceError.invalidPart("Expected an Event, Response or Metric part");
+
+    yield* writer.produce(part);
+
+    return part;
+  }),
+  fork: (options) => writer.fork(options).pipe(Effect.map(unknownWriter)),
+});
+
+export const makeUnknown = (
+  options?: SessionOptions<ExtensionKits.Empty>,
+): Effect.Effect<UnknownProducer, ProduceError> =>
+  make(ExtensionKits.empty, options).pipe(
+    Effect.map((producer) => ({
+      ...unknownWriter(producer),
+      end: producer.end,
+      stream: producer.stream,
+    })),
+  );
 
 const withMetrics = <Extkits extends ExtensionKits.Any>(
   schema: MetricPartSchema<Extkits>,
