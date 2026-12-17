@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { ProcessEnv } from "@trajs/env";
-import { Snapshot, Template } from "@trajs/env-build";
+import { Resources, Snapshot, Template } from "@trajs/env-build";
 import { Effect, Option, Predicate, Stream } from "effect";
 import { build } from "esbuild";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
@@ -110,7 +110,7 @@ describe.skipIf(!hasDocker())("a docker host", () => {
           Effect.gen(function* () {
             const instance = yield* DockerRuntime.start(built, {
               environment: { FOO: "bar" },
-              resources: { cpuCount: 1, memoryMB: 512 },
+              resources: Resources.make().pipe(Resources.cpuCount(1), Resources.memory("512 MiB")),
             });
 
             const ran = yield* ProcessEnv.run({

@@ -161,8 +161,8 @@ export const DockerRuntime = Runtime.make(
         args.push("--cpus", String(options.resources.cpuCount));
       }
 
-      if (options?.resources?.memoryMB !== undefined) {
-        args.push("--memory", `${options.resources.memoryMB}m`);
+      if (options?.resources?.memory !== undefined) {
+        args.push("--memory", String(options.resources.memory));
       }
 
       for (const [key, value] of Object.entries(options?.environment ?? {})) {
@@ -255,6 +255,6 @@ export const DockerRuntime = Runtime.make(
       };
     }).pipe(Effect.provide(NodeServices.layer)),
   {
-    capabilities: ["environment", "resources.cpuCount", "resources.memoryMB", "start.ready"],
+    capabilities: ["environment", "resources.cpuCount", "resources.memory", "start.ready"],
   },
 );

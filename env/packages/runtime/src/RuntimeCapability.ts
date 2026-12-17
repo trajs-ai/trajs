@@ -1,9 +1,9 @@
+import { Resources } from "@trajs/env-build";
 import { Schema } from "effect";
 
 export const RuntimeCapability = Schema.Literals([
   "environment",
-  "resources.cpuCount",
-  "resources.memoryMB",
+  ...Resources.Capability.literals,
   "start.ready",
 ]);
 

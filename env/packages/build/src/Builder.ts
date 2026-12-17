@@ -2,10 +2,11 @@ import { Array, Effect, SchemaIssue } from "effect";
 
 import { BuildError } from "#/BuildError.ts";
 import type { Capability } from "#/Capability.ts";
+import * as Resources from "#/Resources.ts";
 import { Snapshot } from "#/Snapshot.ts";
 import * as Template from "#/Template.ts";
 
-export interface BuildOptions {
+export interface BuildOptions<C extends Capability = Capability> {
   readonly tag?: string | undefined;
 
   readonly context?: string | undefined;
@@ -14,7 +15,7 @@ export interface BuildOptions {
 
   readonly registry?: Registry | undefined;
 
-  readonly resources?: Resources | undefined;
+  readonly resources?: Resources.Resources<Extract<C, Resources.Capability>> | undefined;
 }
 
 export interface Registry {
@@ -22,18 +23,12 @@ export interface Registry {
   readonly password: string;
 }
 
-export interface Resources {
-  readonly cpuCount?: number | undefined;
-  readonly memoryMB?: number | undefined;
-  readonly diskMB?: number | undefined;
-}
-
 export interface Builder<C extends Capability> {
   readonly capabilities: ReadonlyArray<C>;
 
   readonly build: <T extends C>(
     template: Template.Template<T>,
-    options?: BuildOptions,
+    options?: BuildOptions<C>,
   ) => Effect.Effect<Snapshot, BuildError>;
 }
 
@@ -49,7 +44,14 @@ export const make = <const Cs extends ReadonlyArray<Capability>>(
   return {
     capabilities,
     build: (template, buildOptions) => {
-      const missing = Template.requirements(template).filter(
+      const resources = buildOptions?.resources;
+
+      const required = [
+        ...Template.requirements(template),
+        ...(resources === undefined ? [] : Resources.requirements(resources)),
+      ];
+
+      const missing = required.filter(
         (requirement) => !capabilities.some((declared) => declared === requirement),
       );
 

@@ -8,6 +8,8 @@ export * from "#/Instruction.ts";
 
 export * as Mount from "#/Mount.ts";
 
+export * as Resources from "#/Resources.ts";
+
 export * from "#/Snapshot.ts";
 
 export * as Template from "#/Template.ts";

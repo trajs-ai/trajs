@@ -1,5 +1,5 @@
 import type { FileHandleEnv, FileSystemEnv, ProcessEnv } from "@trajs/env";
-import type { Snapshot } from "@trajs/env-build";
+import { Resources, type Snapshot } from "@trajs/env-build";
 import {
   Array,
   Context,
@@ -16,15 +16,10 @@ import {
 import type { RuntimeCapability } from "#/RuntimeCapability.ts";
 import { type InstanceError, StartError } from "#/RuntimeError.ts";
 
-export interface StartOptions {
+export interface StartOptions<C extends RuntimeCapability = RuntimeCapability> {
   readonly environment?: Readonly<Record<string, string>> | undefined;
   readonly startupTimeout?: Duration.Input | undefined;
-  readonly resources?:
-    | {
-        readonly cpuCount?: number | undefined;
-        readonly memoryMB?: number | undefined;
-      }
-    | undefined;
+  readonly resources?: Resources.Resources<Extract<C, Resources.Capability>> | undefined;
 }
 
 export interface Instance {
@@ -36,11 +31,11 @@ export interface Instance {
   readonly stop: Effect.Effect<void, InstanceError>;
 }
 
-export interface Runtime {
-  readonly capabilities: ReadonlyArray<RuntimeCapability>;
-  readonly start: (
+export interface Runtime<C extends RuntimeCapability = RuntimeCapability> {
+  readonly capabilities: ReadonlyArray<C>;
+  readonly start: <R extends C>(
     snapshot: Snapshot,
-    options?: StartOptions,
+    options?: StartOptions<R>,
   ) => Effect.Effect<Instance, StartError, Scope.Scope>;
 }
 
@@ -54,9 +49,7 @@ const requirements = (
 
   if (options?.environment !== undefined) required.push("environment");
 
-  if (options?.resources?.cpuCount !== undefined) required.push("resources.cpuCount");
-
-  if (options?.resources?.memoryMB !== undefined) required.push("resources.memoryMB");
+  if (options?.resources !== undefined) required.push(...Resources.requirements(options.resources));
 
   if (snapshot.start.ready !== undefined) required.push("start.ready");
 
@@ -121,10 +114,10 @@ const ready = (snapshot: Snapshot, instance: Instance) => {
   return Effect.raceFirst(exited, check);
 };
 
-export const make = (
+export const make = <const Cs extends ReadonlyArray<RuntimeCapability>>(
   launch: Runtime["start"],
-  { capabilities }: Pick<Runtime, "capabilities">,
-): Runtime => ({
+  { capabilities }: { readonly capabilities: Cs },
+): Runtime<Cs[number]> => ({
   capabilities,
   start: (snapshot, options) =>
     Effect.gen(function* () {
