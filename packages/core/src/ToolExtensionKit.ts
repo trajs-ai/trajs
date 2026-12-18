@@ -1,4 +1,5 @@
-import { Context, Layer, Schema } from "effect";
+import { Context, Effect, Layer, Pipeable, Schema } from "effect";
+import type * as Scope from "effect/Scope";
 
 import * as Tool from "#/Tool.ts";
 import * as ToolExtension from "#/ToolExtension.ts";
@@ -9,17 +10,40 @@ type Service = Context.Key<ToolExtension.Any, ToolExtension.Any> &
     readonly layer: Layer.Layer<any>;
   };
 
-export type ToolExtensionKit<Exts extends ReadonlyArray<Service>> = Readonly<{
-  exts: Exts;
-}>;
+export interface Any extends Pipeable.Pipeable {
+  readonly exts: ReadonlyArray<Service>;
+}
 
-export type Any = ToolExtensionKit<ReadonlyArray<Service>>;
+export interface ToolExtensionKit<Exts extends ReadonlyArray<Service>> extends Any {
+  readonly exts: Exts;
+  readonly toLayer: <
+    Handlers extends Toolkit.HandlersFrom<Tools<ToolExtensionKit<Exts>>>,
+    EX = never,
+    RX = never,
+  >(
+    build: Handlers | Effect.Effect<Handlers, EX, RX>,
+  ) => Layer.Layer<Tool.HandlersFor<Tools<ToolExtensionKit<Exts>>>, EX, Exclude<RX, Scope.Scope>>;
+}
+
+const makeKit = <Exts extends ReadonlyArray<Service>>(exts: Exts): ToolExtensionKit<Exts> => {
+  const kit: ToolExtensionKit<Exts> = Object.assign(Object.create(Pipeable.Prototype), {
+    exts,
+    toLayer: <
+      Handlers extends Toolkit.HandlersFrom<Tools<ToolExtensionKit<Exts>>>,
+      EX = never,
+      RX = never,
+    >(
+      build: Handlers | Effect.Effect<Handlers, EX, RX>,
+    ): Layer.Layer<Tool.HandlersFor<Tools<ToolExtensionKit<Exts>>>, EX, Exclude<RX, Scope.Scope>> =>
+      toToolkit(kit).toLayer(build),
+  });
+
+  return kit;
+};
 
 export const make = <const Services extends ReadonlyArray<Service>>(
   ...services: Services
-): ToolExtensionKit<Services> => ({
-  exts: services,
-});
+): ToolExtensionKit<Services> => makeKit(services);
 
 export const empty = make();
 
@@ -114,7 +138,7 @@ export const fromRepresentation = (
     ToolExtension.fromRepresentation(ext, options),
   );
 
-  return { exts: services };
+  return makeKit(services);
 };
 
 type ExtsMerged<Kits extends ReadonlyArray<Any>> = Kits extends readonly [
@@ -130,5 +154,5 @@ export const merge = <Kits extends ReadonlyArray<Any>>(...kits: Kits): Merged<Ki
   const exts: ReadonlyArray<Service> = kits.flatMap((kit) => kit.exts);
 
   // SAFETY: `exts` holds every kit's services.
-  return { exts } as Merged<Kits>;
+  return makeKit(exts as Merged<Kits>["exts"]);
 };

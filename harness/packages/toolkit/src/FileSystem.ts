@@ -163,7 +163,7 @@ export const fileSystemKit = ToolExtensionKit.make(
 
 const toolkit = ToolExtensionKit.toToolkit(fileSystemKit);
 
-export const handlers = toolkit.toLayer(
+export const handlers = fileSystemKit.toLayer(
   Effect.gen(function* () {
     const fileSystem = yield* FileSystemEnv.FileSystem;
     const encoder = new TextEncoder();
@@ -203,10 +203,9 @@ export const handlers = toolkit.toLayer(
   }),
 );
 
-export const plugin = ToolPlugin.make(
-  packageName,
-  "file-system",
-)(fileSystemKit).pipe(Effect.provide(handlers));
+export const plugin = ToolPlugin.make(packageName, "file-system", fileSystemKit).pipe(
+  Effect.provide(handlers),
+);
 
 const mcpToolkit = Toolkit.make(
   toolkit.tools.read_file.setParameters(toolkit.tools.read_file.parametersSchema.self),
