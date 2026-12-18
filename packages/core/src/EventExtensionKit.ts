@@ -1,20 +1,15 @@
-import { Context, Layer, Schema } from "effect";
+import { Schema } from "effect";
 
 import * as Event from "#/Event.ts";
 import * as EventExtension from "#/EventExtension.ts";
 
-type Service = Context.Key<EventExtension.Any, EventExtension.Any> &
-  EventExtension.Any & {
-    readonly layer: Layer.Layer<any>;
-  };
-
-export type EventExtensionKit<Exts extends ReadonlyArray<Service>> = Readonly<{
+export type EventExtensionKit<Exts extends ReadonlyArray<EventExtension.Any>> = Readonly<{
   exts: Exts;
 }>;
 
-export type Any = EventExtensionKit<ReadonlyArray<Service>>;
+export type Any = EventExtensionKit<ReadonlyArray<EventExtension.Any>>;
 
-type ExtensionOf<Kit extends Any> = Kit["exts"][number]["Identifier"];
+type ExtensionOf<Kit extends Any> = Kit["exts"][number];
 
 const userInput = EventExtension.UserInput;
 
@@ -24,7 +19,7 @@ export const core: EventExtensionKit<readonly [typeof userInput]> = {
 
 export type Core = typeof core;
 
-export const make = <const Services extends ReadonlyArray<Service>>(
+export const make = <const Services extends ReadonlyArray<EventExtension.Any>>(
   ...services: Services
 ): EventExtensionKit<readonly [typeof userInput, ...Services]> => ({
   exts: [userInput, ...services],
@@ -42,25 +37,6 @@ export type Tags<Kit extends Any> = keyof Extensions<Kit>;
 
 export type ExtensionOfTag<Kit extends Any, Tag extends Tags<Kit>> = Extensions<Kit>[Tag] &
   EventExtension.Any;
-
-export type Requirements<Kit extends Any> = ExtensionOf<Kit>;
-
-export const toContext = <Kit extends Any>(kit: Kit): Layer.Layer<Requirements<Kit>> => {
-  const [first, ...rest] = kit.exts;
-
-  if (first === undefined) {
-    // SAFETY: an empty kit has no requirements, so `Layer.empty` fits any `Requirements<Kit>`.
-    return Layer.empty as Layer.Layer<Requirements<Kit>>;
-  }
-
-  const layers: [Layer.Layer<any>, ...Array<Layer.Layer<any>>] = [
-    first.layer,
-    ...rest.map((service) => service.layer),
-  ];
-
-  // SAFETY: the merged layer provides exactly the identifier of every service in `kit`.
-  return Layer.mergeAll(...layers) as Layer.Layer<Requirements<Kit>>;
-};
 
 type DataSchemas<Kit extends Any> = ExtensionOf<Kit>["dataSchema"];
 
@@ -97,9 +73,9 @@ export const Events = <Kit extends Any>(
   >;
 };
 
-type ExtsWithoutUserInput<Exts extends ReadonlyArray<Service>> = Exts extends readonly [
+type ExtsWithoutUserInput<Exts extends ReadonlyArray<EventExtension.Any>> = Exts extends readonly [
   typeof userInput,
-  ...infer Rest extends ReadonlyArray<Service>,
+  ...infer Rest extends ReadonlyArray<EventExtension.Any>,
 ]
   ? Rest
   : Exts;
@@ -116,11 +92,11 @@ export type Merged<Kits extends ReadonlyArray<Any>> = EventExtensionKit<
 >;
 
 export const merge = <Kits extends ReadonlyArray<Any>>(...kits: Kits): Merged<Kits> => {
-  const exts: ReadonlyArray<Service> = [
+  const exts: ReadonlyArray<EventExtension.Any> = [
     userInput,
-    ...kits.flatMap((kit) => kit.exts.filter((service) => service !== userInput)),
+    ...kits.flatMap((kit) => kit.exts.filter((extension) => extension !== userInput)),
   ];
 
-  // SAFETY: `exts` holds the core service plus every kit's services.
+  // SAFETY: `exts` holds the core extension plus every kit's extensions.
   return { exts } as Merged<Kits>;
 };

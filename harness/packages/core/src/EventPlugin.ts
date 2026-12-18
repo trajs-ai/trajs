@@ -18,7 +18,7 @@ export type MapHistory = (history: Prompt.Prompt) => Prompt.Prompt;
 
 type EventResult<Produce extends EventExtensionKit.Any> = Readonly<{
   prompt?: Prompt.Prompt;
-  events?: ReadonlyArray<Event.Event<EventExtensionKit.Requirements<Produce>>>;
+  events?: ReadonlyArray<Event.Event<Produce["exts"][number]>>;
   mapHistory?: MapHistory;
 }>;
 

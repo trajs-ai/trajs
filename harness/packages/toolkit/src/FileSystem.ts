@@ -37,7 +37,7 @@ const ReadFileFailure = Schema.Struct({
   message: Schema.String,
 }).pipe(VersionedSchema.make);
 
-const ReadFile = ToolExtension.make({
+const ReadFile = new ToolExtension.ToolExtension({
   packageName,
   id: "read_file",
   description: "Read a UTF-8 text file.",
@@ -60,7 +60,7 @@ const WriteFileFailure = Schema.Struct({
   message: Schema.String,
 }).pipe(VersionedSchema.make);
 
-const WriteFile = ToolExtension.make({
+const WriteFile = new ToolExtension.ToolExtension({
   packageName,
   id: "write_file",
   description: "Write a UTF-8 text file.",
@@ -90,7 +90,7 @@ const ListDirectoryFailure = Schema.Struct({
   message: Schema.String,
 }).pipe(VersionedSchema.make);
 
-const ListDirectory = ToolExtension.make({
+const ListDirectory = new ToolExtension.ToolExtension({
   packageName,
   id: "list_directory",
   description: "List entries in a directory.",
@@ -115,7 +115,7 @@ const MakeDirectoryFailure = Schema.Struct({
   message: Schema.String,
 }).pipe(VersionedSchema.make);
 
-const MakeDirectory = ToolExtension.make({
+const MakeDirectory = new ToolExtension.ToolExtension({
   packageName,
   id: "make_directory",
   description: "Create a directory.",
@@ -138,7 +138,7 @@ const RemoveFailure = Schema.Struct({
   message: Schema.String,
 }).pipe(VersionedSchema.make);
 
-const Remove = ToolExtension.make({
+const Remove = new ToolExtension.ToolExtension({
   packageName,
   id: "remove",
   description: "Remove a file or directory.",

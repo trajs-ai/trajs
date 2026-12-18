@@ -1,25 +1,50 @@
 import { VersionedSchema } from "@trajs/utils";
-import { Context, Layer, Schema } from "effect";
+import { Pipeable, Schema } from "effect";
 
 import * as Tool from "#/Tool.ts";
 
-export type ToolExtension<
-  Pkg extends string,
-  Id extends string,
+export class ToolExtension<
+  const Pkg extends string,
+  const Id extends string,
   Parameters extends VersionedSchema.Any,
   Success extends VersionedSchema.Any,
   Failure extends VersionedSchema.Any,
   Mode extends Tool.FailureMode = "error",
-> = Readonly<{
-  tag: `${Pkg}/${Id}`;
-  packageName: Pkg;
-  id: Id;
-  description?: string;
-  parameters: Parameters;
-  success: Success;
-  failure: Failure;
-  failureMode: Mode;
-}>;
+>
+  extends Pipeable.Class
+{
+  readonly kind = "ToolExtension" as const;
+  readonly tag: `${Pkg}/${Id}`;
+  readonly packageName: Pkg;
+  readonly id: Id;
+  readonly description?: string;
+  readonly parameters: Parameters;
+  readonly success: Success;
+  readonly failure: Failure;
+  readonly failureMode: Mode;
+
+  constructor(options: {
+    readonly packageName: Pkg;
+    readonly id: Id;
+    readonly description?: string;
+    readonly parameters: Parameters;
+    readonly success: Success;
+    readonly failure: Failure;
+    readonly failureMode?: Mode;
+  }) {
+    super();
+
+    this.tag = `${options.packageName}/${options.id}` as const;
+    this.packageName = options.packageName;
+    this.id = options.id;
+    this.description = options.description;
+    this.parameters = options.parameters;
+    this.success = options.success;
+    this.failure = options.failure;
+    // SAFETY: an omitted `failureMode` leaves `Mode` at its "error" default.
+    this.failureMode = (options.failureMode ?? "error") as Mode;
+  }
+}
 
 export type Any = ToolExtension<
   string,
@@ -29,51 +54,6 @@ export type Any = ToolExtension<
   VersionedSchema.Any,
   Tool.FailureMode
 >;
-
-export const make = <
-  const Pkg extends string,
-  const Id extends string,
-  Parameters extends VersionedSchema.Any,
-  Success extends VersionedSchema.Any,
-  Failure extends VersionedSchema.Any,
-  Mode extends Tool.FailureMode = "error",
->({
-  packageName,
-  id,
-  description,
-  parameters,
-  success,
-  failure,
-  failureMode,
-}: Readonly<{
-  packageName: Pkg;
-  id: Id;
-  description?: string;
-  parameters: Parameters;
-  success: Success;
-  failure: Failure;
-  failureMode?: Mode;
-}>) => {
-  const Service = Context.Service<ToolExtension<Pkg, Id, Parameters, Success, Failure, Mode>>(
-    `${packageName}/${id}/ToolExtension`,
-  );
-
-  const extension: ToolExtension<Pkg, Id, Parameters, Success, Failure, Mode> = {
-    tag: `${packageName}/${id}` as const,
-    packageName,
-    id,
-    description,
-    parameters,
-    success,
-    failure,
-    // SAFETY: an omitted `failureMode` leaves `Mode` at its "error" default.
-    failureMode: (failureMode ?? "error") as Mode,
-  };
-
-  const layer = Layer.succeed(Service, extension);
-
-  return Object.assign(Service, extension, { layer });
-};
 
 export const ToolRepresentation = Schema.Struct({
   packageName: Schema.String,
@@ -120,7 +100,7 @@ export const fromRepresentation = (
   const { name, description, failureMode, parametersSchema, successSchema, failureSchema } =
     Tool.fromRepresentation(representation, options);
 
-  return make({
+  return new ToolExtension({
     packageName,
     id: name,
     description,

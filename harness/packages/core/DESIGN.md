@@ -53,9 +53,43 @@ Plugin 只有一个运行面：`onResponse`，在每一轮 Response 结束后按
 
 一次调用只处理一个 session：输入是这条 session 的 `SessionFile`，不是整条 Trajectory。
 
-Plugin 声明两个 `ExtensionKits`：`consume` 是它读的声明，`produce` 是它写的声明。
-输入是两者合并之后的 session 视图，输出只能是 `produce` 的 Part；
-一个 Part 携带所有已注册 kit 的值，所以 Plugin 自己的输入里也有它写的那部分。
+EventPlugin 用 `produce` 声明它能写入的事件。构造 `onResponse` 时，
+可以通过 `pluginRequired` 声明对事件扩展的依赖。下面的插件依赖 `Review`。
+
+```ts
+import { EventExtension, EventExtensionKit } from "@trajs/core";
+import * as EventPlugin from "@trajs/harness/EventPlugin";
+import { empty, pluginRequired, register } from "@trajs/harness/Harness";
+import { Effect } from "effect";
+
+const Review = new EventExtension.EventExtension({
+  packageName: "demo",
+  id: "review",
+  dataSchema: EventExtension.UserInput.dataSchema,
+});
+
+const consumer = EventPlugin.make("demo", "consumer", EventExtensionKit.empty, {
+  onResponse: Effect.gen(function* () {
+    const ext = yield* pluginRequired(Review);
+    return () => Effect.log(ext.tag).pipe(Effect.as({}));
+  }),
+});
+
+const provider = EventPlugin.make("demo", "provider", EventExtensionKit.make(Review), {
+  onResponse: Effect.succeed(() => Effect.succeed({ events: [Review.make({ data: {} })] })),
+});
+
+const pending = empty.pipe(register(consumer));
+const ready = pending.pipe(register(provider));
+
+type Pending = Effect.Services<typeof pending>; // PluginRequired<typeof Review>
+type Ready = Effect.Services<typeof ready>; // never
+```
+
+连续调用 `register` 时，Harness 先合并所有插件的 `produce`，再按注册顺序构造 handler。
+因此提供方也可以先注册。拿到扩展只说明可以读取它的定义，当前 session 里可能还没有相应事件。
+
+extension 是支持 `.pipe` 的普通类实例，不是 Service；`pluginRequired(Review)` 才把这份声明变成插件依赖的 Service key。
 
 `produce` 的 toolkit 里的工具由这个 Plugin 执行。
 作者写 `onResponse` 时先 `yield` 那个 toolkit 拿到可执行的工具，

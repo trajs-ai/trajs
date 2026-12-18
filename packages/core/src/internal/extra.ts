@@ -5,7 +5,7 @@ import type * as ExtraExtensionKit from "#/ExtraExtensionKit.ts";
 
 type Target = "response" | "session";
 
-type ExtensionOf<Kit extends ExtraExtensionKit.Any> = Kit["exts"][number]["Identifier"];
+type ExtensionOf<Kit extends ExtraExtensionKit.Any> = Kit["exts"][number];
 
 type Fields<Kit extends ExtraExtensionKit.Any, Phase extends Target> = {
   readonly [

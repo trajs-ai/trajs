@@ -1,5 +1,5 @@
 import { VersionedSchema } from "@trajs/utils";
-import { Context, Layer, Schema } from "effect";
+import { Pipeable, Schema } from "effect";
 
 export class MetricExtensionMetadata extends Schema.Class<
   MetricExtensionMetadata,
@@ -9,62 +9,48 @@ export class MetricExtensionMetadata extends Schema.Class<
   description: Schema.optional(Schema.String),
 }) {}
 
-export type MetricExtension<
-  Pkg extends string,
-  Id extends string,
+export class MetricExtension<
+  const Pkg extends string,
+  const Id extends string,
   Success extends VersionedSchema.Any,
   Failure extends VersionedSchema.Any,
-> = Readonly<{
-  tag: `${Pkg}/${Id}`;
-  success: Success;
-  failure: Failure;
-  dataSchema: ReturnType<
+>
+  extends Pipeable.Class
+{
+  readonly kind = "MetricExtension" as const;
+  readonly tag: `${Pkg}/${Id}`;
+  readonly success: Success;
+  readonly failure: Failure;
+  readonly dataSchema: ReturnType<
     typeof VersionedSchema.TaggedUnion<{
       readonly Success: Success;
       readonly Failure: Failure;
     }>
   >;
-  metadata: MetricExtensionMetadata;
-}>;
+  readonly metadata: MetricExtensionMetadata;
+
+  constructor(options: {
+    readonly packageName: Pkg;
+    readonly id: Id;
+    readonly name?: string;
+    readonly description?: string;
+    readonly success: Success;
+    readonly failure: Failure;
+  }) {
+    super();
+
+    this.tag = `${options.packageName}/${options.id}` as const;
+    this.success = options.success;
+    this.failure = options.failure;
+    this.dataSchema = VersionedSchema.TaggedUnion({
+      Success: options.success,
+      Failure: options.failure,
+    });
+    this.metadata = new MetricExtensionMetadata({
+      name: options.name,
+      description: options.description,
+    });
+  }
+}
 
 export type Any = MetricExtension<string, string, any, any>;
-
-export const make = <
-  const Pkg extends string,
-  const Id extends string,
-  Success extends VersionedSchema.Any,
-  Failure extends VersionedSchema.Any,
->({
-  packageName,
-  id,
-  name,
-  description,
-  success,
-  failure,
-}: Readonly<{
-  packageName: Pkg;
-  id: Id;
-  name?: string;
-  description?: string;
-  success: Success;
-  failure: Failure;
-}>) => {
-  const Service = Context.Service<MetricExtension<Pkg, Id, Success, Failure>>(
-    `${packageName}/${id}/MetricExtension`,
-  );
-
-  const extension: MetricExtension<Pkg, Id, Success, Failure> = {
-    tag: `${packageName}/${id}` as const,
-    success,
-    failure,
-    dataSchema: VersionedSchema.TaggedUnion({
-      Success: success,
-      Failure: failure,
-    }),
-    metadata: new MetricExtensionMetadata({ name, description }),
-  };
-
-  const layer = Layer.succeed(Service, extension);
-
-  return Object.assign(Service, extension, { layer });
-};

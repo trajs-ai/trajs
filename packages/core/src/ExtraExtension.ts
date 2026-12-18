@@ -1,5 +1,5 @@
 import { VersionedSchema } from "@trajs/utils";
-import { Context, Layer, Schema } from "effect";
+import { Pipeable, Schema } from "effect";
 
 export class ExtraExtensionMetadata extends Schema.Class<
   ExtraExtensionMetadata,
@@ -9,52 +9,38 @@ export class ExtraExtensionMetadata extends Schema.Class<
   description: Schema.optional(Schema.String),
 }) {}
 
-export type ExtraExtension<
-  Pkg extends string,
-  Id extends string,
-  Response extends VersionedSchema.Any = never,
-  Session extends VersionedSchema.Any = never,
-> = Readonly<{
-  tag: `${Pkg}/${Id}`;
-  metadata: ExtraExtensionMetadata;
-  response?: Response;
-  session?: Session;
-}>;
-
-export type Any = ExtraExtension<string, string, VersionedSchema.Any, VersionedSchema.Any>;
-
-export const make = <
+export class ExtraExtension<
   const Pkg extends string,
   const Id extends string,
   Response extends VersionedSchema.Any = never,
   Session extends VersionedSchema.Any = never,
->({
-  packageName,
-  id,
-  name,
-  description,
-  response,
-  session,
-}: Readonly<{
-  packageName: Pkg;
-  id: Id;
-  name?: string;
-  description?: string;
-  response?: Response;
-  session?: Session;
-}>) => {
-  const Service = Context.Service<ExtraExtension<Pkg, Id, Response, Session>>(
-    `${packageName}/${id}/ExtraExtension`,
-  );
+>
+  extends Pipeable.Class
+{
+  readonly kind = "ExtraExtension" as const;
+  readonly tag: `${Pkg}/${Id}`;
+  readonly metadata: ExtraExtensionMetadata;
+  readonly response?: Response;
+  readonly session?: Session;
 
-  const extension: ExtraExtension<Pkg, Id, Response, Session> = {
-    tag: `${packageName}/${id}` as const,
-    metadata: new ExtraExtensionMetadata({ name, description }),
-    response,
-    session,
-  };
+  constructor(options: {
+    readonly packageName: Pkg;
+    readonly id: Id;
+    readonly name?: string;
+    readonly description?: string;
+    readonly response?: Response;
+    readonly session?: Session;
+  }) {
+    super();
 
-  const layer = Layer.succeed(Service, extension);
+    this.tag = `${options.packageName}/${options.id}` as const;
+    this.metadata = new ExtraExtensionMetadata({
+      name: options.name,
+      description: options.description,
+    });
+    this.response = options.response;
+    this.session = options.session;
+  }
+}
 
-  return Object.assign(Service, extension, { layer });
-};
+export type Any = ExtraExtension<string, string, VersionedSchema.Any, VersionedSchema.Any>;

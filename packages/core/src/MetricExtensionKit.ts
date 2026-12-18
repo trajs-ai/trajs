@@ -1,20 +1,15 @@
-import { Context, Layer, Schema } from "effect";
+import { Schema } from "effect";
 
 import * as Metric from "#/Metric.ts";
 import * as MetricExtension from "#/MetricExtension.ts";
 
-type Service = Context.Key<MetricExtension.Any, MetricExtension.Any> &
-  MetricExtension.Any & {
-    readonly layer: Layer.Layer<any>;
-  };
-
-export type MetricExtensionKit<Exts extends ReadonlyArray<Service>> = Readonly<{
+export type MetricExtensionKit<Exts extends ReadonlyArray<MetricExtension.Any>> = Readonly<{
   exts: Exts;
 }>;
 
-export type Any = MetricExtensionKit<ReadonlyArray<Service>>;
+export type Any = MetricExtensionKit<ReadonlyArray<MetricExtension.Any>>;
 
-export const make = <const Services extends ReadonlyArray<Service>>(
+export const make = <const Services extends ReadonlyArray<MetricExtension.Any>>(
   ...services: Services
 ): MetricExtensionKit<Services> => ({
   exts: services,
@@ -24,26 +19,7 @@ export const empty = make();
 
 export type Empty = typeof empty;
 
-type ExtensionOf<Kit extends Any> = Kit["exts"][number]["Identifier"];
-
-export type Requirements<Kit extends Any> = ExtensionOf<Kit>;
-
-export const toContext = <Kit extends Any>(kit: Kit): Layer.Layer<Requirements<Kit>> => {
-  const [first, ...rest] = kit.exts;
-
-  if (first === undefined) {
-    // SAFETY: an empty kit has no requirements, so `Layer.empty` fits any `Requirements<Kit>`.
-    return Layer.empty as Layer.Layer<Requirements<Kit>>;
-  }
-
-  const layers: [Layer.Layer<any>, ...Array<Layer.Layer<any>>] = [
-    first.layer,
-    ...rest.map((service) => service.layer),
-  ];
-
-  // SAFETY: the merged layer provides exactly the identifier of every service in `kit`.
-  return Layer.mergeAll(...layers) as Layer.Layer<Requirements<Kit>>;
-};
+type ExtensionOf<Kit extends Any> = Kit["exts"][number];
 
 export type Extensions<Kit extends Any> = {
   readonly [Extension in ExtensionOf<Kit> as Extension["tag"]]: Extension;
@@ -101,8 +77,8 @@ type ExtsMerged<Kits extends ReadonlyArray<Any>> = Kits extends readonly [
 export type Merged<Kits extends ReadonlyArray<Any>> = MetricExtensionKit<ExtsMerged<Kits>>;
 
 export const merge = <Kits extends ReadonlyArray<Any>>(...kits: Kits): Merged<Kits> => {
-  const exts: ReadonlyArray<Service> = kits.flatMap((kit) => kit.exts);
+  const exts: ReadonlyArray<MetricExtension.Any> = kits.flatMap((kit) => kit.exts);
 
-  // SAFETY: `exts` holds every kit's services.
+  // SAFETY: `exts` holds every kit's extensions.
   return { exts } as Merged<Kits>;
 };
