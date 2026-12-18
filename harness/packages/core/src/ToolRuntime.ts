@@ -1,117 +1,94 @@
-import { Tool, type Toolkit } from "@trajs/core";
-import { Effect, Effectable, Option, Schema, Stream } from "effect";
+import type { Tool, Toolkit } from "@trajs/core";
+import { Effect, Option, Schema, Stream } from "effect";
 import * as AiError from "effect/ai/AiError";
-
-import type { PluginError } from "#/PluginError.ts";
-import type * as ToolRegistry from "#/ToolRegistry.ts";
 
 export const ToolRuntimeTypeId = "~trajs/harness/ToolRuntime";
 
 type Tools = Record<string, Tool.Any>;
 
-type Registered<Registry extends ToolRegistry.ToolRegistry> = Effect.Success<Registry>["tools"];
-
-interface RuntimeTools<T extends Tools> extends Toolkit.WithHandler<T> {
-  readonly call: <Name extends keyof T & string>(
-    name: Name,
-    params: Tool.Parameters<T[Name]>,
+type RuntimeInput<T extends Tools> = Readonly<{
+  tools: Readonly<T>;
+  invoke: (
+    name: string,
+    params: Schema.Json,
     toolCallId?: string,
-  ) => Effect.Effect<
-    Tool.Success<T[Name]>,
-    Tool.Failure<T[Name]> | AiError.AiError,
-    Tool.HandlerServices<T[Name]> | T[Name]["parametersSchema"]["EncodingServices"]
-  >;
-}
+  ) => Effect.Effect<Schema.Json, Tool.FailureResult<T[keyof T & string]> | AiError.AiError>;
+}>;
 
-const callError = (reason: AiError.AiErrorReason) =>
-  AiError.make({ module: "ToolRuntime", method: "call", reason });
+const callError = (name: string, availableTools: ReadonlyArray<string>) =>
+  AiError.make({
+    module: "ToolRuntime",
+    method: `${name}.invoke`,
+    reason: new AiError.ToolNotFoundError({ toolName: name, availableTools }),
+  });
 
-const invalidResult = (toolName: string, description: string) =>
-  callError(new AiError.InvalidToolResultError({ toolName, description }));
+const runtimeInput = <T extends Tools>(source: Toolkit.WithHandler<T>) =>
+  Effect.gen(function* () {
+    const context = yield* Effect.context<Tool.HandlerServices<T[keyof T & string]>>();
 
-const isExecutionFailure = Schema.is(Tool.ExecutionFailure);
+    const invoke: RuntimeInput<T>["invoke"] = (name, params, toolCallId) => {
+      if (!Object.hasOwn(source.tools, name)) {
+        return Effect.fail(callError(name, Object.keys(source.tools)));
+      }
 
-const withCall = <T extends Tools>({ tools, handle }: Toolkit.WithHandler<T>): RuntimeTools<T> => ({
-  tools,
-  handle,
-  call: (name, params, toolCallId) =>
-    Effect.gen(function* () {
-      type Selected = T[typeof name];
+      return Effect.gen(function* () {
+        const output = yield* source
+          .handle<keyof T & string>(name, params, toolCallId)
+          .pipe(Effect.flatMap(Stream.runLast));
 
-      if (!Object.hasOwn(tools, name)) {
-        return yield* callError(
-          new AiError.ToolNotFoundError({ toolName: name, availableTools: Object.keys(tools) }),
+        if (Option.isNone(output) || output.value.preliminary) {
+          return yield* Effect.die(new Error(`Tool "${name}" completed without a final result`));
+        }
+
+        const result = output.value;
+
+        if (result.isFailure) {
+          // SAFETY: Toolkit marks failure results with isFailure.
+          return yield* Effect.fail(result.result as Tool.FailureResult<T[keyof T & string]>);
+        }
+
+        return yield* Schema.decodeUnknownEffect(Schema.Json)(result.encodedResult).pipe(
+          Effect.orDie,
         );
-      }
+      }).pipe(Effect.provideContext(context));
+    };
 
-      const codec = Schema.toCodecJson<Selected["parametersSchema"]>(tools[name].parametersSchema);
+    return { tools: source.tools, invoke };
+  });
 
-      const encoded = yield* Schema.encodeEffect(codec)(params).pipe(
-        Effect.mapError(({ message }) =>
-          callError(
-            new AiError.ToolParameterValidationError({ toolName: name, description: message }),
-          ),
-        ),
-      );
+type WithSource<A> = <Source extends Tools>(source: RuntimeInput<Source>) => A;
 
-      const output = yield* handle(name, encoded, toolCallId).pipe(Effect.flatMap(Stream.runLast));
+export type RuntimeHandler<Expose extends Tools, E = never, R = never> = WithSource<
+  Toolkit.HandlersFrom<Expose> | Effect.Effect<Toolkit.HandlersFrom<Expose>, E, R>
+>;
 
-      if (Option.isNone(output) || output.value.preliminary) {
-        return yield* invalidResult(name, "Missing final result");
-      }
-
-      // SAFETY: Toolkit marks failed calls with isFailure but types result as a union.
-      const final = output.value as
-        | {
-            isFailure: true;
-            result: Tool.Failure<Selected> | AiError.AiError | typeof Tool.ExecutionFailure.Type;
-          }
-        | { isFailure: false; result: Tool.Success<Selected> };
-
-      if (!final.isFailure) return final.result;
-
-      if (isExecutionFailure(final.result)) return yield* invalidResult(name, final.result.reason);
-
-      return yield* Effect.fail(final.result);
-    }),
-});
-
-export type RuntimeHandler<
-  Registry extends ToolRegistry.ToolRegistry,
-  Expose extends Tools,
-  R = never,
-> = (
-  registry: RuntimeTools<Registered<Registry>>,
-) => Toolkit.HandlersFrom<Expose> | Effect.Effect<Toolkit.HandlersFrom<Expose>, PluginError, R>;
+type ExposeToolkit<T extends Tools> =
+  | Toolkit.Toolkit<T>
+  | ((tools: Readonly<Tools>) => Toolkit.Toolkit<T>);
 
 export class ToolRuntime<
   Pkg extends string,
   Id extends string,
-  Registry extends ToolRegistry.ToolRegistry,
   Expose extends Tools,
+  E = never,
   R = never,
-> extends Effectable.Class<Toolkit.WithHandler<Expose>, PluginError, R> {
+> {
   readonly [ToolRuntimeTypeId]: typeof ToolRuntimeTypeId = ToolRuntimeTypeId;
 
   readonly packageName: Pkg;
   readonly id: Id;
-  readonly registry: Registry;
-  readonly expose: Toolkit.Toolkit<Expose>;
-  readonly handlers: RuntimeHandler<Registry, Expose, R>;
+  readonly toolkit: ExposeToolkit<Expose>;
+  readonly handlers: RuntimeHandler<Expose, E, R>;
 
   constructor(options: {
     readonly packageName: Pkg;
     readonly id: Id;
-    readonly registry: Registry;
-    readonly expose: Toolkit.Toolkit<Expose>;
-    readonly handlers: RuntimeHandler<Registry, Expose, R>;
+    readonly toolkit: ExposeToolkit<Expose>;
+    readonly handlers: RuntimeHandler<Expose, E, R>;
   }) {
-    super();
-
     this.packageName = options.packageName;
     this.id = options.id;
-    this.registry = options.registry;
-    this.expose = options.expose;
+    this.toolkit = options.toolkit;
     this.handlers = options.handlers;
   }
 
@@ -119,24 +96,36 @@ export class ToolRuntime<
     return `${this.packageName}/${this.id}`;
   }
 
-  asEffect(): Effect.Effect<Toolkit.WithHandler<Expose>, PluginError, R> {
-    const { registry, expose, handlers } = this;
+  readonly expose = <Source extends Tools, E1 = never, R1 = never>(
+    source: Toolkit.WithHandler<Source> | Effect.Effect<Toolkit.WithHandler<Source>, E1, R1>,
+  ): Effect.Effect<
+    Toolkit.WithHandler<Expose>,
+    E1 | E,
+    R1 | R | Tool.HandlerServices<Source[keyof Source & string]>
+  > => {
+    const { toolkit, handlers } = this;
 
-    return registry.pipe(
-      Effect.map(withCall<Registered<Registry>>),
-      Effect.flatMap((tools) => expose.toHandlers(handlers(tools))),
-      Effect.flatMap((context) => expose.pipe(Effect.provideContext(context))),
-    );
-  }
+    return Effect.gen(function* () {
+      const input = yield* runtimeInput(Effect.isEffect(source) ? yield* source : source);
+      const exposed = Effect.isEffect(toolkit) ? toolkit : toolkit(input.tools);
+      const context = yield* exposed.toHandlers(handlers(input));
+
+      return yield* exposed.pipe(Effect.provideContext(context));
+    });
+  };
 }
 
 export type Any = ToolRuntime<string, string, any, any, any>;
 
-export const make =
-  <const Pkg extends string, const Id extends string>(packageName: Pkg, id: Id) =>
-  <Registry extends ToolRegistry.ToolRegistry, Expose extends Tools, R = never>(
-    registry: Registry,
-    expose: Toolkit.Toolkit<Expose>,
-    handlers: RuntimeHandler<Registry, Expose, R>,
-  ): ToolRuntime<Pkg, Id, Registry, Expose, R> =>
-    new ToolRuntime({ packageName, id, registry, expose, handlers });
+export const make = <
+  const Pkg extends string,
+  const Id extends string,
+  Expose extends Tools,
+  E = never,
+  R = never,
+>(
+  packageName: Pkg,
+  id: Id,
+  toolkit: ExposeToolkit<Expose>,
+  handlers: RuntimeHandler<Expose, E, R>,
+): ToolRuntime<Pkg, Id, Expose, E, R> => new ToolRuntime({ packageName, id, toolkit, handlers });
