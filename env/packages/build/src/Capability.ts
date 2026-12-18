@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 
+import * as Network from "#/Network.ts";
 import * as Resources from "#/Resources.ts";
 
 export const Capability = Schema.Literals([
@@ -14,6 +15,7 @@ export const Capability = Schema.Literals([
   "expose",
   "healthcheck",
   "label",
+  ...Network.Capability.literals,
   ...Resources.Capability.literals,
   "run.mount.cache",
   "run.mount.tmpfs",
