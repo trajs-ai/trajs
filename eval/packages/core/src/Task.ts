@@ -43,7 +43,7 @@ export type Task<
   environment: Build.Template.Template<C>;
   gradeSchema: Grade;
   metricPlugins: Plugins;
-  run: () => Effect.Effect<void, RunError, Harness.Harness | RunRequirements>;
+  run: () => Effect.Effect<void, RunError, Harness.UnknownHarness | RunRequirements>;
   grader: (
     trajectory: TrajectoryFile.TrajectoryFile<ExtkitsOf<Plugins>>,
   ) => Effect.Effect<Schema.Schema.Type<Grade>, GradeError | TrajectoryError, GradeRequirements>;
@@ -89,7 +89,7 @@ export const make = <
   environment: Build.Template.Template<C>;
   gradeSchema: Grade;
   metricPlugins: Plugins;
-  run: () => Effect.Effect<void, RunError, Harness.Harness | RunRequirements>;
+  run: () => Effect.Effect<void, RunError, Harness.UnknownHarness | RunRequirements>;
   grader: (
     trajectory: TrajectoryFile.TrajectoryFile<ExtkitsOf<Plugins>>,
   ) => Effect.Effect<Schema.Schema.Type<Grade>, GradeError | TrajectoryError, GradeRequirements>;

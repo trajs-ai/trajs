@@ -1,119 +1,95 @@
 import {
-  type EventExtension,
-  EventExtensionKit,
   type ExtensionKits,
-  type ExtraExtension,
-  type MetricExtension,
   type ProduceError,
   type Prompt,
-  type ToolExtension,
   type TrajectoryFile,
 } from "@trajs/core";
-import { Chunk, Context, Effect, Layer } from "effect";
-import { dual } from "effect/Function";
+import { Chunk, Context, Effect, Pipeable } from "effect";
 
 import type * as EventPlugin from "#/EventPlugin.ts";
-import type { PluginError } from "#/PluginError.ts";
+import type * as MetricPlugin from "#/MetricPlugin.ts";
+import type * as PluginError from "#/PluginError.ts";
+import type * as ToolRegistry from "#/ToolRegistry.ts";
+import type * as ToolRuntime from "#/ToolRuntime.ts";
 
-export type HarnessError = PluginError | ProduceError;
+export type HarnessError = PluginError.PluginError | ProduceError;
 
-export interface Harness {
+export interface Harness<Extkits extends ExtensionKits.Any> extends Pipeable.Pipeable {
   readonly run: (input: Prompt.Prompt) => Effect.Effect<void, HarnessError>;
 
-  readonly trajectory: Effect.Effect<
-    TrajectoryFile.TrajectoryFile<ExtensionKits.Any>,
-    HarnessError
-  >;
+  readonly trajectory: Effect.Effect<TrajectoryFile.TrajectoryFile<Extkits>, HarnessError>;
 }
 
-export const Harness = Context.Service<Harness, Harness>()("@trajs/harness/Harness");
+export class UnknownHarness extends Context.Service<UnknownHarness, Harness<ExtensionKits.Any>>()(
+  "@trajs/harness/UnknownHarness",
+) {}
 
-type Extension = EventExtension.Any | ToolExtension.Any | MetricExtension.Any | ExtraExtension.Any;
+type AnyToolRegistry = ToolRegistry.ToolRegistry<any, any, any, any>;
 
-declare const PluginRequiredTypeId: unique symbol;
-
-export interface PluginRequired<Ext extends Extension> {
-  readonly [PluginRequiredTypeId]: Ext;
+interface Registrations {
+  readonly eventPlugins: Chunk.Chunk<EventPlugin.Any>;
+  readonly metricPlugins: Chunk.Chunk<MetricPlugin.Any>;
+  readonly toolRegistries: Chunk.Chunk<AnyToolRegistry>;
+  readonly toolRuntimes: Chunk.Chunk<ToolRuntime.Any>;
 }
 
-type RequiredByPlugin<Ext extends Extension> = Ext extends Extension ? PluginRequired<Ext> : never;
-
-export const pluginRequired = <Ext extends Extension>(extension: Ext) =>
-  Context.Service<RequiredByPlugin<Ext>, Ext>(`${extension.tag}/${extension.kind}/PluginRequired`);
-
-const pluginLayer = (kit: EventExtensionKit.Any) =>
-  Layer.succeedContext(
-    Context.mergeAll(...kit.exts.map((extension) => pluginRequired(extension).context(extension))),
-  );
-
-const Registrations = "~trajs/harness/Registrations";
-
-type AnyPlugin<R> = EventPlugin.EventPlugin<string, string, EventExtensionKit.Any, R>;
-
-type Handler = EventPlugin.OnResponse<EventExtensionKit.Any>;
-
-type Handlers<E = unknown, R = unknown> = Effect.Effect<ReadonlyArray<Handler>, E, R>;
-
-type RegisteredPlugins<P extends EventPlugin.Any> = {
-  readonly [Registrations]: { readonly plugins: Chunk.Chunk<P> };
+const emptyRegistrations: Registrations = {
+  eventPlugins: Chunk.empty(),
+  metricPlugins: Chunk.empty(),
+  toolRegistries: Chunk.empty(),
+  toolRuntimes: Chunk.empty(),
 };
 
-type Plugins<Self> = Self extends RegisteredPlugins<infer P> ? P : never;
+const registrations = new WeakMap<object, Registrations>();
 
-type Provided<Plugin extends EventPlugin.Any> = RequiredByPlugin<
-  EventPlugin.ProduceOf<Plugin>["exts"][number]
->;
+const update = <Extkits extends ExtensionKits.Any, Output extends ExtensionKits.Any>(
+  self: Harness<Extkits>,
+  update: (registrations: Registrations) => Registrations,
+): Harness<Output> => {
+  // SAFETY: the updated registrations are included in the output Extkits type.
+  const harness = Object.assign(Object.create(Pipeable.Prototype), self) as Harness<Output>;
 
-type Registered<Self extends Handlers, Plugin extends EventPlugin.Any> = Self extends Handlers
-  ? Plugin extends EventPlugin.Any
-    ? Effect.Effect<
-        readonly [...Effect.Success<Self>, EventPlugin.OnResponseOf<Plugin>],
-        Effect.Error<Self> | PluginError,
-        Exclude<
-          Effect.Services<Self> | EventPlugin.RequirementOf<Plugin>,
-          Provided<Plugins<Self> | Plugin>
-        >
-      > &
-        RegisteredPlugins<Plugins<Self> | Plugin>
-    : never
-  : never;
+  registrations.set(harness, update(registrations.get(self) ?? emptyRegistrations));
 
-export const empty: Effect.Effect<readonly [], never, never> = Effect.succeed([] as const);
+  return harness;
+};
 
-export const register: {
-  <Plugin extends EventPlugin.Any>(
-    plugin: Plugin,
-  ): <Self extends Handlers>(self: Self) => Registered<Self, Plugin>;
-  <Self extends Handlers, Plugin extends EventPlugin.Any>(
-    self: Self,
-    plugin: Plugin,
-  ): Registered<Self, Plugin>;
-} = dual(
-  2,
-  <E, R, RInitial, RPlugin>(
-    self: Handlers<E, R> & {
-      readonly [Registrations]?: {
-        readonly initial: Handlers<E, RInitial>;
-        readonly plugins: Chunk.Chunk<AnyPlugin<RPlugin>>;
-      };
-    },
-    plugin: AnyPlugin<RPlugin>,
-  ) => {
-    const previous = self[Registrations];
-    const initial = previous?.initial ?? self;
-    const plugins = previous ? previous.plugins.pipe(Chunk.append(plugin)) : Chunk.of(plugin);
+export const registerEventPlugin =
+  <Plugin extends EventPlugin.Any>(plugin: Plugin) =>
+  <Extkits extends ExtensionKits.Any>(
+    self: Harness<Extkits>,
+  ): Harness<
+    ExtensionKits.Merge<[Extkits, ExtensionKits.FromEvent<EventPlugin.ProduceOf<Plugin>>]>
+  > =>
+    update(self, (current) => ({
+      ...current,
+      eventPlugins: current.eventPlugins.pipe(Chunk.append(plugin)),
+    }));
 
-    const build = Effect.suspend(() => {
-      const kit = EventExtensionKit.merge(...Array.from(plugins, (plugin) => plugin.produce));
+export const registerMetricPlugin =
+  <Plugin extends MetricPlugin.Any>(plugin: Plugin) =>
+  <Extkits extends ExtensionKits.Any>(
+    self: Harness<Extkits>,
+  ): Harness<
+    ExtensionKits.Merge<[Extkits, ExtensionKits.FromMetric<MetricPlugin.ProduceOf<Plugin>>]>
+  > =>
+    update(self, (current) => ({
+      ...current,
+      metricPlugins: current.metricPlugins.pipe(Chunk.append(plugin)),
+    }));
 
-      return Effect.gen(function* () {
-        const handlers = yield* initial;
-        const added = yield* Effect.all(plugins);
+export const registerToolRegistry =
+  (registry: AnyToolRegistry) =>
+  <Extkits extends ExtensionKits.Any>(self: Harness<Extkits>): Harness<Extkits> =>
+    update(self, (current) => ({
+      ...current,
+      toolRegistries: current.toolRegistries.pipe(Chunk.append(registry)),
+    }));
 
-        return [...handlers, ...added];
-      }).pipe(Effect.provide(pluginLayer(kit)));
-    });
-
-    return Object.assign(build, { [Registrations]: { initial, plugins } });
-  },
-);
+export const registerToolRuntime =
+  (runtime: ToolRuntime.Any) =>
+  <Extkits extends ExtensionKits.Any>(self: Harness<Extkits>): Harness<Extkits> =>
+    update(self, (current) => ({
+      ...current,
+      toolRuntimes: current.toolRuntimes.pipe(Chunk.append(runtime)),
+    }));
