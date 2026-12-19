@@ -1,4 +1,4 @@
-import { Tool, type Toolkit } from "@trajs/core";
+import { Tool, type ToolExtensionKit, type Toolkit } from "@trajs/core";
 import { Chunk, Effect, Option, Predicate, Schema, Stream } from "effect";
 import * as AiError from "effect/ai/AiError";
 import * as McpClient from "effect/ai/McpClient";
@@ -60,8 +60,10 @@ export interface ToolRegistry<
   T extends Tools = string extends keyof Kits ? Record<string, DynamicTool> : NativeTools<Kits>,
   E = PluginFailed,
   R = never,
+  Kit extends ToolExtensionKit.Any = ToolExtensionKit.Any,
 > extends Effect.Effect<RegisteredTools<T>, E, R> {
   readonly toolkits: Readonly<Kits>;
+  readonly extensionKits: Chunk.Chunk<Kit>;
   readonly [Registrations]: Chunk.Chunk<Registration<E, R>>;
 }
 
@@ -130,10 +132,17 @@ const rename = (tool: Tool.Any, name: string): Tool.Any => {
   return Object.assign(copy, tool, { name });
 };
 
-const makeRegistry = <Kits extends Toolkits, T extends Tools, E = never, R = never>(
+const makeRegistry = <
+  Kits extends Toolkits,
+  T extends Tools,
+  E = never,
+  R = never,
+  Kit extends ToolExtensionKit.Any = never,
+>(
   toolkits: Kits,
   registrations: Chunk.Chunk<Registration<E, R>> = Chunk.empty(),
-): ToolRegistry<Kits, T, E, R> => {
+  extensionKits: Chunk.Chunk<Kit> = Chunk.empty(),
+): ToolRegistry<Kits, T, E, R, Kit> => {
   const registry = Effect.gen(function* () {
     type Source = Toolkit.WithHandler<Record<string, T[keyof T]>>;
 
@@ -173,16 +182,18 @@ const makeRegistry = <Kits extends Toolkits, T extends Tools, E = never, R = nev
     return { ...toolkit, call: makeCall(toolkit) };
   });
 
-  return Object.assign(registry, { toolkits, [Registrations]: registrations });
+  return Object.assign(registry, { toolkits, extensionKits, [Registrations]: registrations });
 };
 
-export function make(): ToolRegistry<{}, {}, never>;
+export function make(): ToolRegistry<{}, {}, never, never, never>;
 export function make<const Kits extends Toolkits>(
   kits: Kits,
-): ToolRegistry<Kits, NativeTools<Kits>, never>;
+): ToolRegistry<Kits, NativeTools<Kits>, never, never, never>;
 export function make(kits: Toolkits = {}) {
   return makeRegistry({ ...kits });
 }
+
+export const empty: ToolRegistry<{}, {}, never, never, never> = make();
 
 export const transform = <
   Kits extends Toolkits,
@@ -192,13 +203,14 @@ export const transform = <
   To extends Tools,
   E1 = never,
   R1 = never,
+  Kit extends ToolExtensionKit.Any = never,
 >(
-  registry: ToolRegistry<Kits, From, E, R>,
+  registry: ToolRegistry<Kits, From, E, R, Kit>,
   to: Toolkit.Toolkit<To>,
   build: (
     source: RegisteredTools<From>,
   ) => Toolkit.HandlersFrom<To> | Effect.Effect<Toolkit.HandlersFrom<To>, E1, R1>,
-): ToolRegistry<{}, To, E | E1, R | R1> => {
+): ToolRegistry<{}, To, E | E1, R | R1, Kit> => {
   const toolkit = Effect.gen(function* () {
     const source = yield* registry;
     const handlers = yield* to.toHandlers(build(source));
@@ -206,7 +218,7 @@ export const transform = <
     return yield* to.pipe(Effect.provideContext(handlers));
   });
 
-  return makeRegistry({}, Chunk.of([null, toolkit]));
+  return makeRegistry({}, Chunk.of([null, toolkit]), registry.extensionKits);
 };
 
 type AnyRegistry = ToolRegistry<Toolkits, Tools, unknown, unknown>;
@@ -221,34 +233,56 @@ type Registered<
   P extends Prefix,
   T extends Tools,
   E = never,
+  Kit extends ToolExtensionKit.Any = never,
 > = ToolRegistry<
   Self["toolkits"],
   Effect.Success<Self>["tools"] & Prefixed<P extends undefined ? Tag : P, T>,
   Effect.Error<Self> | E,
-  Effect.Services<Self>
+  Effect.Services<Self>,
+  Chunk.Chunk.Infer<Self["extensionKits"]> | Kit
 >;
 
 const isDataFirst = (args: IArguments) => Predicate.hasProperty(args[0], Registrations);
 
-const register = <E, R>(self: AnyRegistry, registration: Registration<E, R>) =>
-  makeRegistry(self.toolkits, self[Registrations].pipe(Chunk.append(registration)));
+const register = <E, R>(
+  self: AnyRegistry,
+  registration: Registration<E, R>,
+  kit?: ToolExtensionKit.Any,
+) =>
+  makeRegistry(
+    self.toolkits,
+    self[Registrations].pipe(Chunk.append(registration)),
+    kit === undefined ? self.extensionKits : self.extensionKits.pipe(Chunk.append(kit)),
+  );
+
+type RegisteredPlugin<
+  Self extends AnyRegistry,
+  Plugin extends AnyPlugin,
+  P extends Prefix,
+> = Registered<
+  Self,
+  Plugin["tag"],
+  P,
+  Effect.Success<Plugin>["tools"],
+  never,
+  // Keep a choice of plugins in one kit so its alternatives are not all treated as registered.
+  Pick<Plugin["kit"], keyof ToolExtensionKit.Any>
+>;
 
 export const registerPlugin: {
   <Plugin extends AnyPlugin, const P extends Prefix = undefined>(
     plugin: Plugin,
     options?: Options<P>,
-  ): <Self extends AnyRegistry>(
-    self: Self,
-  ) => Registered<Self, Plugin["tag"], P, Effect.Success<Plugin>["tools"]>;
+  ): <Self extends AnyRegistry>(self: Self) => RegisteredPlugin<Self, Plugin, P>;
   <Self extends AnyRegistry, Plugin extends AnyPlugin, const P extends Prefix = undefined>(
     self: Self,
     plugin: Plugin,
     options?: Options<P>,
-  ): Registered<Self, Plugin["tag"], P, Effect.Success<Plugin>["tools"]>;
+  ): RegisteredPlugin<Self, Plugin, P>;
 } = dual(
   isDataFirst,
   (self: AnyRegistry, plugin: AnyPlugin, { prefix = plugin.tag }: Options = {}) =>
-    register(self, [prefix, plugin]),
+    register(self, [prefix, plugin], plugin.kit),
 );
 
 // @effect-diagnostics experimentalApiUsage:off

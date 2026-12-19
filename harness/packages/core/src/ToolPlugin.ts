@@ -40,22 +40,22 @@ export class ToolPlugin<
 
 export type Any = ToolPlugin<string, string, ToolExtensionKit.Any>;
 
-export const make = <
-  const Pkg extends string,
-  const Id extends string,
-  Kit extends ToolExtensionKit.Any,
->(
-  packageName: Pkg,
-  id: Id,
-  kit: Kit,
-): Effect.Effect<ToolPlugin<Pkg, Id, Kit>, never, Tool.HandlersFor<ToolExtensionKit.Tools<Kit>>> =>
-  Effect.gen(function* () {
-    const handlers = yield* Effect.context<Tool.HandlersFor<ToolExtensionKit.Tools<Kit>>>();
+export const make =
+  <const Pkg extends string, const Id extends string>(packageName: Pkg, id: Id) =>
+  <Kit extends ToolExtensionKit.Any>(
+    kit: Kit,
+  ): Effect.Effect<
+    ToolPlugin<Pkg, Id, Kit>,
+    never,
+    Tool.HandlersFor<ToolExtensionKit.Tools<Kit>>
+  > =>
+    Effect.gen(function* () {
+      const handlers = yield* Effect.context<Tool.HandlersFor<ToolExtensionKit.Tools<Kit>>>();
 
-    return new ToolPlugin({
-      packageName,
-      id,
-      kit,
-      handlers,
+      return new ToolPlugin({
+        packageName,
+        id,
+        kit,
+        handlers,
+      });
     });
-  });

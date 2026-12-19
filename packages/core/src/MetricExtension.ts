@@ -54,3 +54,17 @@ export class MetricExtension<
 }
 
 export type Any = MetricExtension<string, string, any, any>;
+
+export const make = <
+  const Pkg extends string,
+  const Id extends string,
+  Success extends VersionedSchema.Any,
+  Failure extends VersionedSchema.Any,
+>(options: {
+  readonly packageName: Pkg;
+  readonly id: Id;
+  readonly name?: string;
+  readonly description?: string;
+  readonly success: Success;
+  readonly failure: Failure;
+}): MetricExtension<Pkg, Id, Success, Failure> => new MetricExtension(options);
