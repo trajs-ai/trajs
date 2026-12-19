@@ -12,6 +12,7 @@ packages:
 catalogMode: prefer
 
 catalog:
+  "@agentclientprotocol/sdk": ^2.15.0
   "@alchemy.run/cloudflare": ^2.0.0-beta.88
   "@alchemy.run/daytona": ^2.0.0-beta.88
   "@alchemy.run/e2b": ^2.0.0-beta.88
