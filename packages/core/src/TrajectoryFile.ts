@@ -122,9 +122,7 @@ export const toStream: {
 export const filterByMeta: {
   <Extkits extends ExtensionKits.Any>(
     predicate: (meta: Trajectory.TrajectoryPartMeta) => boolean,
-  ): <E, R, Kits extends Extkits = Extkits>(
-    self: TrajectoryFile<Kits, E, R>,
-  ) => TrajectoryFile<Kits, E, R>;
+  ): <E, R>(self: TrajectoryFile<Extkits, E, R>) => TrajectoryFile<Extkits, E, R>;
   <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile<Extkits, E, R>,
     predicate: (meta: Trajectory.TrajectoryPartMeta) => boolean,
@@ -213,53 +211,9 @@ export const cache: {
 const fromSelection = <Extkits extends ExtensionKits.Any, E, E2, R>(
   self: Pick<TrajectoryFile<Extkits, E, R>, "at" | "atRange">,
   selection: Effect.Effect<ReadonlyArray<readonly [number, Trajectory.TrajectoryPartMeta]>, E2, R>,
-): TrajectoryFile<Extkits, E | E2, R> => {
-  const getSelection = selection.pipe(Effect.cached, Effect.runSync);
-
-  return make({
-    length: getSelection.pipe(Effect.map((items) => items.length)),
-    at: (index) =>
-      getSelection.pipe(
-        Effect.flatMap((items) => {
-          const sourceIndex = items[index]?.[0];
-
-          return sourceIndex === undefined ? Effect.succeedNone : self.at(sourceIndex);
-        }),
-      ),
-    atRange: (start, end) =>
-      getSelection.pipe(
-        Effect.flatMap((items) =>
-          Effect.gen(function* () {
-            const from = Math.max(0, Math.trunc(start));
-            const until = Math.min(items.length, Math.trunc(end));
-            const first = items[from]?.[0];
-
-            if (!(from < until) || first === undefined) return [];
-
-            const parts: Array<Trajectory.TrajectoryPart<Extkits>> = [];
-            let rangeStart = first;
-            let rangeEnd = first + 1;
-
-            for (let i = from + 1; i < until; i++) {
-              const sourceIndex = items[i]?.[0];
-
-              if (sourceIndex === undefined) continue;
-
-              if (sourceIndex === rangeEnd) {
-                rangeEnd++;
-              } else {
-                parts.push(...(yield* self.atRange(rangeStart, rangeEnd)));
-                rangeStart = sourceIndex;
-                rangeEnd = sourceIndex + 1;
-              }
-            }
-
-            parts.push(...(yield* self.atRange(rangeStart, rangeEnd)));
-
-            return parts;
-          }),
-        ),
-      ),
-    metas: getSelection.pipe(Effect.map((items) => items.map(([, meta]) => meta))),
+): TrajectoryFile<Extkits, E | E2, R> =>
+  internal.make({
+    selection,
+    at: (index) => self.at(index),
+    atRange: (start, end) => self.atRange(start, end),
   });
-};

@@ -47,6 +47,9 @@ export const make = <Extkits extends ExtensionKits.Any, E, R>(
           continue;
         }
 
+        if (metadataBySession.has(session.id))
+          return yield* TrajectoryError.sessionAlreadyDeclared(session.id);
+
         ownPositions.set(session.id, []);
         metadataBySession.set(
           session.id,

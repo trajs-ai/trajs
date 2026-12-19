@@ -1,4 +1,4 @@
-import { Effect, Option, Predicate, Stream } from "effect";
+import { Effect, Iterable, Option, Predicate, Stream } from "effect";
 import { dual } from "effect/Function";
 
 import * as ExtensionKits from "#/ExtensionKits.ts";
@@ -97,70 +97,20 @@ const isSessionPartMeta = (meta: Trajectory.TrajectoryPartMeta): meta is Session
 const fromSelection = <Extkits extends ExtensionKits.Any, E, E2, R>(
   self: Pick<TrajectoryFile.TrajectoryFile<Extkits, E, R>, "at" | "atRange">,
   selection: Effect.Effect<ReadonlyArray<readonly [number, Session.SessionPartMetas]>, E2, R>,
-): SessionFile<Extkits, E | E2, R> => {
-  const getSelection = selection.pipe(Effect.cached, Effect.runSync);
-
-  return make({
-    length: getSelection.pipe(Effect.map((items) => items.length)),
-    at: (index) =>
-      getSelection.pipe(
-        Effect.flatMap((items) => {
-          const sourceIndex = items[index]?.[0];
-
-          return sourceIndex === undefined
-            ? Effect.succeedNone
-            : self.at(sourceIndex).pipe(Effect.map(Option.filter(isSessionPart)));
-        }),
-      ),
+): SessionFile<Extkits, E | E2, R> =>
+  internal.make({
+    selection,
+    at: (index) => self.at(index).pipe(Effect.map(Option.filter(isSessionPart))),
     atRange: (start, end) =>
-      getSelection.pipe(
-        Effect.flatMap((items) =>
-          Effect.gen(function* () {
-            const from = Math.max(0, Math.trunc(start));
-            const until = Math.min(items.length, Math.trunc(end));
-            const first = items[from]?.[0];
-
-            if (!(from < until) || first === undefined) return [];
-
-            const parts: Array<Session.SessionParts<Extkits>> = [];
-            let rangeStart = first;
-            let rangeEnd = first + 1;
-
-            for (let i = from + 1; i < until; i++) {
-              const sourceIndex = items[i]?.[0];
-
-              if (sourceIndex === undefined) continue;
-
-              if (sourceIndex === rangeEnd) {
-                rangeEnd++;
-              } else {
-                for (const part of yield* self.atRange(rangeStart, rangeEnd)) {
-                  if (isSessionPart(part)) parts.push(part);
-                }
-
-                rangeStart = sourceIndex;
-                rangeEnd = sourceIndex + 1;
-              }
-            }
-
-            for (const part of yield* self.atRange(rangeStart, rangeEnd)) {
-              if (isSessionPart(part)) parts.push(part);
-            }
-
-            return parts;
-          }),
-        ),
-      ),
-    metas: getSelection.pipe(Effect.map((items) => items.map(([, meta]) => meta))),
+      self.atRange(start, end).pipe(Effect.map(Iterable.filter(isSessionPart))),
   });
-};
 
 export const fromIndexes: {
   <Extkits extends ExtensionKits.Any>(
     indexes: ReadonlyArray<number>,
-  ): <E, R, Kits extends Extkits = Extkits>(
-    self: TrajectoryFile.TrajectoryFile<Kits, E, R>,
-  ) => SessionFile<Kits, E | TrajectoryError, R>;
+  ): <E, R>(
+    self: TrajectoryFile.TrajectoryFile<Extkits, E, R>,
+  ) => SessionFile<Extkits, E | TrajectoryError, R>;
   <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile.TrajectoryFile<Extkits, E, R>,
     indexes: ReadonlyArray<number>,
@@ -188,9 +138,7 @@ export const fromIndexes: {
 export const filterByMeta: {
   <Extkits extends ExtensionKits.Any>(
     predicate: (meta: Session.SessionPartMetas) => boolean,
-  ): <E, R, Kits extends Extkits = Extkits>(
-    self: SessionFile<Kits, E, R>,
-  ) => SessionFile<Kits, E, R>;
+  ): <E, R>(self: SessionFile<Extkits, E, R>) => SessionFile<Extkits, E, R>;
   <Extkits extends ExtensionKits.Any, E, R>(
     self: SessionFile<Extkits, E, R>,
     predicate: (meta: Session.SessionPartMetas) => boolean,
