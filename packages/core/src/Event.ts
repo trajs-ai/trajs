@@ -1,10 +1,10 @@
 import { Schema } from "effect";
 
 import type * as EventExtension from "#/EventExtension.ts";
-import { Message, Patch, type PatchEncoded } from "#/Prompt.ts";
+import * as Prompt from "#/Prompt.ts";
 
 export const EventPrompt = Schema.Struct({
-  content: Schema.Array(Message),
+  content: Schema.Array(Prompt.Message),
   modelId: Schema.optional(Schema.String),
 });
 
@@ -14,7 +14,7 @@ export type EventPromptEncoded = Schema.Codec.Encoded<typeof EventPrompt>;
 
 const EventFields = {
   prompt: Schema.optional(EventPrompt),
-  patch: Schema.optional(Patch),
+  patch: Schema.optional(Prompt.Patch),
 };
 
 export const UnknownEvent = Schema.Struct({
@@ -30,7 +30,7 @@ export type Event<Ext extends EventExtension.Any> = Ext extends EventExtension.A
   ? {
       readonly _tag: Ext["tag"];
       readonly prompt?: EventPrompt;
-      readonly patch?: Patch;
+      readonly patch?: Prompt.Patch;
       readonly data: Schema.Schema.Type<Ext["dataSchema"]>;
     }
   : never;
@@ -38,14 +38,14 @@ export type Event<Ext extends EventExtension.Any> = Ext extends EventExtension.A
 export interface EventEncoded {
   readonly _tag: string;
   readonly prompt?: EventPromptEncoded;
-  readonly patch?: PatchEncoded;
+  readonly patch?: Prompt.PatchEncoded;
   readonly data: unknown;
 }
 
 type EventMakeInput<Ext extends EventExtension.Any> = {
   readonly _tag?: Ext["tag"];
   readonly prompt?: EventPrompt;
-  readonly patch?: Patch;
+  readonly patch?: Prompt.Patch;
   readonly data: Ext["dataSchema"]["~type.make"];
 };
 

@@ -122,7 +122,9 @@ export const toStream: {
 export const filterByMeta: {
   <Extkits extends ExtensionKits.Any>(
     predicate: (meta: Trajectory.TrajectoryPartMeta) => boolean,
-  ): <E, R>(self: TrajectoryFile<Extkits, E, R>) => TrajectoryFile<Extkits, E, R>;
+  ): <E, R, Kits extends Extkits = Extkits>(
+    self: TrajectoryFile<Kits, E, R>,
+  ) => TrajectoryFile<Kits, E, R>;
   <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile<Extkits, E, R>,
     predicate: (meta: Trajectory.TrajectoryPartMeta) => boolean,

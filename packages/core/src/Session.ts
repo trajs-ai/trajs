@@ -179,7 +179,12 @@ export type EventPartEncoded = Schema.Codec.Encoded<
   ReturnType<typeof EventPart<EventExtensionKit.Any>>
 >;
 
-export const SessionParts = <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
+export type SessionParts<Extkits extends ExtensionKits.Any> =
+  | ResponsePart<ExtensionKits.ToolkitOf<Extkits>, Extkits["extra"]>
+  | MetricPart<Extkits["metric"]>
+  | EventPart<Extkits["event"]>;
+
+const makeSessionParts = <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
   Schema.Union([
     ResponsePart<ExtensionKits.ToolkitOf<Extkits>, Extkits["extra"]>({
       toolkit: ToolExtensionKit.toToolkit(extkits.tool),
@@ -189,9 +194,10 @@ export const SessionParts = <Extkits extends ExtensionKits.Any>(extkits: Extkits
     EventPart<Extkits["event"]>({ event: extkits.event }),
   ]);
 
-export type SessionParts<Extkits extends ExtensionKits.Any> = Schema.Schema.Type<
-  ReturnType<typeof SessionParts<Extkits>>
->;
+export const SessionParts: <Extkits extends ExtensionKits.Any>(
+  extkits: Extkits,
+) => Schema.Schema<SessionParts<Extkits>> &
+  Omit<ReturnType<typeof makeSessionParts<Extkits>>, "Type"> = makeSessionParts;
 
 export type SessionPartsEncoded = Schema.Codec.Encoded<
   ReturnType<typeof SessionParts<ExtensionKits.Any>>

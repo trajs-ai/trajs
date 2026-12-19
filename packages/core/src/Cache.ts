@@ -93,8 +93,6 @@ export const cache =
       return internal.make(file, options.capacity);
     });
 
-// FIXME: a part type cannot state its kits, so `Extkits` widens to
-// `ExtensionKits.Any` unless the stream is annotated `TrajectoryStream<Kits>`.
 export const cacheInMemory = <Extkits extends ExtensionKits.Any, E, R>(
   stream: Trajectory.TrajectoryStream<Extkits, E, R>,
 ): Effect.Effect<

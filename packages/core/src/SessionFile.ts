@@ -158,9 +158,9 @@ const fromSelection = <Extkits extends ExtensionKits.Any, E, E2, R>(
 export const fromIndexes: {
   <Extkits extends ExtensionKits.Any>(
     indexes: ReadonlyArray<number>,
-  ): <E, R>(
-    self: TrajectoryFile.TrajectoryFile<Extkits, E, R>,
-  ) => SessionFile<Extkits, E | TrajectoryError, R>;
+  ): <E, R, Kits extends Extkits = Extkits>(
+    self: TrajectoryFile.TrajectoryFile<Kits, E, R>,
+  ) => SessionFile<Kits, E | TrajectoryError, R>;
   <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile.TrajectoryFile<Extkits, E, R>,
     indexes: ReadonlyArray<number>,
@@ -188,7 +188,9 @@ export const fromIndexes: {
 export const filterByMeta: {
   <Extkits extends ExtensionKits.Any>(
     predicate: (meta: Session.SessionPartMetas) => boolean,
-  ): <E, R>(self: SessionFile<Extkits, E, R>) => SessionFile<Extkits, E, R>;
+  ): <E, R, Kits extends Extkits = Extkits>(
+    self: SessionFile<Kits, E, R>,
+  ) => SessionFile<Kits, E, R>;
   <Extkits extends ExtensionKits.Any, E, R>(
     self: SessionFile<Extkits, E, R>,
     predicate: (meta: Session.SessionPartMetas) => boolean,

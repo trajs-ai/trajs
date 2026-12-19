@@ -78,12 +78,17 @@ export type SessionPartEncoded = Schema.Codec.Encoded<
   ReturnType<typeof SessionPart<ExtraExtensionKit.Any>>
 >;
 
-export const TrajectoryPart = <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
-  Schema.Union([Session.SessionParts(extkits), SessionPart(extkits.extra)]);
+export type TrajectoryPart<Extkits extends ExtensionKits.Any> =
+  | Session.SessionParts<Extkits>
+  | SessionPart<Extkits["extra"]>;
 
-export type TrajectoryPart<Extkits extends ExtensionKits.Any> = Schema.Schema.Type<
-  ReturnType<typeof TrajectoryPart<Extkits>>
->;
+const makeTrajectoryPart = <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
+  Schema.Union([Session.SessionParts(extkits), SessionPart<Extkits["extra"]>(extkits.extra)]);
+
+export const TrajectoryPart: <Extkits extends ExtensionKits.Any>(
+  extkits: Extkits,
+) => Schema.Schema<TrajectoryPart<Extkits>> &
+  Omit<ReturnType<typeof makeTrajectoryPart<Extkits>>, "Type"> = makeTrajectoryPart;
 
 export const TrajectoryPartMeta = Schema.Union([Session.SessionPartMetas, SessionPartMeta]);
 
@@ -161,8 +166,6 @@ const makeRoute = <Extkits extends ExtensionKits.Any>(): Route<Extkits> => {
   );
 };
 
-// FIXME: a part type cannot state its kits, so `Extkits` widens to
-// `ExtensionKits.Any` unless the stream is annotated `TrajectoryStream<Kits>`.
 export const sessions: {
   (
     options?: SessionsOptions,
