@@ -37,4 +37,4 @@ export const TimestampInt = Schema.DateTimeUtcFromMillis.pipe(
   Schema.withConstructorDefault(DateTime.now),
 );
 
-export const Empty = Schema.Struct({ version: Schema.tag("1") }).pipe(VersionedSchema.make);
+export const Empty = Schema.Struct({ _version: Schema.tag("1") }).pipe(VersionedSchema.make);

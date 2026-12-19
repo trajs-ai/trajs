@@ -4,7 +4,7 @@ import { Schema } from "effect";
 
 const packageName = "@trajs/acp";
 
-const version = Schema.tag("2");
+const _version = Schema.tag("2");
 
 const Meta = Schema.optional(Schema.NullOr(Schema.Record(Schema.String, Schema.Unknown)));
 
@@ -116,7 +116,7 @@ const extension = <const Id extends string, const Fields extends Schema.Struct.F
     packageName,
     id,
     description,
-    dataSchema: Schema.Struct({ ...fields, version }).pipe(VersionedSchema.make),
+    dataSchema: Schema.Struct({ ...fields, _version }).pipe(VersionedSchema.make),
   });
 
 export const UserMessage = extension("user_message", "A user message in the session.", {

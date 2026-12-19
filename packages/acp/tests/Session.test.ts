@@ -6,22 +6,22 @@ describe("Session", () => {
   it("carries the protocol version in every payload", () => {
     const event = Session.Notice.make({
       data: {
-        version: "2",
+        _version: "2",
         severity: "info",
         title: "hello",
       },
     });
 
     expect(event._tag).toBe("@trajs/acp/notice");
-    expect(event.data.version).toBe("2");
+    expect(event.data._version).toBe("2");
   });
 
   it("rejects a payload from another protocol version", () => {
     expect(() =>
       Session.Notice.make({
         data: {
-          // @ts-expect-error version is the protocol version literal
-          version: "1",
+          // @ts-expect-error _version is the protocol version literal
+          _version: "1",
           severity: "info",
           title: "hello",
         },

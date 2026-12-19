@@ -11,7 +11,7 @@ import {
 
 export type AnyVersion = Schema.Literal<string> | Schema.tag<string>;
 
-type Fields = Schema.Struct.Fields & { readonly version: AnyVersion; readonly _tag?: AnyVersion };
+type Fields = Schema.Struct.Fields & { readonly _version: AnyVersion; readonly _tag?: AnyVersion };
 
 export type AnyVersioned = Schema.Struct<Schema.Struct.Fields> & { readonly fields: Fields };
 
@@ -58,7 +58,7 @@ function literal(ast: SchemaAST.Objects, name: string) {
 function variant(ast: SchemaAST.AST) {
   if (!SchemaAST.isObjects(ast)) throw new Error("Expected a versioned struct");
 
-  const version = literal(ast, "version");
+  const version = literal(ast, "_version");
 
   if (version === undefined) throw new Error("Missing version");
 
@@ -157,7 +157,7 @@ type Tagged<Tag extends string, Encoded> = Encoded extends object
 type TaggedEntry<Tag extends string, Entry extends Any> = VersionedSchema<
   Schema.TaggedStruct<
     Tag,
-    Omit<Entry["self"]["fields"], "_tag"> & Pick<Entry["self"]["fields"], "version">
+    Omit<Entry["self"]["fields"], "_tag"> & Pick<Entry["self"]["fields"], "_version">
   >,
   Tagged<Tag, Entry["Encoded"]>,
   Entry["DecodingServices"]
@@ -220,7 +220,7 @@ export function tagSchema(tag: string, entry: Any): Schema.Top {
     readOnly(
       SchemaGetter.transform((value: Any["Type"]) => ({
         ...value,
-        version: current.version,
+        _version: current.version,
         _tag: tag,
       })),
     ),

@@ -8,32 +8,32 @@ import * as McpServer from "effect/ai/McpServer";
 const packageName = "@trajs/harness-toolkit";
 
 const ReadFileParameters = Schema.Struct({
-  version: Schema.tag("1.0.0"),
+  _version: Schema.tag("1.0.0"),
   path: Schema.String,
 }).pipe(
   VersionedSchema.make,
   VersionedSchema.upgrade(
     (fields) => ({
       ...fields,
-      version: Schema.tag("1.1.0"),
+      _version: Schema.tag("1.1.0"),
       encoding: Schema.optional(Schema.String),
     }),
     {
       decode: SchemaGetter.transform((previous) => ({
         ...previous,
-        version: "1.1.0" as const,
+        _version: "1.1.0" as const,
       })),
     },
   ),
 );
 
 const ReadFileSuccess = Schema.Struct({
-  version: Schema.tag("1.0.0"),
+  _version: Schema.tag("1.0.0"),
   content: Schema.String,
 }).pipe(VersionedSchema.make);
 
 const ReadFileFailure = Schema.Struct({
-  version: Schema.tag("1.0.0"),
+  _version: Schema.tag("1.0.0"),
   message: Schema.String,
 }).pipe(VersionedSchema.make);
 
@@ -48,15 +48,17 @@ const ReadFile = ToolExtension.make({
 });
 
 const WriteFileParameters = Schema.Struct({
-  version: Schema.tag("1.0.0"),
+  _version: Schema.tag("1.0.0"),
   path: Schema.String,
   content: Schema.String,
 }).pipe(VersionedSchema.make);
 
-const WriteFileSuccess = Schema.Struct({ version: Schema.tag("1.0.0") }).pipe(VersionedSchema.make);
+const WriteFileSuccess = Schema.Struct({ _version: Schema.tag("1.0.0") }).pipe(
+  VersionedSchema.make,
+);
 
 const WriteFileFailure = Schema.Struct({
-  version: Schema.tag("1.0.0"),
+  _version: Schema.tag("1.0.0"),
   message: Schema.String,
 }).pipe(VersionedSchema.make);
 
@@ -71,12 +73,12 @@ const WriteFile = ToolExtension.make({
 });
 
 const ListDirectoryParameters = Schema.Struct({
-  version: Schema.tag("1.0.0"),
+  _version: Schema.tag("1.0.0"),
   path: Schema.String,
 }).pipe(VersionedSchema.make);
 
 const ListDirectorySuccess = Schema.Struct({
-  version: Schema.tag("1.0.0"),
+  _version: Schema.tag("1.0.0"),
   entries: Schema.Array(
     Schema.Struct({
       name: Schema.String,
@@ -86,7 +88,7 @@ const ListDirectorySuccess = Schema.Struct({
 }).pipe(VersionedSchema.make);
 
 const ListDirectoryFailure = Schema.Struct({
-  version: Schema.tag("1.0.0"),
+  _version: Schema.tag("1.0.0"),
   message: Schema.String,
 }).pipe(VersionedSchema.make);
 
@@ -101,17 +103,17 @@ const ListDirectory = ToolExtension.make({
 });
 
 const MakeDirectoryParameters = Schema.Struct({
-  version: Schema.tag("1.0.0"),
+  _version: Schema.tag("1.0.0"),
   path: Schema.String,
   recursive: Schema.optional(Schema.Boolean),
 }).pipe(VersionedSchema.make);
 
-const MakeDirectorySuccess = Schema.Struct({ version: Schema.tag("1.0.0") }).pipe(
+const MakeDirectorySuccess = Schema.Struct({ _version: Schema.tag("1.0.0") }).pipe(
   VersionedSchema.make,
 );
 
 const MakeDirectoryFailure = Schema.Struct({
-  version: Schema.tag("1.0.0"),
+  _version: Schema.tag("1.0.0"),
   message: Schema.String,
 }).pipe(VersionedSchema.make);
 
@@ -126,15 +128,15 @@ const MakeDirectory = ToolExtension.make({
 });
 
 const RemoveParameters = Schema.Struct({
-  version: Schema.tag("1.0.0"),
+  _version: Schema.tag("1.0.0"),
   path: Schema.String,
   recursive: Schema.optional(Schema.Boolean),
 }).pipe(VersionedSchema.make);
 
-const RemoveSuccess = Schema.Struct({ version: Schema.tag("1.0.0") }).pipe(VersionedSchema.make);
+const RemoveSuccess = Schema.Struct({ _version: Schema.tag("1.0.0") }).pipe(VersionedSchema.make);
 
 const RemoveFailure = Schema.Struct({
-  version: Schema.tag("1.0.0"),
+  _version: Schema.tag("1.0.0"),
   message: Schema.String,
 }).pipe(VersionedSchema.make);
 
@@ -149,7 +151,7 @@ const Remove = ToolExtension.make({
 });
 
 const failureOf = (error: FileSystemError) => ({
-  version: "1.0.0" as const,
+  _version: "1.0.0" as const,
   message: error.message,
 });
 
@@ -174,7 +176,7 @@ export const handlers = fileSystemKit.toLayer(
           Stream.decodeText({ encoding }),
           Stream.mkString,
           Effect.map((content) => ({
-            version: "1.0.0" as const,
+            _version: "1.0.0" as const,
             content,
           })),
           Effect.mapError(failureOf),
@@ -182,11 +184,11 @@ export const handlers = fileSystemKit.toLayer(
       write_file: ({ path, content }) =>
         fileSystem
           .write(path, encoder.encode(content))
-          .pipe(Effect.as({ version: "1.0.0" as const }), Effect.mapError(failureOf)),
+          .pipe(Effect.as({ _version: "1.0.0" as const }), Effect.mapError(failureOf)),
       list_directory: ({ path }) =>
         fileSystem.readDirectory(path).pipe(
           Effect.map((entries) => ({
-            version: "1.0.0" as const,
+            _version: "1.0.0" as const,
             entries,
           })),
           Effect.mapError(failureOf),
@@ -194,11 +196,11 @@ export const handlers = fileSystemKit.toLayer(
       make_directory: ({ path, recursive }) =>
         fileSystem
           .makeDirectory(path, { recursive })
-          .pipe(Effect.as({ version: "1.0.0" as const }), Effect.mapError(failureOf)),
+          .pipe(Effect.as({ _version: "1.0.0" as const }), Effect.mapError(failureOf)),
       remove: ({ path, recursive }) =>
         fileSystem
           .remove(path, { recursive })
-          .pipe(Effect.as({ version: "1.0.0" as const }), Effect.mapError(failureOf)),
+          .pipe(Effect.as({ _version: "1.0.0" as const }), Effect.mapError(failureOf)),
     };
   }),
 );
