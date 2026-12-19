@@ -44,3 +44,17 @@ export class ExtraExtension<
 }
 
 export type Any = ExtraExtension<string, string, VersionedSchema.Any, VersionedSchema.Any>;
+
+export const make = <
+  const Pkg extends string,
+  const Id extends string,
+  Response extends VersionedSchema.Any = never,
+  Session extends VersionedSchema.Any = never,
+>(options: {
+  readonly packageName: Pkg;
+  readonly id: Id;
+  readonly name?: string;
+  readonly description?: string;
+  readonly response?: Response;
+  readonly session?: Session;
+}): ExtraExtension<Pkg, Id, Response, Session> => new ExtraExtension(options);

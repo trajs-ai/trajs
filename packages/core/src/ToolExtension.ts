@@ -55,6 +55,23 @@ export type Any = ToolExtension<
   Tool.FailureMode
 >;
 
+export const make = <
+  const Pkg extends string,
+  const Id extends string,
+  Parameters extends VersionedSchema.Any,
+  Success extends VersionedSchema.Any,
+  Failure extends VersionedSchema.Any,
+  Mode extends Tool.FailureMode = "error",
+>(options: {
+  readonly packageName: Pkg;
+  readonly id: Id;
+  readonly description?: string;
+  readonly parameters: Parameters;
+  readonly success: Success;
+  readonly failure: Failure;
+  readonly failureMode?: Mode;
+}): ToolExtension<Pkg, Id, Parameters, Success, Failure, Mode> => new ToolExtension(options);
+
 export const ToolRepresentation = Schema.Struct({
   packageName: Schema.String,
   ...Tool.ToolRepresentation.fields,
@@ -100,7 +117,7 @@ export const fromRepresentation = (
   const { name, description, failureMode, parametersSchema, successSchema, failureSchema } =
     Tool.fromRepresentation(representation, options);
 
-  return new ToolExtension({
+  return make({
     packageName,
     id: name,
     description,

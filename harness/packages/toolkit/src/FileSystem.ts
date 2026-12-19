@@ -37,7 +37,7 @@ const ReadFileFailure = Schema.Struct({
   message: Schema.String,
 }).pipe(VersionedSchema.make);
 
-const ReadFile = new ToolExtension.ToolExtension({
+const ReadFile = ToolExtension.make({
   packageName,
   id: "read_file",
   description: "Read a UTF-8 text file.",
@@ -60,7 +60,7 @@ const WriteFileFailure = Schema.Struct({
   message: Schema.String,
 }).pipe(VersionedSchema.make);
 
-const WriteFile = new ToolExtension.ToolExtension({
+const WriteFile = ToolExtension.make({
   packageName,
   id: "write_file",
   description: "Write a UTF-8 text file.",
@@ -90,7 +90,7 @@ const ListDirectoryFailure = Schema.Struct({
   message: Schema.String,
 }).pipe(VersionedSchema.make);
 
-const ListDirectory = new ToolExtension.ToolExtension({
+const ListDirectory = ToolExtension.make({
   packageName,
   id: "list_directory",
   description: "List entries in a directory.",
@@ -115,7 +115,7 @@ const MakeDirectoryFailure = Schema.Struct({
   message: Schema.String,
 }).pipe(VersionedSchema.make);
 
-const MakeDirectory = new ToolExtension.ToolExtension({
+const MakeDirectory = ToolExtension.make({
   packageName,
   id: "make_directory",
   description: "Create a directory.",
@@ -138,7 +138,7 @@ const RemoveFailure = Schema.Struct({
   message: Schema.String,
 }).pipe(VersionedSchema.make);
 
-const Remove = new ToolExtension.ToolExtension({
+const Remove = ToolExtension.make({
   packageName,
   id: "remove",
   description: "Remove a file or directory.",
@@ -203,7 +203,8 @@ export const handlers = fileSystemKit.toLayer(
   }),
 );
 
-export const plugin = ToolPlugin.make(packageName, "file-system", fileSystemKit).pipe(
+export const plugin = fileSystemKit.pipe(
+  ToolPlugin.make(packageName, "file-system"),
   Effect.provide(handlers),
 );
 
