@@ -1,3 +1,5 @@
+export * as Cache from "#/Cache.ts";
+
 export * as Event from "#/Event.ts";
 
 export * as EventExtension from "#/EventExtension.ts";
@@ -43,6 +45,8 @@ export * as Trajectory from "#/Trajectory.ts";
 export * as TrajectoryFile from "#/TrajectoryFile.ts";
 
 export * as TrajectoryStore from "#/TrajectoryStore.ts";
+
+export * as Transform from "#/transform/index.ts";
 
 export * as View from "#/view/index.ts";
 

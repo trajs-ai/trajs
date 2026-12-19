@@ -110,10 +110,7 @@ export interface SessionWriter<Extkits extends ExtensionKits.Any> {
 export interface Producer<Extkits extends ExtensionKits.Any> extends SessionWriter<Extkits> {
   readonly extkits: Extkits;
   readonly end: Effect.Effect<boolean>;
-  readonly stream: Effect.Effect<
-    Stream.Stream<Trajectory.TrajectoryPart<Extkits>, ProduceError>,
-    ProduceError
-  >;
+  readonly stream: Trajectory.TrajectoryStream<Extkits, ProduceError>;
 }
 
 const capacity = 16;
@@ -146,7 +143,8 @@ export const make = Effect.fnUntraced(function* <Extkits extends ExtensionKits.A
   extkits: Extkits,
   options?: SessionOptions<Extkits>,
 ): Effect.fn.Return<Producer<Extkits>, ProduceError> {
-  const queue = yield* Queue.bounded<Trajectory.TrajectoryPart<Extkits>, Cause.Done>(capacity);
+  // Producers may finish before their stream is consumed.
+  const queue = yield* Queue.unbounded<Trajectory.TrajectoryPart<Extkits>, Cause.Done>();
   const lock = yield* Semaphore.make(1);
 
   const serialized = <A>(effect: Effect.Effect<A, ProduceError>) =>
@@ -299,7 +297,7 @@ export const make = Effect.fnUntraced(function* <Extkits extends ExtensionKits.A
     claimed = true;
 
     return Effect.succeed(Stream.fromQueue(queue).pipe(Stream.ensuring(Queue.shutdown(queue))));
-  });
+  }).pipe(Stream.unwrap);
 
   return {
     ...writer(main),
@@ -309,50 +307,10 @@ export const make = Effect.fnUntraced(function* <Extkits extends ExtensionKits.A
   };
 });
 
-interface UnknownSessionWriter {
-  readonly sessionId: number;
-  readonly declaration: Declaration<ExtensionKits.Empty>;
-  readonly produce: <Part>(
-    part: Part,
-  ) => Effect.Effect<Part & Session.SessionParts<ExtensionKits.Empty>, ProduceError>;
-  readonly fork: (
-    options?: ForkOptions<ExtensionKits.Empty>,
-  ) => Effect.Effect<UnknownSessionWriter, ProduceError>;
-}
-
-type UnknownProducer = UnknownSessionWriter & Pick<Producer<ExtensionKits.Empty>, "end" | "stream">;
-
-const isSessionPart = Schema.is(Session.SessionParts(ExtensionKits.empty));
-
-const unknownWriter = (writer: SessionWriter<ExtensionKits.Empty>): UnknownSessionWriter => ({
-  sessionId: writer.sessionId,
-  declaration: writer.declaration,
-  produce: Effect.fnUntraced(function* <Part>(part: Part) {
-    if (!isSessionPart(part))
-      return yield* ProduceError.invalidPart("Expected an Event, Response or Metric part");
-
-    yield* writer.produce(part);
-
-    return part;
-  }),
-  fork: (options) => writer.fork(options).pipe(Effect.map(unknownWriter)),
-});
-
-export const makeUnknown = (
-  options?: SessionOptions<ExtensionKits.Empty>,
-): Effect.Effect<UnknownProducer, ProduceError> =>
-  make(ExtensionKits.empty, options).pipe(
-    Effect.map((producer) => ({
-      ...unknownWriter(producer),
-      end: producer.end,
-      stream: producer.stream,
-    })),
-  );
-
 const withMetrics = <Extkits extends ExtensionKits.Any>(
   schema: MetricPartSchema<Extkits>,
   tags: ReadonlySet<string>,
-  stream: Stream.Stream<Trajectory.TrajectoryPart<Extkits>, ProduceError>,
+  stream: Trajectory.TrajectoryStream<Extkits, ProduceError>,
   execute: MetricProducerKit.MetricProducer<Extkits["metric"]>,
 ): Trajectory.TrajectoryStream<Extkits, ProduceError> => {
   type Part = Trajectory.TrajectoryPart<Extkits>;
@@ -405,11 +363,34 @@ const withMetrics = <Extkits extends ExtensionKits.Any>(
 export const asStream = <Extkits extends ExtensionKits.Any>(
   producer: Producer<Extkits>,
   execute: MetricProducerKit.MetricProducer<Extkits["metric"]>,
-): Effect.Effect<Trajectory.TrajectoryStream<Extkits, ProduceError>, ProduceError> =>
-  producer.stream.pipe(
-    Effect.map((stream) => {
-      const { schema, tags } = metricSchemaOf(producer.extkits);
+): Trajectory.TrajectoryStream<Extkits, ProduceError> => {
+  const { schema, tags } = metricSchemaOf(producer.extkits);
 
-      return withMetrics(schema, tags, stream, execute);
-    }),
-  );
+  return withMetrics(schema, tags, producer.stream, execute);
+};
+
+export const run = Effect.fnUntraced(function* <
+  Extkits extends ExtensionKits.Any,
+  A,
+  E,
+  RProduce,
+  RConsume,
+>(
+  extkits: Extkits,
+  execute: MetricProducerKit.MetricProducer<Extkits["metric"]>,
+  produce: (writer: SessionWriter<Extkits>) => Effect.Effect<unknown, ProduceError, RProduce>,
+  sink: Sink.Sink<A, Trajectory.TrajectoryPart<Extkits>, never, E, RConsume>,
+  options?: SessionOptions<Extkits>,
+) {
+  return yield* Effect.gen(function* () {
+    const producer = yield* make(extkits, options);
+    const stream = asStream(producer, execute);
+
+    const recording = produce(producer).pipe(Effect.ensuring(producer.end));
+    const consuming = Stream.run(stream, sink);
+
+    return yield* Effect.all([recording, consuming], { concurrency: 2 }).pipe(
+      Effect.map(([, result]) => result),
+    );
+  }).pipe(Effect.scoped);
+});

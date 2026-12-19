@@ -140,6 +140,9 @@ const makeRoute = <Extkits extends ExtensionKits.Any>(): Route<Extkits> => {
           : Effect.fail(TrajectoryError.sessionNotDeclared(session.id));
       }
 
+      if (declared.has(session.id))
+        return Effect.fail(TrajectoryError.sessionAlreadyDeclared(session.id));
+
       if (Predicate.isTagged(session, "sub") && !content.has(session.fork))
         return Effect.fail(TrajectoryError.sessionNotDeclared(session.id, session.fork));
 
@@ -166,7 +169,7 @@ const makeRoute = <Extkits extends ExtensionKits.Any>(): Route<Extkits> => {
   );
 };
 
-export const sessions: {
+export const sessionStreams: {
   (
     options?: SessionsOptions,
   ): <Extkits extends ExtensionKits.Any, E, R>(
