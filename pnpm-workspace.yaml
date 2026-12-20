@@ -7,6 +7,7 @@ packages:
   - env/alchemy/*
   - eval/packages/*
   - harness/packages/*
+  - olap/packages/*
   - tools/*
 
 catalogMode: prefer
@@ -19,17 +20,20 @@ catalog:
   "@aws-sdk/client-s3": ^3.1189.0
   "@changesets/changelog-github": ^2.0.1
   "@changesets/cli": ^3.1.0
+  "@clickhouse/client": ^1.26.0
   "@effect-aws/client-s3": ^2.0.0
   "@effect/ai-anthropic": ^4.2.1
   "@effect/ai-openai": ^4.2.1
   "@effect/ai-openai-compat": ^4.2.1
   "@effect/platform-bun": ^4.2.1
   "@effect/platform-node": ^4.2.1
+  "@effect/sql-clickhouse": ^4.2.1
   "@effect/tsgo": ^0.79.0
   "@noble/hashes": ^2.5.0
   "@types/bun": ^1.4.5
   "@types/node": ^26.6.12
   alchemy: ^2.0.0-beta.88
+  chdb: ^3.6.0
   e2b: ^2.68.0
   effect: ^4.2.1
   esbuild: 0.28.2
@@ -49,6 +53,8 @@ minimumReleaseAgeExclude:
   - "@aws-sdk/*"
   - "@types/node"
 allowBuilds:
+  # chdb's install script is a no-op; the platform binary ships in an optional dependency.
+  chdb: false
   # esbuild's install script puts the platform binary behind the `esbuild` entry.
   esbuild: true
   # node-pty's install script downloads a prebuilt addon or compiles it locally.
