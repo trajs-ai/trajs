@@ -41,10 +41,10 @@ jobs:
           persist-credentials: false
       - uses: pnpm/action-setup@v4
         with:
-          version: 12.10.1
+          version: 12.30.1
       - uses: actions/setup-node@v7
         with:
-          node-version: 26.11.1
+          node-version: 26.15.1
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # The packages are packed from their build output, as they are for a
