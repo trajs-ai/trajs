@@ -199,11 +199,11 @@ const isDataFirst = (args: IArguments) => Predicate.hasProperty(args[0], Registr
 const register = <E, R>(
   self: AnyRegistry,
   registration: Registration<E, R>,
-  kit?: ToolExtensionKit.Any,
+  produce?: ToolExtensionKit.Any,
 ) =>
   makeRegistry(
     self[Registrations].pipe(Chunk.append(registration)),
-    kit === undefined ? self.extensionKits : self.extensionKits.pipe(Chunk.append(kit)),
+    produce === undefined ? self.extensionKits : self.extensionKits.pipe(Chunk.append(produce)),
   );
 
 type RegisteredPlugin<
@@ -217,7 +217,7 @@ type RegisteredPlugin<
   Effect.Success<Plugin>["tools"],
   never,
   // Keep a choice of plugins in one kit so its alternatives are not all treated as registered.
-  Pick<Plugin["kit"], keyof ToolExtensionKit.Any>
+  Pick<Plugin["produce"], keyof ToolExtensionKit.Any>
 >;
 
 export const registerPlugin: {
@@ -233,7 +233,7 @@ export const registerPlugin: {
 } = dual(
   isDataFirst,
   (self: AnyRegistry, plugin: AnyPlugin, { prefix = plugin.tag }: Options = {}) =>
-    register(self, [prefix, plugin], plugin.kit),
+    register(self, [prefix, plugin], plugin.produce),
 );
 
 // @effect-diagnostics experimentalApiUsage:off
