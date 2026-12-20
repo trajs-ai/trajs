@@ -1,9 +1,10 @@
 import { Tool, type ToolExtensionKit, type Toolkit } from "@trajs/core";
-import { Chunk, Effect, Option, Predicate, Schema, Stream } from "effect";
+import { Chunk, Effect, Predicate, Schema } from "effect";
 import * as AiError from "effect/ai/AiError";
 import * as McpClient from "effect/ai/McpClient";
 import { dual } from "effect/Function";
 
+import * as internal from "#/internal/tool-registry.ts";
 import { PluginFailed } from "#/PluginError.ts";
 import type * as ToolPlugin from "#/ToolPlugin.ts";
 
@@ -62,67 +63,9 @@ export interface ToolRegistry<
   R = never,
   Kit extends ToolExtensionKit.Any = ToolExtensionKit.Any,
 > extends Effect.Effect<RegisteredTools<T>, E, R> {
-  readonly toolkits: Readonly<Kits>;
   readonly extensionKits: Chunk.Chunk<Kit>;
   readonly [Registrations]: Chunk.Chunk<Registration<E, R>>;
 }
-
-const isExecutionFailure = Schema.is(Tool.ExecutionFailure);
-
-const error = (method: string, reason: AiError.AiErrorReason) =>
-  AiError.make({ module: "ToolRegistry", method, reason });
-
-const notFound = (tools: Tools, name: string, method: "handle" | "call") =>
-  error(
-    `${name}.${method}`,
-    new AiError.ToolNotFoundError({ toolName: name, availableTools: Object.keys(tools) }),
-  );
-
-const makeCall = <T extends Tools>(toolkit: Toolkit.WithHandler<T>): RegisteredTools<T>["call"] =>
-  Effect.fnUntraced(function* (name, params, toolCallId) {
-    const { tools, handle } = toolkit;
-
-    if (!Object.hasOwn(tools, name)) return yield* notFound(tools, name, "call");
-
-    const codec = Schema.toCodecJson<T[typeof name]["parametersSchema"]>(
-      tools[name].parametersSchema,
-    );
-
-    const encoded = yield* Schema.encodeEffect(codec)(params).pipe(
-      Effect.mapError(({ message }) =>
-        error(
-          `${name}.call`,
-          new AiError.ToolParameterValidationError({ toolName: name, description: message }),
-        ),
-      ),
-    );
-
-    const output = yield* handle(name, encoded, toolCallId).pipe(Effect.flatMap(Stream.runLast));
-
-    if (Option.isNone(output)) {
-      return yield* Effect.die(new Error(`Tool "${name}" completed without a result`));
-    }
-
-    if (output.value.preliminary) {
-      return yield* Effect.die(new Error(`Tool "${name}" completed with only preliminary results`));
-    }
-
-    // SAFETY: Toolkit sets isFailure according to the result it emits.
-    const { isFailure, result } = output.value as
-      | { isFailure: true; result: Tool.FailureResult<T[typeof name]> }
-      | { isFailure: false; result: Tool.Success<T[typeof name]> };
-
-    if (!isFailure) return result;
-
-    if (isExecutionFailure(result)) {
-      return yield* error(
-        `${name}.call`,
-        new AiError.UnknownError({ description: `Tool execution failed: ${result.reason}` }),
-      );
-    }
-
-    return yield* Effect.fail(result);
-  });
 
 const rename = (tool: Tool.Any, name: string): Tool.Any => {
   if (Tool.isProviderDefined(tool)) throw new Error(`Cannot prefix provider-defined tool: ${name}`);
@@ -133,13 +76,12 @@ const rename = (tool: Tool.Any, name: string): Tool.Any => {
 };
 
 const makeRegistry = <
-  Kits extends Toolkits,
-  T extends Tools,
+  Kits extends Toolkits = Toolkits,
+  T extends Tools = Tools,
   E = never,
   R = never,
   Kit extends ToolExtensionKit.Any = never,
 >(
-  toolkits: Kits,
   registrations: Chunk.Chunk<Registration<E, R>> = Chunk.empty(),
   extensionKits: Chunk.Chunk<Kit> = Chunk.empty(),
 ): ToolRegistry<Kits, T, E, R, Kit> => {
@@ -163,8 +105,6 @@ const makeRegistry = <
       }
     };
 
-    for (const [prefix, toolkit] of Object.entries(toolkits)) add(prefix, toolkit);
-
     for (const [prefix, toolkit] of registrations) add(prefix, yield* toolkit);
 
     // SAFETY: each exposed name maps to the original tool and its handler.
@@ -174,15 +114,15 @@ const makeRegistry = <
         const route = routes.get(name);
 
         return route === undefined
-          ? Effect.fail(notFound(tools, name, "handle"))
+          ? Effect.fail(internal.notFound(tools, name, "handle"))
           : route.toolkit.handle(route.name, ...args);
       },
     } as Toolkit.WithHandler<T>;
 
-    return { ...toolkit, call: makeCall(toolkit) };
+    return { ...toolkit, call: internal.makeCall(toolkit) };
   });
 
-  return Object.assign(registry, { toolkits, extensionKits, [Registrations]: registrations });
+  return Object.assign(registry, { extensionKits, [Registrations]: registrations });
 };
 
 export function make(): ToolRegistry<{}, {}, never, never, never>;
@@ -190,7 +130,11 @@ export function make<const Kits extends Toolkits>(
   kits: Kits,
 ): ToolRegistry<Kits, NativeTools<Kits>, never, never, never>;
 export function make(kits: Toolkits = {}) {
-  return makeRegistry({ ...kits });
+  const registrations = Chunk.fromIterable(
+    Object.entries(kits).map(([prefix, toolkit]) => [prefix, Effect.succeed(toolkit)] as const),
+  );
+
+  return makeRegistry(registrations);
 }
 
 export const empty: ToolRegistry<{}, {}, never, never, never> = make();
@@ -218,10 +162,18 @@ export const transform = <
     return yield* to.pipe(Effect.provideContext(handlers));
   });
 
-  return makeRegistry({}, Chunk.of([null, toolkit]), registry.extensionKits);
+  return makeRegistry<{}, To, E | E1, R | R1, Kit>(
+    Chunk.of([null, toolkit]),
+    registry.extensionKits,
+  );
 };
 
 type AnyRegistry = ToolRegistry<Toolkits, Tools, unknown, unknown>;
+
+type KitsOf<Self extends AnyRegistry> =
+  Self extends ToolRegistry<infer Kits, Tools, unknown, unknown, ToolExtensionKit.Any>
+    ? Kits
+    : never;
 
 type AnyPlugin = ToolPlugin.ToolPlugin<string, string, any>;
 
@@ -235,7 +187,7 @@ type Registered<
   E = never,
   Kit extends ToolExtensionKit.Any = never,
 > = ToolRegistry<
-  Self["toolkits"],
+  KitsOf<Self>,
   Effect.Success<Self>["tools"] & Prefixed<P extends undefined ? Tag : P, T>,
   Effect.Error<Self> | E,
   Effect.Services<Self>,
@@ -250,7 +202,6 @@ const register = <E, R>(
   kit?: ToolExtensionKit.Any,
 ) =>
   makeRegistry(
-    self.toolkits,
     self[Registrations].pipe(Chunk.append(registration)),
     kit === undefined ? self.extensionKits : self.extensionKits.pipe(Chunk.append(kit)),
   );
