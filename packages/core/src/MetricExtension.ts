@@ -1,6 +1,8 @@
 import { VersionedSchema } from "@trajs/utils";
 import { Pipeable, Schema } from "effect";
 
+import * as Metric from "#/Metric.ts";
+
 export class MetricExtensionMetadata extends Schema.Class<
   MetricExtensionMetadata,
   { readonly brand: unique symbol }
@@ -28,6 +30,7 @@ export class MetricExtension<
     }>
   >;
   readonly metadata: MetricExtensionMetadata;
+  readonly make: Metric.MetricSchema<MetricExtension<Pkg, Id, Success, Failure>>["make"];
 
   constructor(options: {
     readonly packageName: Pkg;
@@ -50,6 +53,10 @@ export class MetricExtension<
       name: options.name,
       description: options.description,
     });
+
+    const schema = Metric.Metric<MetricExtension<Pkg, Id, Success, Failure>>(this);
+
+    this.make = (...args) => schema.make(...args);
   }
 }
 

@@ -81,6 +81,8 @@ export type ResponsePart<
   ExtraExtkit extends ExtraExtensionKit.Any,
 > = Schema.Schema.Type<ReturnType<typeof ResponsePart<Toolkit, ExtraExtkit>>>;
 
+export type AnyResponsePart = ResponsePart<Toolkit.Any, ExtraExtensionKit.Any>;
+
 export type ResponsePartEncoded = Schema.Codec.Encoded<
   ReturnType<typeof ResponsePart<Toolkit.Any, ExtraExtensionKit.Any>>
 >;
@@ -128,6 +130,8 @@ export type MetricPart<MetricExtkit extends MetricExtensionKit.Any> = Schema.Sch
   ReturnType<typeof MetricPart<MetricExtkit>>
 >;
 
+export type AnyMetricPart = MetricPart<MetricExtensionKit.Any>;
+
 export type MetricPartEncoded = Schema.Codec.Encoded<
   ReturnType<typeof MetricPart<MetricExtensionKit.Any>>
 >;
@@ -174,6 +178,8 @@ export const EventPart = <EventExtkit extends EventExtensionKit.Any>({
 export type EventPart<EventExtkit extends EventExtensionKit.Any> = Schema.Schema.Type<
   ReturnType<typeof EventPart<EventExtkit>>
 >;
+
+export type AnyEventPart = EventPart<EventExtensionKit.Any>;
 
 export type EventPartEncoded = Schema.Codec.Encoded<
   ReturnType<typeof EventPart<EventExtensionKit.Any>>
