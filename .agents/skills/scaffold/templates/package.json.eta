@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "description": "<%= it.description %>",
   "homepage": "https://github.com/trajs-ai/trajs",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "author": "Bowei Wang <wozluohd@gmail.com>",
   "repository": {
     "type": "git",

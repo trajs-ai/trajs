@@ -19,7 +19,7 @@
 <p align="center">
   <a href="https://tra.js.org/"><img alt="Documentation" src="https://img.shields.io/badge/docs-tra.js.org-1f6feb.svg"></a>
   <a href="https://www.npmjs.com/package/@trajs/core"><img alt="npm @trajs/core" src="https://img.shields.io/npm/v/@trajs/core?label=%40trajs%2Fcore&color=cb3837"></a>
-  <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
+  <a href="./LICENSE"><img alt="License: MITNC-1.0" src="https://img.shields.io/badge/License-MITNC--1.0-red.svg"></a>
   <img alt="Node" src="https://img.shields.io/badge/node-%E2%89%A522.18-3c873a.svg">
 </p>
 
@@ -188,6 +188,6 @@ because the Effect lint rules ship only in the Oxlint build it carries; plain
 
 ## License
 
-TRAJS is released under the [MIT License](./LICENSE).
+TRAJS is released under the [MIT + NO CLAUDE License (MITNC-1.0)](./LICENSE).
 
 Copyright © 2026 Bowei Wang.
