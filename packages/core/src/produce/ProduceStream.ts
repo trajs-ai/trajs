@@ -41,7 +41,6 @@ export const make = <Extkits extends ExtensionKits.Any>(
     const declared = new Set<number>();
     const content = new Set<string>();
     const ended = yield* Ref.make(false);
-    const consumed = yield* Ref.make(false);
     const lock = yield* Semaphore.make(1);
     let nextSessionId = Trajectory.mainSessionId + 1;
 
@@ -117,11 +116,7 @@ export const make = <Extkits extends ExtensionKits.Any>(
       ),
     );
 
-    const stream = Effect.gen(function* () {
-      if (yield* consumed.pipe(Ref.getAndSet(true))) return yield* ProduceError.streamConsumed();
-
-      return source.pipe(Stream.ensuring(close));
-    }).pipe(Stream.unwrap);
+    const stream = source.pipe(Stream.ensuring(close));
 
     return Object.assign(stream, { forkSession, forkFromPart });
   });

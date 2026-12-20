@@ -22,17 +22,7 @@ export class ProduceInvalidPart extends Data.TaggedError("ProduceInvalidPart")<{
   }
 }
 
-export class ProduceStreamConsumed extends Data.TaggedError("ProduceStreamConsumed") {
-  override get message(): string {
-    return "The recording stream already has a reader";
-  }
-}
-
-export type ProduceErrorReason =
-  | ProduceEnded
-  | ProduceNotFound
-  | ProduceInvalidPart
-  | ProduceStreamConsumed;
+export type ProduceErrorReason = ProduceEnded | ProduceNotFound | ProduceInvalidPart;
 
 export class ProduceError extends Data.TaggedError("ProduceError")<{
   readonly reason: ProduceErrorReason;
@@ -44,8 +34,6 @@ export class ProduceError extends Data.TaggedError("ProduceError")<{
 
   static readonly invalidPart = (cause: SchemaIssue.Issue | string) =>
     new ProduceError({ reason: new ProduceInvalidPart({ cause }) });
-
-  static readonly streamConsumed = () => new ProduceError({ reason: new ProduceStreamConsumed() });
 
   override get message(): string {
     return this.reason.message;
