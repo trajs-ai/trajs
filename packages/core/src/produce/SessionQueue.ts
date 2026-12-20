@@ -31,12 +31,24 @@ export type EventInput<Extkits extends ExtensionKits.Any> = EventExtensionKit.Ev
   Extkits["event"]
 >;
 
-export interface SessionQueue<
+export interface SessionEnqueue<
   Extkits extends ExtensionKits.Any = ExtensionKits.Empty,
-> extends Queue.Queue<Session.SessionParts<Extkits>, ProduceError | Cause.Done> {
+> extends Queue.Enqueue<Session.SessionParts<Extkits>, ProduceError | Cause.Done> {
   readonly sessionId: number;
   readonly parts: Parts<Extkits>;
 }
+
+export interface SessionDequeue<
+  Extkits extends ExtensionKits.Any = ExtensionKits.Empty,
+> extends Queue.Dequeue<Session.SessionParts<Extkits>, ProduceError | Cause.Done> {
+  readonly sessionId: number;
+}
+
+export type SessionQueue<Extkits extends ExtensionKits.Any = ExtensionKits.Empty> = Queue.Queue<
+  Session.SessionParts<Extkits>,
+  ProduceError | Cause.Done
+> &
+  SessionEnqueue<Extkits>;
 
 export const make =
   <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
@@ -47,7 +59,7 @@ export const make =
 
 export const enqueuePrompt =
   (input: Event.EventPrompt, meta?: Meta) =>
-  <Extkits extends ExtensionKits.Any>(queue: SessionQueue<Extkits>) =>
+  <Extkits extends ExtensionKits.Any>(queue: SessionEnqueue<Extkits>) =>
     Queue.offer(queue, queue.parts.prompt({ ...meta, ...input, sessionId: queue.sessionId }));
 
 export const enqueueResponse =
@@ -55,43 +67,43 @@ export const enqueueResponse =
     response: ResponseInput<Extkits>,
     options?: { readonly extra?: ResponseExtra<Extkits>; readonly meta?: Meta },
   ) =>
-  (queue: SessionQueue<Extkits>) =>
-    Queue.offer(
-      queue,
-      queue.parts.response({
-        ...options?.meta,
-        sessionId: queue.sessionId,
-        response,
-        extra: options?.extra,
-      }),
-    );
+  (queue: SessionEnqueue<Extkits>) => {
+    const part = queue.parts.response({
+      ...options?.meta,
+      sessionId: queue.sessionId,
+      response,
+      extra: options?.extra,
+    });
+
+    return Queue.offer(queue, part);
+  };
 
 export const enqueueMetric =
   <Extkits extends ExtensionKits.Any>(
     metric: MetricInput<Extkits>,
     meta?: Meta & Metric.MetricAttach,
   ) =>
-  (queue: SessionQueue<Extkits>) =>
+  (queue: SessionEnqueue<Extkits>) =>
     Queue.offer(queue, queue.parts.metric({ ...meta, extTag: metric._tag, metric }));
 
 export const enqueueEvent =
   <Extkits extends ExtensionKits.Any>(event: EventInput<Extkits>, meta?: Meta) =>
-  (queue: SessionQueue<Extkits>) =>
-    Queue.offer(
-      queue,
-      queue.parts.event({
-        ...meta,
-        sessionId: queue.sessionId,
-        extTag: event._tag,
-        event,
-      }),
-    );
+  (queue: SessionEnqueue<Extkits>) => {
+    const part = queue.parts.event({
+      ...meta,
+      sessionId: queue.sessionId,
+      extTag: event._tag,
+      event,
+    });
 
-export const enqueueResponsePart = (part: Session.AnyResponsePart) => (queue: SessionQueue) =>
+    return Queue.offer(queue, part);
+  };
+
+export const enqueueResponsePart = (part: Session.AnyResponsePart) => (queue: SessionEnqueue) =>
   Queue.offer(queue, part);
 
-export const enqueueMetricPart = (part: Session.AnyMetricPart) => (queue: SessionQueue) =>
+export const enqueueMetricPart = (part: Session.AnyMetricPart) => (queue: SessionEnqueue) =>
   Queue.offer(queue, part);
 
-export const enqueueEventPart = (part: Session.AnyEventPart) => (queue: SessionQueue) =>
+export const enqueueEventPart = (part: Session.AnyEventPart) => (queue: SessionEnqueue) =>
   Queue.offer(queue, part);
