@@ -26,44 +26,19 @@ export type UnknownEvent = Schema.Schema.Type<typeof UnknownEvent>;
 
 export type UnknownEventEncoded = Schema.Codec.Encoded<typeof UnknownEvent>;
 
+export type EventEncoded = Schema.Codec.Encoded<EventSchema<EventExtension.Any>>;
+
+export type EventSchema<Ext extends EventExtension.Any> = Schema.TaggedStruct<
+  Ext["tag"],
+  typeof EventFields & { readonly data: Ext["dataSchema"] }
+>;
+
 export type Event<Ext extends EventExtension.Any> = Ext extends EventExtension.Any
-  ? {
-      readonly _tag: Ext["tag"];
-      readonly prompt?: EventPrompt;
-      readonly patch?: Prompt.Patch;
-      readonly data: Schema.Schema.Type<Ext["dataSchema"]>;
-    }
-  : never;
-
-export interface EventEncoded {
-  readonly _tag: string;
-  readonly prompt?: EventPromptEncoded;
-  readonly patch?: Prompt.PatchEncoded;
-  readonly data: unknown;
-}
-
-type EventMakeInput<Ext extends EventExtension.Any> = {
-  readonly _tag?: Ext["tag"];
-  readonly prompt?: EventPrompt;
-  readonly patch?: Prompt.Patch;
-  readonly data: Ext["dataSchema"]["~type.make"];
-};
-
-export type EventSchema<Ext extends EventExtension.Any> = Ext extends EventExtension.Any
-  ? Schema.Codec<
-      Event<Ext>,
-      EventEncoded,
-      Ext["dataSchema"]["DecodingServices"],
-      Ext["dataSchema"]["EncodingServices"]
-    > & {
-      readonly "~type.make.in": EventMakeInput<Ext>;
-      readonly "~type.make": EventMakeInput<Ext>;
-    }
+  ? Schema.Schema.Type<EventSchema<Ext>>
   : never;
 
 export const Event = <Ext extends EventExtension.Any>({ tag, dataSchema }: Ext): EventSchema<Ext> =>
-  // SAFETY: `Event` describes `EventSchema`'s tagged shape; the cast only states distributivity.
   Schema.TaggedStruct(tag, {
     ...EventFields,
     data: dataSchema,
-  }) as any;
+  });

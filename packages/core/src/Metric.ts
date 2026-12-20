@@ -19,39 +19,21 @@ export type UnknownMetric = Schema.Schema.Type<typeof UnknownMetric>;
 export type UnknownMetricEncoded = Schema.Codec.Encoded<typeof UnknownMetric>;
 
 export type Metric<Ext extends MetricExtension.Any> = Ext extends MetricExtension.Any
-  ? {
-      readonly _tag: Ext["tag"];
-      readonly data: Schema.Schema.Type<Ext["dataSchema"]>;
-    }
+  ? Schema.Schema.Type<MetricSchema<Ext>>
   : never;
 
-export interface MetricEncoded {
-  readonly _tag: string;
-  readonly data: unknown;
-}
+export type MetricEncoded = Schema.Codec.Encoded<MetricSchema<MetricExtension.Any>>;
 
-export type MetricSchema<Ext extends MetricExtension.Any> = Ext extends MetricExtension.Any
-  ? Schema.Codec<
-      Metric<Ext>,
-      MetricEncoded,
-      Ext["success"]["DecodingServices"] | Ext["failure"]["DecodingServices"],
-      Ext["success"]["EncodingServices"] | Ext["failure"]["EncodingServices"]
-    >
-  : never;
+export type MetricSchema<Ext extends MetricExtension.Any> = Schema.TaggedStruct<
+  Ext["tag"],
+  { readonly data: Ext["dataSchema"] }
+>;
 
-// SAFETY: the tagged fields are exactly the handwritten `Metric` and `MetricEncoded` shapes,
-// which TypeScript cannot relate to `Schema.Codec` through the generic data union.
 export const Metric = <Ext extends MetricExtension.Any>(ext: Ext): MetricSchema<Ext> =>
-  Schema.TaggedStruct(ext.tag, { data: ext.dataSchema }) as any;
+  Schema.TaggedStruct(ext.tag, { data: ext.dataSchema });
 
 export type Any = Metric<MetricExtension.Any>;
 
-export type SuccessOf<Ext> =
-  Ext extends MetricExtension.MetricExtension<string, string, infer Success, infer _Failure>
-    ? Success
-    : never;
+export type SuccessOf<Ext extends MetricExtension.Any> = Ext["success"];
 
-export type FailureOf<Ext> =
-  Ext extends MetricExtension.MetricExtension<string, string, infer _Success, infer Failure>
-    ? Failure
-    : never;
+export type FailureOf<Ext extends MetricExtension.Any> = Ext["failure"];
