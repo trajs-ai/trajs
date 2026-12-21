@@ -29,6 +29,7 @@ catalog:
   "@effect/platform-node": ^4.2.1
   "@effect/sql-clickhouse": ^4.2.1
   "@effect/tsgo": ^0.79.0
+  "@hyperlark/hyperlark": ^0.1.0-beta.5
   "@noble/hashes": ^2.5.0
   "@types/bun": ^1.4.5
   "@types/node": ^26.6.12

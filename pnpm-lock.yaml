@@ -231,6 +231,9 @@ catalogs:
     '@effect/tsgo':
       specifier: ^0.79.0
       version: 0.79.0
+    '@hyperlark/hyperlark':
+      specifier: ^0.1.0-beta.5
+      version: 0.1.0-beta.5
     '@noble/hashes':
       specifier: ^2.5.0
       version: 2.5.0
@@ -722,6 +725,25 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(typescript@7.1.2)(yaml@2.9.1)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.11.1(@types/node@26.6.12)(@vitest/ui@5.1.2)(esbuild@0.28.2)(typescript@7.1.2)(yaml@2.9.1)
+
+  harness/packages/apply-patch:
+    dependencies:
+      '@hyperlark/hyperlark':
+        specifier: 'catalog:'
+        version: 0.1.0-beta.5
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -1703,6 +1725,10 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@hyperlark/hyperlark@0.1.0-beta.5':
+    resolution: {integrity: sha512-HZuWziojOA7eO66HqeCxsVPXunzEAGLLfdueCBIlNx1xJf+0Mmju1ZLYg8Azyx/My3Q5KXRnqv/3YtSsOwcE/A==}
+    engines: {node: '>=22'}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -4263,6 +4289,8 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@hyperlark/hyperlark@0.1.0-beta.5': {}
 
   '@img/colour@1.1.0': {}
 
