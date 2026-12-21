@@ -175,6 +175,43 @@ type KitsOf<Self extends AnyRegistry> =
     ? Kits
     : never;
 
+type MergedTools<Registries extends ReadonlyArray<AnyRegistry>> = Toolkit.MergeRecords<
+  { [I in keyof Registries]: Effect.Success<Registries[I]>["tools"] }[number]
+>;
+
+type Merged<Registries extends ReadonlyArray<AnyRegistry>> = ToolRegistry<
+  {},
+  MergedTools<Registries>,
+  Effect.Error<Registries[number]>,
+  Effect.Services<Registries[number]>,
+  Chunk.Chunk.Infer<Registries[number]["extensionKits"]>
+>;
+
+export const merge = <const Registries extends ReadonlyArray<AnyRegistry>>(
+  ...registries: Registries
+): Merged<Registries> =>
+  makeRegistry<
+    {},
+    MergedTools<Registries>,
+    Effect.Error<Registries[number]>,
+    Effect.Services<Registries[number]>,
+    Chunk.Chunk.Infer<Registries[number]["extensionKits"]>
+  >(
+    Chunk.fromIterable(registries).pipe(
+      // SAFETY: a registry's registrations carry its own `E` and `R`, which are part of `Merged`.
+      Chunk.flatMap((registry) => registry[Registrations] as Chunk.Chunk<Registration<any, any>>),
+    ),
+    Chunk.fromIterable(registries).pipe(
+      // SAFETY: a registry's extension kits are part of `Merged`'s `Kit`.
+      Chunk.flatMap(
+        (registry) =>
+          registry.extensionKits as Chunk.Chunk<
+            Chunk.Chunk.Infer<Registries[number]["extensionKits"]>
+          >,
+      ),
+    ),
+  );
+
 type AnyPlugin = ToolPlugin.ToolPlugin<string, string, any>;
 
 type Options<P extends Prefix = Prefix> = { readonly prefix?: P };

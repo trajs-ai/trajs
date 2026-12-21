@@ -2,6 +2,8 @@ import type { Tool, Toolkit } from "@trajs/core";
 import { Effect, Option, Schema, Stream } from "effect";
 import * as AiError from "effect/ai/AiError";
 
+import * as ToolRegistry from "#/ToolRegistry.ts";
+
 export const ToolRuntimeTypeId = "~trajs/harness/ToolRuntime";
 
 type Tools = Record<string, Tool.Any>;
@@ -129,3 +131,18 @@ export const make = <
   toolkit: ExposeToolkit<Expose>,
   handlers: RuntimeHandler<Expose, E, R>,
 ): ToolRuntime<Pkg, Id, Expose, E, R> => new ToolRuntime({ packageName, id, toolkit, handlers });
+
+export const toRegistry = <Pkg extends string, Id extends string, Expose extends Tools, E, R>(
+  runtime: ToolRuntime<Pkg, Id, Expose, E, R>,
+): ToolRegistry.ToolRegistry<{}, Expose, E, R, never> => {
+  const toolkit = Effect.isEffect(runtime.toolkit) ? runtime.toolkit : runtime.toolkit({});
+
+  return ToolRegistry.transform(ToolRegistry.empty, toolkit, (source) =>
+    Effect.gen(function* () {
+      const input = yield* runtimeInput(source);
+      const result = runtime.handlers(input);
+
+      return yield* Effect.isEffect(result) ? result : Effect.succeed(result);
+    }),
+  );
+};
