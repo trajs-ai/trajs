@@ -23,7 +23,8 @@ export class EventExtension<
   readonly tag: `${Pkg}/${Id}`;
   readonly dataSchema: DataSchema;
   readonly metadata: EventExtensionMetadata;
-  readonly make: Event.EventSchema<EventExtension<Pkg, Id, DataSchema>>["make"];
+
+  readonly event: Event.EventSchema<EventExtension<Pkg, Id, DataSchema>>;
 
   constructor({
     packageName,
@@ -44,9 +45,7 @@ export class EventExtension<
     this.dataSchema = dataSchema;
     this.metadata = new EventExtensionMetadata({ name, description });
 
-    const schema = Event.Event(this);
-
-    this.make = (...args) => schema.make(...args);
+    this.event = Event.Event(this);
   }
 }
 

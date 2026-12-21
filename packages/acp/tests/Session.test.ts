@@ -4,7 +4,7 @@ import * as Session from "#/Session.ts";
 
 describe("Session", () => {
   it("carries the protocol version in every payload", () => {
-    const event = Session.Notice.make({
+    const event = Session.Notice.event.make({
       data: {
         _version: "2",
         severity: "info",
@@ -18,7 +18,7 @@ describe("Session", () => {
 
   it("rejects a payload from another protocol version", () => {
     expect(() =>
-      Session.Notice.make({
+      Session.Notice.event.make({
         data: {
           // @ts-expect-error _version is the protocol version literal
           _version: "1",

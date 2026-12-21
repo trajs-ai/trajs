@@ -256,7 +256,7 @@ export const parts = <Extkits extends ExtensionKits.Any>(extkits: Extkits) => {
       return PromptPart.make({
         ...rest,
         extTag: EventExtension.UserInput.tag,
-        event: EventExtension.UserInput.make({
+        event: EventExtension.UserInput.event.make({
           prompt: { content, modelId },
           data: {},
         }),
