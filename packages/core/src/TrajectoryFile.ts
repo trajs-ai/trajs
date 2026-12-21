@@ -4,7 +4,8 @@ import { dual } from "effect/Function";
 import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as internal from "#/internal/cache.ts";
 import { type AnyFile, isFile, make as makeFile } from "#/internal/file.ts";
-import * as Trajectory from "#/Trajectory.ts";
+import * as TrajectoryParts from "#/TrajectoryParts.ts";
+import * as TrajectoryStream from "#/TrajectoryStream.ts";
 
 export interface TrajectoryFile<
   Extkits extends ExtensionKits.Any,
@@ -17,14 +18,14 @@ export interface TrajectoryFile<
 
   readonly at: (
     index: number,
-  ) => Effect.Effect<Option.Option<Trajectory.TrajectoryPart<Extkits>>, E, R>;
+  ) => Effect.Effect<Option.Option<TrajectoryParts.TrajectoryParts<Extkits>>, E, R>;
 
   readonly atRange: (
     start: number,
     end: number,
-  ) => Effect.Effect<Trajectory.TrajectoryArray<Extkits>, E, R>;
+  ) => Effect.Effect<TrajectoryParts.TrajectoryArray<Extkits>, E, R>;
 
-  readonly metas: Effect.Effect<ReadonlyArray<Trajectory.TrajectoryPartMeta>, E, R>;
+  readonly metas: Effect.Effect<ReadonlyArray<TrajectoryParts.TrajectoryPartMeta>, E, R>;
 }
 
 export type UnknownTrajectoryFile<E = never, R = never> = TrajectoryFile<ExtensionKits.Empty, E, R>;
@@ -34,12 +35,12 @@ export const make = <Extkits extends ExtensionKits.Any, E = never, R = never>(fi
   readonly changes?: Stream.Stream<number, E, R>;
   readonly at: (
     index: number,
-  ) => Effect.Effect<Option.Option<Trajectory.TrajectoryPart<Extkits>>, E, R>;
+  ) => Effect.Effect<Option.Option<TrajectoryParts.TrajectoryParts<Extkits>>, E, R>;
   readonly atRange?: (
     start: number,
     end: number,
-  ) => Effect.Effect<Trajectory.TrajectoryArray<Extkits>, E, R>;
-  readonly metas: Effect.Effect<ReadonlyArray<Trajectory.TrajectoryPartMeta>, E, R>;
+  ) => Effect.Effect<TrajectoryParts.TrajectoryArray<Extkits>, E, R>;
+  readonly metas: Effect.Effect<ReadonlyArray<TrajectoryParts.TrajectoryPartMeta>, E, R>;
 }): TrajectoryFile<Extkits, E, R> => makeFile(file);
 
 // Retypes only: nothing is decoded, so a payload keeps whatever the writer produced.
@@ -89,17 +90,17 @@ export const toStream: {
     readonly chunkSize?: number;
   }): <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile<Extkits, E, R>,
-  ) => Trajectory.TrajectoryStream<Extkits, E, R>;
+  ) => TrajectoryStream.TrajectoryStream<Extkits, E, R>;
   <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile<Extkits, E, R>,
     options?: { readonly chunkSize?: number },
-  ): Trajectory.TrajectoryStream<Extkits, E, R>;
+  ): TrajectoryStream.TrajectoryStream<Extkits, E, R>;
 } = dual(
   (args) => isFile(args[0]),
   <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile<Extkits, E, R>,
     { chunkSize = 64 }: { readonly chunkSize?: number } = {},
-  ): Trajectory.TrajectoryStream<Extkits, E, R> =>
+  ): TrajectoryStream.TrajectoryStream<Extkits, E, R> =>
     Effect.gen(function* () {
       const length = yield* self.length;
       const size = Math.max(1, Math.floor(chunkSize) || 0);
@@ -120,23 +121,23 @@ export const toStream: {
 
 export const filterByMeta: {
   <Extkits extends ExtensionKits.Any>(
-    predicate: (meta: Trajectory.TrajectoryPartMeta) => boolean,
+    predicate: (meta: TrajectoryParts.TrajectoryPartMeta) => boolean,
   ): <E, R>(self: TrajectoryFile<Extkits, E, R>) => TrajectoryFile<Extkits, E, R>;
   <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile<Extkits, E, R>,
-    predicate: (meta: Trajectory.TrajectoryPartMeta) => boolean,
+    predicate: (meta: TrajectoryParts.TrajectoryPartMeta) => boolean,
   ): TrajectoryFile<Extkits, E, R>;
 } = dual(
   2,
   <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile<Extkits, E, R>,
-    predicate: (meta: Trajectory.TrajectoryPartMeta) => boolean,
+    predicate: (meta: TrajectoryParts.TrajectoryPartMeta) => boolean,
   ): TrajectoryFile<Extkits, E, R> =>
     fromSelection(
       self,
       self.metas.pipe(
         Effect.map((metas) => {
-          const selected: Array<readonly [number, Trajectory.TrajectoryPartMeta]> = [];
+          const selected: Array<readonly [number, TrajectoryParts.TrajectoryPartMeta]> = [];
 
           for (let i = 0; i < metas.length; i++) {
             const meta = metas[i];
@@ -152,24 +153,24 @@ export const filterByMeta: {
 
 export const filter: {
   <Extkits extends ExtensionKits.Any>(
-    predicate: (part: Trajectory.TrajectoryPart<Extkits>) => boolean,
+    predicate: (part: TrajectoryParts.TrajectoryParts<Extkits>) => boolean,
   ): <E, R>(self: TrajectoryFile<Extkits, E, R>) => TrajectoryFile<Extkits, E, R>;
   <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile<Extkits, E, R>,
-    predicate: (part: Trajectory.TrajectoryPart<Extkits>) => boolean,
+    predicate: (part: TrajectoryParts.TrajectoryParts<Extkits>) => boolean,
   ): TrajectoryFile<Extkits, E, R>;
 } = dual(
   2,
   <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile<Extkits, E, R>,
-    predicate: (part: Trajectory.TrajectoryPart<Extkits>) => boolean,
+    predicate: (part: TrajectoryParts.TrajectoryParts<Extkits>) => boolean,
   ): TrajectoryFile<Extkits, E, R> =>
     fromSelection(
       self,
       Effect.gen(function* () {
         const length = yield* self.length;
         const metas = yield* self.metas;
-        const selected: Array<readonly [number, Trajectory.TrajectoryPartMeta]> = [];
+        const selected: Array<readonly [number, TrajectoryParts.TrajectoryPartMeta]> = [];
 
         for (let start = 0; start < length; start += 64) {
           const chunk = yield* self.atRange(start, Math.min(start + 64, length));
@@ -209,7 +210,11 @@ export const cache: {
 
 const fromSelection = <Extkits extends ExtensionKits.Any, E, E2, R>(
   self: Pick<TrajectoryFile<Extkits, E, R>, "at" | "atRange">,
-  selection: Effect.Effect<ReadonlyArray<readonly [number, Trajectory.TrajectoryPartMeta]>, E2, R>,
+  selection: Effect.Effect<
+    ReadonlyArray<readonly [number, TrajectoryParts.TrajectoryPartMeta]>,
+    E2,
+    R
+  >,
 ): TrajectoryFile<Extkits, E | E2, R> =>
   internal.make({
     selection,

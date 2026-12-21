@@ -30,13 +30,15 @@ export * as ResponseExtension from "#/ResponseExtension.ts";
 
 export * as ResponseExtensionKit from "#/ResponseExtensionKit.ts";
 
-export * as Session from "#/Session.ts";
-
 export * as SessionExtension from "#/SessionExtension.ts";
 
 export * as SessionExtensionKit from "#/SessionExtensionKit.ts";
 
 export * as SessionFile from "#/SessionFile.ts";
+
+export * as SessionParts from "#/SessionParts.ts";
+
+export * as SessionStream from "#/SessionStream.ts";
 
 export * as SessionTree from "#/SessionTree.ts";
 
@@ -48,11 +50,13 @@ export * as ToolExtensionKit from "#/ToolExtensionKit.ts";
 
 export * as Toolkit from "#/Toolkit.ts";
 
-export * as Trajectory from "#/Trajectory.ts";
-
 export * as TrajectoryFile from "#/TrajectoryFile.ts";
 
+export * as TrajectoryParts from "#/TrajectoryParts.ts";
+
 export * as TrajectoryStore from "#/TrajectoryStore.ts";
+
+export * as TrajectoryStream from "#/TrajectoryStream.ts";
 
 export * as Transform from "#/transform/index.ts";
 

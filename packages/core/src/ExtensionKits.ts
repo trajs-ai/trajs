@@ -3,7 +3,7 @@ import * as ExtraExtensionKit from "#/ExtraExtensionKit.ts";
 import * as MetricExtensionKit from "#/MetricExtensionKit.ts";
 import * as ToolExtensionKit from "#/ToolExtensionKit.ts";
 import type * as Toolkit from "#/Toolkit.ts";
-import type * as Trajectory from "#/Trajectory.ts";
+import type * as TrajectoryParts from "#/TrajectoryParts.ts";
 
 export interface ExtensionKits<
   ToolExtkit extends ToolExtensionKit.Any,
@@ -49,11 +49,11 @@ export type MetricExtensionOf<
 > = MetricExtensionKit.Extensions<MetricExtensionKitOf<Extkits>>[Tag];
 
 export type DecodingServices<Extkits extends Any> = ReturnType<
-  typeof Trajectory.TrajectoryPart<Extkits>
+  typeof TrajectoryParts.TrajectoryParts<Extkits>
 >["DecodingServices"];
 
 export type EncodingServices<Extkits extends Any> = ReturnType<
-  typeof Trajectory.TrajectoryPart<Extkits>
+  typeof TrajectoryParts.TrajectoryParts<Extkits>
 >["EncodingServices"];
 
 type ToolExtensionKitsOf<Kits extends ReadonlyArray<Any>> = {

@@ -11,7 +11,8 @@ import * as ProduceStream from "#/produce/ProduceStream.ts";
 import * as SessionQueue from "#/produce/SessionQueue.ts";
 import * as Prompt from "#/Prompt.ts";
 import * as Response from "#/Response.ts";
-import * as Trajectory from "#/Trajectory.ts";
+import * as TrajectoryParts from "#/TrajectoryParts.ts";
+import * as TrajectoryStream from "#/TrajectoryStream.ts";
 
 const prompt = (value: string) => ({
   content: [
@@ -66,7 +67,7 @@ describe("ProduceStream", () => {
 
         return yield* stream.pipe(
           Stream.take(3),
-          Trajectory.sessionStreams(),
+          TrajectoryStream.sessionStreams(),
           Stream.mapEffect(([meta, parts]) =>
             parts.pipe(
               Stream.runCollect,
@@ -79,7 +80,7 @@ describe("ProduceStream", () => {
     );
 
     expect(sessions).toHaveLength(1);
-    expect(sessions[0]![0]).toMatchObject({ _tag: "main", id: Trajectory.mainSessionId });
+    expect(sessions[0]![0]).toMatchObject({ _tag: "main", id: TrajectoryParts.mainSessionId });
     expect(sessions[0]![1].map((part) => part._tag)).toEqual(["Event", "Response"]);
   });
 

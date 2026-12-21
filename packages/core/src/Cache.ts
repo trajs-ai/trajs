@@ -3,20 +3,22 @@ import { KeyValueStore } from "effect/persistence";
 
 import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as internal from "#/internal/cache.ts";
-import * as Trajectory from "#/Trajectory.ts";
 import * as TrajectoryFile from "#/TrajectoryFile.ts";
+import * as TrajectoryParts from "#/TrajectoryParts.ts";
+import * as TrajectoryStream from "#/TrajectoryStream.ts";
 
 const IndexEntry = Schema.Struct({
   uuid: Schema.String,
-  meta: Trajectory.TrajectoryPartMeta,
+  meta: TrajectoryParts.TrajectoryPartMeta,
 });
 
-const encodeMeta = Schema.encodeEffect(Trajectory.TrajectoryPartMeta);
+const encodeMeta = Schema.encodeEffect(TrajectoryParts.TrajectoryPartMeta);
 
-const decodeMeta = Schema.decodeEffect(Trajectory.TrajectoryPartMeta);
+const decodeMeta = Schema.decodeEffect(TrajectoryParts.TrajectoryPartMeta);
 
-const metaOf = <Extkits extends ExtensionKits.Any>(part: Trajectory.TrajectoryPart<Extkits>) =>
-  encodeMeta(part).pipe(Effect.flatMap(decodeMeta));
+const metaOf = <Extkits extends ExtensionKits.Any>(
+  part: TrajectoryParts.TrajectoryParts<Extkits>,
+) => encodeMeta(part).pipe(Effect.flatMap(decodeMeta));
 
 export interface CacheOptions {
   readonly capacity?: number;
@@ -25,7 +27,7 @@ export interface CacheOptions {
 export const cache =
   <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
   <E, R>(
-    stream: Trajectory.TrajectoryStream<Extkits, E, R>,
+    stream: TrajectoryStream.TrajectoryStream<Extkits, E, R>,
     options: CacheOptions = {},
   ): Effect.Effect<
     TrajectoryFile.TrajectoryFile<
@@ -41,7 +43,7 @@ export const cache =
 
       const parts = KeyValueStore.toSchemaStore(
         KeyValueStore.prefix(store, "part/"),
-        Trajectory.TrajectoryPart(extkits),
+        TrajectoryParts.TrajectoryParts(extkits),
       );
 
       const index = KeyValueStore.toSchemaStore(KeyValueStore.prefix(store, "index/"), IndexEntry);
@@ -77,7 +79,7 @@ export const cache =
         at,
         metas: Effect.gen(function* () {
           const length = yield* index.size;
-          const metas: Array<Trajectory.TrajectoryPartMeta> = [];
+          const metas: Array<TrajectoryParts.TrajectoryPartMeta> = [];
 
           for (let position = 0; position < length; position++) {
             const entry = yield* index.get(String(position));
@@ -93,7 +95,7 @@ export const cache =
     });
 
 export const cacheInMemory = <Extkits extends ExtensionKits.Any, E, R>(
-  stream: Trajectory.TrajectoryStream<Extkits, E, R>,
+  stream: TrajectoryStream.TrajectoryStream<Extkits, E, R>,
 ): Effect.Effect<TrajectoryFile.TrajectoryFile<Extkits>, E | Schema.SchemaError, R> =>
   Effect.gen(function* () {
     const parts = yield* stream.pipe(Stream.runCollect);

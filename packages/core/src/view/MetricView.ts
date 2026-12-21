@@ -3,11 +3,11 @@ import { Array as Arr, Effect, Option, Predicate, Result, Stream } from "effect"
 import type * as ExtensionKits from "#/ExtensionKits.ts";
 import * as Attach from "#/internal/attach.ts";
 import type * as MetricExtensionKit from "#/MetricExtensionKit.ts";
-import type * as Session from "#/Session.ts";
 import * as SessionFile from "#/SessionFile.ts";
+import type * as SessionParts from "#/SessionParts.ts";
 
 export type AttachedSessionParts<Extkits extends ExtensionKits.Any> =
-  Session.SessionParts<Extkits> &
+  SessionParts.SessionParts<Extkits> &
     Readonly<{
       metrics: ReadonlyArray<MetricExtensionKit.Metrics<Extkits["metric"]>>;
     }>;
@@ -18,7 +18,7 @@ export type AttachedSessionStream<
   R = never,
 > = Stream.Stream<AttachedSessionParts<Extkits>, E, R>;
 
-const attachmentOf = (metas: ReadonlyArray<Session.SessionPartMetas>) => {
+const attachmentOf = (metas: ReadonlyArray<SessionParts.SessionPartMetas>) => {
   const held = new Set<string>();
 
   for (const meta of metas) {
@@ -70,7 +70,7 @@ export const makeAttached = <Extkits extends ExtensionKits.Any, E = never, R = n
     const { indexes, moved } = attachmentOf(yield* file.metas);
 
     const attach = (
-      part: Session.SessionParts<Extkits>,
+      part: SessionParts.SessionParts<Extkits>,
     ): Effect.Effect<Result.Result<AttachedSessionParts<Extkits>, void>, E, R> => {
       if (!Attach.isContent(part))
         return Effect.succeed(
