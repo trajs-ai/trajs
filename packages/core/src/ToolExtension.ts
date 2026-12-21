@@ -23,26 +23,34 @@ export class ToolExtension<
   readonly failure: Failure;
   readonly failureMode: Mode;
 
-  constructor(options: {
-    readonly packageName: Pkg;
-    readonly id: Id;
-    readonly description?: string;
-    readonly parameters: Parameters;
-    readonly success: Success;
-    readonly failure: Failure;
-    readonly failureMode?: Mode;
-  }) {
+  constructor({
+    packageName,
+    id,
+    description,
+    parameters,
+    success,
+    failure,
+    failureMode,
+  }: Readonly<{
+    packageName: Pkg;
+    id: Id;
+    description?: string;
+    parameters: Parameters;
+    success: Success;
+    failure: Failure;
+    failureMode?: Mode;
+  }>) {
     super();
 
-    this.tag = `${options.packageName}/${options.id}` as const;
-    this.packageName = options.packageName;
-    this.id = options.id;
-    this.description = options.description;
-    this.parameters = options.parameters;
-    this.success = options.success;
-    this.failure = options.failure;
+    this.tag = `${packageName}/${id}` as const;
+    this.packageName = packageName;
+    this.id = id;
+    this.description = description;
+    this.parameters = parameters;
+    this.success = success;
+    this.failure = failure;
     // SAFETY: an omitted `failureMode` leaves `Mode` at its "error" default.
-    this.failureMode = (options.failureMode ?? "error") as Mode;
+    this.failureMode = (failureMode ?? "error") as Mode;
   }
 }
 

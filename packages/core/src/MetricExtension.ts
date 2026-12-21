@@ -23,40 +23,41 @@ export class MetricExtension<
   readonly tag: `${Pkg}/${Id}`;
   readonly success: Success;
   readonly failure: Failure;
+
+  readonly metadata: MetricExtensionMetadata;
+
+  readonly metric: Metric.MetricSchema<MetricExtension<Pkg, Id, Success, Failure>>;
   readonly dataSchema: ReturnType<
     typeof VersionedSchema.TaggedUnion<{
       readonly Success: Success;
       readonly Failure: Failure;
     }>
   >;
-  readonly metadata: MetricExtensionMetadata;
-  readonly make: Metric.MetricSchema<MetricExtension<Pkg, Id, Success, Failure>>["make"];
 
-  constructor(options: {
-    readonly packageName: Pkg;
-    readonly id: Id;
-    readonly name?: string;
-    readonly description?: string;
-    readonly success: Success;
-    readonly failure: Failure;
-  }) {
+  constructor({
+    packageName,
+    id,
+    name,
+    description,
+    success,
+    failure,
+  }: Readonly<{
+    packageName: Pkg;
+    id: Id;
+    name?: string;
+    description?: string;
+    success: Success;
+    failure: Failure;
+  }>) {
     super();
 
-    this.tag = `${options.packageName}/${options.id}` as const;
-    this.success = options.success;
-    this.failure = options.failure;
-    this.dataSchema = VersionedSchema.TaggedUnion({
-      Success: options.success,
-      Failure: options.failure,
-    });
-    this.metadata = new MetricExtensionMetadata({
-      name: options.name,
-      description: options.description,
-    });
+    this.tag = `${packageName}/${id}` as const;
+    this.success = success;
+    this.failure = failure;
+    this.dataSchema = VersionedSchema.TaggedUnion({ Success: success, Failure: failure });
+    this.metadata = new MetricExtensionMetadata({ name, description });
 
-    const schema = Metric.Metric<MetricExtension<Pkg, Id, Success, Failure>>(this);
-
-    this.make = (...args) => schema.make(...args);
+    this.metric = Metric.Metric(this);
   }
 }
 

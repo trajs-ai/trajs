@@ -10,17 +10,13 @@ export type MetricAttach = Schema.Schema.Type<typeof MetricAttach>;
 
 export type MetricAttachEncoded = Schema.Codec.Encoded<typeof MetricAttach>;
 
-export const UnknownMetric = Schema.Struct({
-  _tag: Schema.String,
-});
+export const UnknownMetric = Schema.Struct({ _tag: Schema.String });
 
 export type UnknownMetric = Schema.Schema.Type<typeof UnknownMetric>;
 
 export type UnknownMetricEncoded = Schema.Codec.Encoded<typeof UnknownMetric>;
 
-export type Metric<Ext extends MetricExtension.Any> = Ext extends MetricExtension.Any
-  ? Schema.Schema.Type<MetricSchema<Ext>>
-  : never;
+export type Metric<Ext extends MetricExtension.Any> = Schema.Schema.Type<MetricSchema<Ext>>;
 
 export type MetricEncoded = Schema.Codec.Encoded<MetricSchema<MetricExtension.Any>>;
 

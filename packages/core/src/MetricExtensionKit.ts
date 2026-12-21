@@ -38,7 +38,11 @@ export type EncodingServices<Kit extends Any> =
   | ExtensionOf<Kit>["success"]["EncodingServices"]
   | ExtensionOf<Kit>["failure"]["EncodingServices"];
 
-export type Metrics<Kit extends Any> = Metric.Metric<ExtensionOf<Kit>> | Metric.UnknownMetric;
+type MetricsFor<Ext extends MetricExtension.Any> = Ext extends MetricExtension.Any
+  ? Metric.Metric<Ext>
+  : never;
+
+export type Metrics<Kit extends Any> = MetricsFor<ExtensionOf<Kit>> | Metric.UnknownMetric;
 
 export const Metrics = <Kit extends Any>(
   kit: Kit,

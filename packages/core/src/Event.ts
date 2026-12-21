@@ -33,9 +33,7 @@ export type EventSchema<Ext extends EventExtension.Any> = Schema.TaggedStruct<
   typeof EventFields & { readonly data: Ext["dataSchema"] }
 >;
 
-export type Event<Ext extends EventExtension.Any> = Ext extends EventExtension.Any
-  ? Schema.Schema.Type<EventSchema<Ext>>
-  : never;
+export type Event<Ext extends EventExtension.Any> = Schema.Schema.Type<EventSchema<Ext>>;
 
 export const Event = <Ext extends EventExtension.Any>({ tag, dataSchema }: Ext): EventSchema<Ext> =>
   Schema.TaggedStruct(tag, {

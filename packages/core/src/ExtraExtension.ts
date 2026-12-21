@@ -23,23 +23,27 @@ export class ExtraExtension<
   readonly response?: Response;
   readonly session?: Session;
 
-  constructor(options: {
-    readonly packageName: Pkg;
-    readonly id: Id;
-    readonly name?: string;
-    readonly description?: string;
-    readonly response?: Response;
-    readonly session?: Session;
-  }) {
+  constructor({
+    packageName,
+    id,
+    name,
+    description,
+    response,
+    session,
+  }: Readonly<{
+    packageName: Pkg;
+    id: Id;
+    name?: string;
+    description?: string;
+    response?: Response;
+    session?: Session;
+  }>) {
     super();
 
-    this.tag = `${options.packageName}/${options.id}` as const;
-    this.metadata = new ExtraExtensionMetadata({
-      name: options.name,
-      description: options.description,
-    });
-    this.response = options.response;
-    this.session = options.session;
+    this.tag = `${packageName}/${id}` as const;
+    this.metadata = new ExtraExtensionMetadata({ name, description });
+    this.response = response;
+    this.session = session;
   }
 }
 

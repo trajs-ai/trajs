@@ -44,7 +44,11 @@ export type DecodingServices<Kit extends Any> = DataSchemas<Kit>["DecodingServic
 
 export type EncodingServices<Kit extends Any> = DataSchemas<Kit>["EncodingServices"];
 
-export type Events<Kit extends Any> = Event.Event<ExtensionOf<Kit>> | Event.UnknownEvent;
+type EventsFor<Ext extends EventExtension.Any> = Ext extends EventExtension.Any
+  ? Event.Event<Ext>
+  : never;
+
+export type Events<Kit extends Any> = EventsFor<ExtensionOf<Kit>> | Event.UnknownEvent;
 
 export const Events = <Kit extends Any>(
   kit: Kit,
