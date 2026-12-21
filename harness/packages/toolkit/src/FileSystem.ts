@@ -1,6 +1,6 @@
 import { ToolExtension, ToolExtensionKit, Toolkit } from "@trajs/core";
 import { type FileSystemError, FileSystemEnv } from "@trajs/env";
-import * as ToolPlugin from "@trajs/harness/ToolPlugin";
+import * as ToolkitPlugin from "@trajs/harness/ToolkitPlugin";
 import { VersionedSchema } from "@trajs/utils";
 import { Effect, Layer, Schema, SchemaGetter, Stream } from "effect";
 import * as McpServer from "effect/ai/McpServer";
@@ -163,59 +163,78 @@ export const fileSystemKit = ToolExtensionKit.make(
   Remove,
 );
 
-const toolkit = ToolExtensionKit.toToolkit(fileSystemKit);
+const encoder = new TextEncoder();
 
-export const handlers = fileSystemKit.toLayer(
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystemEnv.FileSystem;
-    const encoder = new TextEncoder();
+export const plugin = ToolkitPlugin.make(packageName, "file-system", [FileSystemEnv.FileSystem])(
+  fileSystemKit,
+  (toolkit) =>
+    Effect.succeed(
+      toolkit.of({
+        read_file: Effect.fn(function* ({ path, encoding }) {
+          const fileSystem = yield* FileSystemEnv.FileSystem;
 
-    return {
-      read_file: ({ path, encoding }) =>
-        fileSystem.read(path).pipe(
-          Stream.decodeText({ encoding }),
-          Stream.mkString,
-          Effect.map((content) => ({
-            _version: "1.0.0" as const,
-            content,
-          })),
-          Effect.mapError(failureOf),
-        ),
-      write_file: ({ path, content }) =>
-        fileSystem
-          .write(path, encoder.encode(content))
-          .pipe(Effect.as({ _version: "1.0.0" as const }), Effect.mapError(failureOf)),
-      list_directory: ({ path }) =>
-        fileSystem.readDirectory(path).pipe(
-          Effect.map((entries) => ({
-            _version: "1.0.0" as const,
-            entries,
-          })),
-          Effect.mapError(failureOf),
-        ),
-      make_directory: ({ path, recursive }) =>
-        fileSystem
-          .makeDirectory(path, { recursive })
-          .pipe(Effect.as({ _version: "1.0.0" as const }), Effect.mapError(failureOf)),
-      remove: ({ path, recursive }) =>
-        fileSystem
-          .remove(path, { recursive })
-          .pipe(Effect.as({ _version: "1.0.0" as const }), Effect.mapError(failureOf)),
-    };
-  }),
+          return yield* fileSystem.read(path).pipe(
+            Stream.decodeText({ encoding }),
+            Stream.mkString,
+            Effect.map((content) => ({
+              _version: "1.0.0" as const,
+              content,
+            })),
+            Effect.mapError(failureOf),
+          );
+        }),
+        write_file: Effect.fn(function* ({ path, content }) {
+          const fileSystem = yield* FileSystemEnv.FileSystem;
+
+          return yield* fileSystem
+            .write(path, encoder.encode(content))
+            .pipe(Effect.as({ _version: "1.0.0" as const }), Effect.mapError(failureOf));
+        }),
+        list_directory: Effect.fn(function* ({ path }) {
+          const fileSystem = yield* FileSystemEnv.FileSystem;
+
+          return yield* fileSystem.readDirectory(path).pipe(
+            Effect.map((entries) => ({
+              _version: "1.0.0" as const,
+              entries,
+            })),
+            Effect.mapError(failureOf),
+          );
+        }),
+        make_directory: Effect.fn(function* ({ path, recursive }) {
+          const fileSystem = yield* FileSystemEnv.FileSystem;
+
+          return yield* fileSystem
+            .makeDirectory(path, { recursive })
+            .pipe(Effect.as({ _version: "1.0.0" as const }), Effect.mapError(failureOf));
+        }),
+        remove: Effect.fn(function* ({ path, recursive }) {
+          const fileSystem = yield* FileSystemEnv.FileSystem;
+
+          return yield* fileSystem
+            .remove(path, { recursive })
+            .pipe(Effect.as({ _version: "1.0.0" as const }), Effect.mapError(failureOf));
+        }),
+      }),
+    ),
 );
 
-export const plugin = fileSystemKit.pipe(
-  ToolPlugin.make(packageName, "file-system"),
-  Effect.provide(handlers),
-);
+export const handlers = plugin.toolkit.toLayer(plugin.handlers(plugin.toolkit));
 
 const mcpToolkit = Toolkit.make(
-  toolkit.tools.read_file.setParameters(toolkit.tools.read_file.parametersSchema.self),
-  toolkit.tools.write_file.setParameters(toolkit.tools.write_file.parametersSchema.self),
-  toolkit.tools.list_directory.setParameters(toolkit.tools.list_directory.parametersSchema.self),
-  toolkit.tools.make_directory.setParameters(toolkit.tools.make_directory.parametersSchema.self),
-  toolkit.tools.remove.setParameters(toolkit.tools.remove.parametersSchema.self),
+  plugin.toolkit.tools.read_file.setParameters(
+    plugin.toolkit.tools.read_file.parametersSchema.self,
+  ),
+  plugin.toolkit.tools.write_file.setParameters(
+    plugin.toolkit.tools.write_file.parametersSchema.self,
+  ),
+  plugin.toolkit.tools.list_directory.setParameters(
+    plugin.toolkit.tools.list_directory.parametersSchema.self,
+  ),
+  plugin.toolkit.tools.make_directory.setParameters(
+    plugin.toolkit.tools.make_directory.parametersSchema.self,
+  ),
+  plugin.toolkit.tools.remove.setParameters(plugin.toolkit.tools.remove.parametersSchema.self),
 );
 
 export const mcp = McpServer.toolkit(mcpToolkit).pipe(Layer.provide(handlers));

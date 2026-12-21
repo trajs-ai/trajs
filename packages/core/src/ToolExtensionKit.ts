@@ -1,4 +1,4 @@
-import { Effect, Layer, Pipeable, Schema } from "effect";
+import { Context, Effect, Layer, Pipeable, Schema } from "effect";
 import type * as Scope from "effect/Scope";
 
 import * as Tool from "#/Tool.ts";
@@ -50,8 +50,24 @@ type ExtensionOf<Kit extends Any> = Kit["exts"][number];
 
 type ToolOf<Ext extends ToolExtension.Any> = ToolExtension.ToolOf<Ext>;
 
-export type Tools<Kit extends Any> = {
-  readonly [Extension in ExtensionOf<Kit> as Extension["id"]]: ToolOf<Extension>;
+type ToolWithDependencies<T extends Tool.Any, Deps extends ReadonlyArray<Context.Key<any, any>>> =
+  T extends Tool.Tool<infer Name, infer Config, infer Requirements, infer ExecutionMode>
+    ? Tool.Tool<
+        Name,
+        Config,
+        Requirements | Context.Service.Identifier<Deps[number]>,
+        ExecutionMode
+      >
+    : never;
+
+export type Tools<
+  Kit extends Any,
+  Deps extends ReadonlyArray<Context.Key<any, any>> = readonly [],
+> = {
+  readonly [Extension in ExtensionOf<Kit> as Extension["id"]]: ToolWithDependencies<
+    ToolOf<Extension>,
+    Deps
+  >;
 };
 
 const makeToolkit = <NativeTools extends Record<string, Tool.Any>>(
@@ -70,7 +86,15 @@ const extensionsByTag = <Kit extends Any>(kit: Kit): Map<string, ToolExtension.A
   return byTag;
 };
 
-export const toToolkit = <Kit extends Any>(kit: Kit): Toolkit.Toolkit<Tools<Kit>> => {
+export function toToolkit<Kit extends Any>(kit: Kit): Toolkit.Toolkit<Tools<Kit>>;
+export function toToolkit<Kit extends Any, Deps extends ReadonlyArray<Context.Key<any, any>>>(
+  kit: Kit,
+  dependencies: Deps,
+): Toolkit.Toolkit<Tools<Kit, Deps>>;
+export function toToolkit(
+  kit: Any,
+  dependencies: ReadonlyArray<Context.Key<any, any>> = [],
+): Toolkit.Toolkit<any> {
   const declared = new Map<string, string>();
   const tools: Array<Tool.Any> = [];
 
@@ -82,11 +106,16 @@ export const toToolkit = <Kit extends Any>(kit: Kit): Toolkit.Toolkit<Tools<Kit>
     }
 
     declared.set(ext.id, tag);
-    tools.push(ToolExtension.toTool(ext));
+    tools.push(
+      dependencies.reduce<Tool.Any>(
+        (tool, dependency) => tool.addDependency(dependency),
+        ToolExtension.toTool(ext),
+      ),
+    );
   }
 
-  return makeToolkit<Tools<Kit>>(tools);
-};
+  return makeToolkit(tools);
+}
 
 export const ToolkitRepresentation = Schema.Record(Schema.String, ToolExtension.ToolRepresentation);
 

@@ -6,7 +6,7 @@ import { dual } from "effect/Function";
 
 import * as internal from "#/internal/tool-registry.ts";
 import { PluginFailed } from "#/PluginError.ts";
-import type * as ToolPlugin from "#/ToolPlugin.ts";
+import type * as ToolkitPlugin from "#/ToolkitPlugin.ts";
 
 type Toolkits = Readonly<Record<string, Toolkit.WithHandler<any>>>;
 
@@ -212,7 +212,7 @@ export const merge = <const Registries extends ReadonlyArray<AnyRegistry>>(
     ),
   );
 
-type AnyPlugin = ToolPlugin.ToolPlugin<string, string, any>;
+type AnyPlugin = ToolkitPlugin.ToolkitPlugin<string, string, any, any>;
 
 type Options<P extends Prefix = Prefix> = { readonly prefix?: P };
 
@@ -223,11 +223,12 @@ type Registered<
   T extends Tools,
   E = never,
   Kit extends ToolExtensionKit.Any = never,
+  R = never,
 > = ToolRegistry<
   KitsOf<Self>,
   Effect.Success<Self>["tools"] & Prefixed<P extends undefined ? Tag : P, T>,
   Effect.Error<Self> | E,
-  Effect.Services<Self>,
+  Effect.Services<Self> | R,
   Chunk.Chunk.Infer<Self["extensionKits"]> | Kit
 >;
 
@@ -252,9 +253,10 @@ type RegisteredPlugin<
   Plugin["tag"],
   P,
   Effect.Success<Plugin>["tools"],
-  never,
+  Effect.Error<Plugin>,
   // Keep a choice of plugins in one kit so its alternatives are not all treated as registered.
-  Pick<Plugin["produce"], keyof ToolExtensionKit.Any>
+  Pick<Plugin["produce"], keyof ToolExtensionKit.Any>,
+  Effect.Services<Plugin>
 >;
 
 export const registerPlugin: {
