@@ -5,7 +5,7 @@ import { dual } from "effect/Function";
 
 import * as MetricPlugin from "#/MetricPlugin.ts";
 
-type AnyKit = MetricPluginKit<MetricExtensionKit.Any, unknown>;
+export type Any = MetricPluginKit<MetricExtensionKit.Any, any>;
 
 type MergedPluginProduce<Plugins extends ReadonlyArray<MetricPlugin.Any>> =
   MetricExtensionKit.Merged<{
@@ -21,7 +21,7 @@ type MergedProduce<Entries extends ReadonlyArray<Producing>> = MetricExtensionKi
 type RequirementOfKit<Kit> =
   Kit extends MetricPluginKit<MetricExtensionKit.Any, infer R> ? R : never;
 
-type MergedRequirement<Kits extends ReadonlyArray<AnyKit>> = RequirementOfKit<Kits[number]>;
+type MergedRequirement<Kits extends ReadonlyArray<Any>> = RequirementOfKit<Kits[number]>;
 
 export class MetricPluginKit<
   Produce extends MetricExtensionKit.Any = MetricExtensionKit.Empty,
@@ -79,7 +79,7 @@ export const make = <const Plugins extends ReadonlyArray<MetricPlugin.Any>>(
 
 export const empty: MetricPluginKit<MetricExtensionKit.Empty> = make();
 
-export const merge = <const Kits extends ReadonlyArray<AnyKit>>(
+export const merge = <const Kits extends ReadonlyArray<Any>>(
   ...kits: Kits
 ): MetricPluginKit<MergedProduce<Kits>, MergedRequirement<Kits>> =>
   makeKit<MergedProduce<Kits>, MergedRequirement<Kits>>(

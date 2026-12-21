@@ -1,28 +1,31 @@
 import {
+  type EventExtensionKit,
   type ExtensionKits,
   type MetricExtensionKit,
   type ProduceError,
-  EventExtensionKit,
   Prompt,
   Trajectory,
   TrajectoryError,
   TrajectoryFile,
 } from "@trajs/core";
-import { Context, Effect, Pipeable } from "effect";
+import { Effect, Effectable } from "effect";
 
 import * as EventPlugin from "#/EventPlugin.ts";
+import type * as EventPluginKit from "#/EventPluginKit.ts";
 import * as MetricPlugin from "#/MetricPlugin.ts";
+import type * as MetricPluginKit from "#/MetricPluginKit.ts";
 import type * as PluginError from "#/PluginError.ts";
+import type * as PluginKits from "#/PluginKits.ts";
 
 export type HarnessError = PluginError.PluginError | ProduceError | TrajectoryError;
 
 export interface RunOptions {}
 
-export interface Harness<Extkits extends ExtensionKits.Any, R = never> extends Pipeable.Pipeable {
+export interface HarnessRunner<Extkits extends ExtensionKits.Any, R = never> {
   readonly run: (
     input?: Prompt.Prompt,
     options?: RunOptions,
-  ) => Effect.Effect<Trajectory.TrajectoryStream<Extkits, HarnessError>, HarnessError, R>;
+  ) => Trajectory.TrajectoryStream<Extkits, HarnessError, R>;
 
   readonly trajectory: Effect.Effect<
     TrajectoryFile.TrajectoryFile<Extkits, HarnessError>,
@@ -30,9 +33,17 @@ export interface Harness<Extkits extends ExtensionKits.Any, R = never> extends P
   >;
 }
 
-export const Harness = Context.Service<Harness<ExtensionKits.Empty>>("harness/Harness");
+export class Harness<Kits extends PluginKits.Any, R = never> extends Effectable.Class<
+  HarnessRunner<PluginKits.ExtensionKitsOf<Kits>>,
+  HarnessError,
+  R
+> {
+  asEffect(): Effect.Effect<HarnessRunner<PluginKits.ExtensionKitsOf<Kits>>, HarnessError, R> {
+    throw new Error("Not implemented");
+  }
+}
 
-export type Any = Harness<ExtensionKits.Any, any>;
+export type Any = Harness<PluginKits.Any, any>;
 
 export const make = () => {
   throw new Error("Not implemented");
@@ -42,10 +53,10 @@ export const registerEvent =
   <Produce extends EventExtensionKit.Any, RPlugin>(
     plugin: EventPlugin.EventPlugin<string, string, Produce, RPlugin>,
   ) =>
-  <Extkits extends ExtensionKits.Any, RHarness>(
-    harness: Harness<Extkits, RHarness>,
+  <Kits extends PluginKits.Any, RHarness>(
+    harness: Harness<Kits, RHarness>,
   ): Harness<
-    ExtensionKits.Merge<[Extkits, ExtensionKits.FromEvent<Produce>]>,
+    PluginKits.Merge<[Kits, PluginKits.FromEvent<EventPluginKit.EventPluginKit<Produce, RPlugin>>]>,
     RHarness | RPlugin
   > => {
     throw new Error("Not implemented");
@@ -55,10 +66,12 @@ export const registerMetric =
   <Produce extends MetricExtensionKit.Any, RPlugin>(
     plugin: MetricPlugin.MetricPlugin<string, string, Produce, RPlugin>,
   ) =>
-  <Extkits extends ExtensionKits.Any, RHarness>(
-    harness: Harness<Extkits, RHarness>,
+  <Kits extends PluginKits.Any, RHarness>(
+    harness: Harness<Kits, RHarness>,
   ): Harness<
-    ExtensionKits.Merge<[Extkits, ExtensionKits.FromMetric<Produce>]>,
+    PluginKits.Merge<
+      [Kits, PluginKits.FromMetric<MetricPluginKit.MetricPluginKit<Produce, RPlugin>>]
+    >,
     RHarness | RPlugin
   > => {
     throw new Error("Not implemented");

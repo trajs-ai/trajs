@@ -32,7 +32,7 @@ const mergeOnResponse =
       return { prompt, modelId, events, history };
     });
 
-type AnyKit = EventPluginKit<EventExtensionKit.Any, unknown>;
+export type Any = EventPluginKit<EventExtensionKit.Any, any>;
 
 type Producing = { readonly produce: EventExtensionKit.Any };
 
@@ -42,7 +42,7 @@ type MergedProduce<Entries extends ReadonlyArray<Producing>> = EventExtensionKit
 
 type RequirementOfKit<Kit> = Kit extends EventPluginKit<EventExtensionKit.Any, infer R> ? R : never;
 
-type MergedRequirement<Kits extends ReadonlyArray<AnyKit>> = RequirementOfKit<Kits[number]>;
+type MergedRequirement<Kits extends ReadonlyArray<Any>> = RequirementOfKit<Kits[number]>;
 
 export class EventPluginKit<
   Produce extends EventExtensionKit.Any = EventExtensionKit.Empty,
@@ -85,7 +85,7 @@ export const make = <const Plugins extends ReadonlyArray<EventPlugin.Any>>(
 
 export const empty: EventPluginKit<EventExtensionKit.Empty> = make();
 
-export const merge = <const Kits extends ReadonlyArray<AnyKit>>(
+export const merge = <const Kits extends ReadonlyArray<Any>>(
   ...kits: Kits
 ): EventPluginKit<MergedProduce<Kits>, MergedRequirement<Kits>> =>
   makeKit<MergedProduce<Kits>, MergedRequirement<Kits>>(
