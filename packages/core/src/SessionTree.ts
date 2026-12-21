@@ -3,11 +3,11 @@ import { dual } from "effect/Function";
 
 import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as Attach from "#/internal/attach.ts";
+import * as Session from "#/Session.ts";
 import * as SessionFile from "#/SessionFile.ts";
 import * as SessionParts from "#/SessionParts.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
 import * as TrajectoryFile from "#/TrajectoryFile.ts";
-import * as TrajectoryParts from "#/TrajectoryParts.ts";
 
 export interface SessionTree<
   Extkits extends ExtensionKits.Any,
@@ -26,7 +26,7 @@ export const make = <Extkits extends ExtensionKits.Any, E, R>(
 ): Effect.Effect<SessionTree<Extkits, E, R>, E | TrajectoryError, R> =>
   Effect.gen(function* () {
     const metas = yield* trajectory.metas;
-    const rootId = TrajectoryParts.mainSessionId;
+    const rootId = Session.mainSessionId;
     const partIndexes: Array<number> = [];
     const metadataBySession = new Map<number, SessionParts.SessionMetadata>();
     const ownPositions = new Map<number, Array<number>>([[rootId, []]]);

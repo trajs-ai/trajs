@@ -3,6 +3,8 @@ import { Cause, Effect, Queue, Ref, Semaphore, Stream } from "effect";
 import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as Attach from "#/internal/attach.ts";
 import * as MetricExtensionKit from "#/MetricExtensionKit.ts";
+import * as Session from "#/Session.ts";
+import * as SessionExtensionKit from "#/SessionExtensionKit.ts";
 import * as SessionParts from "#/SessionParts.ts";
 import * as TrajectoryParts from "#/TrajectoryParts.ts";
 import * as TrajectoryStream from "#/TrajectoryStream.ts";
@@ -37,13 +39,15 @@ export const make = <Extkits extends ExtensionKits.Any>(
 ): Effect.Effect<TrajectoryProduceStream<Extkits>> =>
   Effect.gen(function* () {
     const registry = yield* Queue.unbounded<SessionRegistration<Extkits>, Cause.Done>();
+
     const sessionPart = TrajectoryParts.SessionPart<Extkits["extra"]>(extkits.extra);
+
     const queues = new Set<SessionQueue.SessionQueue<Extkits>>();
     const declared = new Set<number>();
     const content = new Set<string>();
     const ended = yield* Ref.make(false);
     const lock = yield* Semaphore.make(1);
-    let nextSessionId = TrajectoryParts.mainSessionId + 1;
+    let nextSessionId = Session.mainSessionId + 1;
 
     const close = Effect.gen(function* () {
       if (yield* ended.pipe(Ref.getAndSet(true))) return;
@@ -76,16 +80,16 @@ export const make = <Extkits extends ExtensionKits.Any>(
         return queue;
       });
 
-    const forkSession = ((sessionId = TrajectoryParts.mainSessionId) =>
+    const forkSession = ((sessionId = Session.mainSessionId) =>
       Effect.gen(function* () {
         const known = declared.has(sessionId);
 
-        if (sessionId !== TrajectoryParts.mainSessionId && !known)
+        if (sessionId !== Session.mainSessionId && !known)
           return yield* ProduceError.notFound(`session:${sessionId}`);
 
         const session = known
-          ? TrajectoryParts.ResumeSession.make({ id: sessionId })
-          : TrajectoryParts.MainSession.make({ id: TrajectoryParts.mainSessionId });
+          ? Session.ResumeSession.make({ id: sessionId })
+          : Session.MainSession(SessionExtensionKit.empty).make({ id: Session.mainSessionId });
 
         return yield* register(sessionId, session);
       }).pipe(
@@ -102,7 +106,7 @@ export const make = <Extkits extends ExtensionKits.Any>(
 
         return yield* register(
           sessionId,
-          TrajectoryParts.SubSession.make({ id: sessionId, fork: uuid }),
+          Session.SubSession(SessionExtensionKit.empty).make({ id: sessionId, fork: uuid }),
         );
       }).pipe(
         Semaphore.withPermit(lock),

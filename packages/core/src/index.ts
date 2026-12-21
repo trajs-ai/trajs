@@ -30,6 +30,8 @@ export * as ResponseExtension from "#/ResponseExtension.ts";
 
 export * as ResponseExtensionKit from "#/ResponseExtensionKit.ts";
 
+export * as Session from "#/Session.ts";
+
 export * as SessionExtension from "#/SessionExtension.ts";
 
 export * as SessionExtensionKit from "#/SessionExtensionKit.ts";

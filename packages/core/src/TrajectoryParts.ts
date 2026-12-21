@@ -3,44 +3,19 @@ import { Schema } from "effect";
 import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as ExtraExtensionKit from "#/ExtraExtensionKit.ts";
 import * as Extra from "#/internal/extra.ts";
-import { Uuid, UuidFromByte } from "#/internal/schema.ts";
+import { Uuid } from "#/internal/schema.ts";
+import * as Session from "#/Session.ts";
+import * as SessionExtensionKit from "#/SessionExtensionKit.ts";
 import * as SessionParts from "#/SessionParts.ts";
 import * as ToolExtensionKit from "#/ToolExtensionKit.ts";
 
-export const mainSessionId = 0;
-
-export const MainSession = Schema.TaggedStruct("main", {
-  id: Schema.Literal(mainSessionId),
-  name: Schema.optional(Schema.String),
-  description: Schema.optional(Schema.String),
-});
-
-export type MainSession = Schema.Schema.Type<typeof MainSession>;
-
-export type MainSessionEncoded = Schema.Codec.Encoded<typeof MainSession>;
-
-export const SubSession = Schema.TaggedStruct("sub", {
-  id: Schema.Finite,
-  fork: UuidFromByte,
-  name: Schema.optional(Schema.String),
-  description: Schema.optional(Schema.String),
-});
-
-export type SubSession = Schema.Schema.Type<typeof SubSession>;
-
-export type SubSessionEncoded = Schema.Codec.Encoded<typeof SubSession>;
-
-export const ResumeSession = Schema.TaggedStruct("resume", {
-  id: Schema.Finite,
-});
-
-export type ResumeSession = Schema.Schema.Type<typeof ResumeSession>;
-
-export type ResumeSessionEncoded = Schema.Codec.Encoded<typeof ResumeSession>;
-
 export const SessionPartMeta = Schema.TaggedStruct("Session", {
   uuid: Uuid,
-  session: Schema.Union([MainSession, SubSession, ResumeSession]),
+  session: Schema.Union([
+    Session.MainSession(SessionExtensionKit.empty),
+    Session.SubSession(SessionExtensionKit.empty),
+    Session.ResumeSession,
+  ]),
 });
 
 export type SessionPartMeta = Schema.Schema.Type<typeof SessionPartMeta>;
