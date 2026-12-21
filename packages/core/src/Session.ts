@@ -8,7 +8,7 @@ import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as ExtraExtensionKit from "#/ExtraExtensionKit.ts";
 import * as Extra from "#/internal/extra.ts";
 import { advance } from "#/internal/prompt.ts";
-import { Uuid, TimestampString } from "#/internal/schema.ts";
+import { TimestampString, Uuid } from "#/internal/schema.ts";
 import * as Metric from "#/Metric.ts";
 import * as MetricExtensionKit from "#/MetricExtensionKit.ts";
 import * as Prompt from "#/Prompt.ts";
