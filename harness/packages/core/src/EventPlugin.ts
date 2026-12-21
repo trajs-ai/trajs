@@ -18,13 +18,16 @@ export type MapHistory = (history: Prompt.Prompt) => Prompt.Prompt;
 
 type EventResult<Produce extends EventExtensionKit.Any> = Readonly<{
   prompt?: Prompt.Prompt;
+  modelId?: string;
   events?: ReadonlyArray<Event.Event<Produce["exts"][number]>>;
-  mapHistory?: MapHistory;
+  history?: Prompt.Prompt | MapHistory;
 }>;
 
 export type OnResponse<Produce extends EventExtensionKit.Any> = (
   session: SessionFile.UnknownSessionFile<TrajectoryError>,
 ) => Effect.Effect<EventResult<Produce>, PluginError>;
+
+export type AnyOnResponse = OnResponse<EventExtensionKit.Any>;
 
 type OnResponseEffect<Produce extends EventExtensionKit.Any, R = never> = Effect.Effect<
   OnResponse<Produce>,

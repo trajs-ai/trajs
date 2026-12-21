@@ -19,8 +19,10 @@
   "exports": {
     ".": "./src/index.ts",
     "./EventPlugin": "./src/EventPlugin.ts",
+    "./EventPluginKit": "./src/EventPluginKit.ts",
     "./Harness": "./src/Harness.ts",
     "./MetricPlugin": "./src/MetricPlugin.ts",
+    "./MetricPluginKit": "./src/MetricPluginKit.ts",
     "./Model": "./src/Model.ts",
     "./ModelRole": "./src/ModelRole.ts",
     "./PluginError": "./src/PluginError.ts",
@@ -36,8 +38,10 @@
     "exports": {
       ".": "./dist/index.mjs",
       "./EventPlugin": "./dist/EventPlugin.mjs",
+      "./EventPluginKit": "./dist/EventPluginKit.mjs",
       "./Harness": "./dist/Harness.mjs",
       "./MetricPlugin": "./dist/MetricPlugin.mjs",
+      "./MetricPluginKit": "./dist/MetricPluginKit.mjs",
       "./Model": "./dist/Model.mjs",
       "./ModelRole": "./dist/ModelRole.mjs",
       "./PluginError": "./dist/PluginError.mjs",

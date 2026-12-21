@@ -2,7 +2,7 @@ import { Effect, Effectable, Stream } from "effect";
 import { dual } from "effect/Function";
 
 import type * as Metric from "#/Metric.ts";
-import type * as MetricExtensionKit from "#/MetricExtensionKit.ts";
+import * as MetricExtensionKit from "#/MetricExtensionKit.ts";
 import type * as Trajectory from "#/Trajectory.ts";
 import type { TrajectoryError } from "#/TrajectoryError.ts";
 
@@ -58,6 +58,28 @@ export const make = <Produce extends MetricExtensionKit.Any>(
   produce: Produce,
 ): MetricProducerKit<Produce> => new MetricProducerKit(produce);
 
+export const merge: {
+  <Produce2 extends MetricExtensionKit.Any, R2>(
+    that: MetricProducerKit<Produce2, R2>,
+  ): <Produce extends MetricExtensionKit.Any, R>(
+    self: MetricProducerKit<Produce, R>,
+  ) => MetricProducerKit<MetricExtensionKit.Merged<[Produce, Produce2]>, R | R2>;
+  <Produce extends MetricExtensionKit.Any, R, Produce2 extends MetricExtensionKit.Any, R2>(
+    self: MetricProducerKit<Produce, R>,
+    that: MetricProducerKit<Produce2, R2>,
+  ): MetricProducerKit<MetricExtensionKit.Merged<[Produce, Produce2]>, R | R2>;
+} = dual(
+  2,
+  <Produce extends MetricExtensionKit.Any, R, Produce2 extends MetricExtensionKit.Any, R2>(
+    self: MetricProducerKit<Produce, R>,
+    that: MetricProducerKit<Produce2, R2>,
+  ) =>
+    new MetricProducerKit<MetricExtensionKit.Merged<[Produce, Produce2]>, R | R2>(
+      MetricExtensionKit.merge(self.produce, that.produce),
+      [...self.reads, ...that.reads],
+    ),
+);
+
 export const register: {
   <
     Produce extends MetricExtensionKit.Any,
@@ -98,8 +120,7 @@ export const register: {
   ) =>
     new MetricProducerKit<Produce, R | RRead>(self.produce, [
       ...self.reads,
-      // SAFETY: `Tag` is one of `Produce`'s tags, so its result is a member of the full union.
-      [tag, Effect.isEffect(read) ? read : Effect.succeed(read)] as any,
+      [tag, Effect.isEffect(read) ? read : Effect.succeed(read)],
     ]),
 );
 
