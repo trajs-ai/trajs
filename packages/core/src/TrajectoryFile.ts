@@ -5,7 +5,6 @@ import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as internal from "#/internal/cache.ts";
 import { type AnyFile, isFile, make as makeFile } from "#/internal/file.ts";
 import * as Trajectory from "#/Trajectory.ts";
-import { TrajectoryError } from "#/TrajectoryError.ts";
 
 export interface TrajectoryFile<
   Extkits extends ExtensionKits.Any,
@@ -18,12 +17,12 @@ export interface TrajectoryFile<
 
   readonly at: (
     index: number,
-  ) => Effect.Effect<Option.Option<Trajectory.TrajectoryPart<Extkits>>, TrajectoryError | E, R>;
+  ) => Effect.Effect<Option.Option<Trajectory.TrajectoryPart<Extkits>>, E, R>;
 
   readonly atRange: (
     start: number,
     end: number,
-  ) => Effect.Effect<Trajectory.TrajectoryArray<Extkits>, TrajectoryError | E, R>;
+  ) => Effect.Effect<Trajectory.TrajectoryArray<Extkits>, E, R>;
 
   readonly metas: Effect.Effect<ReadonlyArray<Trajectory.TrajectoryPartMeta>, E, R>;
 }
@@ -35,11 +34,11 @@ export const make = <Extkits extends ExtensionKits.Any, E = never, R = never>(fi
   readonly changes?: Stream.Stream<number, E, R>;
   readonly at: (
     index: number,
-  ) => Effect.Effect<Option.Option<Trajectory.TrajectoryPart<Extkits>>, TrajectoryError | E, R>;
+  ) => Effect.Effect<Option.Option<Trajectory.TrajectoryPart<Extkits>>, E, R>;
   readonly atRange?: (
     start: number,
     end: number,
-  ) => Effect.Effect<Trajectory.TrajectoryArray<Extkits>, TrajectoryError | E, R>;
+  ) => Effect.Effect<Trajectory.TrajectoryArray<Extkits>, E, R>;
   readonly metas: Effect.Effect<ReadonlyArray<Trajectory.TrajectoryPartMeta>, E, R>;
 }): TrajectoryFile<Extkits, E, R> => makeFile(file);
 
@@ -154,17 +153,17 @@ export const filterByMeta: {
 export const filter: {
   <Extkits extends ExtensionKits.Any>(
     predicate: (part: Trajectory.TrajectoryPart<Extkits>) => boolean,
-  ): <E, R>(self: TrajectoryFile<Extkits, E, R>) => TrajectoryFile<Extkits, E | TrajectoryError, R>;
+  ): <E, R>(self: TrajectoryFile<Extkits, E, R>) => TrajectoryFile<Extkits, E, R>;
   <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile<Extkits, E, R>,
     predicate: (part: Trajectory.TrajectoryPart<Extkits>) => boolean,
-  ): TrajectoryFile<Extkits, E | TrajectoryError, R>;
+  ): TrajectoryFile<Extkits, E, R>;
 } = dual(
   2,
   <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile<Extkits, E, R>,
     predicate: (part: Trajectory.TrajectoryPart<Extkits>) => boolean,
-  ): TrajectoryFile<Extkits, E | TrajectoryError, R> =>
+  ): TrajectoryFile<Extkits, E, R> =>
     fromSelection(
       self,
       Effect.gen(function* () {

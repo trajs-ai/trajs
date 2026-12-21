@@ -4,7 +4,6 @@ import { dual } from "effect/Function";
 import type * as Metric from "#/Metric.ts";
 import * as MetricExtensionKit from "#/MetricExtensionKit.ts";
 import type * as Trajectory from "#/Trajectory.ts";
-import type { TrajectoryError } from "#/TrajectoryError.ts";
 
 import { ProduceError } from "./ProduceError.ts";
 
@@ -21,7 +20,7 @@ export type MetricProducer<
   Result = MetricResult<Produce>,
 > = (
   stream: Trajectory.UnknownTrajectoryStream<ProduceError>,
-) => Stream.Stream<Result, ProduceError | TrajectoryError>;
+) => Stream.Stream<Result, ProduceError>;
 
 export class MetricProducerKit<
   Produce extends MetricExtensionKit.Any,

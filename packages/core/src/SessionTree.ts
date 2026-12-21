@@ -23,7 +23,7 @@ type ForkPoint = { readonly sessionId: number; readonly boundary: number };
 
 export const make = <Extkits extends ExtensionKits.Any, E, R>(
   trajectory: TrajectoryFile.TrajectoryFile<Extkits, E, R>,
-): Effect.Effect<SessionTree<Extkits, E | TrajectoryError, R>, E | TrajectoryError, R> =>
+): Effect.Effect<SessionTree<Extkits, E, R>, E | TrajectoryError, R> =>
   Effect.gen(function* () {
     const metas = yield* trajectory.metas;
     const rootId = Trajectory.mainSessionId;
@@ -137,11 +137,11 @@ export const make = <Extkits extends ExtensionKits.Any, E, R>(
 
     const build = (
       sessionId: number,
-      forkFrom: Option.Option<SessionTree<Extkits, E | TrajectoryError, R>>,
-    ): SessionTree<Extkits, E | TrajectoryError, R> => {
-      const forkBy: Array<SessionTree<Extkits, E | TrajectoryError, R>> = [];
+      forkFrom: Option.Option<SessionTree<Extkits, E, R>>,
+    ): SessionTree<Extkits, E, R> => {
+      const forkBy: Array<SessionTree<Extkits, E, R>> = [];
 
-      const node: SessionTree<Extkits, E | TrajectoryError, R> = {
+      const node: SessionTree<Extkits, E, R> = {
         ...SessionFile.fromIndexes(base, positionsFor(sessionId)),
         metadata: metadataBySession.get(sessionId) ?? new Session.SessionMetadata({ sessionId }),
         forkFrom,

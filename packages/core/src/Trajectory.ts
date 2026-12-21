@@ -98,7 +98,7 @@ export type TrajectoryStream<
   Extkits extends ExtensionKits.Any,
   E = never,
   R = never,
-> = Stream.Stream<TrajectoryPart<Extkits>, TrajectoryError | E, R>;
+> = Stream.Stream<TrajectoryPart<Extkits>, E, R>;
 
 export type UnknownTrajectoryStream<E = never, R = never> = TrajectoryStream<
   ExtensionKits.Empty,
@@ -112,7 +112,7 @@ export type TrajectoryArray<Extkits extends ExtensionKits.Any> = ReadonlyArray<
 
 export type SessionStreams<Extkits extends ExtensionKits.Any, E = never, R = never> = Stream.Stream<
   readonly [SessionPartMeta, Session.SessionStream<Extkits, E, R>],
-  TrajectoryError | E,
+  E,
   R
 >;
 
@@ -174,17 +174,17 @@ export const sessionStreams: {
     options?: SessionsOptions,
   ): <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryStream<Extkits, E, R>,
-  ) => SessionStreams<Extkits, E, R>;
+  ) => SessionStreams<Extkits, TrajectoryError | E, R>;
   <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryStream<Extkits, E, R>,
     options?: SessionsOptions,
-  ): SessionStreams<Extkits, E, R>;
+  ): SessionStreams<Extkits, TrajectoryError | E, R>;
 } = dual(
   (args) => Stream.isStream(args[0]),
   <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryStream<Extkits, E, R>,
     options?: SessionsOptions,
-  ): SessionStreams<Extkits, E, R> =>
+  ): SessionStreams<Extkits, TrajectoryError | E, R> =>
     Stream.suspend(() =>
       self.pipe(
         Stream.mapEffect(makeRoute<Extkits>()),

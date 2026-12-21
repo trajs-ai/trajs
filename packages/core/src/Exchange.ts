@@ -239,7 +239,7 @@ export const decode: <Extkits extends ExtensionKits.Any>(
 ) => Effect.Effect<
   TrajectoryStreamDecoded<
     Extkits,
-    E | Compress.CompressError | CryptoError.CryptoError | Schema.SchemaError,
+    E | Compress.CompressError | CryptoError.CryptoError | Schema.SchemaError | TrajectoryError,
     R | ExtensionKits.DecodingServices<Extkits> | Compress.Compress | Digest.Digest
   >,
   E | Compress.CompressError | CryptoError.CryptoError | Schema.SchemaError,

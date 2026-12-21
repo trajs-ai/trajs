@@ -1,6 +1,5 @@
 import {
   ExtensionKits,
-  TrajectoryError,
   type Event,
   type EventExtensionKit,
   type Prompt,
@@ -24,7 +23,7 @@ type EventResult<Produce extends EventExtensionKit.Any> = Readonly<{
 }>;
 
 export type OnResponse<Produce extends EventExtensionKit.Any> = (
-  session: SessionFile.UnknownSessionFile<TrajectoryError>,
+  session: SessionFile.UnknownSessionFile,
 ) => Effect.Effect<EventResult<Produce>, PluginError>;
 
 export type AnyOnResponse = OnResponse<EventExtensionKit.Any>;

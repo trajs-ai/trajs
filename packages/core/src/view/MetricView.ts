@@ -5,7 +5,6 @@ import * as Attach from "#/internal/attach.ts";
 import type * as MetricExtensionKit from "#/MetricExtensionKit.ts";
 import type * as Session from "#/Session.ts";
 import * as SessionFile from "#/SessionFile.ts";
-import type { TrajectoryError } from "#/TrajectoryError.ts";
 
 export type AttachedSessionParts<Extkits extends ExtensionKits.Any> =
   Session.SessionParts<Extkits> &
@@ -17,7 +16,7 @@ export type AttachedSessionStream<
   Extkits extends ExtensionKits.Any,
   E = never,
   R = never,
-> = Stream.Stream<AttachedSessionParts<Extkits>, TrajectoryError | E, R>;
+> = Stream.Stream<AttachedSessionParts<Extkits>, E, R>;
 
 const attachmentOf = (metas: ReadonlyArray<Session.SessionPartMetas>) => {
   const held = new Set<string>();
@@ -53,11 +52,7 @@ const attachmentOf = (metas: ReadonlyArray<Session.SessionPartMetas>) => {
 const metricAt = <Extkits extends ExtensionKits.Any, E, R>(
   file: SessionFile.SessionFile<Extkits, E, R>,
   index: number,
-): Effect.Effect<
-  Option.Option<MetricExtensionKit.Metrics<Extkits["metric"]>>,
-  TrajectoryError | E,
-  R
-> =>
+): Effect.Effect<Option.Option<MetricExtensionKit.Metrics<Extkits["metric"]>>, E, R> =>
   file
     .at(index)
     .pipe(
@@ -76,11 +71,7 @@ export const makeAttached = <Extkits extends ExtensionKits.Any, E = never, R = n
 
     const attach = (
       part: Session.SessionParts<Extkits>,
-    ): Effect.Effect<
-      Result.Result<AttachedSessionParts<Extkits>, void>,
-      TrajectoryError | E,
-      R
-    > => {
+    ): Effect.Effect<Result.Result<AttachedSessionParts<Extkits>, void>, E, R> => {
       if (!Attach.isContent(part))
         return Effect.succeed(
           moved.has(part.uuid) ? Result.failVoid : Result.succeed({ ...part, metrics: [] }),

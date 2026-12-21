@@ -6,7 +6,6 @@ import * as internal from "#/internal/cache.ts";
 import { type AnyFile, isFile, make as makeFile } from "#/internal/file.ts";
 import * as Session from "#/Session.ts";
 import * as Trajectory from "#/Trajectory.ts";
-import { TrajectoryError } from "#/TrajectoryError.ts";
 import type * as TrajectoryFile from "#/TrajectoryFile.ts";
 
 export interface SessionFile<
@@ -18,14 +17,12 @@ export interface SessionFile<
 
   readonly changes: Stream.Stream<number, E, R>;
 
-  readonly at: (
-    index: number,
-  ) => Effect.Effect<Option.Option<Session.SessionParts<Extkits>>, TrajectoryError | E, R>;
+  readonly at: (index: number) => Effect.Effect<Option.Option<Session.SessionParts<Extkits>>, E, R>;
 
   readonly atRange: (
     start: number,
     end: number,
-  ) => Effect.Effect<ReadonlyArray<Session.SessionParts<Extkits>>, TrajectoryError | E, R>;
+  ) => Effect.Effect<ReadonlyArray<Session.SessionParts<Extkits>>, E, R>;
 
   readonly metas: Effect.Effect<ReadonlyArray<Session.SessionPartMetas>, E, R>;
 }
@@ -35,13 +32,11 @@ export type UnknownSessionFile<E = never, R = never> = SessionFile<ExtensionKits
 export const make = <Extkits extends ExtensionKits.Any, E = never, R = never>(file: {
   readonly length: Effect.Effect<number, E, R>;
   readonly changes?: Stream.Stream<number, E, R>;
-  readonly at: (
-    index: number,
-  ) => Effect.Effect<Option.Option<Session.SessionParts<Extkits>>, TrajectoryError | E, R>;
+  readonly at: (index: number) => Effect.Effect<Option.Option<Session.SessionParts<Extkits>>, E, R>;
   readonly atRange?: (
     start: number,
     end: number,
-  ) => Effect.Effect<ReadonlyArray<Session.SessionParts<Extkits>>, TrajectoryError | E, R>;
+  ) => Effect.Effect<ReadonlyArray<Session.SessionParts<Extkits>>, E, R>;
   readonly metas: Effect.Effect<ReadonlyArray<Session.SessionPartMetas>, E, R>;
 }): SessionFile<Extkits, E, R> => makeFile(file);
 
@@ -108,19 +103,17 @@ const fromSelection = <Extkits extends ExtensionKits.Any, E, E2, R>(
 export const fromIndexes: {
   <Extkits extends ExtensionKits.Any>(
     indexes: ReadonlyArray<number>,
-  ): <E, R>(
-    self: TrajectoryFile.TrajectoryFile<Extkits, E, R>,
-  ) => SessionFile<Extkits, E | TrajectoryError, R>;
+  ): <E, R>(self: TrajectoryFile.TrajectoryFile<Extkits, E, R>) => SessionFile<Extkits, E, R>;
   <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile.TrajectoryFile<Extkits, E, R>,
     indexes: ReadonlyArray<number>,
-  ): SessionFile<Extkits, E | TrajectoryError, R>;
+  ): SessionFile<Extkits, E, R>;
 } = dual(
   2,
   <Extkits extends ExtensionKits.Any, E, R>(
     self: TrajectoryFile.TrajectoryFile<Extkits, E, R>,
     indexes: ReadonlyArray<number>,
-  ): SessionFile<Extkits, E | TrajectoryError, R> =>
+  ): SessionFile<Extkits, E, R> =>
     fromSelection(
       self,
       self.metas.pipe(
@@ -170,17 +163,17 @@ export const filterByMeta: {
 export const filter: {
   <Extkits extends ExtensionKits.Any>(
     predicate: (part: Session.SessionParts<Extkits>) => boolean,
-  ): <E, R>(self: SessionFile<Extkits, E, R>) => SessionFile<Extkits, E | TrajectoryError, R>;
+  ): <E, R>(self: SessionFile<Extkits, E, R>) => SessionFile<Extkits, E, R>;
   <Extkits extends ExtensionKits.Any, E, R>(
     self: SessionFile<Extkits, E, R>,
     predicate: (part: Session.SessionParts<Extkits>) => boolean,
-  ): SessionFile<Extkits, E | TrajectoryError, R>;
+  ): SessionFile<Extkits, E, R>;
 } = dual(
   2,
   <Extkits extends ExtensionKits.Any, E, R>(
     self: SessionFile<Extkits, E, R>,
     predicate: (part: Session.SessionParts<Extkits>) => boolean,
-  ): SessionFile<Extkits, E | TrajectoryError, R> =>
+  ): SessionFile<Extkits, E, R> =>
     fromSelection(
       self,
       Effect.gen(function* () {

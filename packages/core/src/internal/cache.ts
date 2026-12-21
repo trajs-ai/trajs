@@ -2,17 +2,13 @@ import { Cache, Context, Effect, Exit, Option } from "effect";
 
 import * as internal from "#/internal/file.ts";
 import type { PartsFile } from "#/internal/file.ts";
-import type { TrajectoryError } from "#/TrajectoryError.ts";
 
 const defaultCapacity = 1024;
 
 interface Selection<Part, Meta, E, E2, R> {
   readonly selection: Effect.Effect<ReadonlyArray<readonly [number, Meta]>, E2, R>;
-  readonly at: (index: number) => Effect.Effect<Option.Option<Part>, TrajectoryError | E, R>;
-  readonly atRange: (
-    start: number,
-    end: number,
-  ) => Effect.Effect<Iterable<Part>, TrajectoryError | E, R>;
+  readonly at: (index: number) => Effect.Effect<Option.Option<Part>, E, R>;
+  readonly atRange: (start: number, end: number) => Effect.Effect<Iterable<Part>, E, R>;
 }
 
 export const make = <Part, Meta, E, R, E2 = never>(

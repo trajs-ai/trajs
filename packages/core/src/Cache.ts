@@ -4,7 +4,6 @@ import { KeyValueStore } from "effect/persistence";
 import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as internal from "#/internal/cache.ts";
 import * as Trajectory from "#/Trajectory.ts";
-import { TrajectoryError } from "#/TrajectoryError.ts";
 import * as TrajectoryFile from "#/TrajectoryFile.ts";
 
 const IndexEntry = Schema.Struct({
@@ -34,7 +33,7 @@ export const cache =
       KeyValueStore.KeyValueStoreError | Schema.SchemaError,
       ExtensionKits.DecodingServices<Extkits>
     >,
-    TrajectoryError | E | KeyValueStore.KeyValueStoreError | Schema.SchemaError,
+    E | KeyValueStore.KeyValueStoreError | Schema.SchemaError,
     R | KeyValueStore.KeyValueStore | ExtensionKits.EncodingServices<Extkits>
   > =>
     Effect.gen(function* () {
@@ -95,11 +94,7 @@ export const cache =
 
 export const cacheInMemory = <Extkits extends ExtensionKits.Any, E, R>(
   stream: Trajectory.TrajectoryStream<Extkits, E, R>,
-): Effect.Effect<
-  TrajectoryFile.TrajectoryFile<Extkits>,
-  TrajectoryError | E | Schema.SchemaError,
-  R
-> =>
+): Effect.Effect<TrajectoryFile.TrajectoryFile<Extkits>, E | Schema.SchemaError, R> =>
   Effect.gen(function* () {
     const parts = yield* stream.pipe(Stream.runCollect);
     const metas = yield* Effect.forEach(parts, metaOf);

@@ -270,7 +270,7 @@ export const parts = <Extkits extends ExtensionKits.Any>(extkits: Extkits) => {
 
 export type SessionStream<Extkits extends ExtensionKits.Any, E = never, R = never> = Stream.Stream<
   SessionParts<Extkits>,
-  TrajectoryError | E,
+  E,
   R
 >;
 

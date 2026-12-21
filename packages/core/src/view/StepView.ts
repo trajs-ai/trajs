@@ -2,7 +2,6 @@ import { Data, Match, Stream } from "effect";
 
 import type * as ExtensionKits from "#/ExtensionKits.ts";
 import type * as Session from "#/Session.ts";
-import type { TrajectoryError } from "#/TrajectoryError.ts";
 
 type ResponsePartOf<Extkits extends ExtensionKits.Any> = Session.ResponsePart<
   ExtensionKits.ToolkitOf<Extkits>,
@@ -38,7 +37,7 @@ const eventStep = <Extkits extends ExtensionKits.Any>(
 
 export const steps = <Extkits extends ExtensionKits.Any, E = never, R = never>(
   stream: Session.SessionStream<Extkits, E, R>,
-): Stream.Stream<Step<Extkits>, TrajectoryError | E, R> =>
+): Stream.Stream<Step<Extkits>, E, R> =>
   stream.pipe(
     Stream.mapAccum(
       (): Array<ResponsePartOf<Extkits>> => [],

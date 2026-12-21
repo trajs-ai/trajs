@@ -1,7 +1,5 @@
 import { Effect, Option, Pipeable, Predicate, Stream } from "effect";
 
-import type { TrajectoryError } from "#/TrajectoryError.ts";
-
 export const FileTypeId = "~trajs/file" as const;
 
 export interface AnyFile extends Pipeable.Pipeable {
@@ -13,12 +11,9 @@ export interface PartsFile<Part, Meta, E, R> extends AnyFile {
 
   readonly changes: Stream.Stream<number, E, R>;
 
-  readonly at: (index: number) => Effect.Effect<Option.Option<Part>, TrajectoryError | E, R>;
+  readonly at: (index: number) => Effect.Effect<Option.Option<Part>, E, R>;
 
-  readonly atRange: (
-    start: number,
-    end: number,
-  ) => Effect.Effect<ReadonlyArray<Part>, TrajectoryError | E, R>;
+  readonly atRange: (start: number, end: number) => Effect.Effect<ReadonlyArray<Part>, E, R>;
 
   readonly metas: Effect.Effect<ReadonlyArray<Meta>, E, R>;
 }
@@ -26,11 +21,8 @@ export interface PartsFile<Part, Meta, E, R> extends AnyFile {
 export const make = <Part, Meta, E, R>(file: {
   readonly length: Effect.Effect<number, E, R>;
   readonly changes?: Stream.Stream<number, E, R>;
-  readonly at: (index: number) => Effect.Effect<Option.Option<Part>, TrajectoryError | E, R>;
-  readonly atRange?: (
-    start: number,
-    end: number,
-  ) => Effect.Effect<ReadonlyArray<Part>, TrajectoryError | E, R>;
+  readonly at: (index: number) => Effect.Effect<Option.Option<Part>, E, R>;
+  readonly atRange?: (start: number, end: number) => Effect.Effect<ReadonlyArray<Part>, E, R>;
   readonly metas: Effect.Effect<ReadonlyArray<Meta>, E, R>;
 }): PartsFile<Part, Meta, E, R> =>
   Object.assign(Object.create(Pipeable.Prototype), {
@@ -45,9 +37,9 @@ export const make = <Part, Meta, E, R>(file: {
 const rangeByPosition =
   <Part, E, R>(
     length: Effect.Effect<number, E, R>,
-    at: (index: number) => Effect.Effect<Option.Option<Part>, TrajectoryError | E, R>,
+    at: (index: number) => Effect.Effect<Option.Option<Part>, E, R>,
   ) =>
-  (start: number, end: number): Effect.Effect<ReadonlyArray<Part>, TrajectoryError | E, R> =>
+  (start: number, end: number): Effect.Effect<ReadonlyArray<Part>, E, R> =>
     Effect.gen(function* () {
       const total = yield* length;
       const from = Math.max(0, Math.trunc(start));
