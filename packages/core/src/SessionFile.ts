@@ -206,6 +206,50 @@ export const filter: {
     ),
 );
 
+export const concat: {
+  <Extkits extends ExtensionKits.Any>(
+    parts: ReadonlyArray<Session.SessionParts<Extkits>>,
+  ): <E, R>(self: SessionFile<Extkits, E, R>) => SessionFile<Extkits, E, R>;
+  <Extkits extends ExtensionKits.Any, E, R>(
+    self: SessionFile<Extkits, E, R>,
+    parts: ReadonlyArray<Session.SessionParts<Extkits>>,
+  ): SessionFile<Extkits, E, R>;
+} = dual(
+  2,
+  <Extkits extends ExtensionKits.Any, E, R>(
+    self: SessionFile<Extkits, E, R>,
+    parts: ReadonlyArray<Session.SessionParts<Extkits>>,
+  ): SessionFile<Extkits, E, R> =>
+    make({
+      length: self.length.pipe(Effect.map((length) => length + parts.length)),
+      changes: self.changes.pipe(Stream.map((length) => length + parts.length)),
+      at: (index) =>
+        Effect.gen(function* () {
+          const length = yield* self.length;
+
+          if (index < length) return yield* self.at(index);
+
+          return Option.fromNullishOr(parts[index - length]);
+        }),
+      atRange: (start, end) =>
+        Effect.gen(function* () {
+          const length = yield* self.length;
+          const from = Math.max(0, Math.trunc(start));
+          const until = Math.min(length + parts.length, Math.trunc(end));
+
+          if (!(from < until)) return [];
+
+          const head = from < length ? yield* self.atRange(from, Math.min(until, length)) : [];
+
+          const tail =
+            until > length ? parts.slice(Math.max(0, from - length), until - length) : [];
+
+          return [...head, ...tail];
+        }),
+      metas: self.metas.pipe(Effect.map((metas) => [...metas, ...parts.map(Session.toMeta)])),
+    }),
+);
+
 export const asStream: {
   (options?: {
     readonly chunkSize?: number;

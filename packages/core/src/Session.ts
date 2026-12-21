@@ -1,4 +1,4 @@
-import { Effect, Schema, Sink, Stream } from "effect";
+import { Effect, Match, Schema, Sink, Stream } from "effect";
 import { dual } from "effect/Function";
 
 import type * as Event from "#/Event.ts";
@@ -190,6 +190,8 @@ export type SessionParts<Extkits extends ExtensionKits.Any> =
   | MetricPart<Extkits["metric"]>
   | EventPart<Extkits["event"]>;
 
+export type AnySessionParts = SessionParts<ExtensionKits.Any>;
+
 const makeSessionParts = <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
   Schema.Union([
     ResponsePart<ExtensionKits.ToolkitOf<Extkits>, Extkits["extra"]>({
@@ -214,6 +216,13 @@ export const SessionPartMetas = Schema.Union([ResponsePartMeta, MetricPartMeta, 
 export type SessionPartMetas = Schema.Schema.Type<typeof SessionPartMetas>;
 
 export type SessionPartMetasEncoded = Schema.Codec.Encoded<typeof SessionPartMetas>;
+
+export const toMeta = (part: AnySessionParts): SessionPartMetas =>
+  Match.valueTags(part, {
+    Response: ({ response: _response, extra: _extra, ...meta }) => meta,
+    Metric: ({ metric: _metric, ...meta }) => meta,
+    Event: ({ event: _event, ...meta }) => meta,
+  });
 
 export const PromptPart = EventPart({ event: EventExtensionKit.core });
 
