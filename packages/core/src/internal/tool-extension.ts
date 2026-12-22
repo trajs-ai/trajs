@@ -6,7 +6,24 @@ import type * as ToolExtension from "#/ToolExtension.ts";
  *
  * @internal
  */
-export const toResponseTool = <Ext extends ToolExtension.Any>(ext: Ext) =>
+export type ResponseTool<Ext extends ToolExtension.Any> = Tool.Tool<
+  Ext["tag"],
+  {
+    readonly parameters: Ext["parameters"];
+    readonly success: Ext["success"];
+    readonly failure: Ext["failure"];
+    readonly failureMode: Ext["failureMode"];
+  },
+  never,
+  "client"
+> & { readonly requiresHandler: false };
+
+/**
+ * Minimal `Tool` for building Response Parts from a `ToolExtension`.
+ *
+ * @internal
+ */
+export const toResponseTool = <Ext extends ToolExtension.Any>(ext: Ext): ResponseTool<Ext> =>
   Object.assign(
     Tool.make(ext.tag, {
       description: ext.description,
