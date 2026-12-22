@@ -14,8 +14,6 @@ export * as ExtraExtension from "#/ExtraExtension.ts";
 
 export * as ExtraExtensionKit from "#/ExtraExtensionKit.ts";
 
-export * as Metric from "#/Metric.ts";
-
 export * as MetricExtension from "#/MetricExtension.ts";
 
 export * as MetricExtensionKit from "#/MetricExtensionKit.ts";

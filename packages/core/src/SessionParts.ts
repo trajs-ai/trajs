@@ -7,7 +7,7 @@ import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as ExtraExtensionKit from "#/ExtraExtensionKit.ts";
 import * as Extra from "#/internal/extra.ts";
 import { TimestampString, Uuid } from "#/internal/schema.ts";
-import * as Metric from "#/Metric.ts";
+import * as MetricExtension from "#/MetricExtension.ts";
 import * as MetricExtensionKit from "#/MetricExtensionKit.ts";
 import * as Response from "#/Response.ts";
 import * as ToolExtensionKit from "#/ToolExtensionKit.ts";
@@ -88,7 +88,7 @@ export const MetricPartMeta = Schema.TaggedStruct("Metric", {
   timestamp: TimestampString,
   startTimestamp: Schema.optional(TimestampString),
   extTag: Schema.String,
-  ...Metric.MetricAttach.fields,
+  ...MetricExtension.MetricAttach.fields,
 });
 
 export type MetricPartMeta = Schema.Schema.Type<typeof MetricPartMeta>;

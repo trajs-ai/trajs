@@ -3,7 +3,7 @@ import { Effect, Queue, type Cause } from "effect";
 import * as Event from "#/Event.ts";
 import * as EventExtensionKit from "#/EventExtensionKit.ts";
 import * as ExtensionKits from "#/ExtensionKits.ts";
-import * as Metric from "#/Metric.ts";
+import * as MetricExtension from "#/MetricExtension.ts";
 import * as MetricExtensionKit from "#/MetricExtensionKit.ts";
 import * as Response from "#/Response.ts";
 import * as Session from "#/Session.ts";
@@ -85,7 +85,7 @@ export const enqueueResponse =
 export const enqueueMetric =
   <Extkits extends ExtensionKits.Any>(
     metric: MetricInput<Extkits>,
-    meta?: Meta & Metric.MetricAttach,
+    meta?: Meta & MetricExtension.MetricAttach,
   ) =>
   (queue: SessionEnqueue<Extkits>) =>
     Queue.offer(queue, queue.parts.metric({ ...meta, extTag: metric._tag, metric }));

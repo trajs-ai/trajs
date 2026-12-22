@@ -1,7 +1,37 @@
 import { VersionedSchema } from "@trajs/utils";
 import { Data, Schema } from "effect";
 
-import * as Metric from "#/Metric.ts";
+export const MetricAttach = Schema.Struct({
+  attach: Schema.optional(Schema.NonEmptyArray(Schema.String)),
+});
+
+export type MetricAttach = Schema.Schema.Type<typeof MetricAttach>;
+
+export type MetricAttachEncoded = Schema.Codec.Encoded<typeof MetricAttach>;
+
+export const UnknownMetric = Schema.Struct({ _tag: Schema.String });
+
+export type UnknownMetric = Schema.Schema.Type<typeof UnknownMetric>;
+
+export type UnknownMetricEncoded = Schema.Codec.Encoded<typeof UnknownMetric>;
+
+export type MetricEncoded = Schema.Codec.Encoded<MetricSchema<Any>>;
+
+export type MetricSchema<Ext extends Any> = Schema.TaggedStruct<
+  Ext["tag"],
+  { readonly data: Ext["dataSchema"] }
+>;
+
+export type Metric<Ext extends Any> = Schema.Schema.Type<MetricSchema<Ext>>;
+
+export type AnyMetric = Metric<Any>;
+
+export const Metric = <Ext extends Any>({ tag, dataSchema }: Ext): MetricSchema<Ext> =>
+  Schema.TaggedStruct(tag, { data: dataSchema });
+
+export type SuccessOf<Ext extends Any> = Ext["success"];
+
+export type FailureOf<Ext extends Any> = Ext["failure"];
 
 export class MetricExtensionMetadata extends Schema.Class<
   MetricExtensionMetadata,
@@ -23,7 +53,7 @@ export class MetricExtension<
 
   readonly metadata: MetricExtensionMetadata;
 
-  readonly metric: Metric.MetricSchema<MetricExtension<Pkg, Id, Success, Failure>>;
+  readonly metric: MetricSchema<MetricExtension<Pkg, Id, Success, Failure>>;
   readonly dataSchema: ReturnType<
     typeof VersionedSchema.TaggedUnion<{
       readonly Success: Success;
@@ -54,7 +84,7 @@ export class MetricExtension<
     this.dataSchema = VersionedSchema.TaggedUnion({ Success: success, Failure: failure });
     this.metadata = new MetricExtensionMetadata({ name, description });
 
-    this.metric = Metric.Metric(this);
+    this.metric = Metric(this);
   }
 }
 

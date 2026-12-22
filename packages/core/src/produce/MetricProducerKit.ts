@@ -1,7 +1,6 @@
 import { Effect, Effectable, Stream } from "effect";
 import { dual } from "effect/Function";
 
-import type * as Metric from "#/Metric.ts";
 import type * as MetricExtension from "#/MetricExtension.ts";
 import * as MetricExtensionKit from "#/MetricExtensionKit.ts";
 import type * as TrajectoryStream from "#/TrajectoryStream.ts";
@@ -9,14 +8,15 @@ import type * as TrajectoryStream from "#/TrajectoryStream.ts";
 import { ProduceError } from "./ProduceError.ts";
 
 type MetricOf<Ext extends MetricExtension.Any> = Ext extends MetricExtension.Any
-  ? Metric.Metric<Ext>
+  ? MetricExtension.Metric<Ext>
   : never;
 
 export type MetricResult<
   Produce extends MetricExtensionKit.Any,
   Tag extends MetricExtensionKit.Tags<Produce> = MetricExtensionKit.Tags<Produce>,
 > = {
-  [Key in Tag]: MetricOf<MetricExtensionKit.ExtensionOfTag<Produce, Key>> & Metric.MetricAttach;
+  [Key in Tag]: MetricOf<MetricExtensionKit.ExtensionOfTag<Produce, Key>> &
+    MetricExtension.MetricAttach;
 }[Tag];
 
 export type MetricProducer<

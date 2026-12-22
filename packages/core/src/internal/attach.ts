@@ -1,16 +1,16 @@
 import { Predicate } from "effect";
 
-import type * as Metric from "#/Metric.ts";
+import type * as MetricExtension from "#/MetricExtension.ts";
 
 export const isContent = Predicate.or(Predicate.isTagged("Event"), Predicate.isTagged("Response"));
 
 export const firstMissing = (
-  attach: Metric.MetricAttach["attach"],
+  attach: MetricExtension.MetricAttach["attach"],
   exists: (uuid: string) => boolean,
 ) => attach?.find((uuid) => !exists(uuid));
 
 export const targetsOf = <Target>(
-  attach: Metric.MetricAttach["attach"],
+  attach: MetricExtension.MetricAttach["attach"],
   universe: Iterable<Target>,
   content: (uuid: string) => Target | undefined,
 ): Iterable<Target> => {

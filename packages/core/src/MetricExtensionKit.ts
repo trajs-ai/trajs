@@ -1,6 +1,5 @@
 import { Schema } from "effect";
 
-import * as Metric from "#/Metric.ts";
 import * as MetricExtension from "#/MetricExtension.ts";
 
 export type MetricExtensionKit<Exts extends ReadonlyArray<MetricExtension.Any>> = Readonly<{
@@ -39,16 +38,16 @@ export type EncodingServices<Kit extends Any> =
   | ExtensionOf<Kit>["failure"]["EncodingServices"];
 
 type MetricsFor<Ext extends MetricExtension.Any> = Ext extends MetricExtension.Any
-  ? Metric.Metric<Ext>
+  ? MetricExtension.Metric<Ext>
   : never;
 
-export type Metrics<Kit extends Any> = MetricsFor<ExtensionOf<Kit>> | Metric.UnknownMetric;
+export type Metrics<Kit extends Any> = MetricsFor<ExtensionOf<Kit>> | MetricExtension.UnknownMetric;
 
 export const Metrics = <Kit extends Any>(
   kit: Kit,
 ): Schema.Codec<
   Metrics<Kit>,
-  Metric.MetricEncoded | Metric.UnknownMetricEncoded,
+  MetricExtension.MetricEncoded | MetricExtension.UnknownMetricEncoded,
   DecodingServices<Kit>,
   EncodingServices<Kit>
 > => {
@@ -61,11 +60,11 @@ export const Metrics = <Kit extends Any>(
   // SAFETY: every extension is a union member and `UnknownMetric` is the fallback, so the
   // schema's type is exactly `Metrics`; TypeScript cannot relate them while `Kit` is generic.
   return Schema.Union([
-    ...Array.from(byTag.values(), (extension) => Metric.Metric(extension)),
-    Metric.UnknownMetric,
+    ...Array.from(byTag.values(), (extension) => MetricExtension.Metric(extension)),
+    MetricExtension.UnknownMetric,
   ]) as Schema.Codec<
     Metrics<Kit>,
-    Metric.MetricEncoded | Metric.UnknownMetricEncoded,
+    MetricExtension.MetricEncoded | MetricExtension.UnknownMetricEncoded,
     DecodingServices<Kit>,
     EncodingServices<Kit>
   >;
