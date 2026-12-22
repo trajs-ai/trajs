@@ -8,10 +8,6 @@ export * as Exchange from "#/Exchange.ts";
 
 export * as ExtensionKits from "#/ExtensionKits.ts";
 
-export * as ExtraExtension from "#/ExtraExtension.ts";
-
-export * as ExtraExtensionKit from "#/ExtraExtensionKit.ts";
-
 export * as MetricExtension from "#/MetricExtension.ts";
 
 export * as MetricExtensionKit from "#/MetricExtensionKit.ts";

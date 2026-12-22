@@ -22,8 +22,7 @@ export type MetricPluginKitOf<Kits> =
 export type ExtensionKitsOf<Kits extends Any> = ExtensionKits.ExtensionKits<
   ExtensionKits.Empty["tool"],
   EventPluginKitOf<Kits>["produce"],
-  MetricPluginKitOf<Kits>["produce"],
-  ExtensionKits.Empty["extra"]
+  MetricPluginKitOf<Kits>["produce"]
 >;
 
 type EventKitsOf<Kits extends ReadonlyArray<Any>> = {
