@@ -44,7 +44,6 @@ const ReadFile = ToolExtension.make({
   parameters: ReadFileParameters,
   success: ReadFileSuccess,
   failure: ReadFileFailure,
-  failureMode: "return",
 });
 
 const WriteFileParameters = Schema.Struct({
@@ -69,7 +68,6 @@ const WriteFile = ToolExtension.make({
   parameters: WriteFileParameters,
   success: WriteFileSuccess,
   failure: WriteFileFailure,
-  failureMode: "return",
 });
 
 const ListDirectoryParameters = Schema.Struct({
@@ -99,7 +97,6 @@ const ListDirectory = ToolExtension.make({
   parameters: ListDirectoryParameters,
   success: ListDirectorySuccess,
   failure: ListDirectoryFailure,
-  failureMode: "return",
 });
 
 const MakeDirectoryParameters = Schema.Struct({
@@ -124,7 +121,6 @@ const MakeDirectory = ToolExtension.make({
   parameters: MakeDirectoryParameters,
   success: MakeDirectorySuccess,
   failure: MakeDirectoryFailure,
-  failureMode: "return",
 });
 
 const RemoveParameters = Schema.Struct({
@@ -147,7 +143,6 @@ const Remove = ToolExtension.make({
   parameters: RemoveParameters,
   success: RemoveSuccess,
   failure: RemoveFailure,
-  failureMode: "return",
 });
 
 const failureOf = (error: FileSystemError) => ({

@@ -1,4 +1,4 @@
-import { Effect, Match, Schema, Sink, Stream } from "effect";
+import { type DateTime, Effect, Match, Schema, Sink, Stream } from "effect";
 import { dual } from "effect/Function";
 
 import * as EventExtension from "#/EventExtension.ts";
@@ -9,34 +9,59 @@ import { TimestampString, Uuid } from "#/internal/schema.ts";
 import * as MetricExtension from "#/MetricExtension.ts";
 import * as MetricExtensionKit from "#/MetricExtensionKit.ts";
 import * as Prompt from "#/Prompt.ts";
-import * as Response from "#/Response.ts";
 import * as ToolExtensionKit from "#/ToolExtensionKit.ts";
 import * as Toolkit from "#/Toolkit.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
 
-export const ResponsePartMeta = Schema.TaggedStruct("Response", {
+export type ResponsePartMeta = Readonly<{
+  _tag: "Response";
+  uuid: string;
+  sessionId: number;
+  timestamp: DateTime.Utc;
+  startTimestamp?: DateTime.Utc;
+}>;
+
+export type ResponsePartMetaEncoded = Readonly<{
+  _tag: "Response";
+  uuid: string;
+  sessionId: number;
+  timestamp: string;
+  startTimestamp?: string;
+}>;
+
+export const ResponsePartMeta: Schema.TaggedStruct<
+  "Response",
+  {
+    readonly uuid: typeof Uuid;
+    readonly sessionId: Schema.Finite;
+    readonly timestamp: typeof TimestampString;
+    readonly startTimestamp: Schema.optional<typeof TimestampString>;
+  }
+> = Schema.TaggedStruct("Response", {
   uuid: Uuid,
   sessionId: Schema.Finite,
   timestamp: TimestampString,
   startTimestamp: Schema.optional(TimestampString),
-});
+}) satisfies Schema.Codec<ResponsePartMeta, ResponsePartMetaEncoded>;
 
-export type ResponsePartMeta = Schema.Schema.Type<typeof ResponsePartMeta>;
+export type ResponsePartBody<Toolkit extends Toolkit.Any> = Readonly<{
+  response: Response.Response<Toolkit>;
+}>;
 
-export type ResponsePartMetaEncoded = Schema.Codec.Encoded<typeof ResponsePartMeta>;
+export type ResponsePartBodyEncoded = Readonly<{
+  response: Response.ResponseEncoded;
+}>;
 
-export const ResponsePartBody = <Toolkit extends Toolkit.Any>({ toolkit }: { toolkit: Toolkit }) =>
+export const ResponsePartBody: <Toolkit extends Toolkit.Any>({
+  toolkit,
+}: {
+  toolkit: Toolkit;
+}) => Schema.Struct<{
+  readonly response: ReturnType<typeof Response.Response<Toolkit>>;
+}> = ({ toolkit }) =>
   Schema.Struct({
     response: Response.Response<Toolkit>({ toolkit }),
-  });
-
-export type ResponsePartBody<Toolkit extends Toolkit.Any> = Schema.Schema.Type<
-  ReturnType<typeof ResponsePartBody<Toolkit>>
->;
-
-export type ResponsePartBodyEncoded = Schema.Codec.Encoded<
-  ReturnType<typeof ResponsePartBody<Toolkit.Any>>
->;
+  }) satisfies Schema.Codec<ResponsePartBody<Toolkit>, ResponsePartBodyEncoded>;
 
 export const ResponsePart = <Toolkit extends Toolkit.Any>({ toolkit }: { toolkit: Toolkit }) =>
   Schema.Struct({

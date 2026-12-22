@@ -1,5 +1,5 @@
 import { VersionedSchema } from "@trajs/utils";
-import { Data, Schema } from "effect";
+import { Data, Schema, SchemaRepresentation } from "effect";
 
 import * as Tool from "#/Tool.ts";
 
@@ -9,7 +9,6 @@ export class ToolExtension<
   Parameters extends VersionedSchema.Any,
   Success extends VersionedSchema.Any,
   Failure extends VersionedSchema.Any,
-  Mode extends Tool.FailureMode = "error",
 > extends Data.TaggedClass("ToolExtension") {
   readonly tag: `${Pkg}/${Id}`;
   readonly packageName: Pkg;
@@ -18,7 +17,6 @@ export class ToolExtension<
   readonly parameters: Parameters;
   readonly success: Success;
   readonly failure: Failure;
-  readonly failureMode: Mode;
 
   constructor({
     packageName,
@@ -27,7 +25,6 @@ export class ToolExtension<
     parameters,
     success,
     failure,
-    failureMode,
   }: Readonly<{
     packageName: Pkg;
     id: Id;
@@ -35,7 +32,6 @@ export class ToolExtension<
     parameters: Parameters;
     success: Success;
     failure: Failure;
-    failureMode?: Mode;
   }>) {
     super();
 
@@ -46,8 +42,6 @@ export class ToolExtension<
     this.parameters = parameters;
     this.success = success;
     this.failure = failure;
-    // SAFETY: an omitted `failureMode` leaves `Mode` at its "error" default.
-    this.failureMode = (failureMode ?? "error") as Mode;
   }
 }
 
@@ -56,8 +50,7 @@ export type Any = ToolExtension<
   string,
   VersionedSchema.Any,
   VersionedSchema.Any,
-  VersionedSchema.Any,
-  Tool.FailureMode
+  VersionedSchema.Any
 >;
 
 export const make = <
@@ -66,7 +59,6 @@ export const make = <
   Parameters extends VersionedSchema.Any,
   Success extends VersionedSchema.Any,
   Failure extends VersionedSchema.Any,
-  Mode extends Tool.FailureMode = "error",
 >(options: {
   readonly packageName: Pkg;
   readonly id: Id;
@@ -74,8 +66,7 @@ export const make = <
   readonly parameters: Parameters;
   readonly success: Success;
   readonly failure: Failure;
-  readonly failureMode?: Mode;
-}): ToolExtension<Pkg, Id, Parameters, Success, Failure, Mode> => new ToolExtension(options);
+}): ToolExtension<Pkg, Id, Parameters, Success, Failure> => new ToolExtension(options);
 
 export const ToolRepresentation = Schema.Struct({
   packageName: Schema.String,
@@ -84,29 +75,18 @@ export const ToolRepresentation = Schema.Struct({
 
 export type ToolRepresentation = Schema.Schema.Type<typeof ToolRepresentation>;
 
-export type ToolOf<Ext extends Any> = Tool.Tool<
-  Ext["id"],
-  {
-    readonly parameters: Ext["parameters"];
-    readonly success: Ext["success"];
-    readonly failure: Ext["failure"];
-    readonly failureMode: Ext["failureMode"];
-  }
->;
-
-// A provider rejects `@trajs/core/search`, so a tool keeps only its `id` as its name.
-export const toTool = <Ext extends Any>(ext: Ext): ToolOf<Ext> =>
-  Tool.make(ext.id, {
-    description: ext.description,
-    parameters: ext.parameters,
-    success: ext.success,
-    failure: ext.failure,
-    failureMode: ext.failureMode,
-  });
+const toJson = (schema: Schema.Top): Schema.Json =>
+  SchemaRepresentation.toJson(SchemaRepresentation.toRepresentation(schema.ast));
 
 export const toRepresentation = (ext: Any): ToolRepresentation => ({
   packageName: ext.packageName,
-  ...Tool.toRepresentation(toTool(ext)),
+  name: ext.id,
+  description: ext.description,
+  failureMode: "error",
+  execution: undefined,
+  parameters: toJson(ext.parameters),
+  success: toJson(ext.success),
+  failure: toJson(ext.failure),
 });
 
 // The representation keeps every version as a union member, so a rebuilt schema still decodes
@@ -119,7 +99,7 @@ export const fromRepresentation = (
   { packageName, ...representation }: ToolRepresentation,
   options?: Tool.FromRepresentationOptions,
 ) => {
-  const { name, description, failureMode, parametersSchema, successSchema, failureSchema } =
+  const { name, description, parametersSchema, successSchema, failureSchema } =
     Tool.fromRepresentation(representation, options);
 
   return make({
@@ -129,6 +109,5 @@ export const fromRepresentation = (
     parameters: versioned(parametersSchema),
     success: versioned(successSchema),
     failure: versioned(failureSchema),
-    failureMode,
   });
 };
