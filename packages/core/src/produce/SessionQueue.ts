@@ -7,6 +7,7 @@ import * as MetricExtension from "#/MetricExtension.ts";
 import * as MetricExtensionKit from "#/MetricExtensionKit.ts";
 import * as Response from "#/Response.ts";
 import * as Session from "#/Session.ts";
+import * as SessionExtension from "#/SessionExtension.ts";
 
 import { ProduceError } from "./ProduceError.ts";
 
@@ -47,7 +48,7 @@ export type SessionQueue<Extkits extends ExtensionKits.Any = ExtensionKits.Empty
 
 export const make =
   <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
-  (sessionId: number = Session.mainSessionId): Effect.Effect<SessionQueue<Extkits>> =>
+  (sessionId: number = SessionExtension.mainSessionId): Effect.Effect<SessionQueue<Extkits>> =>
     Queue.unbounded<Session.SessionParts<Extkits>, ProduceError | Cause.Done>().pipe(
       Effect.map((queue) => Object.assign(queue, { sessionId, parts: Session.parts(extkits) })),
     );

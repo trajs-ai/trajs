@@ -5,6 +5,7 @@ import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as Attach from "#/internal/attach.ts";
 import { Uuid } from "#/internal/schema.ts";
 import * as Session from "#/Session.ts";
+import * as SessionExtension from "#/SessionExtension.ts";
 import * as SessionExtensionKit from "#/SessionExtensionKit.ts";
 import * as ToolExtensionKit from "#/ToolExtensionKit.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
@@ -12,9 +13,9 @@ import { TrajectoryError } from "#/TrajectoryError.ts";
 export const SessionPartMeta = Schema.TaggedStruct("Session", {
   uuid: Uuid,
   session: Schema.Union([
-    Session.MainSession(SessionExtensionKit.empty),
-    Session.SubSession(SessionExtensionKit.empty),
-    Session.ResumeSession,
+    SessionExtension.MainSession(SessionExtensionKit.empty),
+    SessionExtension.SubSession(SessionExtensionKit.empty),
+    SessionExtension.ResumeSession(SessionExtensionKit.empty),
   ]),
 });
 

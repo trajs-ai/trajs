@@ -4,6 +4,7 @@ import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as Attach from "#/internal/attach.ts";
 import * as MetricExtensionKit from "#/MetricExtensionKit.ts";
 import * as Session from "#/Session.ts";
+import * as SessionExtension from "#/SessionExtension.ts";
 import * as SessionExtensionKit from "#/SessionExtensionKit.ts";
 import * as Trajectory from "#/Trajectory.ts";
 
@@ -45,7 +46,7 @@ export const make = <Extkits extends ExtensionKits.Any>(
     const content = new Set<string>();
     const ended = yield* Ref.make(false);
     const lock = yield* Semaphore.make(1);
-    let nextSessionId = Session.mainSessionId + 1;
+    let nextSessionId = SessionExtension.mainSessionId + 1;
 
     const close = Effect.gen(function* () {
       if (yield* ended.pipe(Ref.getAndSet(true))) return;
@@ -78,16 +79,18 @@ export const make = <Extkits extends ExtensionKits.Any>(
         return queue;
       });
 
-    const forkSession = ((sessionId = Session.mainSessionId) =>
+    const forkSession = ((sessionId = SessionExtension.mainSessionId) =>
       Effect.gen(function* () {
         const known = declared.has(sessionId);
 
-        if (sessionId !== Session.mainSessionId && !known)
+        if (sessionId !== SessionExtension.mainSessionId && !known)
           return yield* ProduceError.notFound(`session:${sessionId}`);
 
         const session = known
-          ? Session.ResumeSession.make({ id: sessionId })
-          : Session.MainSession(SessionExtensionKit.empty).make({ id: Session.mainSessionId });
+          ? SessionExtension.ResumeSession(SessionExtensionKit.empty).make({ id: sessionId })
+          : SessionExtension.MainSession(SessionExtensionKit.empty).make({
+              id: SessionExtension.mainSessionId,
+            });
 
         return yield* register(sessionId, session);
       }).pipe(
@@ -104,7 +107,10 @@ export const make = <Extkits extends ExtensionKits.Any>(
 
         return yield* register(
           sessionId,
-          Session.SubSession(SessionExtensionKit.empty).make({ id: sessionId, fork: uuid }),
+          SessionExtension.SubSession(SessionExtensionKit.empty).make({
+            id: sessionId,
+            fork: uuid,
+          }),
         );
       }).pipe(
         Semaphore.withPermit(lock),
