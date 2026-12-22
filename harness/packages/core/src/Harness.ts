@@ -11,6 +11,7 @@ import { Effect, Effectable, Schema } from "effect";
 
 import * as EventPlugin from "#/EventPlugin.archive.ts";
 import * as EventPluginKit from "#/EventPluginKit.archive.ts";
+import type { Dependencies, DependencyServices } from "#/internal/service.ts";
 import * as MetricPlugin from "#/MetricPlugin.ts";
 import * as MetricPluginKit from "#/MetricPluginKit.ts";
 import type * as PluginError from "#/PluginError.ts";
@@ -44,8 +45,22 @@ export interface HarnessRunner<Extkits extends ExtensionKits.Any, R = never> {
   >;
 }
 
+type DependenciesOfPlugin<Plugin> =
+  Plugin extends MetricPlugin.MetricPlugin<any, any, any, infer Deps extends Dependencies>
+    ? DependencyServices<Deps>
+    : never;
+
+type DependenciesOfKit<Kit> =
+  Kit extends MetricPluginKit.MetricPluginKit<any, infer Plugins>
+    ? DependenciesOfPlugin<Plugins>
+    : never;
+
+type RuntimeDependencies<Kits extends PluginKits.Any> =
+  | TrajectoryStore.TrajectoryStore
+  | DependenciesOfKit<PluginKits.MetricPluginKitOf<Kits>>;
+
 export class Harness<Kits extends PluginKits.Any, R = never> extends Effectable.Class<
-  HarnessRunner<PluginKits.ExtensionKitsOf<Kits>, TrajectoryStore.TrajectoryStore>,
+  HarnessRunner<PluginKits.ExtensionKitsOf<Kits>, RuntimeDependencies<Kits>>,
   HarnessError,
   R
 > {
@@ -65,7 +80,11 @@ export class Harness<Kits extends PluginKits.Any, R = never> extends Effectable.
     this.pluginKits = options.pluginKits;
   }
 
-  asEffect(): Effect.Effect<HarnessRunner<PluginKits.ExtensionKitsOf<Kits>>, HarnessError, R> {
+  asEffect(): Effect.Effect<
+    HarnessRunner<PluginKits.ExtensionKitsOf<Kits>, RuntimeDependencies<Kits>>,
+    HarnessError,
+    R
+  > {
     throw new Error("Not implemented");
   }
 }

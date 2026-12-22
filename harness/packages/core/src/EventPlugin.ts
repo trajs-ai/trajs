@@ -54,9 +54,9 @@ export class EventPlugin<
   Ext extends EventExtension.Any,
   Deps extends Dependencies = readonly [],
 > extends Effectable.Class<
-  OnResponse<Ext>,
-  PluginError,
-  Handler<Pkg, Id, Ext> | DependencyServices<Deps>
+  OnResponse<Ext, DependencyServices<Deps>>,
+  never,
+  Handler<Pkg, Id, Ext>
 > {
   readonly [EventPluginTypeId]: typeof EventPluginTypeId = EventPluginTypeId;
 
@@ -92,21 +92,16 @@ export class EventPlugin<
   }
 
   asEffect(): Effect.Effect<
-    OnResponse<Ext>,
-    PluginError,
-    Handler<Pkg, Id, Ext> | DependencyServices<Deps>
+    OnResponse<Ext, DependencyServices<Deps>>,
+    never,
+    Handler<Pkg, Id, Ext>
   > {
     const { handler } = this;
 
-    return handler.pipe(
-      Effect.flatMap((onResponse) =>
-        Effect.all([onResponse, Effect.context<DependencyServices<Deps>>()]),
-      ),
-      Effect.map(
-        ([onResponse, context]) =>
-          (session: SessionFile.UnknownSessionFile) =>
-            onResponse(session).pipe(Effect.provideContext(context)),
-      ),
+    return Effect.map(
+      handler,
+      (onResponse) => (session: SessionFile.UnknownSessionFile) =>
+        onResponse.pipe(Effect.flatMap((onResponse) => onResponse(session))),
     );
   }
 
@@ -133,15 +128,13 @@ export class EventPlugin<
   }
 }
 
-export type Any = EventPlugin<string, string, EventExtension.Any, any>;
+export type Any = EventPlugin<string, string, EventExtension.Any, Dependencies>;
 
 export type ProduceOf<Plugin> =
   Plugin extends EventPlugin<any, any, infer Ext extends EventExtension.Any, any> ? Ext : never;
 
 export type RequirementOf<Plugin> =
-  Plugin extends EventPlugin<infer Pkg, infer Id, infer Ext, infer Deps extends Dependencies>
-    ? Handler<Pkg, Id, Ext> | DependencyServices<Deps>
-    : never;
+  Plugin extends EventPlugin<infer Pkg, infer Id, infer Ext, any> ? Handler<Pkg, Id, Ext> : never;
 
 export type OnResponseOf<Plugin> = OnResponse<ProduceOf<Plugin>>;
 

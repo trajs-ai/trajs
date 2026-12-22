@@ -72,9 +72,9 @@ export class MetricPlugin<
   Produce extends MetricExtensionKit.Any,
   Deps extends Dependencies = readonly [],
 > extends Effectable.Class<
-  MetricProducer<Produce>,
-  MetricError,
-  Handler<Pkg, Id, Produce> | DependencyServices<Deps>
+  MetricProducer<Produce, MetricResult<Produce>, DependencyServices<Deps>>,
+  never,
+  Handler<Pkg, Id, Produce>
 > {
   readonly [MetricPluginTypeId]: typeof MetricPluginTypeId = MetricPluginTypeId;
 
@@ -110,21 +110,19 @@ export class MetricPlugin<
   }
 
   asEffect(): Effect.Effect<
-    MetricProducer<Produce>,
-    MetricError,
-    Handler<Pkg, Id, Produce> | DependencyServices<Deps>
+    MetricProducer<Produce, MetricResult<Produce>, DependencyServices<Deps>>,
+    never,
+    Handler<Pkg, Id, Produce>
   > {
     const { handler } = this;
 
-    return handler.pipe(
-      Effect.flatMap((producer) =>
-        Effect.all([producer, Effect.context<DependencyServices<Deps>>()]),
-      ),
-      Effect.map(
-        ([producer, context]) =>
-          (stream: Trajectory.UnknownTrajectory<ProduceError>) =>
-            Stream.provideContext(producer(stream), context),
-      ),
+    return Effect.map(
+      handler,
+      (producer) => (stream: Trajectory.UnknownTrajectory<ProduceError>) =>
+        producer.pipe(
+          Effect.map((produce) => produce(stream)),
+          Stream.unwrap,
+        ),
     );
   }
 
@@ -176,7 +174,7 @@ export class MetricPlugin<
   }
 }
 
-export type Any = MetricPlugin<string, string, MetricExtensionKit.Any, any>;
+export type Any = MetricPlugin<string, string, MetricExtensionKit.Any, Dependencies>;
 
 export type ProduceOf<Plugin> =
   Plugin extends MetricPlugin<any, any, infer Produce extends MetricExtensionKit.Any, any>
@@ -184,8 +182,8 @@ export type ProduceOf<Plugin> =
     : never;
 
 export type RequirementOf<Plugin> =
-  Plugin extends MetricPlugin<infer Pkg, infer Id, infer Produce, infer Deps extends Dependencies>
-    ? Handler<Pkg, Id, Produce> | DependencyServices<Deps>
+  Plugin extends MetricPlugin<infer Pkg, infer Id, infer Produce, any>
+    ? Handler<Pkg, Id, Produce>
     : never;
 
 export type ProducerOf<Plugin> = MetricProducer<ProduceOf<Plugin>>;
