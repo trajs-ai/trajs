@@ -8,11 +8,19 @@ export const ToolPluginTypeId = "~trajs/harness/ToolPlugin";
 
 type ExtsOf<Produce extends ToolExtensionKit.Any> = Produce["exts"][keyof Produce["exts"]];
 
+type ToolName<
+  Pkg extends string,
+  Id extends string,
+  Ext extends ToolExtension.Any,
+> = `${Pkg}/${Id}/${Ext["id"]}`;
+
 export type ToolOf<
+  Pkg extends string,
+  Id extends string,
   Ext extends ToolExtension.Any,
   Deps extends Dependencies = readonly [],
 > = Tool.Tool<
-  Ext["id"],
+  ToolName<Pkg, Id, Ext>,
   {
     readonly parameters: Ext["parameters"];
     readonly success: Ext["success"];
@@ -23,19 +31,23 @@ export type ToolOf<
 >;
 
 export type ToolsOf<
+  Pkg extends string,
+  Id extends string,
   Produce extends ToolExtensionKit.Any,
   Deps extends Dependencies = readonly [],
 > = {
-  readonly [Ext in ExtsOf<Produce> as Ext["id"]]: ToolOf<Ext, Deps>;
+  readonly [Ext in ExtsOf<Produce> as ToolName<Pkg, Id, Ext>]: ToolOf<Pkg, Id, Ext, Deps>;
 };
 
 export type ToolkitOf<
+  Pkg extends string,
+  Id extends string,
   Produce extends ToolExtensionKit.Any,
   Deps extends Dependencies = readonly [],
-> = Toolkit.Toolkit<ToolsOf<Produce, Deps>>;
+> = Toolkit.Toolkit<ToolsOf<Pkg, Id, Produce, Deps>>;
 
-const toTool = (ext: ToolExtension.Any, dependencies: Dependencies): Tool.Any =>
-  Tool.make(ext.id, {
+const toTool = (tag: string, ext: ToolExtension.Any, dependencies: Dependencies): Tool.Any =>
+  Tool.make(`${tag}/${ext.id}`, {
     description: ext.description,
     failureMode: ext.failureMode,
     parameters: ext.parameters,
@@ -44,29 +56,41 @@ const toTool = (ext: ToolExtension.Any, dependencies: Dependencies): Tool.Any =>
     dependencies: [...dependencies],
   });
 
-const toolkitOf = <Produce extends ToolExtensionKit.Any, Deps extends Dependencies>(
+const toolkitOf = <
+  Pkg extends string,
+  Id extends string,
+  Produce extends ToolExtensionKit.Any,
+  Deps extends Dependencies,
+>(
+  packageName: Pkg,
+  id: Id,
   produce: Produce,
   dependencies: Deps,
-): ToolkitOf<Produce, Deps> => {
-  const tools = Object.values(produce.exts).map((ext) => toTool(ext, dependencies));
+): ToolkitOf<Pkg, Id, Produce, Deps> => {
+  const tag = `${packageName}/${id}`;
+  const tools = Object.values(produce.exts).map((ext) => toTool(tag, ext, dependencies));
 
-  // SAFETY: every extension becomes a tool keyed by its `id`, matching `ToolsOf`.
+  // SAFETY: every extension becomes a tool keyed by its plugin-prefixed name, matching `ToolsOf`.
   return Toolkit.make(...tools) as any;
 };
 
 export type ToolHandler<
+  Pkg extends string,
+  Id extends string,
   Produce extends ToolExtensionKit.Any,
   Deps extends Dependencies = readonly [],
   R = never,
 > = (
-  toolkit: ToolkitOf<Produce, Deps>,
-) => Effect.Effect<Toolkit.HandlersFrom<ToolsOf<Produce, Deps>>, PluginError, R>;
+  toolkit: ToolkitOf<Pkg, Id, Produce, Deps>,
+) => Effect.Effect<Toolkit.HandlersFrom<ToolsOf<Pkg, Id, Produce, Deps>>, PluginError, R>;
 
 type ToolHandlerEffect<
+  Pkg extends string,
+  Id extends string,
   Produce extends ToolExtensionKit.Any,
   Deps extends Dependencies,
   R = never,
-> = Effect.Effect<ToolHandler<Produce, Deps, R>, PluginError, R>;
+> = Effect.Effect<ToolHandler<Pkg, Id, Produce, Deps, R>, PluginError, R>;
 
 export interface Handler<
   Pkg extends string,
@@ -85,7 +109,7 @@ export class ToolPlugin<
   Produce extends ToolExtensionKit.Any,
   Deps extends Dependencies = readonly [],
 > extends Effectable.Class<
-  Toolkit.WithHandler<ToolsOf<Produce, Deps>>,
+  Toolkit.WithHandler<ToolsOf<Pkg, Id, Produce, Deps>>,
   PluginError,
   Handler<Pkg, Id, Produce> | DependencyServices<Deps>
 > {
@@ -95,10 +119,10 @@ export class ToolPlugin<
   readonly id: Id;
   readonly produce: Produce;
   readonly dependencies: Deps;
-  readonly toolkit: ToolkitOf<Produce, Deps>;
+  readonly toolkit: ToolkitOf<Pkg, Id, Produce, Deps>;
   readonly handler: Context.Service<
     Handler<Pkg, Id, Produce>,
-    ToolHandlerEffect<Produce, Deps, DependencyServices<Deps>>
+    ToolHandlerEffect<Pkg, Id, Produce, Deps, DependencyServices<Deps>>
   >;
 
   constructor(options: {
@@ -113,10 +137,15 @@ export class ToolPlugin<
     this.id = options.id;
     this.produce = options.produce;
     this.dependencies = options.dependencies;
-    this.toolkit = toolkitOf(options.produce, options.dependencies);
+    this.toolkit = toolkitOf(
+      options.packageName,
+      options.id,
+      options.produce,
+      options.dependencies,
+    );
     this.handler = Context.Service<
       Handler<Pkg, Id, Produce>,
-      ToolHandlerEffect<Produce, Deps, DependencyServices<Deps>>
+      ToolHandlerEffect<Pkg, Id, Produce, Deps, DependencyServices<Deps>>
     >(`${ToolPluginTypeId}/${this.tag}`);
   }
 
@@ -125,7 +154,7 @@ export class ToolPlugin<
   }
 
   asEffect(): Effect.Effect<
-    Toolkit.WithHandler<ToolsOf<Produce, Deps>>,
+    Toolkit.WithHandler<ToolsOf<Pkg, Id, Produce, Deps>>,
     PluginError,
     Handler<Pkg, Id, Produce> | DependencyServices<Deps>
   > {
@@ -145,24 +174,26 @@ export class ToolPlugin<
 
   toHandlers(
     onToolkit:
-      | ToolHandler<Produce, Deps, DependencyServices<Deps>>
-      | ToolHandlerEffect<Produce, Deps, DependencyServices<Deps>>,
+      | ToolHandler<Pkg, Id, Produce, Deps, DependencyServices<Deps>>
+      | ToolHandlerEffect<Pkg, Id, Produce, Deps, DependencyServices<Deps>>,
   ): Effect.Effect<Context.Context<Handler<Pkg, Id, Produce>>> {
     const { handler } = this;
 
-    const effect: ToolHandlerEffect<Produce, Deps, DependencyServices<Deps>> = Effect.isEffect(
-      onToolkit,
-    )
-      ? onToolkit
-      : Effect.succeed(onToolkit);
+    const effect: ToolHandlerEffect<
+      Pkg,
+      Id,
+      Produce,
+      Deps,
+      DependencyServices<Deps>
+    > = Effect.isEffect(onToolkit) ? onToolkit : Effect.succeed(onToolkit);
 
     return Effect.succeed(Context.make(handler, effect));
   }
 
   toLayer(
     onToolkit:
-      | ToolHandler<Produce, Deps, DependencyServices<Deps>>
-      | ToolHandlerEffect<Produce, Deps, DependencyServices<Deps>>,
+      | ToolHandler<Pkg, Id, Produce, Deps, DependencyServices<Deps>>
+      | ToolHandlerEffect<Pkg, Id, Produce, Deps, DependencyServices<Deps>>,
   ): Layer.Layer<Handler<Pkg, Id, Produce>> {
     return Layer.effectContext(this.toHandlers(onToolkit));
   }
@@ -182,12 +213,12 @@ export type RequirementOf<Plugin> =
 
 export type ToolHandlerOf<Plugin> =
   Plugin extends ToolPlugin<
-    any,
-    any,
+    infer Pkg,
+    infer Id,
     infer Produce extends ToolExtensionKit.Any,
     infer Deps extends Dependencies
   >
-    ? ToolHandler<Produce, Deps>
+    ? ToolHandler<Pkg, Id, Produce, Deps>
     : never;
 
 type Make = {

@@ -167,7 +167,7 @@ export const plugin = ToolPlugin.make(packageName, "file-system", fileSystemKit,
 const buildHandlers = (toolkit: typeof plugin.toolkit) =>
   Effect.succeed(
     toolkit.of({
-      read_file: Effect.fn(function* ({ path, encoding }) {
+      "@trajs/harness-toolkit/file-system/read_file": Effect.fn(function* ({ path, encoding }) {
         const fileSystem = yield* FileSystemEnv.FileSystem;
 
         return yield* fileSystem.read(path).pipe(
@@ -180,14 +180,14 @@ const buildHandlers = (toolkit: typeof plugin.toolkit) =>
           Effect.mapError(failureOf),
         );
       }),
-      write_file: Effect.fn(function* ({ path, content }) {
+      "@trajs/harness-toolkit/file-system/write_file": Effect.fn(function* ({ path, content }) {
         const fileSystem = yield* FileSystemEnv.FileSystem;
 
         return yield* fileSystem
           .write(path, encoder.encode(content))
           .pipe(Effect.as({ _version: "1.0.0" as const }), Effect.mapError(failureOf));
       }),
-      list_directory: Effect.fn(function* ({ path }) {
+      "@trajs/harness-toolkit/file-system/list_directory": Effect.fn(function* ({ path }) {
         const fileSystem = yield* FileSystemEnv.FileSystem;
 
         return yield* fileSystem.readDirectory(path).pipe(
@@ -198,14 +198,17 @@ const buildHandlers = (toolkit: typeof plugin.toolkit) =>
           Effect.mapError(failureOf),
         );
       }),
-      make_directory: Effect.fn(function* ({ path, recursive }) {
+      "@trajs/harness-toolkit/file-system/make_directory": Effect.fn(function* ({
+        path,
+        recursive,
+      }) {
         const fileSystem = yield* FileSystemEnv.FileSystem;
 
         return yield* fileSystem
           .makeDirectory(path, { recursive })
           .pipe(Effect.as({ _version: "1.0.0" as const }), Effect.mapError(failureOf));
       }),
-      remove: Effect.fn(function* ({ path, recursive }) {
+      "@trajs/harness-toolkit/file-system/remove": Effect.fn(function* ({ path, recursive }) {
         const fileSystem = yield* FileSystemEnv.FileSystem;
 
         return yield* fileSystem
@@ -219,20 +222,18 @@ export const handlers = plugin.toLayer(buildHandlers);
 
 const toolHandlers = plugin.toolkit.toLayer(buildHandlers(plugin.toolkit));
 
+const readFile = plugin.toolkit.tools["@trajs/harness-toolkit/file-system/read_file"];
+const writeFile = plugin.toolkit.tools["@trajs/harness-toolkit/file-system/write_file"];
+const listDirectory = plugin.toolkit.tools["@trajs/harness-toolkit/file-system/list_directory"];
+const makeDirectory = plugin.toolkit.tools["@trajs/harness-toolkit/file-system/make_directory"];
+const remove = plugin.toolkit.tools["@trajs/harness-toolkit/file-system/remove"];
+
 const mcpToolkit = Toolkit.make(
-  plugin.toolkit.tools.read_file.setParameters(
-    plugin.toolkit.tools.read_file.parametersSchema.self,
-  ),
-  plugin.toolkit.tools.write_file.setParameters(
-    plugin.toolkit.tools.write_file.parametersSchema.self,
-  ),
-  plugin.toolkit.tools.list_directory.setParameters(
-    plugin.toolkit.tools.list_directory.parametersSchema.self,
-  ),
-  plugin.toolkit.tools.make_directory.setParameters(
-    plugin.toolkit.tools.make_directory.parametersSchema.self,
-  ),
-  plugin.toolkit.tools.remove.setParameters(plugin.toolkit.tools.remove.parametersSchema.self),
+  readFile.setParameters(readFile.parametersSchema.self),
+  writeFile.setParameters(writeFile.parametersSchema.self),
+  listDirectory.setParameters(listDirectory.parametersSchema.self),
+  makeDirectory.setParameters(makeDirectory.parametersSchema.self),
+  remove.setParameters(remove.parametersSchema.self),
 );
 
 export const mcp = McpServer.toolkit(mcpToolkit).pipe(Layer.provide(toolHandlers));
