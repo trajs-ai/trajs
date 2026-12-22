@@ -706,6 +706,21 @@ importers:
       '@hyperlark/hyperlark':
         specifier: 'catalog:'
         version: 0.1.0-beta.5
+      '@trajs/core':
+        specifier: workspace:*
+        version: link:../../../packages/core
+      '@trajs/env':
+        specifier: workspace:*
+        version: link:../../../env/packages/core
+      '@trajs/harness':
+        specifier: workspace:*
+        version: link:../core
+      '@trajs/utils':
+        specifier: workspace:*
+        version: link:../../../packages/utils
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

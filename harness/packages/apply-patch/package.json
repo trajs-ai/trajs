@@ -41,7 +41,12 @@
     "prepublishOnly": "vp run build"
   },
   "dependencies": {
-    "@hyperlark/hyperlark": "catalog:"
+    "@hyperlark/hyperlark": "catalog:",
+    "@trajs/core": "workspace:*",
+    "@trajs/env": "workspace:*",
+    "@trajs/harness": "workspace:*",
+    "@trajs/utils": "workspace:*",
+    "effect": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
