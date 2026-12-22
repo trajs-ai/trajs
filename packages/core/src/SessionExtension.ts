@@ -1,5 +1,5 @@
 import type { VersionedSchema } from "@trajs/utils";
-import { Data, Schema } from "effect";
+import { Data, Match, Schema } from "effect";
 
 import { UuidFromByte } from "#/internal/schema.ts";
 import type * as SessionExtensionKit from "#/SessionExtensionKit.ts";
@@ -336,6 +336,15 @@ export type Session<Kit extends SessionExtensionKit.Any> =
   | ResumeSession<Kit>;
 
 export type SessionEncoded = MainSessionEncoded | SubSessionEncoded | ResumeSessionEncoded;
+
+export const toSessionMeta = <Kit extends SessionExtensionKit.Any>(
+  session: Session<Kit>,
+): SessionMeta =>
+  Match.valueTags(session, {
+    main: ({ extensions: _extensions, ...meta }) => meta,
+    sub: ({ extensions: _extensions, ...meta }) => meta,
+    resume: ({ extensions: _extensions, ...meta }) => meta,
+  });
 
 type SessionSchema<Kit extends SessionExtensionKit.Any> = Schema.Union<
   readonly [MainSessionSchema<Kit>, SubSessionSchema<Kit>, ResumeSessionSchema<Kit>]

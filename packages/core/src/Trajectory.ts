@@ -10,15 +10,6 @@ import type * as SessionExtensionKit from "#/SessionExtensionKit.ts";
 import * as ToolExtensionKit from "#/ToolExtensionKit.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
 
-const sessionMetaOf = <SessionExtkit extends SessionExtensionKit.Any>(
-  session: SessionExtension.Session<SessionExtkit>,
-): SessionExtension.SessionMeta =>
-  Match.valueTags(session, {
-    main: ({ extensions: _extensions, ...meta }) => meta,
-    sub: ({ extensions: _extensions, ...meta }) => meta,
-    resume: ({ extensions: _extensions, ...meta }) => meta,
-  });
-
 export type SessionPartMeta = Readonly<{
   _tag: "Session";
   uuid: string;
@@ -223,7 +214,10 @@ const makeRoute = <Extkits extends ExtensionKits.Any>(): Route<Extkits> => {
       if (Predicate.isTagged(session, "sub") && !content.has(session.fork))
         return Effect.fail(TrajectoryError.sessionNotDeclared(session.id, session.fork));
 
-      declared.set(session.id, SessionPartMeta.make({ uuid, session: sessionMetaOf(session) }));
+      declared.set(
+        session.id,
+        SessionPartMeta.make({ uuid, session: SessionExtension.toSessionMeta(session) }),
+      );
 
       return Effect.succeed([]);
     }),
