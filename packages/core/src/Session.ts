@@ -1,16 +1,129 @@
-import { Match, Schema } from "effect";
+import { Effect, Match, Schema, Sink, Stream } from "effect";
+import { dual } from "effect/Function";
 
 import * as EventExtension from "#/EventExtension.ts";
 import * as EventExtensionKit from "#/EventExtensionKit.ts";
 import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as ExtraExtensionKit from "#/ExtraExtensionKit.ts";
 import * as Extra from "#/internal/extra.ts";
-import { TimestampString, Uuid } from "#/internal/schema.ts";
+import { advance } from "#/internal/prompt.ts";
+import { TimestampString, Uuid, UuidFromByte } from "#/internal/schema.ts";
 import * as MetricExtension from "#/MetricExtension.ts";
 import * as MetricExtensionKit from "#/MetricExtensionKit.ts";
+import * as Prompt from "#/Prompt.ts";
 import * as Response from "#/Response.ts";
+import * as SessionExtensionKit from "#/SessionExtensionKit.ts";
 import * as ToolExtensionKit from "#/ToolExtensionKit.ts";
 import * as Toolkit from "#/Toolkit.ts";
+import { TrajectoryError } from "#/TrajectoryError.ts";
+
+export const mainSessionId = 0;
+
+type Mode = "Type" | "Encoded";
+
+type ExtensionsOf<Kit extends SessionExtensionKit.Any, M extends Mode> = {
+  readonly [Ext in Kit["exts"][number] as Ext["tag"]]?: M extends "Type"
+    ? Schema.Schema.Type<Ext["session"]>
+    : Schema.Codec.Encoded<Ext["session"]>;
+};
+
+type WithExtensions<
+  Session_,
+  Kit extends SessionExtensionKit.Any,
+  M extends Mode,
+> = Session_ extends unknown
+  ? Session_ & {
+      readonly extensions?: ExtensionsOf<Kit, M>;
+    }
+  : never;
+
+type ExtensionServices<
+  Kit extends SessionExtensionKit.Any,
+  Services extends "DecodingServices" | "EncodingServices",
+> = {
+  [Ext in Kit["exts"][number] as Ext["tag"]]: Ext["session"][Services];
+}[Kit["exts"][number]["tag"]];
+
+const SessionFields = {
+  name: Schema.optional(Schema.String),
+  description: Schema.optional(Schema.String),
+};
+
+const MainSessionBase = Schema.TaggedStruct("main", {
+  id: Schema.Literal(mainSessionId),
+  ...SessionFields,
+});
+
+const SubSessionBase = Schema.TaggedStruct("sub", {
+  id: Schema.Finite,
+  fork: UuidFromByte,
+  ...SessionFields,
+});
+
+const extensionSchemas = (kit: SessionExtensionKit.Any) => {
+  const fields: Record<string, Schema.Top> = {};
+
+  for (const extension of kit.exts) {
+    fields[extension.tag] = Schema.optional(extension.session);
+  }
+
+  return Schema.Struct(fields);
+};
+
+const withExtensions = <Schema_ extends Schema.Struct<Schema.Struct.Fields>>(
+  schema: Schema_,
+  extensions: Schema.Top,
+) => schema.pipe(Schema.fieldsAssign({ extensions: Schema.optional(extensions) }));
+
+export const MainSession = <Extkit extends SessionExtensionKit.Any = SessionExtensionKit.Empty>(
+  extensions?: Extkit,
+) => {
+  const kit = extensions ?? SessionExtensionKit.empty;
+  const schema: Schema.Top = withExtensions(MainSessionBase, extensionSchemas(kit));
+
+  // SAFETY: the session schema is built with the extension fields keyed by the kit's extensions.
+  return schema as Schema.Codec<
+    WithExtensions<Schema.Schema.Type<typeof MainSessionBase>, Extkit, "Type">,
+    WithExtensions<Schema.Codec.Encoded<typeof MainSessionBase>, Extkit, "Encoded">,
+    ExtensionServices<Extkit, "DecodingServices">,
+    ExtensionServices<Extkit, "EncodingServices">
+  >;
+};
+
+export type MainSession<Extkit extends SessionExtensionKit.Any = SessionExtensionKit.Empty> =
+  Schema.Schema.Type<ReturnType<typeof MainSession<Extkit>>>;
+
+export type MainSessionEncoded<Extkit extends SessionExtensionKit.Any = SessionExtensionKit.Empty> =
+  Schema.Codec.Encoded<ReturnType<typeof MainSession<Extkit>>>;
+
+export const SubSession = <Extkit extends SessionExtensionKit.Any = SessionExtensionKit.Empty>(
+  extensions?: Extkit,
+) => {
+  const kit = extensions ?? SessionExtensionKit.empty;
+  const schema: Schema.Top = withExtensions(SubSessionBase, extensionSchemas(kit));
+
+  // SAFETY: the session schema is built with the extension fields keyed by the kit's extensions.
+  return schema as Schema.Codec<
+    WithExtensions<Schema.Schema.Type<typeof SubSessionBase>, Extkit, "Type">,
+    WithExtensions<Schema.Codec.Encoded<typeof SubSessionBase>, Extkit, "Encoded">,
+    ExtensionServices<Extkit, "DecodingServices">,
+    ExtensionServices<Extkit, "EncodingServices">
+  >;
+};
+
+export type SubSession<Extkit extends SessionExtensionKit.Any = SessionExtensionKit.Empty> =
+  Schema.Schema.Type<ReturnType<typeof SubSession<Extkit>>>;
+
+export type SubSessionEncoded<Extkit extends SessionExtensionKit.Any = SessionExtensionKit.Empty> =
+  Schema.Codec.Encoded<ReturnType<typeof SubSession<Extkit>>>;
+
+export const ResumeSession = Schema.TaggedStruct("resume", {
+  id: Schema.Finite,
+});
+
+export type ResumeSession = Schema.Schema.Type<typeof ResumeSession>;
+
+export type ResumeSessionEncoded = Schema.Codec.Encoded<typeof ResumeSession>;
 
 export class SessionMetadata extends Schema.Class<
   SessionMetadata,
@@ -262,3 +375,63 @@ export const parts = <Extkits extends ExtensionKits.Any>(extkits: Extkits) => {
     event: (input: EventPartInput) => eventSchema.make(input),
   };
 };
+
+export type Session<Extkits extends ExtensionKits.Any, E = never, R = never> = Stream.Stream<
+  SessionParts<Extkits>,
+  E,
+  R
+>;
+
+export type UnknownSession<E = never, R = never> = Session<ExtensionKits.Empty, E, R>;
+
+// Retypes only: nothing is decoded, so a payload keeps whatever the writer produced.
+// Declarations in `extkits` win over `self`'s on a shared tag.
+export const withKits: {
+  <Kits extends ExtensionKits.Any>(
+    extkits: Kits,
+  ): <Extkits extends ExtensionKits.Any, E, R>(
+    self: Session<Extkits, E, R>,
+  ) => Session<ExtensionKits.Merge<[Extkits, Kits]>, E, R>;
+  <Extkits extends ExtensionKits.Any, Kits extends ExtensionKits.Any, E, R>(
+    self: Session<Extkits, E, R>,
+    extkits: Kits,
+  ): Session<ExtensionKits.Merge<[Extkits, Kits]>, E, R>;
+} = dual(
+  (args) => Stream.isStream(args[0]),
+  <Extkits extends ExtensionKits.Any, Kits extends ExtensionKits.Any, E, R>(
+    self: Session<Extkits, E, R>,
+    _extkits: Kits,
+  ): Session<ExtensionKits.Merge<[Extkits, Kits]>, E, R> =>
+    // SAFETY: retyping only, so the parts keep whatever the writer produced.
+    self as any,
+);
+
+export const castKits: {
+  <Kits extends ExtensionKits.Any>(
+    extkits: Kits,
+  ): <Extkits extends ExtensionKits.Any, E, R>(self: Session<Extkits, E, R>) => Session<Kits, E, R>;
+  <Extkits extends ExtensionKits.Any, Kits extends ExtensionKits.Any, E, R>(
+    self: Session<Extkits, E, R>,
+    extkits: Kits,
+  ): Session<Kits, E, R>;
+} = dual(
+  (args) => Stream.isStream(args[0]),
+  <Extkits extends ExtensionKits.Any, Kits extends ExtensionKits.Any, E, R>(
+    self: Session<Extkits, E, R>,
+    _extkits: Kits,
+  ): Session<Kits, E, R> =>
+    // SAFETY: retyping only, so the parts keep whatever the writer produced.
+    self as any,
+);
+
+export const toPrompt = <Extkits extends ExtensionKits.Any, E = never, R = never>(
+  stream: Session<Extkits, E, R>,
+): Effect.Effect<Prompt.Prompt, TrajectoryError | E, R> =>
+  Stream.runFoldEffect(stream, () => Prompt.empty, advance);
+
+export const promptSink = <Extkits extends ExtensionKits.Any>(): Sink.Sink<
+  Prompt.Prompt,
+  SessionParts<Extkits>,
+  never,
+  TrajectoryError
+> => Sink.reduceEffect(() => Prompt.empty, advance);

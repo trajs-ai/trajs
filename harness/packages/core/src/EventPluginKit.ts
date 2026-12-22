@@ -1,4 +1,4 @@
-import { EventExtensionKit, Prompt, SessionFile, SessionStream } from "@trajs/core";
+import { EventExtensionKit, Prompt, Session, SessionFile } from "@trajs/core";
 import { Effect, Effectable } from "effect";
 import { dual } from "effect/Function";
 
@@ -21,7 +21,7 @@ const mergeOnResponse =
 
       const modelId = responses.findLast((response) => response.modelId !== undefined)?.modelId;
 
-      let history = yield* SessionFile.asStream(session).pipe(SessionStream.toPrompt);
+      let history = yield* SessionFile.asStream(session).pipe(Session.toPrompt);
 
       for (const response of responses) {
         if (response.history === undefined) continue;

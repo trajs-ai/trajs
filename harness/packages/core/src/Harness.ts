@@ -2,10 +2,10 @@ import {
   type ExtensionKits,
   type ProduceError,
   Prompt,
+  Trajectory,
   TrajectoryError,
   TrajectoryFile,
   TrajectoryStore,
-  TrajectoryStream,
 } from "@trajs/core";
 import { Effect, Effectable, Schema } from "effect";
 
@@ -36,7 +36,7 @@ export interface HarnessRunner<Extkits extends ExtensionKits.Any, R = never> {
   readonly run: (
     input?: Prompt.Prompt,
     options?: RunOptions,
-  ) => TrajectoryStream.TrajectoryStream<Extkits, HarnessError, R>;
+  ) => Trajectory.Trajectory<Extkits, HarnessError, R>;
 
   readonly trajectory: Effect.Effect<
     TrajectoryFile.TrajectoryFile<Extkits, HarnessError>,

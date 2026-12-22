@@ -2,7 +2,7 @@ import { Effect, Match } from "effect";
 
 import type * as ExtensionKits from "#/ExtensionKits.ts";
 import * as Prompt from "#/Prompt.ts";
-import type * as SessionParts from "#/SessionParts.ts";
+import type * as Session from "#/Session.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
 
 const applyPatch = (
@@ -17,7 +17,7 @@ const applyPatch = (
 
 export const advance = <Extkits extends ExtensionKits.Any>(
   prompt: Prompt.Prompt,
-  part: SessionParts.SessionParts<Extkits>,
+  part: Session.SessionParts<Extkits>,
 ): Effect.Effect<Prompt.Prompt, TrajectoryError> =>
   Match.value(part).pipe(
     Match.tag("Metric", () => Effect.succeed(prompt)),

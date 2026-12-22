@@ -5,9 +5,7 @@ import * as Attach from "#/internal/attach.ts";
 import * as MetricExtensionKit from "#/MetricExtensionKit.ts";
 import * as Session from "#/Session.ts";
 import * as SessionExtensionKit from "#/SessionExtensionKit.ts";
-import * as SessionParts from "#/SessionParts.ts";
-import * as TrajectoryParts from "#/TrajectoryParts.ts";
-import * as TrajectoryStream from "#/TrajectoryStream.ts";
+import * as Trajectory from "#/Trajectory.ts";
 
 import * as MetricProducerKit from "./MetricProducerKit.ts";
 import { ProduceError } from "./ProduceError.ts";
@@ -17,7 +15,7 @@ export interface TrajectoryProduceStream<
   Extkits extends ExtensionKits.Any,
   E = never,
   R = never,
-> extends TrajectoryStream.TrajectoryStream<Extkits, E | ProduceError, R> {
+> extends Trajectory.Trajectory<Extkits, E | ProduceError, R> {
   forkSession: (
     sessionId?: number,
   ) => Effect.Effect<SessionQueue.SessionEnqueue<Extkits>, ProduceError>;
@@ -25,13 +23,13 @@ export interface TrajectoryProduceStream<
 }
 
 interface SessionRegistration<Extkits extends ExtensionKits.Any> {
-  readonly meta: TrajectoryParts.TrajectoryParts<Extkits>;
+  readonly meta: Trajectory.TrajectoryParts<Extkits>;
   readonly queue: SessionQueue.SessionDequeue<Extkits>;
 }
 
 const sessionStream = <Extkits extends ExtensionKits.Any>(
   registration: SessionRegistration<Extkits>,
-): TrajectoryStream.TrajectoryStream<Extkits, ProduceError> =>
+): Trajectory.Trajectory<Extkits, ProduceError> =>
   Stream.make(registration.meta).pipe(Stream.concat(Stream.fromQueue(registration.queue)));
 
 export const make = <Extkits extends ExtensionKits.Any>(
@@ -40,7 +38,7 @@ export const make = <Extkits extends ExtensionKits.Any>(
   Effect.gen(function* () {
     const registry = yield* Queue.unbounded<SessionRegistration<Extkits>, Cause.Done>();
 
-    const sessionPart = TrajectoryParts.SessionPart<Extkits["extra"]>(extkits.extra);
+    const sessionPart = Trajectory.SessionPart<Extkits["extra"]>(extkits.extra);
 
     const queues = new Set<SessionQueue.SessionQueue<Extkits>>();
     const declared = new Set<number>();
@@ -58,7 +56,7 @@ export const make = <Extkits extends ExtensionKits.Any>(
 
     const register = (
       sessionId: number,
-      session: TrajectoryParts.SessionPart<Extkits["extra"]>["session"],
+      session: Trajectory.SessionPart<Extkits["extra"]>["session"],
     ): Effect.Effect<SessionQueue.SessionEnqueue<Extkits>, ProduceError> =>
       Effect.gen(function* () {
         if (yield* ended.pipe(Ref.get)) return yield* ProduceError.ended();
@@ -133,7 +131,7 @@ export const produceMetrics =
   <Extkits extends ExtensionKits.Any>(
     stream: TrajectoryProduceStream<Extkits>,
   ): TrajectoryProduceStream<Extkits, never, R> => {
-    const metricPart = SessionParts.MetricPart<MetricExtkit>({ metric: producerKit.produce });
+    const metricPart = Session.MetricPart<MetricExtkit>({ metric: producerKit.produce });
 
     const output = Effect.gen(function* () {
       const producer = yield* producerKit.asEffect();

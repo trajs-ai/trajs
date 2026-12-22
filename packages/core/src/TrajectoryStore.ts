@@ -14,17 +14,16 @@ import {
 
 import * as Exchange from "#/Exchange.ts";
 import * as ExtensionKits from "#/ExtensionKits.ts";
-import * as TrajectoryParts from "#/TrajectoryParts.ts";
-import * as TrajectoryStream from "#/TrajectoryStream.ts";
+import * as Trajectory from "#/Trajectory.ts";
 
 export interface TrajectoryStoreStream<
   Extkits extends ExtensionKits.Any,
-> extends TrajectoryStream.TrajectoryStream<
+> extends Trajectory.Trajectory<
   Extkits,
   TrajectoryStoreError,
   ExtensionKits.DecodingServices<Extkits>
 > {
-  readonly metas: ReadonlyArray<TrajectoryParts.TrajectoryPartMeta>;
+  readonly metas: ReadonlyArray<Trajectory.TrajectoryPartMeta>;
 }
 
 export interface TrajectoryStore {
@@ -36,7 +35,7 @@ export interface TrajectoryStore {
     extkits: Extkits,
   ) => <E, R>(
     key: string,
-    trajectory: TrajectoryStream.TrajectoryStream<Extkits, E, R>,
+    trajectory: Trajectory.Trajectory<Extkits, E, R>,
   ) => Effect.Effect<
     TrajectoryStoreStream<Extkits>,
     TrajectoryStoreError,
@@ -50,7 +49,7 @@ export interface TrajectoryStore {
   ) => Effect.Effect<
     Sink.Sink<
       TrajectoryStoreStream<Extkits>,
-      TrajectoryParts.TrajectoryParts<Extkits>,
+      Trajectory.TrajectoryParts<Extkits>,
       never,
       TrajectoryStoreError,
       ExtensionKits.EncodingServices<Extkits>
@@ -123,7 +122,7 @@ const isEnd = (error: unknown): error is Exchange.End => error instanceof Exchan
 
 const encodeBytes =
   <Extkits extends ExtensionKits.Any>(extkits: Extkits, options: Exchange.EncodeOptions) =>
-  <E, R>(trajectory: TrajectoryStream.TrajectoryStream<Extkits, E, R>) =>
+  <E, R>(trajectory: Trajectory.Trajectory<Extkits, E, R>) =>
     Exchange.encode(extkits)(trajectory, options).pipe(
       Stream.catchIf(isEnd, ({ footer, eof }) =>
         Stream.fromEffect(

@@ -4,10 +4,9 @@ import { dual } from "effect/Function";
 import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as internal from "#/internal/cache.ts";
 import { type AnyFile, isFile, make as makeFile } from "#/internal/file.ts";
-import * as SessionParts from "#/SessionParts.ts";
-import * as SessionStream from "#/SessionStream.ts";
+import * as Session from "#/Session.ts";
+import * as Trajectory from "#/Trajectory.ts";
 import type * as TrajectoryFile from "#/TrajectoryFile.ts";
-import * as TrajectoryParts from "#/TrajectoryParts.ts";
 
 export interface SessionFile<
   Extkits extends ExtensionKits.Any,
@@ -16,30 +15,26 @@ export interface SessionFile<
 > extends AnyFile {
   readonly length: Effect.Effect<number, E, R>;
 
-  readonly at: (
-    index: number,
-  ) => Effect.Effect<Option.Option<SessionParts.SessionParts<Extkits>>, E, R>;
+  readonly at: (index: number) => Effect.Effect<Option.Option<Session.SessionParts<Extkits>>, E, R>;
 
   readonly atRange: (
     start: number,
     end: number,
-  ) => Effect.Effect<ReadonlyArray<SessionParts.SessionParts<Extkits>>, E, R>;
+  ) => Effect.Effect<ReadonlyArray<Session.SessionParts<Extkits>>, E, R>;
 
-  readonly metas: Effect.Effect<ReadonlyArray<SessionParts.SessionPartMetas>, E, R>;
+  readonly metas: Effect.Effect<ReadonlyArray<Session.SessionPartMetas>, E, R>;
 }
 
 export type UnknownSessionFile<E = never, R = never> = SessionFile<ExtensionKits.Empty, E, R>;
 
 export const make = <Extkits extends ExtensionKits.Any, E = never, R = never>(file: {
   readonly length: Effect.Effect<number, E, R>;
-  readonly at: (
-    index: number,
-  ) => Effect.Effect<Option.Option<SessionParts.SessionParts<Extkits>>, E, R>;
+  readonly at: (index: number) => Effect.Effect<Option.Option<Session.SessionParts<Extkits>>, E, R>;
   readonly atRange?: (
     start: number,
     end: number,
-  ) => Effect.Effect<ReadonlyArray<SessionParts.SessionParts<Extkits>>, E, R>;
-  readonly metas: Effect.Effect<ReadonlyArray<SessionParts.SessionPartMetas>, E, R>;
+  ) => Effect.Effect<ReadonlyArray<Session.SessionParts<Extkits>>, E, R>;
+  readonly metas: Effect.Effect<ReadonlyArray<Session.SessionPartMetas>, E, R>;
 }): SessionFile<Extkits, E, R> => makeFile(file);
 
 export const withKits: {
@@ -83,16 +78,15 @@ export const castKits: {
 );
 
 const isSessionPart = <Extkits extends ExtensionKits.Any>(
-  part: TrajectoryParts.TrajectoryParts<Extkits>,
-): part is SessionParts.SessionParts<Extkits> => !Predicate.isTagged(part, "Session");
+  part: Trajectory.TrajectoryParts<Extkits>,
+): part is Session.SessionParts<Extkits> => !Predicate.isTagged(part, "Session");
 
-const isSessionPartMeta = (
-  meta: TrajectoryParts.TrajectoryPartMeta,
-): meta is SessionParts.SessionPartMetas => !Predicate.isTagged(meta, "Session");
+const isSessionPartMeta = (meta: Trajectory.TrajectoryPartMeta): meta is Session.SessionPartMetas =>
+  !Predicate.isTagged(meta, "Session");
 
 const fromSelection = <Extkits extends ExtensionKits.Any, E, E2, R>(
   self: Pick<TrajectoryFile.TrajectoryFile<Extkits, E, R>, "at" | "atRange">,
-  selection: Effect.Effect<ReadonlyArray<readonly [number, SessionParts.SessionPartMetas]>, E2, R>,
+  selection: Effect.Effect<ReadonlyArray<readonly [number, Session.SessionPartMetas]>, E2, R>,
 ): SessionFile<Extkits, E | E2, R> =>
   internal.make({
     selection,
@@ -119,13 +113,11 @@ export const fromIndexes: {
       self,
       self.metas.pipe(
         Effect.map((metas) =>
-          indexes.flatMap(
-            (index): ReadonlyArray<readonly [number, SessionParts.SessionPartMetas]> => {
-              const meta = metas[index];
+          indexes.flatMap((index): ReadonlyArray<readonly [number, Session.SessionPartMetas]> => {
+            const meta = metas[index];
 
-              return meta !== undefined && isSessionPartMeta(meta) ? [[index, meta]] : [];
-            },
-          ),
+            return meta !== undefined && isSessionPartMeta(meta) ? [[index, meta]] : [];
+          }),
         ),
       ),
     ),
@@ -133,23 +125,23 @@ export const fromIndexes: {
 
 export const filterByMeta: {
   <Extkits extends ExtensionKits.Any>(
-    predicate: (meta: SessionParts.SessionPartMetas) => boolean,
+    predicate: (meta: Session.SessionPartMetas) => boolean,
   ): <E, R>(self: SessionFile<Extkits, E, R>) => SessionFile<Extkits, E, R>;
   <Extkits extends ExtensionKits.Any, E, R>(
     self: SessionFile<Extkits, E, R>,
-    predicate: (meta: SessionParts.SessionPartMetas) => boolean,
+    predicate: (meta: Session.SessionPartMetas) => boolean,
   ): SessionFile<Extkits, E, R>;
 } = dual(
   2,
   <Extkits extends ExtensionKits.Any, E, R>(
     self: SessionFile<Extkits, E, R>,
-    predicate: (meta: SessionParts.SessionPartMetas) => boolean,
+    predicate: (meta: Session.SessionPartMetas) => boolean,
   ): SessionFile<Extkits, E, R> =>
     fromSelection(
       self,
       self.metas.pipe(
         Effect.map((metas) => {
-          const selected: Array<readonly [number, SessionParts.SessionPartMetas]> = [];
+          const selected: Array<readonly [number, Session.SessionPartMetas]> = [];
 
           for (let i = 0; i < metas.length; i++) {
             const meta = metas[i];
@@ -165,24 +157,24 @@ export const filterByMeta: {
 
 export const filter: {
   <Extkits extends ExtensionKits.Any>(
-    predicate: (part: SessionParts.SessionParts<Extkits>) => boolean,
+    predicate: (part: Session.SessionParts<Extkits>) => boolean,
   ): <E, R>(self: SessionFile<Extkits, E, R>) => SessionFile<Extkits, E, R>;
   <Extkits extends ExtensionKits.Any, E, R>(
     self: SessionFile<Extkits, E, R>,
-    predicate: (part: SessionParts.SessionParts<Extkits>) => boolean,
+    predicate: (part: Session.SessionParts<Extkits>) => boolean,
   ): SessionFile<Extkits, E, R>;
 } = dual(
   2,
   <Extkits extends ExtensionKits.Any, E, R>(
     self: SessionFile<Extkits, E, R>,
-    predicate: (part: SessionParts.SessionParts<Extkits>) => boolean,
+    predicate: (part: Session.SessionParts<Extkits>) => boolean,
   ): SessionFile<Extkits, E, R> =>
     fromSelection(
       self,
       Effect.gen(function* () {
         const length = yield* self.length;
         const metas = yield* self.metas;
-        const selected: Array<readonly [number, SessionParts.SessionPartMetas]> = [];
+        const selected: Array<readonly [number, Session.SessionPartMetas]> = [];
 
         for (let start = 0; start < length; start += 64) {
           const chunk = yield* self.atRange(start, Math.min(start + 64, length));
@@ -204,17 +196,17 @@ export const filter: {
 
 export const concat: {
   <Extkits extends ExtensionKits.Any>(
-    parts: ReadonlyArray<SessionParts.SessionParts<Extkits>>,
+    parts: ReadonlyArray<Session.SessionParts<Extkits>>,
   ): <E, R>(self: SessionFile<Extkits, E, R>) => SessionFile<Extkits, E, R>;
   <Extkits extends ExtensionKits.Any, E, R>(
     self: SessionFile<Extkits, E, R>,
-    parts: ReadonlyArray<SessionParts.SessionParts<Extkits>>,
+    parts: ReadonlyArray<Session.SessionParts<Extkits>>,
   ): SessionFile<Extkits, E, R>;
 } = dual(
   2,
   <Extkits extends ExtensionKits.Any, E, R>(
     self: SessionFile<Extkits, E, R>,
-    parts: ReadonlyArray<SessionParts.SessionParts<Extkits>>,
+    parts: ReadonlyArray<Session.SessionParts<Extkits>>,
   ): SessionFile<Extkits, E, R> =>
     make({
       length: self.length.pipe(Effect.map((length) => length + parts.length)),
@@ -241,7 +233,7 @@ export const concat: {
 
           return [...head, ...tail];
         }),
-      metas: self.metas.pipe(Effect.map((metas) => [...metas, ...parts.map(SessionParts.toMeta)])),
+      metas: self.metas.pipe(Effect.map((metas) => [...metas, ...parts.map(Session.toMeta)])),
     }),
 );
 
@@ -250,17 +242,17 @@ export const asStream: {
     readonly chunkSize?: number;
   }): <Extkits extends ExtensionKits.Any, E, R>(
     file: SessionFile<Extkits, E, R>,
-  ) => SessionStream.SessionStream<Extkits, E, R>;
+  ) => Session.Session<Extkits, E, R>;
   <Extkits extends ExtensionKits.Any, E = never, R = never>(
     file: SessionFile<Extkits, E, R>,
     options?: { readonly chunkSize?: number },
-  ): SessionStream.SessionStream<Extkits, E, R>;
+  ): Session.Session<Extkits, E, R>;
 } = dual(
   (args) => isFile(args[0]),
   <Extkits extends ExtensionKits.Any, E = never, R = never>(
     file: SessionFile<Extkits, E, R>,
     { chunkSize = 64 }: { readonly chunkSize?: number } = {},
-  ): SessionStream.SessionStream<Extkits, E, R> =>
+  ): Session.Session<Extkits, E, R> =>
     Effect.gen(function* () {
       const length = yield* file.length;
       const size = Math.max(1, Math.floor(chunkSize) || 0);

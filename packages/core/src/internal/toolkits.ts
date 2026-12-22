@@ -2,8 +2,8 @@ import { Effect, Match, Predicate } from "effect";
 
 import type * as ExtensionKits from "#/ExtensionKits.ts";
 import * as ToolExtensionKit from "#/ToolExtensionKit.ts";
+import type * as Trajectory from "#/Trajectory.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
-import type * as TrajectoryParts from "#/TrajectoryParts.ts";
 
 const applyPatch = (
   source: ToolExtensionKit.ToolkitRepresentation,
@@ -21,7 +21,7 @@ const applyPatch = (
 
 export interface Toolkits {
   resolve: <Extkits extends ExtensionKits.Any>(
-    part: TrajectoryParts.TrajectoryParts<Extkits>,
+    part: Trajectory.TrajectoryParts<Extkits>,
   ) => Effect.Effect<void, TrajectoryError>;
   kits: (sessionId: number) => ToolExtensionKit.Any;
 }
@@ -32,7 +32,7 @@ export const make = (): Toolkits => {
   const content = new Map<string, ToolExtensionKit.ToolkitRepresentation>();
 
   return {
-    resolve: <Extkits extends ExtensionKits.Any>(part: TrajectoryParts.TrajectoryParts<Extkits>) =>
+    resolve: <Extkits extends ExtensionKits.Any>(part: Trajectory.TrajectoryParts<Extkits>) =>
       Effect.suspend(() => {
         if (Predicate.isTagged(part, "Metric")) return Effect.void;
 

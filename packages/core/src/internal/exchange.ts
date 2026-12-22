@@ -18,10 +18,9 @@ import * as EventExtension from "#/EventExtension.ts";
 import type * as Exchange from "#/Exchange.ts";
 import type * as ExtensionKits from "#/ExtensionKits.ts";
 import * as SessionToolkits from "#/internal/toolkits.ts";
-import * as SessionParts from "#/SessionParts.ts";
+import * as Session from "#/Session.ts";
 import * as ToolExtensionKit from "#/ToolExtensionKit.ts";
-import * as TrajectoryParts from "#/TrajectoryParts.ts";
-import * as TrajectoryStream from "#/TrajectoryStream.ts";
+import * as Trajectory from "#/Trajectory.ts";
 
 const invalidFileError = (message: string) =>
   new Schema.SchemaError(new SchemaIssue.InvalidValue({ message }));
@@ -61,7 +60,7 @@ const makeBodyEncoder = <Extkits extends ExtensionKits.Any>(
     } as Extkits;
 
     return encodeBinary(
-      SessionParts.ResponsePartBody<ExtensionKits.ToolkitOf<Extkits>, Extkits["extra"]>({
+      Session.ResponsePartBody<ExtensionKits.ToolkitOf<Extkits>, Extkits["extra"]>({
         toolkit: ToolExtensionKit.toToolkit(writer.tool),
         extra: writer.extra,
       }),
@@ -71,7 +70,7 @@ const makeBodyEncoder = <Extkits extends ExtensionKits.Any>(
   const responseOf = (sessionId: number) => codecOf(sessions.kits(sessionId));
 
   return Match.typeTags<
-    TrajectoryParts.TrajectoryParts<Extkits>,
+    Trajectory.TrajectoryParts<Extkits>,
     Effect.Effect<Uint8Array, Schema.SchemaError, ExtensionKits.EncodingServices<Extkits>>
   >()({
     Response: (part) =>
@@ -79,12 +78,10 @@ const makeBodyEncoder = <Extkits extends ExtensionKits.Any>(
         try: () => responseOf(part.sessionId),
         catch: () => invalidFileError("Unreadable toolkit representation"),
       }).pipe(Effect.flatMap((encode) => encode(part))),
-    Metric: encodeBinary(
-      SessionParts.MetricPartBody<Extkits["metric"]>({ metric: extkits.metric }),
-    ),
-    Event: encodeBinary(SessionParts.EventPartBody<Extkits["event"]>({ event: extkits.event })),
+    Metric: encodeBinary(Session.MetricPartBody<Extkits["metric"]>({ metric: extkits.metric })),
+    Event: encodeBinary(Session.EventPartBody<Extkits["event"]>({ event: extkits.event })),
     // SAFETY: the body schema covers the part's body fields; the extra record is generic.
-    Session: encodeBinary(TrajectoryParts.SessionPartBody<Extkits["extra"]>(extkits.extra)) as any,
+    Session: encodeBinary(Trajectory.SessionPartBody<Extkits["extra"]>(extkits.extra)) as any,
   });
 };
 
@@ -129,7 +126,7 @@ export const makeEncoder = (
 
   return <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
     <E, R>(
-      stream: TrajectoryStream.TrajectoryStream<Extkits, E, R>,
+      stream: Trajectory.Trajectory<Extkits, E, R>,
       { compressionAlgorithm, digestAlgorithm = Digest.md5 }: Exchange.EncodeOptions = {},
     ) => {
       const codec = compressionAlgorithm ?? Compress.none;
@@ -222,7 +219,7 @@ const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(
     } as Extkits;
 
     return decodeBinary(
-      SessionParts.ResponsePartBody<ExtensionKits.ToolkitOf<Extkits>, Extkits["extra"]>({
+      Session.ResponsePartBody<ExtensionKits.ToolkitOf<Extkits>, Extkits["extra"]>({
         toolkit: ToolExtensionKit.toToolkit(session.tool),
         extra: session.extra,
       }),
@@ -232,14 +229,12 @@ const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(
   const responseOf = (sessionId: number) => codecOf(sessions.kits(sessionId));
 
   const metric = decodeBinary(
-    SessionParts.MetricPartBody<Extkits["metric"]>({ metric: extkits.metric }),
+    Session.MetricPartBody<Extkits["metric"]>({ metric: extkits.metric }),
   );
 
-  const event = decodeBinary(
-    SessionParts.EventPartBody<Extkits["event"]>({ event: extkits.event }),
-  );
+  const event = decodeBinary(Session.EventPartBody<Extkits["event"]>({ event: extkits.event }));
 
-  const session = decodeBinary(TrajectoryParts.SessionPartBody<Extkits["extra"]>(extkits.extra));
+  const session = decodeBinary(Trajectory.SessionPartBody<Extkits["extra"]>(extkits.extra));
 
   const { prompt, patch } = EventExtension.UnknownEvent.fields;
 
@@ -257,7 +252,7 @@ const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(
     frame: Uint8Array,
     meta: Exchange.PartMeta,
   ): Effect.Effect<
-    TrajectoryParts.TrajectoryParts<Extkits>,
+    Trajectory.TrajectoryParts<Extkits>,
     Schema.SchemaError,
     ExtensionKits.DecodingServices<Extkits>
   > =>
@@ -374,7 +369,7 @@ export const makeDecoder = (
             (state, bytes) =>
               Effect.gen(function* () {
                 appendBody(state, bytes);
-                const parts: Array<TrajectoryParts.TrajectoryParts<Extkits>> = [];
+                const parts: Array<Trajectory.TrajectoryParts<Extkits>> = [];
                 let offset = 0;
 
                 while (offset < state.filled) {

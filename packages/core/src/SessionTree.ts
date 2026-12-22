@@ -5,7 +5,6 @@ import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as Attach from "#/internal/attach.ts";
 import * as Session from "#/Session.ts";
 import * as SessionFile from "#/SessionFile.ts";
-import * as SessionParts from "#/SessionParts.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
 import * as TrajectoryFile from "#/TrajectoryFile.ts";
 
@@ -14,7 +13,7 @@ export interface SessionTree<
   E = never,
   R = never,
 > extends SessionFile.SessionFile<Extkits, E, R> {
-  metadata: SessionParts.SessionMetadata;
+  metadata: Session.SessionMetadata;
   forkFrom: Option.Option<SessionTree<Extkits, E, R>>;
   forkBy: ReadonlyArray<SessionTree<Extkits, E, R>>;
 }
@@ -28,7 +27,7 @@ export const make = <Extkits extends ExtensionKits.Any, E, R>(
     const metas = yield* trajectory.metas;
     const rootId = Session.mainSessionId;
     const partIndexes: Array<number> = [];
-    const metadataBySession = new Map<number, SessionParts.SessionMetadata>();
+    const metadataBySession = new Map<number, Session.SessionMetadata>();
     const ownPositions = new Map<number, Array<number>>([[rootId, []]]);
     const parentBySession = new Map<number, ForkPoint>();
     const forkPoints = new Map<string, ForkPoint | undefined>();
@@ -53,7 +52,7 @@ export const make = <Extkits extends ExtensionKits.Any, E, R>(
         ownPositions.set(session.id, []);
         metadataBySession.set(
           session.id,
-          new SessionParts.SessionMetadata({
+          new Session.SessionMetadata({
             sessionId: session.id,
             name: session.name,
             description: session.description,
@@ -143,8 +142,7 @@ export const make = <Extkits extends ExtensionKits.Any, E, R>(
 
       const node: SessionTree<Extkits, E, R> = {
         ...SessionFile.fromIndexes(base, positionsFor(sessionId)),
-        metadata:
-          metadataBySession.get(sessionId) ?? new SessionParts.SessionMetadata({ sessionId }),
+        metadata: metadataBySession.get(sessionId) ?? new Session.SessionMetadata({ sessionId }),
         forkFrom,
         forkBy,
       };

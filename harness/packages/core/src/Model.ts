@@ -1,9 +1,9 @@
-import type { ExtraExtensionKit, Response, SessionParts, Toolkit } from "@trajs/core";
+import type { ExtraExtensionKit, Response, Session, Toolkit } from "@trajs/core";
 import { Struct } from "effect";
 import type * as AiLanguageModel from "effect/ai/LanguageModel";
 
 type ResponseExtra<Extra extends ExtraExtensionKit.Any> = ReturnType<
-  typeof SessionParts.ResponsePartBody<Toolkit.Any, Extra>
+  typeof Session.ResponsePartBody<Toolkit.Any, Extra>
 >["fields"]["extra"];
 
 type Part<P, Extra extends ExtraExtensionKit.Any> = Struct.Assign<

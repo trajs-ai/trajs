@@ -1,4 +1,4 @@
-import { ExtraExtensionKit, type Response, type SessionParts, type Toolkit } from "@trajs/core";
+import { ExtraExtensionKit, type Response, type Session, type Toolkit } from "@trajs/core";
 import { Context, Effect, Layer } from "effect";
 import * as AiDecisionModel from "effect/ai/DecisionModel";
 import * as AiEmbeddingModel from "effect/ai/EmbeddingModel";
@@ -55,7 +55,7 @@ const kind = <Service, const KindName extends string>(
 });
 
 type ResponseExtra<Extra extends ExtraExtensionKit.Any> = ReturnType<
-  typeof SessionParts.ResponsePartBody<Toolkit.Any, Extra>
+  typeof Session.ResponsePartBody<Toolkit.Any, Extra>
 >["fields"]["extra"];
 
 type LanguageOptions<Extra extends ExtraExtensionKit.Any> = {

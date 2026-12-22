@@ -2,7 +2,7 @@ import { Predicate, Result, Stream } from "effect";
 
 import type * as ExtensionKits from "#/ExtensionKits.ts";
 import * as Response from "#/Response.ts";
-import type * as SessionStream from "#/SessionStream.ts";
+import type * as Session from "#/Session.ts";
 
 export type ToolCallOf = Response.ToolCallPart<string, unknown>;
 
@@ -14,7 +14,7 @@ export type ToolTurn = Readonly<{
 }>;
 
 export const toolCalls = <Extkits extends ExtensionKits.Any, E = never, R = never>(
-  stream: SessionStream.SessionStream<Extkits, E, R>,
+  stream: Session.Session<Extkits, E, R>,
 ): Stream.Stream<ToolCallOf, E, R> =>
   stream.pipe(
     Stream.filterMap((part) =>
@@ -25,7 +25,7 @@ export const toolCalls = <Extkits extends ExtensionKits.Any, E = never, R = neve
   );
 
 export const toolTurns = <Extkits extends ExtensionKits.Any, E = never, R = never>(
-  stream: SessionStream.SessionStream<Extkits, E, R>,
+  stream: Session.Session<Extkits, E, R>,
 ): Stream.Stream<ToolTurn, E, R> =>
   stream.pipe(
     Stream.mapAccum(

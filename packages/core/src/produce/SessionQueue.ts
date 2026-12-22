@@ -7,22 +7,19 @@ import * as MetricExtension from "#/MetricExtension.ts";
 import * as MetricExtensionKit from "#/MetricExtensionKit.ts";
 import * as Response from "#/Response.ts";
 import * as Session from "#/Session.ts";
-import * as SessionParts from "#/SessionParts.ts";
 
 import { ProduceError } from "./ProduceError.ts";
 
-type Parts<Extkits extends ExtensionKits.Any> = ReturnType<typeof SessionParts.parts<Extkits>>;
+type Parts<Extkits extends ExtensionKits.Any> = ReturnType<typeof Session.parts<Extkits>>;
 
-export type Meta = Partial<
-  Pick<SessionParts.SessionPartMetas, "uuid" | "timestamp" | "startTimestamp">
->;
+export type Meta = Partial<Pick<Session.SessionPartMetas, "uuid" | "timestamp" | "startTimestamp">>;
 
 export type ResponseInput<Extkits extends ExtensionKits.Any> = Response.Response<
   ExtensionKits.ToolkitOf<Extkits>
 >;
 
 export type ResponseExtra<Extkits extends ExtensionKits.Any> = ReturnType<
-  typeof SessionParts.ResponsePart<ExtensionKits.ToolkitOf<Extkits>, Extkits["extra"]>
+  typeof Session.ResponsePart<ExtensionKits.ToolkitOf<Extkits>, Extkits["extra"]>
 >["~type.make.in"]["extra"];
 
 export type MetricInput<Extkits extends ExtensionKits.Any> = MetricExtensionKit.Metrics<
@@ -35,19 +32,19 @@ export type EventInput<Extkits extends ExtensionKits.Any> = EventExtensionKit.Ev
 
 export interface SessionEnqueue<
   Extkits extends ExtensionKits.Any = ExtensionKits.Empty,
-> extends Queue.Enqueue<SessionParts.SessionParts<Extkits>, ProduceError | Cause.Done> {
+> extends Queue.Enqueue<Session.SessionParts<Extkits>, ProduceError | Cause.Done> {
   readonly sessionId: number;
   readonly parts: Parts<Extkits>;
 }
 
 export interface SessionDequeue<
   Extkits extends ExtensionKits.Any = ExtensionKits.Empty,
-> extends Queue.Dequeue<SessionParts.SessionParts<Extkits>, ProduceError | Cause.Done> {
+> extends Queue.Dequeue<Session.SessionParts<Extkits>, ProduceError | Cause.Done> {
   readonly sessionId: number;
 }
 
 export type SessionQueue<Extkits extends ExtensionKits.Any = ExtensionKits.Empty> = Queue.Queue<
-  SessionParts.SessionParts<Extkits>,
+  Session.SessionParts<Extkits>,
   ProduceError | Cause.Done
 > &
   SessionEnqueue<Extkits>;
@@ -55,10 +52,8 @@ export type SessionQueue<Extkits extends ExtensionKits.Any = ExtensionKits.Empty
 export const make =
   <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
   (sessionId: number = Session.mainSessionId): Effect.Effect<SessionQueue<Extkits>> =>
-    Queue.unbounded<SessionParts.SessionParts<Extkits>, ProduceError | Cause.Done>().pipe(
-      Effect.map((queue) =>
-        Object.assign(queue, { sessionId, parts: SessionParts.parts(extkits) }),
-      ),
+    Queue.unbounded<Session.SessionParts<Extkits>, ProduceError | Cause.Done>().pipe(
+      Effect.map((queue) => Object.assign(queue, { sessionId, parts: Session.parts(extkits) })),
     );
 
 export const enqueuePrompt =
@@ -103,12 +98,11 @@ export const enqueueEvent =
     return Queue.offer(queue, part);
   };
 
-export const enqueueResponsePart =
-  (part: SessionParts.AnyResponsePart) => (queue: SessionEnqueue) =>
-    Queue.offer(queue, part);
-
-export const enqueueMetricPart = (part: SessionParts.AnyMetricPart) => (queue: SessionEnqueue) =>
+export const enqueueResponsePart = (part: Session.AnyResponsePart) => (queue: SessionEnqueue) =>
   Queue.offer(queue, part);
 
-export const enqueueEventPart = (part: SessionParts.AnyEventPart) => (queue: SessionEnqueue) =>
+export const enqueueMetricPart = (part: Session.AnyMetricPart) => (queue: SessionEnqueue) =>
+  Queue.offer(queue, part);
+
+export const enqueueEventPart = (part: Session.AnyEventPart) => (queue: SessionEnqueue) =>
   Queue.offer(queue, part);
