@@ -1,9 +1,7 @@
 import { ToolExtensionKit, Toolkit } from "@trajs/core";
-import { type Context, Effect, Effectable } from "effect";
+import { Effect, Effectable } from "effect";
 
-type Dependency = Context.Key<any, any> | Context.Key<never, any>;
-
-type Dependencies = ReadonlyArray<Dependency>;
+import type { Dependencies } from "#/internal/service.ts";
 
 type ToolHandlers<
   Produce extends ToolExtensionKit.Any,

@@ -1,6 +1,6 @@
 import type { ExtensionKits } from "@trajs/core";
 
-import * as EventPluginKit from "#/EventPluginKit.ts";
+import * as EventPluginKit from "#/EventPluginKit.archive.ts";
 import * as MetricPluginKit from "#/MetricPluginKit.ts";
 
 export interface PluginKits<

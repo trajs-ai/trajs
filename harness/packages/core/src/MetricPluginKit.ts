@@ -1,6 +1,5 @@
-import { MetricExtensionKit, type ProduceError } from "@trajs/core";
-import * as MetricProducerKit from "@trajs/core/produce/MetricProducerKit";
-import { Effect, Effectable } from "effect";
+import { MetricExtensionKit } from "@trajs/core";
+import { Effect, Effectable, Stream } from "effect";
 import { dual } from "effect/Function";
 
 import * as MetricPlugin from "#/MetricPlugin.ts";
@@ -27,8 +26,8 @@ export class MetricPluginKit<
   Produce extends MetricExtensionKit.Any = MetricExtensionKit.Empty,
   R = never,
 > extends Effectable.Class<
-  MetricProducerKit.MetricProducer<MetricExtensionKit.Any>,
-  ProduceError,
+  MetricPlugin.MetricProducer<MetricExtensionKit.Any>,
+  MetricPlugin.MetricError,
   R
 > {
   readonly produce: Produce;
@@ -42,25 +41,45 @@ export class MetricPluginKit<
   }
 
   asEffect(): Effect.Effect<
-    MetricProducerKit.MetricProducer<MetricExtensionKit.Any>,
-    ProduceError,
+    MetricPlugin.MetricProducer<MetricExtensionKit.Any>,
+    MetricPlugin.MetricError,
     R
   > {
     const { plugins } = this;
 
-    const kit = plugins.reduce<MetricProducerKit.MetricProducerKit<MetricExtensionKit.Any, R>>(
-      (merged, plugin) =>
-        MetricProducerKit.merge(
-          merged,
-          // SAFETY: every registered plugin's requirements are part of this kit's `R`.
-          (plugin as MetricPlugin.MetricPlugin<string, string, MetricExtensionKit.Any, R>).kit,
-        ),
-      MetricProducerKit.make(this.produce),
-    );
-
-    return kit.asEffect();
+    return Effect.forEach(plugins, (plugin) =>
+      // SAFETY: every registered plugin's requirements are part of this kit's `R`.
+      (
+        plugin as {
+          asEffect(): Effect.Effect<MetricPlugin.AnyMetricProducer, MetricPlugin.MetricError, R>;
+        }
+      ).asEffect(),
+    ).pipe(Effect.map(mergeProducers));
   }
 }
+
+const mergeProducers =
+  (producers: ReadonlyArray<MetricPlugin.AnyMetricProducer>): MetricPlugin.AnyMetricProducer =>
+  (stream) => {
+    if (producers.length === 0) return Stream.empty;
+
+    if (producers.length === 1) return producers[0](stream);
+
+    return Effect.gen(function* () {
+      const copies = yield* stream.pipe(Stream.broadcastN({ n: producers.length, capacity: 16 }));
+
+      const metrics = copies.map((copy, index) =>
+        copy.pipe(
+          Stream.toPull,
+          Effect.map((pull) => Stream.fromPull(Effect.succeed(pull))),
+          Effect.map(producers[index]),
+          Stream.unwrap,
+        ),
+      );
+
+      return Stream.mergeAll(metrics, { concurrency: "unbounded" });
+    }).pipe(Stream.unwrap);
+  };
 
 const makeKit = <Produce extends MetricExtensionKit.Any, R>(
   produce: MetricExtensionKit.Any,
@@ -73,7 +92,7 @@ export const make = <const Plugins extends ReadonlyArray<MetricPlugin.Any>>(
   ...plugins: Plugins
 ): MetricPluginKit<MergedPluginProduce<Plugins>, MetricPlugin.RequirementOf<Plugins[number]>> =>
   makeKit<MergedPluginProduce<Plugins>, MetricPlugin.RequirementOf<Plugins[number]>>(
-    MetricExtensionKit.merge(...plugins.map((plugin) => plugin.kit.produce)),
+    MetricExtensionKit.merge(...plugins.map((plugin) => plugin.produce)),
     plugins,
   );
 
@@ -115,5 +134,5 @@ export const register: {
     makeKit<
       MetricExtensionKit.Merged<[Produce, MetricPlugin.ProduceOf<Plugin>]>,
       R | MetricPlugin.RequirementOf<Plugin>
-    >(MetricExtensionKit.merge(self.produce, plugin.kit.produce), [...self.plugins, plugin]),
+    >(MetricExtensionKit.merge(self.produce, plugin.produce), [...self.plugins, plugin]),
 );

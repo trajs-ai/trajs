@@ -2,7 +2,7 @@ import { EventExtensionKit, Prompt, Session, SessionFile } from "@trajs/core";
 import { Effect, Effectable } from "effect";
 import { dual } from "effect/Function";
 
-import * as EventPlugin from "#/EventPlugin.ts";
+import * as EventPlugin from "#/EventPlugin.archive.ts";
 import type { PluginError } from "#/PluginError.ts";
 
 const mergeOnResponse =
