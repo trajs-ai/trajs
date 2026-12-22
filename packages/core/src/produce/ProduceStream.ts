@@ -38,7 +38,7 @@ export const make = <Extkits extends ExtensionKits.Any>(
   Effect.gen(function* () {
     const registry = yield* Queue.unbounded<SessionRegistration<Extkits>, Cause.Done>();
 
-    const sessionPart = Trajectory.SessionPart<Extkits["extra"]>(extkits.extra);
+    const sessionPart = Trajectory.SessionPart();
 
     const queues = new Set<SessionQueue.SessionQueue<Extkits>>();
     const declared = new Set<number>();
@@ -56,7 +56,7 @@ export const make = <Extkits extends ExtensionKits.Any>(
 
     const register = (
       sessionId: number,
-      session: Trajectory.SessionPart<Extkits["extra"]>["session"],
+      session: Trajectory.SessionPart["session"],
     ): Effect.Effect<SessionQueue.SessionEnqueue<Extkits>, ProduceError> =>
       Effect.gen(function* () {
         if (yield* ended.pipe(Ref.get)) return yield* ProduceError.ended();

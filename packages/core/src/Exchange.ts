@@ -84,20 +84,14 @@ export const PartMetaArray = Schema.Array(PartMeta);
 
 export type PartMetaArray = Schema.Schema.Type<typeof PartMetaArray>;
 
-export const PartBody = <Extkits extends ExtensionKits.Any>({
-  tool,
-  event,
-  metric,
-  extra,
-}: Extkits) =>
+export const PartBody = <Extkits extends ExtensionKits.Any>({ tool, event, metric }: Extkits) =>
   Schema.Union([
-    Session.ResponsePartBody<ExtensionKits.ToolkitOf<Extkits>, Extkits["extra"]>({
+    Session.ResponsePartBody<ExtensionKits.ToolkitOf<Extkits>>({
       toolkit: ToolExtensionKit.toToolkit(tool),
-      extra,
     }),
     Session.MetricPartBody<Extkits["metric"]>({ metric }),
     Session.EventPartBody<Extkits["event"]>({ event }),
-    Trajectory.SessionPartBody<Extkits["extra"]>(extra),
+    Trajectory.SessionPartBody(),
   ]);
 
 export type PartBody<Extkits extends ExtensionKits.Any> = Schema.Schema.Type<
@@ -109,16 +103,15 @@ export type PartBodyEncoded = Schema.Codec.Encoded<PartBody<ExtensionKits.Any>>;
 export const ResponsePart = <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
 ): Schema.Codec<
-  Session.ResponsePart<ExtensionKits.ToolkitOf<Extkits>, Extkits["extra"]>,
+  Session.ResponsePart<ExtensionKits.ToolkitOf<Extkits>>,
   ResponsePartMetaEncoded & Session.ResponsePartBodyEncoded,
   ExtensionKits.DecodingServices<Extkits>,
   ExtensionKits.EncodingServices<Extkits>
 > =>
   Schema.Struct({
     ...ResponsePartMeta.fields,
-    ...Session.ResponsePartBody<ExtensionKits.ToolkitOf<Extkits>, Extkits["extra"]>({
+    ...Session.ResponsePartBody<ExtensionKits.ToolkitOf<Extkits>>({
       toolkit: ToolExtensionKit.toToolkit(extkits.tool),
-      extra: extkits.extra,
     }).fields,
   });
 
@@ -149,16 +142,16 @@ export const EventPart = <Extkits extends ExtensionKits.Any>(
   });
 
 export const SessionPart = <Extkits extends ExtensionKits.Any>(
-  extkits: Extkits,
+  _extkits: Extkits,
 ): Schema.Codec<
-  Trajectory.SessionPart<Extkits["extra"]>,
+  Trajectory.SessionPart,
   SessionPartMetaEncoded & Trajectory.SessionPartBodyEncoded,
   ExtensionKits.DecodingServices<Extkits>,
   ExtensionKits.EncodingServices<Extkits>
 > =>
   Schema.Struct({
     ...SessionPartMeta.fields,
-    ...Trajectory.SessionPartBody<Extkits["extra"]>(extkits.extra).fields,
+    ...Trajectory.SessionPartBody().fields,
   });
 
 export const CompressionAlgorithms: ReadonlyArray<Compress.Codec> = [

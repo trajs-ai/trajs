@@ -259,13 +259,13 @@ type TaggedTable<Table extends Schemas> = {
   readonly [K in keyof Table & string]: TaggedEntry<K, Table[K]>;
 };
 
-export type TaggedUnion<Table extends Schemas> = Schema.Union<ReadonlyArray<Table[keyof Table]>> & {
-  readonly table: Table;
+export type TaggedUnion<Table extends Schemas> = Schema.Union<
+  ReadonlyArray<TaggedTable<Table>[keyof Table & string]>
+> & {
+  readonly table: TaggedTable<Table>;
 };
 
-export function TaggedUnion<const Table extends Schemas>(
-  table: Table,
-): TaggedUnion<TaggedTable<Table>>;
+export function TaggedUnion<const Table extends Schemas>(table: Table): TaggedUnion<Table>;
 export function TaggedUnion(table: Schemas) {
   const tagged = Record.map(table, (schema, tag) => tagSchema(tag, schema));
   const members = Record.values(tagged);
@@ -274,6 +274,6 @@ export function TaggedUnion(table: Schemas) {
 }
 
 export const upgradeTags =
-  <Table extends Schemas, Next extends Schemas>(mapping: (table: Table) => Next) =>
-  (previous: TaggedUnion<Table>): TaggedUnion<TaggedTable<Next>> =>
+  <Table extends Schemas, Next extends Schemas>(mapping: (table: TaggedTable<Table>) => Next) =>
+  (previous: TaggedUnion<Table>): TaggedUnion<Next> =>
     TaggedUnion(mapping(previous.table));

@@ -18,10 +18,6 @@ export type ResponseInput<Extkits extends ExtensionKits.Any> = Response.Response
   ExtensionKits.ToolkitOf<Extkits>
 >;
 
-export type ResponseExtra<Extkits extends ExtensionKits.Any> = ReturnType<
-  typeof Session.ResponsePart<ExtensionKits.ToolkitOf<Extkits>, Extkits["extra"]>
->["~type.make.in"]["extra"];
-
 export type MetricInput<Extkits extends ExtensionKits.Any> = MetricExtensionKit.Metrics<
   Extkits["metric"]
 >;
@@ -64,14 +60,13 @@ export const enqueuePrompt =
 export const enqueueResponse =
   <Extkits extends ExtensionKits.Any>(
     response: ResponseInput<Extkits>,
-    options?: { readonly extra?: ResponseExtra<Extkits>; readonly meta?: Meta },
+    options?: { readonly meta?: Meta },
   ) =>
   (queue: SessionEnqueue<Extkits>) => {
     const part = queue.parts.response({
       ...options?.meta,
       sessionId: queue.sessionId,
       response,
-      extra: options?.extra,
     });
 
     return Queue.offer(queue, part);

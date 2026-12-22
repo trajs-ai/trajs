@@ -54,12 +54,10 @@ export class MetricExtension<
   readonly metadata: MetricExtensionMetadata;
 
   readonly metric: MetricSchema<MetricExtension<Pkg, Id, Success, Failure>>;
-  readonly dataSchema: ReturnType<
-    typeof VersionedSchema.TaggedUnion<{
-      readonly Success: Success;
-      readonly Failure: Failure;
-    }>
-  >;
+  readonly dataSchema: VersionedSchema.TaggedUnion<{
+    readonly Success: Success;
+    readonly Failure: Failure;
+  }>;
 
   constructor({
     packageName,

@@ -60,9 +60,8 @@ const makeBodyEncoder = <Extkits extends ExtensionKits.Any>(
     } as Extkits;
 
     return encodeBinary(
-      Session.ResponsePartBody<ExtensionKits.ToolkitOf<Extkits>, Extkits["extra"]>({
+      Session.ResponsePartBody<ExtensionKits.ToolkitOf<Extkits>>({
         toolkit: ToolExtensionKit.toToolkit(writer.tool),
-        extra: writer.extra,
       }),
     );
   });
@@ -80,8 +79,8 @@ const makeBodyEncoder = <Extkits extends ExtensionKits.Any>(
       }).pipe(Effect.flatMap((encode) => encode(part))),
     Metric: encodeBinary(Session.MetricPartBody<Extkits["metric"]>({ metric: extkits.metric })),
     Event: encodeBinary(Session.EventPartBody<Extkits["event"]>({ event: extkits.event })),
-    // SAFETY: the body schema covers the part's body fields; the extra record is generic.
-    Session: encodeBinary(Trajectory.SessionPartBody<Extkits["extra"]>(extkits.extra)) as any,
+    // SAFETY: the body schema covers the part's body fields.
+    Session: encodeBinary(Trajectory.SessionPartBody()) as any,
   });
 };
 
@@ -219,9 +218,8 @@ const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(
     } as Extkits;
 
     return decodeBinary(
-      Session.ResponsePartBody<ExtensionKits.ToolkitOf<Extkits>, Extkits["extra"]>({
+      Session.ResponsePartBody<ExtensionKits.ToolkitOf<Extkits>>({
         toolkit: ToolExtensionKit.toToolkit(session.tool),
-        extra: session.extra,
       }),
     );
   });
@@ -234,7 +232,7 @@ const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(
 
   const event = decodeBinary(Session.EventPartBody<Extkits["event"]>({ event: extkits.event }));
 
-  const session = decodeBinary(Trajectory.SessionPartBody<Extkits["extra"]>(extkits.extra));
+  const session = decodeBinary(Trajectory.SessionPartBody());
 
   const { prompt, patch } = EventExtension.UnknownEvent.fields;
 

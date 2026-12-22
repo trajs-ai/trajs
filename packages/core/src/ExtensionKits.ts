@@ -48,13 +48,9 @@ export type MetricExtensionOf<
   Tag extends MetricExtensionKit.Tags<MetricExtensionKitOf<Extkits>>,
 > = MetricExtensionKit.Extensions<MetricExtensionKitOf<Extkits>>[Tag];
 
-export type DecodingServices<Extkits extends Any> = ReturnType<
-  typeof Trajectory.TrajectoryParts<Extkits>
->["DecodingServices"];
+export type DecodingServices<Extkits extends Any> = Trajectory.TrajectoryDecodingServices<Extkits>;
 
-export type EncodingServices<Extkits extends Any> = ReturnType<
-  typeof Trajectory.TrajectoryParts<Extkits>
->["EncodingServices"];
+export type EncodingServices<Extkits extends Any> = Trajectory.TrajectoryEncodingServices<Extkits>;
 
 type ToolExtensionKitsOf<Kits extends ReadonlyArray<Any>> = {
   [Index in keyof Kits]: Kits[Index]["tool"];

@@ -4,8 +4,7 @@ import type * as ExtensionKits from "#/ExtensionKits.ts";
 import type * as Session from "#/Session.ts";
 
 type ResponsePartOf<Extkits extends ExtensionKits.Any> = Session.ResponsePart<
-  ExtensionKits.ToolkitOf<Extkits>,
-  Extkits["extra"]
+  ExtensionKits.ToolkitOf<Extkits>
 >;
 
 type EventPartOf<Extkits extends ExtensionKits.Any> = Session.EventPart<Extkits["event"]>;

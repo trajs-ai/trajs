@@ -1,4 +1,3 @@
-import { ExtraExtensionKit, type Response, type Session, type Toolkit } from "@trajs/core";
 import { Context, Effect, Layer } from "effect";
 import * as AiDecisionModel from "effect/ai/DecisionModel";
 import * as AiEmbeddingModel from "effect/ai/EmbeddingModel";
@@ -54,53 +53,22 @@ const kind = <Service, const KindName extends string>(
   layer: (key, aiModel) => bind(key, service, aiModel),
 });
 
-type ResponseExtra<Extra extends ExtraExtensionKit.Any> = ReturnType<
-  typeof Session.ResponsePartBody<Toolkit.Any, Extra>
->["fields"]["extra"];
-
-type LanguageOptions<Extra extends ExtraExtensionKit.Any> = {
-  readonly extra: Extra;
-  readonly responseExtra: (part: Response.AnyPart) => ResponseExtra<Extra>["Type"];
-};
-
-function languageLayer<Self, Provider extends string, R, Extra extends ExtraExtensionKit.Any>(
-  key: Context.Service<Self, Model<LanguageModel.Model<Extra>>>,
-  model: AiModel.Model<Provider, AiLanguageModel.LanguageModel, R>,
-  options: LanguageOptions<Extra>,
-): Layer.Layer<Self, never, R>;
 function languageLayer<Self, Provider extends string, R>(
   key: Context.Service<Self, Model<LanguageModel.Model>>,
   model: AiModel.Model<Provider, AiLanguageModel.LanguageModel, R>,
-): Layer.Layer<Self, never, R>;
-function languageLayer<Self, Provider extends string, R>(
-  key: Context.Key<Self, Model<LanguageModel.Model>>,
-  model: AiModel.Model<Provider, AiLanguageModel.LanguageModel, R>,
-  options?: LanguageOptions<ExtraExtensionKit.Any>,
-) {
+): Layer.Layer<Self, never, R> {
   const service = AiLanguageModel.LanguageModel.pipe(
-    Effect.map((languageModel) =>
-      options === undefined
-        ? new LanguageModel.Model(languageModel, ExtraExtensionKit.empty, () => ({}))
-        : new LanguageModel.Model(languageModel, options.extra, options.responseExtra),
-    ),
+    Effect.map((languageModel) => new LanguageModel.Model(languageModel)),
   );
 
   return bind(key, service, model);
 }
 
 export const language = {
-  role: <
-    const Pkg extends string,
-    const Name extends string,
-    Extra extends ExtraExtensionKit.Any = ExtraExtensionKit.Empty,
-  >(
-    pkg: Pkg,
-    name: Name,
-    _extra?: Extra,
-  ) =>
+  role: <const Pkg extends string, const Name extends string>(pkg: Pkg, name: Name) =>
     Context.Service<
-      Role<LanguageModel.Model<Extra>, `${Pkg}/language/${Name}`>,
-      Model<LanguageModel.Model<Extra>>
+      Role<LanguageModel.Model, `${Pkg}/language/${Name}`>,
+      Model<LanguageModel.Model>
     >()(`${pkg}/language/${name}`),
 
   layer: languageLayer,

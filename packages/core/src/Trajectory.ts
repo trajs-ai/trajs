@@ -2,9 +2,7 @@ import { Effect, Iterable, Match, Predicate, Schema, Stream } from "effect";
 import { dual } from "effect/Function";
 
 import * as ExtensionKits from "#/ExtensionKits.ts";
-import * as ExtraExtensionKit from "#/ExtraExtensionKit.ts";
 import * as Attach from "#/internal/attach.ts";
-import * as Extra from "#/internal/extra.ts";
 import { Uuid } from "#/internal/schema.ts";
 import * as Session from "#/Session.ts";
 import * as SessionExtensionKit from "#/SessionExtensionKit.ts";
@@ -24,45 +22,60 @@ export type SessionPartMeta = Schema.Schema.Type<typeof SessionPartMeta>;
 
 export type SessionPartMetaEncoded = Schema.Codec.Encoded<typeof SessionPartMeta>;
 
-export const SessionPartBody = <ExtraExtkit extends ExtraExtensionKit.Any>(extra: ExtraExtkit) =>
+export interface SessionPartBody {
+  readonly toolkitPatch?: ToolExtensionKit.ToolkitRepresentationPatch | undefined;
+}
+
+export type SessionPartBodyEncoded = SessionPartBody;
+
+export const SessionPartBody = (): Schema.Struct<{
+  readonly toolkitPatch: Schema.optional<typeof ToolExtensionKit.ToolkitRepresentationPatch>;
+}> =>
   Schema.Struct({
     toolkitPatch: Schema.optional(ToolExtensionKit.ToolkitRepresentationPatch),
-    extra: Extra.fields(extra, "session"),
   });
 
-export type SessionPartBody<ExtraExtkit extends ExtraExtensionKit.Any> = Schema.Schema.Type<
-  ReturnType<typeof SessionPartBody<ExtraExtkit>>
->;
+export type SessionPart = SessionPartMeta & SessionPartBody;
 
-export type SessionPartBodyEncoded = Schema.Codec.Encoded<
-  ReturnType<typeof SessionPartBody<ExtraExtensionKit.Any>>
->;
+export type SessionPartEncoded = SessionPartMetaEncoded & SessionPartBodyEncoded;
 
-export const SessionPart = <Kit extends ExtraExtensionKit.Any>(extra: Kit) =>
+export const SessionPart = (): Schema.Struct<
+  typeof SessionPartMeta.fields & {
+    readonly toolkitPatch: Schema.optional<typeof ToolExtensionKit.ToolkitRepresentationPatch>;
+  }
+> =>
   Schema.Struct({
     ...SessionPartMeta.fields,
-    ...SessionPartBody(extra).fields,
+    ...SessionPartBody().fields,
   });
-
-export type SessionPart<Kit extends ExtraExtensionKit.Any> = Schema.Schema.Type<
-  ReturnType<typeof SessionPart<Kit>>
->;
-
-export type SessionPartEncoded = Schema.Codec.Encoded<
-  ReturnType<typeof SessionPart<ExtraExtensionKit.Any>>
->;
 
 export type TrajectoryParts<Extkits extends ExtensionKits.Any> =
   | Session.SessionParts<Extkits>
-  | SessionPart<Extkits["extra"]>;
+  | SessionPart;
 
-const makeTrajectoryParts = <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
-  Schema.Union([Session.SessionParts(extkits), SessionPart<Extkits["extra"]>(extkits.extra)]);
+export type TrajectoryPartsEncoded = Session.SessionPartsEncoded | SessionPartEncoded;
 
-export const TrajectoryParts: <Extkits extends ExtensionKits.Any>(
+export type TrajectoryDecodingServices<Extkits extends ExtensionKits.Any> =
+  Session.SessionPartsDecodingServices<Extkits>;
+
+export type TrajectoryEncodingServices<Extkits extends ExtensionKits.Any> =
+  Session.SessionPartsEncodingServices<Extkits>;
+
+export const TrajectoryParts = <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
-) => Schema.Schema<TrajectoryParts<Extkits>> &
-  Omit<ReturnType<typeof makeTrajectoryParts<Extkits>>, "Type"> = makeTrajectoryParts;
+): Schema.Codec<
+  TrajectoryParts<Extkits>,
+  TrajectoryPartsEncoded,
+  TrajectoryDecodingServices<Extkits>,
+  TrajectoryEncodingServices<Extkits>
+> =>
+  // SAFETY: the union's encoded types widen to the shared encoded model, matching its decoded type.
+  Schema.Union([Session.SessionParts(extkits), SessionPart()]) as Schema.Codec<
+    TrajectoryParts<Extkits>,
+    TrajectoryPartsEncoded,
+    TrajectoryDecodingServices<Extkits>,
+    TrajectoryEncodingServices<Extkits>
+  >;
 
 export const TrajectoryPartMeta = Schema.Union([Session.SessionPartMetas, SessionPartMeta]);
 
