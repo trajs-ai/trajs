@@ -1,5 +1,5 @@
 import { VersionedSchema } from "@trajs/utils";
-import { Pipeable, Schema } from "effect";
+import { Data, Schema } from "effect";
 
 export class ResponseExtensionMetadata extends Schema.Class<
   ResponseExtensionMetadata,
@@ -22,10 +22,7 @@ export class ResponseExtension<
   const Pkg extends string,
   const Id extends string,
   const Schemas extends AnyResponseSchemas,
->
-  extends Pipeable.Class
-{
-  readonly kind = "ResponseExtension" as const;
+> extends Data.TaggedClass("ResponseExtension") {
   readonly tag: `${Pkg}/${Id}`;
   readonly metadata: ResponseExtensionMetadata;
   readonly response: Schemas;

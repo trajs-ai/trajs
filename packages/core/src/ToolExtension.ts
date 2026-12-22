@@ -1,5 +1,5 @@
 import { VersionedSchema } from "@trajs/utils";
-import { Pipeable, Schema } from "effect";
+import { Data, Schema } from "effect";
 
 import * as Tool from "#/Tool.ts";
 
@@ -10,10 +10,7 @@ export class ToolExtension<
   Success extends VersionedSchema.Any,
   Failure extends VersionedSchema.Any,
   Mode extends Tool.FailureMode = "error",
->
-  extends Pipeable.Class
-{
-  readonly kind = "ToolExtension" as const;
+> extends Data.TaggedClass("ToolExtension") {
   readonly tag: `${Pkg}/${Id}`;
   readonly packageName: Pkg;
   readonly id: Id;

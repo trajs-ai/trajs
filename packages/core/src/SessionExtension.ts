@@ -1,5 +1,5 @@
 import { VersionedSchema } from "@trajs/utils";
-import { Pipeable, Schema } from "effect";
+import { Data, Schema } from "effect";
 
 export class SessionExtensionMetadata extends Schema.Class<
   SessionExtensionMetadata,
@@ -13,10 +13,7 @@ export class SessionExtension<
   const Pkg extends string,
   const Id extends string,
   Session extends VersionedSchema.Any,
->
-  extends Pipeable.Class
-{
-  readonly kind = "SessionExtension" as const;
+> extends Data.TaggedClass("SessionExtension") {
   readonly tag: `${Pkg}/${Id}`;
   readonly metadata: SessionExtensionMetadata;
   readonly session: Session;

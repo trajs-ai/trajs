@@ -1,5 +1,5 @@
 import { VersionedSchema } from "@trajs/utils";
-import { Pipeable, Schema } from "effect";
+import { Data, Schema } from "effect";
 
 import * as Event from "#/Event.ts";
 import { Empty } from "#/internal/schema.ts";
@@ -16,10 +16,7 @@ export class EventExtension<
   const Pkg extends string,
   const Id extends string,
   DataSchema extends VersionedSchema.Any,
->
-  extends Pipeable.Class
-{
-  readonly kind = "EventExtension" as const;
+> extends Data.TaggedClass("EventExtension") {
   readonly tag: `${Pkg}/${Id}`;
   readonly dataSchema: DataSchema;
   readonly metadata: EventExtensionMetadata;

@@ -1,5 +1,5 @@
 import { VersionedSchema } from "@trajs/utils";
-import { Pipeable, Schema } from "effect";
+import { Data, Schema } from "effect";
 
 import * as Metric from "#/Metric.ts";
 
@@ -16,10 +16,7 @@ export class MetricExtension<
   const Id extends string,
   Success extends VersionedSchema.Any,
   Failure extends VersionedSchema.Any,
->
-  extends Pipeable.Class
-{
-  readonly kind = "MetricExtension" as const;
+> extends Data.TaggedClass("MetricExtension") {
   readonly tag: `${Pkg}/${Id}`;
   readonly success: Success;
   readonly failure: Failure;
