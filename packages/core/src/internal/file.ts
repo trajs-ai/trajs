@@ -1,4 +1,4 @@
-import { Effect, Option, Pipeable, Predicate, Stream } from "effect";
+import { Effect, Option, Pipeable, Predicate } from "effect";
 
 export const FileTypeId = "~trajs/file" as const;
 
@@ -9,8 +9,6 @@ export interface AnyFile extends Pipeable.Pipeable {
 export interface PartsFile<Part, Meta, E, R> extends AnyFile {
   readonly length: Effect.Effect<number, E, R>;
 
-  readonly changes: Stream.Stream<number, E, R>;
-
   readonly at: (index: number) => Effect.Effect<Option.Option<Part>, E, R>;
 
   readonly atRange: (start: number, end: number) => Effect.Effect<ReadonlyArray<Part>, E, R>;
@@ -20,7 +18,6 @@ export interface PartsFile<Part, Meta, E, R> extends AnyFile {
 
 export const make = <Part, Meta, E, R>(file: {
   readonly length: Effect.Effect<number, E, R>;
-  readonly changes?: Stream.Stream<number, E, R>;
   readonly at: (index: number) => Effect.Effect<Option.Option<Part>, E, R>;
   readonly atRange?: (start: number, end: number) => Effect.Effect<ReadonlyArray<Part>, E, R>;
   readonly metas: Effect.Effect<ReadonlyArray<Meta>, E, R>;
@@ -28,7 +25,6 @@ export const make = <Part, Meta, E, R>(file: {
   Object.assign(Object.create(Pipeable.Prototype), {
     [FileTypeId]: FileTypeId,
     length: file.length,
-    changes: file.changes ?? Stream.fromEffect(file.length),
     at: file.at,
     atRange: file.atRange ?? rangeByPosition(file.length, file.at),
     metas: file.metas,

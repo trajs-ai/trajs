@@ -14,8 +14,6 @@ export interface TrajectoryFile<
 > extends AnyFile {
   readonly length: Effect.Effect<number, E, R>;
 
-  readonly changes: Stream.Stream<number, E, R>;
-
   readonly at: (
     index: number,
   ) => Effect.Effect<Option.Option<TrajectoryParts.TrajectoryParts<Extkits>>, E, R>;
@@ -32,7 +30,6 @@ export type UnknownTrajectoryFile<E = never, R = never> = TrajectoryFile<Extensi
 
 export const make = <Extkits extends ExtensionKits.Any, E = never, R = never>(file: {
   readonly length: Effect.Effect<number, E, R>;
-  readonly changes?: Stream.Stream<number, E, R>;
   readonly at: (
     index: number,
   ) => Effect.Effect<Option.Option<TrajectoryParts.TrajectoryParts<Extkits>>, E, R>;

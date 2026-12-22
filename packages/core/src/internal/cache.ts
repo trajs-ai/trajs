@@ -84,7 +84,6 @@ const byPosition = <Part, Meta, E, R>(
 
   return internal.make({
     length: self.length,
-    changes: self.changes,
     metas: self.metas,
     at: (index) => getCache.pipe(Effect.flatMap((cache) => Cache.get(cache, index))),
     atRange,

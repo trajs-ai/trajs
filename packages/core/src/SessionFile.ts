@@ -16,8 +16,6 @@ export interface SessionFile<
 > extends AnyFile {
   readonly length: Effect.Effect<number, E, R>;
 
-  readonly changes: Stream.Stream<number, E, R>;
-
   readonly at: (
     index: number,
   ) => Effect.Effect<Option.Option<SessionParts.SessionParts<Extkits>>, E, R>;
@@ -34,7 +32,6 @@ export type UnknownSessionFile<E = never, R = never> = SessionFile<ExtensionKits
 
 export const make = <Extkits extends ExtensionKits.Any, E = never, R = never>(file: {
   readonly length: Effect.Effect<number, E, R>;
-  readonly changes?: Stream.Stream<number, E, R>;
   readonly at: (
     index: number,
   ) => Effect.Effect<Option.Option<SessionParts.SessionParts<Extkits>>, E, R>;
@@ -45,8 +42,6 @@ export const make = <Extkits extends ExtensionKits.Any, E = never, R = never>(fi
   readonly metas: Effect.Effect<ReadonlyArray<SessionParts.SessionPartMetas>, E, R>;
 }): SessionFile<Extkits, E, R> => makeFile(file);
 
-// Retypes only: nothing is decoded, so a payload keeps whatever the writer produced.
-// Declarations in `extkits` win over `self`'s on a shared tag.
 export const withKits: {
   <Kits extends ExtensionKits.Any>(
     extkits: Kits,
@@ -223,7 +218,6 @@ export const concat: {
   ): SessionFile<Extkits, E, R> =>
     make({
       length: self.length.pipe(Effect.map((length) => length + parts.length)),
-      changes: self.changes.pipe(Stream.map((length) => length + parts.length)),
       at: (index) =>
         Effect.gen(function* () {
           const length = yield* self.length;
