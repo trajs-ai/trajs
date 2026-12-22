@@ -5,7 +5,29 @@ import * as internal from "./internal/event.ts";
 
 export * from "effect/ai/Prompt";
 
-export const PatchOp = Schema.TaggedUnion({
+export type PatchOp =
+  | Readonly<{ _tag: "add"; index: number; value: Prompt.Message }>
+  | Readonly<{ _tag: "remove"; index: number }>
+  | Readonly<{ _tag: "replace"; index: number; value: Prompt.Message }>;
+
+export type PatchOpEncoded =
+  | Readonly<{ _tag: "add"; index: number; value: Prompt.MessageEncoded }>
+  | Readonly<{ _tag: "remove"; index: number }>
+  | Readonly<{ _tag: "replace"; index: number; value: Prompt.MessageEncoded }>;
+
+type PatchOpFields = {
+  readonly index: Schema.Natural;
+};
+
+type PatchOpValueFields = PatchOpFields & {
+  readonly value: typeof Prompt.Message;
+};
+
+export const PatchOp: Schema.TaggedUnion<{
+  readonly add: Schema.TaggedStruct<"add", PatchOpValueFields>;
+  readonly remove: Schema.TaggedStruct<"remove", PatchOpFields>;
+  readonly replace: Schema.TaggedStruct<"replace", PatchOpValueFields>;
+}> = Schema.TaggedUnion({
   add: {
     index: Schema.Natural,
     value: Prompt.Message,
@@ -17,15 +39,15 @@ export const PatchOp = Schema.TaggedUnion({
     index: Schema.Natural,
     value: Prompt.Message,
   },
-});
+}).annotate({ identifier: "PatchOp" }) satisfies Schema.Codec<PatchOp, PatchOpEncoded>;
 
-export type PatchOp = Schema.Schema.Type<typeof PatchOp>;
+export type Patch = ReadonlyArray<PatchOp>;
 
-export const Patch = Schema.Array(PatchOp);
+export type PatchEncoded = ReadonlyArray<PatchOpEncoded>;
 
-export type Patch = Schema.Schema.Type<typeof Patch>;
-
-export type PatchEncoded = Schema.Codec.Encoded<typeof Patch>;
+export const Patch: Schema.$Array<typeof PatchOp> = Schema.Array(PatchOp).annotate({
+  identifier: "Patch",
+}) satisfies Schema.Codec<Patch, PatchEncoded>;
 
 export class PatchError extends Data.TaggedError("PatchError")<{
   readonly message: string;

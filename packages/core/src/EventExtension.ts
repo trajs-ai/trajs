@@ -4,46 +4,6 @@ import { Data, Schema } from "effect";
 import { Empty } from "#/internal/schema.ts";
 import * as Prompt from "#/Prompt.ts";
 
-export const EventPrompt = Schema.Struct({
-  content: Schema.Array(Prompt.Message),
-  modelId: Schema.optional(Schema.String),
-});
-
-export type EventPrompt = Schema.Schema.Type<typeof EventPrompt>;
-
-export type EventPromptEncoded = Schema.Codec.Encoded<typeof EventPrompt>;
-
-const EventFields = {
-  prompt: Schema.optional(EventPrompt),
-  patch: Schema.optional(Prompt.Patch),
-};
-
-export const UnknownEvent = Schema.Struct({
-  _tag: Schema.String,
-  ...EventFields,
-});
-
-export type UnknownEvent = Schema.Schema.Type<typeof UnknownEvent>;
-
-export type UnknownEventEncoded = Schema.Codec.Encoded<typeof UnknownEvent>;
-
-export type EventEncoded = Schema.Codec.Encoded<EventSchema<Any>>;
-
-export type EventSchema<Ext extends Any> = Schema.TaggedStruct<
-  Ext["tag"],
-  typeof EventFields & { readonly data: Ext["dataSchema"] }
->;
-
-export type Event<Ext extends Any> = Schema.Schema.Type<EventSchema<Ext>>;
-
-export type AnyEvent = Event<Any>;
-
-export const Event = <Ext extends Any>({ tag, dataSchema }: Ext): EventSchema<Ext> =>
-  Schema.TaggedStruct(tag, {
-    ...EventFields,
-    data: dataSchema,
-  });
-
 export class EventExtensionMetadata extends Schema.Class<
   EventExtensionMetadata,
   { readonly brand: unique symbol }
@@ -105,3 +65,69 @@ export const UserInput = make({
   id: "user-input",
   dataSchema: Empty,
 });
+
+export type EventPrompt = Readonly<{
+  content: ReadonlyArray<Prompt.Message>;
+  modelId?: string;
+}>;
+
+export type EventPromptEncoded = Readonly<{
+  content: Prompt.MessageEncoded | ReadonlyArray<Prompt.MessageEncoded>;
+  modelId?: string;
+}>;
+
+export const EventPrompt: Schema.Struct<{
+  readonly content: Schema.ArrayEnsure<typeof Prompt.Message>;
+  readonly modelId: Schema.optional<Schema.String>;
+}> = Schema.Struct({
+  content: Schema.ArrayEnsure(Prompt.Message),
+  modelId: Schema.optional(Schema.String),
+}) satisfies Schema.Codec<EventPrompt, EventPromptEncoded>;
+
+const EventFields = {
+  prompt: Schema.optional(EventPrompt),
+  patch: Schema.optional(Prompt.Patch),
+};
+
+export type UnknownEvent = Readonly<{
+  _tag: string;
+  prompt?: EventPrompt;
+  patch?: Prompt.Patch;
+}>;
+
+export type UnknownEventEncoded = Readonly<{
+  _tag: string;
+  prompt?: EventPromptEncoded;
+  patch?: Prompt.PatchEncoded;
+}>;
+
+export const UnknownEvent = Schema.Struct({
+  _tag: Schema.String,
+  ...EventFields,
+}) satisfies Schema.Codec<UnknownEvent, UnknownEventEncoded>;
+
+export type EventEncoded = Schema.Codec.Encoded<EventSchema<Any>>;
+
+export type EventSchema<Ext extends Any> = Schema.TaggedStruct<
+  Ext["tag"],
+  typeof EventFields & { readonly data: Ext["dataSchema"] }
+>;
+
+export type Event<Ext extends Any> = Schema.Schema.Type<EventSchema<Ext>>;
+//
+// export const Event = <Ext extends Any>({ tag, dataSchema }: Ext): EventSchema<Ext> =>
+//   Schema.TaggedStruct(tag, {
+//     ...EventFields,
+//     data: dataSchema,
+//   });
+
+export const Event: <Ext extends Any>(
+  ext: Ext,
+) => Schema.TaggedStruct<
+  Ext["tag"],
+  {
+    readonly data: Ext["dataSchema"];
+  }
+> = ({ tag, dataSchema }) => {
+  throw new Error("Not implemented");
+};
