@@ -32,7 +32,11 @@ export class MetricPluginKit<
   Produce extends MetricExtensionKit.Any = MetricExtensionKit.Empty,
   Plugins extends MetricPlugin.Any = never,
 > extends Effectable.Class<
-  MetricPlugin.MetricProducer<MetricExtensionKit.Any, any, DependenciesOfPlugin<Plugins>>,
+  MetricPlugin.MetricProducer<
+    Produce,
+    MetricPlugin.MetricResult<Produce>,
+    DependenciesOfPlugin<Plugins>
+  >,
   never,
   MetricPlugin.RequirementOf<Plugins>
 > {
@@ -47,7 +51,11 @@ export class MetricPluginKit<
   }
 
   asEffect(): Effect.Effect<
-    MetricPlugin.MetricProducer<MetricExtensionKit.Any, any, DependenciesOfPlugin<Plugins>>,
+    MetricPlugin.MetricProducer<
+      Produce,
+      MetricPlugin.MetricResult<Produce>,
+      DependenciesOfPlugin<Plugins>
+    >,
     never,
     MetricPlugin.RequirementOf<Plugins>
   > {
