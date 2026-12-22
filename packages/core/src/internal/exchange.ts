@@ -208,8 +208,8 @@ const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
   sessions: SessionToolkits.Toolkits,
 ) => {
-  const metricTags = new Set<string>(extkits.metric.exts.map((extension) => extension.tag));
-  const eventTags = new Set<string>(extkits.event.exts.map((extension) => extension.tag));
+  const metricTags = new Set<string>(Object.keys(extkits.metric.exts));
+  const eventTags = new Set<string>(Object.keys(extkits.event.exts));
 
   const codecOf = once((declared: ToolExtensionKit.Any) => {
     // SAFETY: the reader's kit contains the session's, so its schema covers the typed parts.

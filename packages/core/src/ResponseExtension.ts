@@ -293,7 +293,7 @@ const ToolResultPart = (
 export const ToolCallParts = <
   ToolExts extends Record<string, ToolExtension.Any>,
   RespExts extends Record<string, Any>,
-  const ParametersMode extends AiResponse.ToolParametersMode = "decoded",
+  ParametersMode extends AiResponse.ToolParametersMode = "decoded",
 >(
   toolExts: ToolExts,
   respExts: RespExts,
@@ -405,18 +405,18 @@ export type ResponseEncoded =
   | AiResponse.ResponseMetadataPartEncoded
   | AiResponse.FinishPartEncoded;
 
-type ResponseDecodingServices<RespExts extends Record<string, Any>> = NonNullable<
+export type ResponseDecodingServices<RespExts extends Record<string, Any>> = NonNullable<
   RespExts[keyof RespExts]["response"][ResponseExtensionKind]
 >["DecodingServices"];
 
-type ResponseEncodingServices<RespExts extends Record<string, Any>> = NonNullable<
+export type ResponseEncodingServices<RespExts extends Record<string, Any>> = NonNullable<
   RespExts[keyof RespExts]["response"][ResponseExtensionKind]
 >["EncodingServices"];
 
 export const Response = <
   ToolExts extends Record<string, ToolExtension.Any>,
   RespExts extends Record<string, Any>,
-  const ParametersMode extends AiResponse.ToolParametersMode = "decoded",
+  ParametersMode extends AiResponse.ToolParametersMode = "decoded",
 >(
   toolExts: ToolExts,
   respExts: RespExts,

@@ -24,22 +24,19 @@ export type MetricProducer<
   Result = MetricResult<Produce>,
 > = (stream: Trajectory.UnknownTrajectory<ProduceError>) => Stream.Stream<Result, ProduceError>;
 
+interface Reads<Produce extends MetricExtensionKit.Any, R> {
+  readonly [tag: string]: Effect.Effect<MetricProducer<Produce>, never, R>;
+}
+
 export class MetricProducerKit<
   Produce extends MetricExtensionKit.Any,
   R = never,
 > extends Effectable.Class<MetricProducer<Produce>, ProduceError, R> {
   readonly produce: Produce;
 
-  readonly reads: ReadonlyArray<
-    readonly [tag: string, read: Effect.Effect<MetricProducer<Produce>, never, R>]
-  >;
+  readonly reads: Reads<Produce, R>;
 
-  constructor(
-    produce: Produce,
-    reads: ReadonlyArray<
-      readonly [tag: string, read: Effect.Effect<MetricProducer<Produce>, never, R>]
-    > = [],
-  ) {
+  constructor(produce: Produce, reads: Reads<Produce, R> = {}) {
     super();
 
     this.produce = produce;
@@ -47,9 +44,9 @@ export class MetricProducerKit<
   }
 
   asEffect(): Effect.Effect<MetricProducer<Produce>, ProduceError, R> {
-    const tags = new Set<string>(this.produce.exts.map((extension) => extension.tag));
+    const tags = new Set<string>(Object.keys(this.produce.exts));
 
-    return Effect.forEach(this.reads, ([tag, read]) =>
+    return Effect.forEach(Object.entries(this.reads), ([tag, read]) =>
       tags.has(tag) ? read : Effect.fail(ProduceError.invalidPart(`Unknown metric '${tag}'`)),
     ).pipe(Effect.map(producerOf));
   }
@@ -77,7 +74,11 @@ export const merge: {
   ) =>
     new MetricProducerKit<MetricExtensionKit.Merged<[Produce, Produce2]>, R | R2>(
       MetricExtensionKit.merge(self.produce, that.produce),
-      [...self.reads, ...that.reads],
+      // SAFETY: reads registered against either produce kit return metrics in the merged kit.
+      {
+        ...self.reads,
+        ...that.reads,
+      } as Reads<MetricExtensionKit.Merged<[Produce, Produce2]>, R | R2>,
     ),
 );
 
@@ -119,10 +120,10 @@ export const register: {
       | MetricProducer<Produce, MetricResult<Produce, Tag>>
       | Effect.Effect<MetricProducer<Produce, MetricResult<Produce, Tag>>, never, RRead>,
   ) =>
-    new MetricProducerKit<Produce, R | RRead>(self.produce, [
+    new MetricProducerKit<Produce, R | RRead>(self.produce, {
       ...self.reads,
-      [tag, Effect.isEffect(read) ? read : Effect.succeed(read)],
-    ]),
+      [tag]: Effect.isEffect(read) ? read : Effect.succeed(read),
+    }),
 );
 
 const producerOf =

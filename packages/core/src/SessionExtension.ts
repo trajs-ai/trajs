@@ -7,14 +7,12 @@ import * as SessionExtensionKit from "#/SessionExtensionKit.ts";
 export const mainSessionId = 0;
 
 type ExtensionFields<Kit extends SessionExtensionKit.Any> = {
-  readonly [Ext in Kit["exts"][number] as Ext["tag"]]: ReturnType<
-    typeof Schema.optional<Ext["session"]>
-  >;
+  readonly [Ext in Kit["exts"][keyof Kit["exts"]] as Ext["tag"]]: Schema.optional<Ext["session"]>;
 };
 
 const extensionFields = <Kit extends SessionExtensionKit.Any>(kit: Kit): ExtensionFields<Kit> => {
   const fields = Object.fromEntries(
-    kit.exts.map(({ tag, session }) => [tag, Schema.optional(session)]),
+    Object.values(kit.exts).map(({ tag, session }) => [tag, Schema.optional(session)]),
   );
 
   // SAFETY: each entry uses its extension's tag and optional session schema.
@@ -38,11 +36,13 @@ export const MainSession = <Kit extends SessionExtensionKit.Any>(kit: Kit) => {
   });
 };
 
-export type MainSession<Kit extends SessionExtensionKit.Any> =
-  Schema.Schema.Type<ReturnType<typeof MainSession<Kit>>>;
+export type MainSession<Kit extends SessionExtensionKit.Any> = Schema.Schema.Type<
+  ReturnType<typeof MainSession<Kit>>
+>;
 
-export type MainSessionEncoded<Kit extends SessionExtensionKit.Any> =
-  Schema.Codec.Encoded<ReturnType<typeof MainSession<Kit>>>;
+export type MainSessionEncoded<Kit extends SessionExtensionKit.Any> = Schema.Codec.Encoded<
+  ReturnType<typeof MainSession<Kit>>
+>;
 
 export const SubSession = <Kit extends SessionExtensionKit.Any>(kit: Kit) => {
   return Schema.TaggedStruct("sub", {
@@ -52,11 +52,13 @@ export const SubSession = <Kit extends SessionExtensionKit.Any>(kit: Kit) => {
   });
 };
 
-export type SubSession<Kit extends SessionExtensionKit.Any> =
-  Schema.Schema.Type<ReturnType<typeof SubSession<Kit>>>;
+export type SubSession<Kit extends SessionExtensionKit.Any> = Schema.Schema.Type<
+  ReturnType<typeof SubSession<Kit>>
+>;
 
-export type SubSessionEncoded<Kit extends SessionExtensionKit.Any> =
-  Schema.Codec.Encoded<ReturnType<typeof SubSession<Kit>>>;
+export type SubSessionEncoded<Kit extends SessionExtensionKit.Any> = Schema.Codec.Encoded<
+  ReturnType<typeof SubSession<Kit>>
+>;
 
 export const ResumeSession = <Kit extends SessionExtensionKit.Any>(kit: Kit) => {
   return Schema.TaggedStruct("resume", {
@@ -65,11 +67,13 @@ export const ResumeSession = <Kit extends SessionExtensionKit.Any>(kit: Kit) => 
   });
 };
 
-export type ResumeSession<Kit extends SessionExtensionKit.Any> =
-  Schema.Schema.Type<ReturnType<typeof ResumeSession<Kit>>>;
+export type ResumeSession<Kit extends SessionExtensionKit.Any> = Schema.Schema.Type<
+  ReturnType<typeof ResumeSession<Kit>>
+>;
 
-export type ResumeSessionEncoded<Kit extends SessionExtensionKit.Any> =
-  Schema.Codec.Encoded<ReturnType<typeof ResumeSession<Kit>>>;
+export type ResumeSessionEncoded<Kit extends SessionExtensionKit.Any> = Schema.Codec.Encoded<
+  ReturnType<typeof ResumeSession<Kit>>
+>;
 
 export class SessionMetadata extends Schema.Class<
   SessionMetadata,

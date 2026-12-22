@@ -1,36 +1,45 @@
 import { Schema } from "effect";
 
 import * as EventExtension from "#/EventExtension.ts";
+import type { IndexByKey } from "#/internal/types.ts";
 
-export type EventExtensionKit<Exts extends ReadonlyArray<EventExtension.Any>> = Readonly<{
+export type EventExtensionKit<Exts extends Record<string, EventExtension.Any>> = Readonly<{
   exts: Exts;
 }>;
 
-export type Any = EventExtensionKit<ReadonlyArray<EventExtension.Any>>;
+export type Any = EventExtensionKit<Record<string, EventExtension.Any>>;
 
-type ExtensionOf<Kit extends Any> = Kit["exts"][number];
+type ExtensionOf<Kit extends Any> = Kit["exts"][keyof Kit["exts"]];
 
 const userInput = EventExtension.UserInput;
 
-export const core: EventExtensionKit<readonly [typeof userInput]> = {
-  exts: [userInput],
+const coreExts = {
+  [userInput.tag]: userInput,
+} as const;
+
+export const core: EventExtensionKit<typeof coreExts> = {
+  exts: coreExts,
 };
 
 export type Core = typeof core;
 
+const extsByTag = <Exts extends ReadonlyArray<EventExtension.Any>>(
+  ...exts: Exts
+): IndexByKey<Exts, "tag"> =>
+  // SAFETY: every extension is keyed by its tag.
+  Object.fromEntries(exts.map((ext) => [ext.tag, ext] as const)) as IndexByKey<Exts, "tag">;
+
 export const make = <const Services extends ReadonlyArray<EventExtension.Any>>(
   ...services: Services
-): EventExtensionKit<readonly [typeof userInput, ...Services]> => ({
-  exts: [userInput, ...services],
+): EventExtensionKit<IndexByKey<readonly [typeof userInput, ...Services], "tag">> => ({
+  exts: extsByTag(userInput, ...services),
 });
 
 export const empty = make();
 
 export type Empty = typeof empty;
 
-export type Extensions<Kit extends Any> = {
-  readonly [Extension in ExtensionOf<Kit> as Extension["tag"]]: Extension;
-};
+export type Extensions<Kit extends Any> = IndexByKey<Kit["exts"], "tag">;
 
 export type Tags<Kit extends Any> = keyof Extensions<Kit>;
 
@@ -49,56 +58,37 @@ type EventsFor<Ext extends EventExtension.Any> = Ext extends EventExtension.Any
 
 export type Events<Kit extends Any> = EventsFor<ExtensionOf<Kit>> | EventExtension.UnknownEvent;
 
+export type EventsEncoded = EventExtension.EventEncoded | EventExtension.UnknownEventEncoded;
+
 export const Events = <Kit extends Any>(
   kit: Kit,
-): Schema.Codec<
-  Events<Kit>,
-  EventExtension.EventEncoded | EventExtension.UnknownEventEncoded,
-  DecodingServices<Kit>,
-  EncodingServices<Kit>
-> => {
-  const byTag = new Map<string, EventExtension.Any>();
-
-  for (const extension of kit.exts) {
-    byTag.set(extension.tag, extension);
-  }
-
+): Schema.Codec<Events<Kit>, EventsEncoded, DecodingServices<Kit>, EncodingServices<Kit>> => {
   // SAFETY: every extension is a union member and `UnknownEvent` is the fallback, so the
   // schema's type is exactly `Events`; TypeScript cannot relate them while `Kit` is generic.
   return Schema.Union([
-    ...Array.from(byTag.values(), (extension) => EventExtension.Event(extension)),
+    ...Object.values(kit.exts).map((extension) => EventExtension.Event(extension)),
     EventExtension.UnknownEvent,
-  ]) as Schema.Codec<
-    Events<Kit>,
-    EventExtension.EventEncoded | EventExtension.UnknownEventEncoded,
-    DecodingServices<Kit>,
-    EncodingServices<Kit>
+  ]) as Schema.Codec<Events<Kit>, EventsEncoded, DecodingServices<Kit>, EncodingServices<Kit>>;
+};
+
+type MergeRecords<U> = {
+  readonly [Key in Extract<U extends unknown ? keyof U : never, string>]: Extract<
+    U extends Record<Key, infer Value> ? Value : never,
+    EventExtension.Any
   >;
 };
 
-type ExtsWithoutUserInput<Exts extends ReadonlyArray<EventExtension.Any>> = Exts extends readonly [
-  typeof userInput,
-  ...infer Rest extends ReadonlyArray<EventExtension.Any>,
-]
-  ? Rest
-  : Exts;
-
-type ExtsMerged<Kits extends ReadonlyArray<Any>> = Kits extends readonly [
-  infer Head extends Any,
-  ...infer Tail extends ReadonlyArray<Any>,
-]
-  ? readonly [...ExtsWithoutUserInput<Head["exts"]>, ...ExtsMerged<Tail>]
-  : readonly [];
-
 export type Merged<Kits extends ReadonlyArray<Any>> = EventExtensionKit<
-  readonly [typeof userInput, ...ExtsMerged<Kits>]
+  IndexByKey<MergeRecords<Core["exts"] | Kits[number]["exts"]>, "tag">
 >;
 
 export const merge = <Kits extends ReadonlyArray<Any>>(...kits: Kits): Merged<Kits> => {
-  const exts: ReadonlyArray<EventExtension.Any> = [
-    userInput,
-    ...kits.flatMap((kit) => kit.exts.filter((extension) => extension !== userInput)),
-  ];
+  const exts: Record<string, EventExtension.Any> = {};
+  Object.assign(exts, coreExts);
+
+  for (const kit of kits) {
+    Object.assign(exts, kit.exts);
+  }
 
   // SAFETY: `exts` holds the core extension plus every kit's extensions.
   return { exts } as Merged<Kits>;
