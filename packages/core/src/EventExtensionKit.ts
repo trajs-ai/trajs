@@ -66,7 +66,7 @@ export const Events = <Kit extends Any>(
   // SAFETY: every extension is a union member and `UnknownEvent` is the fallback, so the
   // schema's type is exactly `Events`; TypeScript cannot relate them while `Kit` is generic.
   return Schema.Union([
-    ...Object.values(kit.exts).map((extension) => EventExtension.Event(extension)),
+    ...Object.values(kit.exts).map((ext) => EventExtension.Event(ext)),
     EventExtension.UnknownEvent,
   ]) as Schema.Codec<Events<Kit>, EventsEncoded, DecodingServices<Kit>, EncodingServices<Kit>>;
 };

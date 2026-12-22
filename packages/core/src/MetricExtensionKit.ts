@@ -56,7 +56,7 @@ export const Metrics = <Kit extends Any>(
   // SAFETY: every extension is a union member and `UnknownMetric` is the fallback, so the
   // schema's type is exactly `Metrics`; TypeScript cannot relate them while `Kit` is generic.
   return Schema.Union([
-    ...Object.values(kit.exts).map((extension) => MetricExtension.Metric(extension)),
+    ...Object.values(kit.exts).map((ext) => MetricExtension.Metric(ext)),
     MetricExtension.UnknownMetric,
   ]) as Schema.Codec<Metrics<Kit>, MetricsEncoded, DecodingServices<Kit>, EncodingServices<Kit>>;
 };

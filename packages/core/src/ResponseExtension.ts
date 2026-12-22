@@ -77,13 +77,13 @@ type ExtensionFields<RespExts extends Record<string, Any>, Kind extends Response
 };
 
 const extensionFields = <RespExts extends Record<string, Any>, Kind extends ResponseExtensionKind>(
-  responseExtensions: RespExts,
+  respExts: RespExts,
   kind: Kind,
 ): ExtensionFields<RespExts, Kind> => {
-  const fields = Object.values(responseExtensions).flatMap((extension) => {
-    const schema = extension.response[kind];
+  const fields = Object.values(respExts).flatMap((ext) => {
+    const schema = ext.response[kind];
 
-    return schema === undefined ? [] : [[extension.tag, Schema.optional(schema)]];
+    return schema === undefined ? [] : [[ext.tag, Schema.optional(schema)]];
   });
 
   // SAFETY: `fields` contains the optional schema for every extension that supports `kind`.
