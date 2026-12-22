@@ -1,8 +1,48 @@
 import { VersionedSchema } from "@trajs/utils";
 import { Data, Schema } from "effect";
 
-import * as Event from "#/Event.ts";
 import { Empty } from "#/internal/schema.ts";
+import * as Prompt from "#/Prompt.ts";
+
+export const EventPrompt = Schema.Struct({
+  content: Schema.Array(Prompt.Message),
+  modelId: Schema.optional(Schema.String),
+});
+
+export type EventPrompt = Schema.Schema.Type<typeof EventPrompt>;
+
+export type EventPromptEncoded = Schema.Codec.Encoded<typeof EventPrompt>;
+
+const EventFields = {
+  prompt: Schema.optional(EventPrompt),
+  patch: Schema.optional(Prompt.Patch),
+};
+
+export const UnknownEvent = Schema.Struct({
+  _tag: Schema.String,
+  ...EventFields,
+});
+
+export type UnknownEvent = Schema.Schema.Type<typeof UnknownEvent>;
+
+export type UnknownEventEncoded = Schema.Codec.Encoded<typeof UnknownEvent>;
+
+export type EventEncoded = Schema.Codec.Encoded<EventSchema<Any>>;
+
+export type EventSchema<Ext extends Any> = Schema.TaggedStruct<
+  Ext["tag"],
+  typeof EventFields & { readonly data: Ext["dataSchema"] }
+>;
+
+export type Event<Ext extends Any> = Schema.Schema.Type<EventSchema<Ext>>;
+
+export type AnyEvent = Event<Any>;
+
+export const Event = <Ext extends Any>({ tag, dataSchema }: Ext): EventSchema<Ext> =>
+  Schema.TaggedStruct(tag, {
+    ...EventFields,
+    data: dataSchema,
+  });
 
 export class EventExtensionMetadata extends Schema.Class<
   EventExtensionMetadata,
@@ -21,7 +61,7 @@ export class EventExtension<
   readonly dataSchema: DataSchema;
   readonly metadata: EventExtensionMetadata;
 
-  readonly event: Event.EventSchema<EventExtension<Pkg, Id, DataSchema>>;
+  readonly event: EventSchema<EventExtension<Pkg, Id, DataSchema>>;
 
   constructor({
     packageName,
@@ -42,7 +82,7 @@ export class EventExtension<
     this.dataSchema = dataSchema;
     this.metadata = new EventExtensionMetadata({ name, description });
 
-    this.event = Event.Event(this);
+    this.event = Event(this);
   }
 }
 

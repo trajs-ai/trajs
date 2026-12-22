@@ -1,6 +1,5 @@
 import { Match, Schema } from "effect";
 
-import type * as Event from "#/Event.ts";
 import * as EventExtension from "#/EventExtension.ts";
 import * as EventExtensionKit from "#/EventExtensionKit.ts";
 import * as ExtensionKits from "#/ExtensionKits.ts";
@@ -243,7 +242,7 @@ export const parts = <Extkits extends ExtensionKits.Any>(extkits: Extkits) => {
   type EventPartInput = (typeof eventSchema)["~type.make.in"];
 
   type PromptPartInput = Omit<(typeof PromptPart)["~type.make.in"], "event" | "extTag"> &
-    Event.EventPrompt;
+    EventExtension.EventPrompt;
 
   return {
     prompt: (input: PromptPartInput) => {

@@ -1,7 +1,5 @@
 export * as Cache from "#/Cache.ts";
 
-export * as Event from "#/Event.ts";
-
 export * as EventExtension from "#/EventExtension.ts";
 
 export * as EventExtensionKit from "#/EventExtensionKit.ts";

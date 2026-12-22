@@ -1,6 +1,6 @@
 import { Effect, Queue, type Cause } from "effect";
 
-import * as Event from "#/Event.ts";
+import * as EventExtension from "#/EventExtension.ts";
 import * as EventExtensionKit from "#/EventExtensionKit.ts";
 import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as MetricExtension from "#/MetricExtension.ts";
@@ -62,7 +62,7 @@ export const make =
     );
 
 export const enqueuePrompt =
-  (input: Event.EventPrompt, meta?: Meta) =>
+  (input: EventExtension.EventPrompt, meta?: Meta) =>
   <Extkits extends ExtensionKits.Any>(queue: SessionEnqueue<Extkits>) =>
     Queue.offer(queue, queue.parts.prompt({ ...meta, ...input, sessionId: queue.sessionId }));
 

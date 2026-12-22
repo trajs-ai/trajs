@@ -1,6 +1,5 @@
 import { Schema } from "effect";
 
-import * as Event from "#/Event.ts";
 import * as EventExtension from "#/EventExtension.ts";
 
 export type EventExtensionKit<Exts extends ReadonlyArray<EventExtension.Any>> = Readonly<{
@@ -45,16 +44,16 @@ export type DecodingServices<Kit extends Any> = DataSchemas<Kit>["DecodingServic
 export type EncodingServices<Kit extends Any> = DataSchemas<Kit>["EncodingServices"];
 
 type EventsFor<Ext extends EventExtension.Any> = Ext extends EventExtension.Any
-  ? Event.Event<Ext>
+  ? EventExtension.Event<Ext>
   : never;
 
-export type Events<Kit extends Any> = EventsFor<ExtensionOf<Kit>> | Event.UnknownEvent;
+export type Events<Kit extends Any> = EventsFor<ExtensionOf<Kit>> | EventExtension.UnknownEvent;
 
 export const Events = <Kit extends Any>(
   kit: Kit,
 ): Schema.Codec<
   Events<Kit>,
-  Event.EventEncoded | Event.UnknownEventEncoded,
+  EventExtension.EventEncoded | EventExtension.UnknownEventEncoded,
   DecodingServices<Kit>,
   EncodingServices<Kit>
 > => {
@@ -67,11 +66,11 @@ export const Events = <Kit extends Any>(
   // SAFETY: every extension is a union member and `UnknownEvent` is the fallback, so the
   // schema's type is exactly `Events`; TypeScript cannot relate them while `Kit` is generic.
   return Schema.Union([
-    ...Array.from(byTag.values(), (extension) => Event.Event(extension)),
-    Event.UnknownEvent,
+    ...Array.from(byTag.values(), (extension) => EventExtension.Event(extension)),
+    EventExtension.UnknownEvent,
   ]) as Schema.Codec<
     Events<Kit>,
-    Event.EventEncoded | Event.UnknownEventEncoded,
+    EventExtension.EventEncoded | EventExtension.UnknownEventEncoded,
     DecodingServices<Kit>,
     EncodingServices<Kit>
   >;

@@ -14,7 +14,7 @@ import {
 } from "effect";
 import * as SchemaBinary from "effect/encoding/SchemaBinary";
 
-import * as Event from "#/Event.ts";
+import * as EventExtension from "#/EventExtension.ts";
 import type * as Exchange from "#/Exchange.ts";
 import type * as ExtensionKits from "#/ExtensionKits.ts";
 import * as SessionToolkits from "#/internal/toolkits.ts";
@@ -241,7 +241,7 @@ const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(
 
   const session = decodeBinary(TrajectoryParts.SessionPartBody<Extkits["extra"]>(extkits.extra));
 
-  const { prompt, patch } = Event.UnknownEvent.fields;
+  const { prompt, patch } = EventExtension.UnknownEvent.fields;
 
   const unreadEvent = once((tag: string) =>
     decodeBinary(
