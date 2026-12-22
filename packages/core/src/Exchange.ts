@@ -7,7 +7,6 @@ import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as internal from "#/internal/exchange.ts";
 import { TimestampInt, UuidFromByte } from "#/internal/schema.ts";
 import * as Session from "#/Session.ts";
-import * as ToolExtensionKit from "#/ToolExtensionKit.ts";
 import * as Trajectory from "#/Trajectory.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
 
@@ -84,13 +83,14 @@ export const PartMetaArray = Schema.Array(PartMeta);
 
 export type PartMetaArray = Schema.Schema.Type<typeof PartMetaArray>;
 
-export const PartBody = <Extkits extends ExtensionKits.Any>({ tool, event, metric }: Extkits) =>
+export const PartBody = <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
   Schema.Union([
-    Session.ResponsePartBody<ExtensionKits.ToolkitOf<Extkits>>({
-      toolkit: ToolExtensionKit.toToolkit(tool),
+    Session.ResponsePartBody<Extkits["tool"], Extkits["response"]>({
+      tool: extkits.tool,
+      response: extkits.response,
     }),
-    Session.MetricPartBody<Extkits["metric"]>({ metric }),
-    Session.EventPartBody<Extkits["event"]>({ event }),
+    Session.MetricPartBody<Extkits["metric"]>({ metric: extkits.metric }),
+    Session.EventPartBody<Extkits["event"]>({ event: extkits.event }),
     Trajectory.SessionPartBody(),
   ]);
 
@@ -103,15 +103,16 @@ export type PartBodyEncoded = Schema.Codec.Encoded<PartBody<ExtensionKits.Any>>;
 export const ResponsePart = <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
 ): Schema.Codec<
-  Session.ResponsePart<ExtensionKits.ToolkitOf<Extkits>>,
+  Session.ResponsePart<Extkits["tool"], Extkits["response"]>,
   ResponsePartMetaEncoded & Session.ResponsePartBodyEncoded,
   ExtensionKits.DecodingServices<Extkits>,
   ExtensionKits.EncodingServices<Extkits>
 > =>
   Schema.Struct({
     ...ResponsePartMeta.fields,
-    ...Session.ResponsePartBody<ExtensionKits.ToolkitOf<Extkits>>({
-      toolkit: ToolExtensionKit.toToolkit(extkits.tool),
+    ...Session.ResponsePartBody<Extkits["tool"], Extkits["response"]>({
+      tool: extkits.tool,
+      response: extkits.response,
     }).fields,
   });
 

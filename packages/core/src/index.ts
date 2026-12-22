@@ -16,8 +16,6 @@ export * as Produce from "#/produce/index.ts";
 
 export * as Prompt from "#/Prompt.ts";
 
-export * as Response from "#/Response.ts";
-
 export * as ResponseExtension from "#/ResponseExtension.ts";
 
 export * as ResponseExtensionKit from "#/ResponseExtensionKit.ts";

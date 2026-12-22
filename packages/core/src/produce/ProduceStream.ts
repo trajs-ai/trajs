@@ -143,7 +143,8 @@ export const produceMetrics =
       const producer = yield* producerKit.asEffect();
       const [trajectory, input] = yield* stream.pipe(Stream.broadcastN({ n: 2, capacity: 16 }));
 
-      const metrics = producer(input).pipe(
+      // SAFETY: metric producers only read metric parts, which do not depend on extension kits.
+      const metrics = producer(input as Trajectory.UnknownTrajectory<ProduceError>).pipe(
         Stream.map((metric) =>
           metricPart.make({ extTag: metric._tag, metric, attach: metric.attach }),
         ),

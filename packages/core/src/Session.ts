@@ -9,8 +9,9 @@ import { TimestampString, Uuid } from "#/internal/schema.ts";
 import * as MetricExtension from "#/MetricExtension.ts";
 import * as MetricExtensionKit from "#/MetricExtensionKit.ts";
 import * as Prompt from "#/Prompt.ts";
+import * as ResponseExtension from "#/ResponseExtension.ts";
+import * as ResponseExtensionKit from "#/ResponseExtensionKit.ts";
 import * as ToolExtensionKit from "#/ToolExtensionKit.ts";
-import * as Toolkit from "#/Toolkit.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
 
 export type ResponsePartMeta = Readonly<{
@@ -44,39 +45,82 @@ export const ResponsePartMeta: Schema.TaggedStruct<
   startTimestamp: Schema.optional(TimestampString),
 }) satisfies Schema.Codec<ResponsePartMeta, ResponsePartMetaEncoded>;
 
-export type ResponsePartBody<Toolkit extends Toolkit.Any> = Readonly<{
-  response: Response.Response<Toolkit>;
+type ToolExtensions<ToolExtkit extends ToolExtensionKit.Any> = {
+  readonly [Ext in ToolExtkit["exts"][number] as Ext["tag"]]: Ext;
+};
+
+type ResponseExtensions<ResponseExtkit extends ResponseExtensionKit.Any> = {
+  readonly [Ext in ResponseExtkit["exts"][number] as Ext["tag"]]: Ext;
+};
+
+const toolExtensions = <ToolExtkit extends ToolExtensionKit.Any>(
+  kit: ToolExtkit,
+): ToolExtensions<ToolExtkit> => {
+  // SAFETY: every tool extension is keyed by its tag.
+  return Object.fromEntries(kit.exts.map((ext) => [ext.tag, ext])) as ToolExtensions<ToolExtkit>;
+};
+
+const responseExtensions = <ResponseExtkit extends ResponseExtensionKit.Any>(
+  kit: ResponseExtkit,
+): ResponseExtensions<ResponseExtkit> => {
+  // SAFETY: every response extension is keyed by its tag.
+  return Object.fromEntries(
+    kit.exts.map((ext) => [ext.tag, ext]),
+  ) as ResponseExtensions<ResponseExtkit>;
+};
+
+export type ResponsePartBody<
+  ToolExtkit extends ToolExtensionKit.Any,
+  ResponseExtkit extends ResponseExtensionKit.Any,
+> = Readonly<{
+  response: ResponseExtension.Response<
+    ToolExtensions<ToolExtkit>,
+    ResponseExtensions<ResponseExtkit>
+  >;
 }>;
 
 export type ResponsePartBodyEncoded = Readonly<{
-  response: Response.ResponseEncoded;
+  response: ResponseExtension.ResponseEncoded;
 }>;
 
-export const ResponsePartBody: <Toolkit extends Toolkit.Any>({
-  toolkit,
+export const ResponsePartBody = <
+  ToolExtkit extends ToolExtensionKit.Any,
+  ResponseExtkit extends ResponseExtensionKit.Any,
+>({
+  tool,
+  response,
 }: {
-  toolkit: Toolkit;
-}) => Schema.Struct<{
-  readonly response: ReturnType<typeof Response.Response<Toolkit>>;
-}> = ({ toolkit }) =>
+  tool: ToolExtkit;
+  response: ResponseExtkit;
+}) =>
   Schema.Struct({
-    response: Response.Response<Toolkit>({ toolkit }),
-  }) satisfies Schema.Codec<ResponsePartBody<Toolkit>, ResponsePartBodyEncoded>;
-
-export const ResponsePart = <Toolkit extends Toolkit.Any>({ toolkit }: { toolkit: Toolkit }) =>
-  Schema.Struct({
-    ...ResponsePartMeta.fields,
-    ...ResponsePartBody({ toolkit }).fields,
+    response: ResponseExtension.Response(toolExtensions(tool), responseExtensions(response)),
   });
 
-export type ResponsePart<Toolkit extends Toolkit.Any> = Schema.Schema.Type<
-  ReturnType<typeof ResponsePart<Toolkit>>
->;
+export const ResponsePart = <
+  ToolExtkit extends ToolExtensionKit.Any,
+  ResponseExtkit extends ResponseExtensionKit.Any,
+>({
+  tool,
+  response,
+}: {
+  tool: ToolExtkit;
+  response: ResponseExtkit;
+}) =>
+  Schema.Struct({
+    ...ResponsePartMeta.fields,
+    ...ResponsePartBody({ tool, response }).fields,
+  });
 
-export type AnyResponsePart = ResponsePart<Toolkit.Any>;
+export type ResponsePart<
+  ToolExtkit extends ToolExtensionKit.Any,
+  ResponseExtkit extends ResponseExtensionKit.Any,
+> = Schema.Schema.Type<ReturnType<typeof ResponsePart<ToolExtkit, ResponseExtkit>>>;
+
+export type AnyResponsePart = ResponsePart<ToolExtensionKit.Any, ResponseExtensionKit.Any>;
 
 export type ResponsePartEncoded = Schema.Codec.Encoded<
-  ReturnType<typeof ResponsePart<Toolkit.Any>>
+  ReturnType<typeof ResponsePart<ToolExtensionKit.Any, ResponseExtensionKit.Any>>
 >;
 
 export const MetricPartMeta = Schema.TaggedStruct("Metric", {
@@ -178,7 +222,7 @@ export type EventPartEncoded = Schema.Codec.Encoded<
 >;
 
 export type SessionParts<Extkits extends ExtensionKits.Any> =
-  | ResponsePart<ExtensionKits.ToolkitOf<Extkits>>
+  | ResponsePart<Extkits["tool"], Extkits["response"]>
   | MetricPart<Extkits["metric"]>
   | EventPart<Extkits["event"]>;
 
@@ -186,8 +230,9 @@ export type AnySessionParts = SessionParts<ExtensionKits.Any>;
 
 const makeSessionParts = <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
   Schema.Union([
-    ResponsePart<ExtensionKits.ToolkitOf<Extkits>>({
-      toolkit: ToolExtensionKit.toToolkit(extkits.tool),
+    ResponsePart<Extkits["tool"], Extkits["response"]>({
+      tool: extkits.tool,
+      response: extkits.response,
     }),
     MetricPart<Extkits["metric"]>({ metric: extkits.metric }),
     EventPart<Extkits["event"]>({ event: extkits.event }),
@@ -215,7 +260,9 @@ export type SessionPartMetas = Schema.Schema.Type<typeof SessionPartMetas>;
 
 export type SessionPartMetasEncoded = Schema.Codec.Encoded<typeof SessionPartMetas>;
 
-export const toMeta = (part: AnySessionParts): SessionPartMetas =>
+export const toMeta = <Extkits extends ExtensionKits.Any>(
+  part: SessionParts<Extkits>,
+): SessionPartMetas =>
   Match.valueTags(part, {
     Response: ({ response: _response, ...meta }) => meta,
     Metric: ({ metric: _metric, ...meta }) => meta,
@@ -225,8 +272,9 @@ export const toMeta = (part: AnySessionParts): SessionPartMetas =>
 export const PromptPart = EventPart({ event: EventExtensionKit.core });
 
 export const parts = <Extkits extends ExtensionKits.Any>(extkits: Extkits) => {
-  const respSchema = ResponsePart<ExtensionKits.ToolkitOf<Extkits>>({
-    toolkit: ToolExtensionKit.toToolkit(extkits.tool),
+  const respSchema = ResponsePart<Extkits["tool"], Extkits["response"]>({
+    tool: extkits.tool,
+    response: extkits.response,
   });
 
   const metricSchema = MetricPart<Extkits["metric"]>({

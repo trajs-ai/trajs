@@ -60,8 +60,9 @@ const makeBodyEncoder = <Extkits extends ExtensionKits.Any>(
     } as Extkits;
 
     return encodeBinary(
-      Session.ResponsePartBody<ExtensionKits.ToolkitOf<Extkits>>({
-        toolkit: ToolExtensionKit.toToolkit(writer.tool),
+      Session.ResponsePartBody<Extkits["tool"], Extkits["response"]>({
+        tool: writer.tool,
+        response: writer.response,
       }),
     );
   });
@@ -218,8 +219,9 @@ const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(
     } as Extkits;
 
     return decodeBinary(
-      Session.ResponsePartBody<ExtensionKits.ToolkitOf<Extkits>>({
-        toolkit: ToolExtensionKit.toToolkit(session.tool),
+      Session.ResponsePartBody<Extkits["tool"], Extkits["response"]>({
+        tool: session.tool,
+        response: session.response,
       }),
     );
   });

@@ -5,7 +5,6 @@ import * as EventExtensionKit from "#/EventExtensionKit.ts";
 import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as MetricExtension from "#/MetricExtension.ts";
 import * as MetricExtensionKit from "#/MetricExtensionKit.ts";
-import * as Response from "#/Response.ts";
 import * as Session from "#/Session.ts";
 import * as SessionExtension from "#/SessionExtension.ts";
 
@@ -15,9 +14,10 @@ type Parts<Extkits extends ExtensionKits.Any> = ReturnType<typeof Session.parts<
 
 export type Meta = Partial<Pick<Session.SessionPartMetas, "uuid" | "timestamp" | "startTimestamp">>;
 
-export type ResponseInput<Extkits extends ExtensionKits.Any> = Response.Response<
-  ExtensionKits.ToolkitOf<Extkits>
->;
+export type ResponseInput<Extkits extends ExtensionKits.Any> = Session.ResponsePartBody<
+  Extkits["tool"],
+  Extkits["response"]
+>["response"];
 
 export type MetricInput<Extkits extends ExtensionKits.Any> = MetricExtensionKit.Metrics<
   Extkits["metric"]
@@ -94,8 +94,12 @@ export const enqueueEvent =
     return Queue.offer(queue, part);
   };
 
-export const enqueueResponsePart = (part: Session.AnyResponsePart) => (queue: SessionEnqueue) =>
-  Queue.offer(queue, part);
+export const enqueueResponsePart =
+  <Extkits extends ExtensionKits.Any>(
+    part: Session.ResponsePart<Extkits["tool"], Extkits["response"]>,
+  ) =>
+  (queue: SessionEnqueue<Extkits>) =>
+    Queue.offer(queue, part);
 
 export const enqueueMetricPart = (part: Session.AnyMetricPart) => (queue: SessionEnqueue) =>
   Queue.offer(queue, part);

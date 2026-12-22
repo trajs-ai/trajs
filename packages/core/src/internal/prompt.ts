@@ -25,7 +25,10 @@ export const advance = <Extkits extends ExtensionKits.Any>(
       Effect.succeed(
         Prompt.fromMessages([
           ...prompt.content,
-          ...Prompt.fromResponseParts([part.response]).content,
+          // SAFETY: every response part is a valid `effect/ai` response part.
+          ...Prompt.fromResponseParts([
+            part.response as Parameters<typeof Prompt.fromResponseParts>[0][number],
+          ]).content,
         ]),
       ),
     ),
