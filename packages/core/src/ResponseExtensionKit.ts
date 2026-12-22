@@ -1,3 +1,5 @@
+import type { VersionedSchema } from "@trajs/utils";
+
 import type * as ResponseExtension from "#/ResponseExtension.ts";
 
 export type ResponseExtensionKit<Exts extends ReadonlyArray<ResponseExtension.Any>> = Readonly<{
@@ -6,10 +8,28 @@ export type ResponseExtensionKit<Exts extends ReadonlyArray<ResponseExtension.An
 
 export type Any = ResponseExtensionKit<ReadonlyArray<ResponseExtension.Any>>;
 
-export const make = <const Services extends ReadonlyArray<ResponseExtension.Any>>(
-  ...services: Services
-): ResponseExtensionKit<Services> => ({
-  exts: services,
+type ExtensionSchemas<Extension extends ResponseExtension.Any> = NonNullable<
+  Extension["response"][keyof Extension["response"]]
+>;
+
+type ExtensionDecodingServices<Extension extends ResponseExtension.Any> =
+  ExtensionSchemas<Extension> extends infer Schema extends VersionedSchema.Any
+    ? Schema["DecodingServices"]
+    : never;
+
+type ExtensionEncodingServices<Extension extends ResponseExtension.Any> =
+  ExtensionSchemas<Extension> extends infer Schema extends VersionedSchema.Any
+    ? Schema["EncodingServices"]
+    : never;
+
+export type DecodingServices<Kit extends Any> = ExtensionDecodingServices<Kit["exts"][number]>;
+
+export type EncodingServices<Kit extends Any> = ExtensionEncodingServices<Kit["exts"][number]>;
+
+export const make = <const Extensions extends ReadonlyArray<ResponseExtension.Any>>(
+  ...extensions: Extensions
+): ResponseExtensionKit<Extensions> => ({
+  exts: extensions,
 });
 
 export const empty = make();

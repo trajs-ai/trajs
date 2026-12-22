@@ -23,96 +23,139 @@ import type * as Toolkit from "#/Toolkit.ts";
 
 export * from "effect/ai/Response";
 
-type Kind = "text" | "reasoning" | "toolCall" | "toolResult" | "file" | "source";
+type ResponseKind = "text" | "reasoning" | "toolCall" | "toolResult" | "file" | "source";
 
-type Mode = "Type" | "Encoded";
-
-type SchemaOf<
-  Ext extends ResponseExtension.Any,
-  Key extends Kind,
-> = Key extends keyof Ext["response"]
-  ? NonNullable<Ext["response"][Key]> extends infer Schema extends VersionedSchema.Any
-    ? Schema
-    : never
+type ExtensionSchema<
+  Extension extends ResponseExtension.Any,
+  Kind extends ResponseKind,
+> = Kind extends keyof Extension["response"]
+  ? Extract<NonNullable<Extension["response"][Kind]>, VersionedSchema.Any>
   : never;
 
-type ExtensionsOf<Kit extends ResponseExtensionKit.Any, Key extends Kind, M extends Mode> = {
+type TypeExtensions<Kit extends ResponseExtensionKit.Any, Kind extends ResponseKind> = {
   readonly [
-    Ext in Kit["exts"][number] as SchemaOf<Ext, Key> extends never ? never : Ext["tag"]
-  ]?: M extends "Type"
-    ? Schema.Schema.Type<SchemaOf<Ext, Key>>
-    : Schema.Codec.Encoded<SchemaOf<Ext, Key>>;
+    Extension in Kit["exts"][number] as ExtensionSchema<Extension, Kind> extends never
+      ? never
+      : Extension["tag"]
+  ]?: Schema.Schema.Type<ExtensionSchema<Extension, Kind>>;
 };
 
-type WithExtensions<
-  Part_,
-  Kit extends ResponseExtensionKit.Any,
-  Key extends Kind,
-  M extends Mode,
-> = Part_ extends unknown
-  ? Part_ & {
-      readonly extensions?: ExtensionsOf<Kit, Key, M>;
-    }
-  : never;
+type EncodedExtensions<Kit extends ResponseExtensionKit.Any, Kind extends ResponseKind> = {
+  readonly [
+    Extension in Kit["exts"][number] as ExtensionSchema<Extension, Kind> extends never
+      ? never
+      : Extension["tag"]
+  ]?: Schema.Codec.Encoded<ExtensionSchema<Extension, Kind>>;
+};
 
-type ResponsePart<Toolkit_ extends Toolkit.Any, Kit extends ResponseExtensionKit.Any> =
-  | WithExtensions<AiResponse.TextPart, Kit, "text", "Type">
-  | WithExtensions<AiResponse.ReasoningPart, Kit, "reasoning", "Type">
-  | WithExtensions<
-      AiResponse.ToolCallParts<Toolkit.Tools<Toolkit_>> | AiResponse.ToolCallPart<string, unknown>,
-      Kit,
-      "toolCall",
-      "Type"
+type TypeExtensionField<Kit extends ResponseExtensionKit.Any, Kind extends ResponseKind> = {
+  readonly extensions?: TypeExtensions<Kit, Kind>;
+};
+
+type EncodedExtensionField<Kit extends ResponseExtensionKit.Any, Kind extends ResponseKind> = {
+  readonly extensions?: EncodedExtensions<Kit, Kind>;
+};
+
+type AddExtensions<
+  Parts extends { readonly type: string },
+  Extensions extends { readonly extensions?: unknown },
+> = Parts extends { readonly type: string } ? Parts & Extensions : never;
+
+type TextResponsePart<Kit extends ResponseExtensionKit.Any> = AiResponse.TextPart &
+  TypeExtensionField<Kit, "text">;
+
+type ReasoningResponsePart<Kit extends ResponseExtensionKit.Any> = AiResponse.ReasoningPart &
+  TypeExtensionField<Kit, "reasoning">;
+
+type ToolCallResponsePart<
+  ToolkitConfig extends Toolkit.Any,
+  Kit extends ResponseExtensionKit.Any,
+> =
+  | AddExtensions<
+      AiResponse.ToolCallParts<Toolkit.Tools<ToolkitConfig>>,
+      TypeExtensionField<Kit, "toolCall">
     >
-  | WithExtensions<
-      | AiResponse.ToolResultParts<Toolkit.Tools<Toolkit_>>
-      | AiResponse.ToolResultPart<string, unknown, unknown>,
-      Kit,
-      "toolResult",
-      "Type"
+  | AddExtensions<AiResponse.ToolCallPart<string, unknown>, TypeExtensionField<Kit, "toolCall">>;
+
+type ToolResultResponsePart<
+  ToolkitConfig extends Toolkit.Any,
+  Kit extends ResponseExtensionKit.Any,
+> =
+  | AddExtensions<
+      AiResponse.ToolResultParts<Toolkit.Tools<ToolkitConfig>>,
+      TypeExtensionField<Kit, "toolResult">
     >
+  | AddExtensions<
+      AiResponse.ToolResultPart<string, unknown, unknown>,
+      TypeExtensionField<Kit, "toolResult">
+    >;
+
+type FileResponsePart<Kit extends ResponseExtensionKit.Any> = AiResponse.FilePart &
+  TypeExtensionField<Kit, "file">;
+
+type SourceResponsePart<Kit extends ResponseExtensionKit.Any> =
+  | (AiResponse.DocumentSourcePart & TypeExtensionField<Kit, "source">)
+  | (AiResponse.UrlSourcePart & TypeExtensionField<Kit, "source">);
+
+type TextResponsePartEncoded<Kit extends ResponseExtensionKit.Any> = AiResponse.TextPartEncoded &
+  EncodedExtensionField<Kit, "text">;
+
+type ReasoningResponsePartEncoded<Kit extends ResponseExtensionKit.Any> =
+  AiResponse.ReasoningPartEncoded & EncodedExtensionField<Kit, "reasoning">;
+
+type ToolCallResponsePartEncoded<Kit extends ResponseExtensionKit.Any> =
+  AiResponse.ToolCallPartEncoded & EncodedExtensionField<Kit, "toolCall">;
+
+type ToolResultResponsePartEncoded<Kit extends ResponseExtensionKit.Any> =
+  AiResponse.ToolResultPartEncoded & EncodedExtensionField<Kit, "toolResult">;
+
+type FileResponsePartEncoded<Kit extends ResponseExtensionKit.Any> = AiResponse.FilePartEncoded &
+  EncodedExtensionField<Kit, "file">;
+
+type SourceResponsePartEncoded<Kit extends ResponseExtensionKit.Any> =
+  | (AiResponse.DocumentSourcePartEncoded & EncodedExtensionField<Kit, "source">)
+  | (AiResponse.UrlSourcePartEncoded & EncodedExtensionField<Kit, "source">);
+
+type ResponsePart<
+  ToolkitConfig extends Toolkit.Any,
+  ExtensionKit extends ResponseExtensionKit.Any,
+> =
+  | TextResponsePart<ExtensionKit>
+  | ReasoningResponsePart<ExtensionKit>
+  | ToolCallResponsePart<ToolkitConfig, ExtensionKit>
+  | ToolResultResponsePart<ToolkitConfig, ExtensionKit>
   | AiResponse.ToolApprovalRequestPart
-  | WithExtensions<AiResponse.FilePart, Kit, "file", "Type">
-  | WithExtensions<AiResponse.DocumentSourcePart | AiResponse.UrlSourcePart, Kit, "source", "Type">
+  | FileResponsePart<ExtensionKit>
+  | SourceResponsePart<ExtensionKit>
   | AiResponse.ResponseMetadataPart
   | AiResponse.FinishPart;
 
-type ResponsePartEncoded<Kit extends ResponseExtensionKit.Any> =
-  | WithExtensions<AiResponse.TextPartEncoded, Kit, "text", "Encoded">
-  | WithExtensions<AiResponse.ReasoningPartEncoded, Kit, "reasoning", "Encoded">
-  | WithExtensions<AiResponse.ToolCallPartEncoded, Kit, "toolCall", "Encoded">
-  | WithExtensions<AiResponse.ToolResultPartEncoded, Kit, "toolResult", "Encoded">
+type ResponsePartEncoded<ExtensionKit extends ResponseExtensionKit.Any> =
+  | TextResponsePartEncoded<ExtensionKit>
+  | ReasoningResponsePartEncoded<ExtensionKit>
+  | ToolCallResponsePartEncoded<ExtensionKit>
+  | ToolResultResponsePartEncoded<ExtensionKit>
   | AiResponse.ToolApprovalRequestPartEncoded
-  | WithExtensions<AiResponse.FilePartEncoded, Kit, "file", "Encoded">
-  | WithExtensions<
-      AiResponse.DocumentSourcePartEncoded | AiResponse.UrlSourcePartEncoded,
-      Kit,
-      "source",
-      "Encoded"
-    >
+  | FileResponsePartEncoded<ExtensionKit>
+  | SourceResponsePartEncoded<ExtensionKit>
   | AiResponse.ResponseMetadataPartEncoded
   | AiResponse.FinishPartEncoded;
 
-type ExtensionServices<
-  Kit extends ResponseExtensionKit.Any,
-  Services extends "DecodingServices" | "EncodingServices",
-> = {
-  [Ext in Kit["exts"][number] as Ext["tag"]]: {
-    [Key in Kind]: SchemaOf<Ext, Key> extends infer Schema extends VersionedSchema.Any
-      ? Schema[Services]
-      : never;
-  }[Kind];
-}[Kit["exts"][number]["tag"]];
+type ToolkitPart<ToolkitConfig extends Toolkit.Any> = ReturnType<typeof Part<ToolkitConfig>>;
 
-type BasePart<Kit extends Toolkit.Any> = ReturnType<typeof Part<Kit>>;
+type DecodingServices<
+  ToolkitConfig extends Toolkit.Any,
+  ExtensionKit extends ResponseExtensionKit.Any,
+> =
+  | ToolkitPart<ToolkitConfig>["DecodingServices"]
+  | ResponseExtensionKit.DecodingServices<ExtensionKit>;
 
-type DecodingServices<Toolkit_ extends Toolkit.Any, Kit extends ResponseExtensionKit.Any> =
-  | BasePart<Toolkit_>["DecodingServices"]
-  | ExtensionServices<Kit, "DecodingServices">;
-
-type EncodingServices<Toolkit_ extends Toolkit.Any, Kit extends ResponseExtensionKit.Any> =
-  | BasePart<Toolkit_>["EncodingServices"]
-  | ExtensionServices<Kit, "EncodingServices">;
+type EncodingServices<
+  ToolkitConfig extends Toolkit.Any,
+  ExtensionKit extends ResponseExtensionKit.Any,
+> =
+  | ToolkitPart<ToolkitConfig>["EncodingServices"]
+  | ResponseExtensionKit.EncodingServices<ExtensionKit>;
 
 const PartTypeId = "~effect/ai/Response/Part" as const;
 
@@ -125,10 +168,10 @@ const BasePart = Schema.Struct({
 
 const ModelOutput = Schema.Array(Prompt.ToolModelOutputPart);
 
-type PartExtensions = Readonly<Record<Kind, Schema.Top>>;
+type PartExtensions = Readonly<Record<ResponseKind, Schema.Top>>;
 
 const extensionSchemas = (kit: ResponseExtensionKit.Any): PartExtensions => {
-  const schemaFor = (kind: Kind) => {
+  const schemaFor = (kind: ResponseKind) => {
     const fields: Record<string, Schema.Top> = {};
 
     for (const extension of kit.exts) {
@@ -150,8 +193,8 @@ const extensionSchemas = (kit: ResponseExtensionKit.Any): PartExtensions => {
   };
 };
 
-const withExtensions = <Schema_ extends Schema.Struct<Schema.Struct.Fields>>(
-  schema: Schema_,
+const withExtensions = <StructSchema extends Schema.Struct<Schema.Struct.Fields>>(
+  schema: StructSchema,
   extensions: Schema.Top,
 ) => schema.pipe(Schema.fieldsAssign({ extensions: Schema.optional(extensions) }));
 
@@ -225,15 +268,16 @@ const makeToolResultPart = (
   return Schema.Union([makeSchema(success, false), makeSchema(failure, true)]);
 };
 
-const toolPartSchemas = (toolkit: Toolkit.Any | undefined, extensions: PartExtensions) => {
-  if (toolkit === undefined) {
-    return [
-      makeToolCallPart(Schema.String, Schema.Unknown, extensions.toolCall),
-      makeToolResultPart(Schema.String, Schema.Unknown, Schema.Unknown, extensions.toolResult),
-    ];
-  }
+const anyToolPartSchemas = (extensions: PartExtensions): ReadonlyArray<Schema.Top> => [
+  makeToolCallPart(Schema.String, Schema.Unknown, extensions.toolCall),
+  makeToolResultPart(Schema.String, Schema.Unknown, Schema.Unknown, extensions.toolResult),
+];
 
-  return Object.values(toolkit.tools).flatMap((tool) => {
+const toolPartSchemas = (
+  toolkit: Toolkit.Any,
+  extensions: PartExtensions,
+): ReadonlyArray<Schema.Top> => [
+  ...Object.values(toolkit.tools).flatMap((tool) => {
     const hasProviderResults = Tool.isProviderDefined(tool) && !tool.requiresHandler;
 
     const success = hasProviderResults
@@ -247,11 +291,12 @@ const toolPartSchemas = (toolkit: Toolkit.Any | undefined, extensions: PartExten
       makeToolCallPart(Schema.Literal(tool.name), tool.parametersSchema, extensions.toolCall),
       makeToolResultPart(Schema.Literal(tool.name), success, failureResult, extensions.toolResult),
     ];
-  });
-};
+  }),
+  ...anyToolPartSchemas(extensions),
+];
 
 const partSchemas = (
-  toolkit: Toolkit.Any | undefined,
+  toolkit: Toolkit.Any,
   extensions: PartExtensions,
 ): ReadonlyArray<Schema.Top> => [
   withExtensions(TextPart, extensions.text),
@@ -266,38 +311,35 @@ const partSchemas = (
 ];
 
 export const Response = <
-  Kit extends Toolkit.Any,
-  Extkit extends ResponseExtensionKit.Any = ResponseExtensionKit.Empty,
+  ToolkitConfig extends Toolkit.Any,
+  ExtensionKit extends ResponseExtensionKit.Any = ResponseExtensionKit.Empty,
 >({
   toolkit,
   extensions,
 }: {
-  toolkit: Kit;
-  extensions?: Extkit;
+  toolkit: ToolkitConfig;
+  extensions?: ExtensionKit;
 }) => {
-  const kit = extensions ?? ResponseExtensionKit.empty;
-  const parts = extensionSchemas(kit);
+  const responseExtensions = extensions ?? ResponseExtensionKit.empty;
+  const parts = extensionSchemas(responseExtensions);
 
-  const schema: Schema.Top = Schema.Union([
-    ...partSchemas(toolkit, parts),
-    ...toolPartSchemas(undefined, parts),
-  ]);
+  const schema: Schema.Top = Schema.Union(partSchemas(toolkit, parts));
 
   // SAFETY: every part schema is built with the extension fields keyed by the kit's extensions.
   return schema as Schema.Codec<
-    ResponsePart<Kit, Extkit>,
-    ResponsePartEncoded<Extkit>,
-    DecodingServices<Kit, Extkit>,
-    EncodingServices<Kit, Extkit>
+    ResponsePart<ToolkitConfig, ExtensionKit>,
+    ResponsePartEncoded<ExtensionKit>,
+    DecodingServices<ToolkitConfig, ExtensionKit>,
+    EncodingServices<ToolkitConfig, ExtensionKit>
   >;
 };
 
 export type Response<
-  Kit extends Toolkit.Any,
-  Extkit extends ResponseExtensionKit.Any = ResponseExtensionKit.Empty,
-> = Schema.Schema.Type<ReturnType<typeof Response<Kit, Extkit>>>;
+  ToolkitConfig extends Toolkit.Any,
+  ExtensionKit extends ResponseExtensionKit.Any = ResponseExtensionKit.Empty,
+> = Schema.Schema.Type<ReturnType<typeof Response<ToolkitConfig, ExtensionKit>>>;
 
 export type ResponseEncoded<
-  Kit extends Toolkit.Any,
-  Extkit extends ResponseExtensionKit.Any = ResponseExtensionKit.Empty,
-> = Schema.Codec.Encoded<typeof Response<Kit, Extkit>>;
+  ToolkitConfig extends Toolkit.Any,
+  ExtensionKit extends ResponseExtensionKit.Any = ResponseExtensionKit.Empty,
+> = Schema.Codec.Encoded<typeof Response<ToolkitConfig, ExtensionKit>>;
