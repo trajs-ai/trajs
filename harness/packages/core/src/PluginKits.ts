@@ -1,4 +1,4 @@
-import type { ExtensionKits } from "@trajs/core";
+import { ExtensionKits } from "@trajs/core";
 
 import * as EventPluginKit from "#/EventPluginKit.ts";
 import * as MetricPluginKit from "#/MetricPluginKit.ts";
@@ -21,9 +21,17 @@ export type MetricPluginKitOf<Kits> =
 
 export type ExtensionKitsOf<Kits extends Any> = ExtensionKits.ExtensionKits<
   ExtensionKits.Empty["tool"],
-  EventPluginKitOf<Kits>["produce"],
-  MetricPluginKitOf<Kits>["produce"]
+  Kits["event"]["produce"],
+  Kits["metric"]["produce"],
+  ExtensionKits.Empty["session"],
+  ExtensionKits.Empty["response"]
 >;
+
+export const extensionKits = <Kits extends Any>(kits: Kits): ExtensionKitsOf<Kits> =>
+  ExtensionKits.make({
+    event: kits.event.produce,
+    metric: kits.metric.produce,
+  });
 
 type EventKitsOf<Kits extends ReadonlyArray<Any>> = {
   [Index in keyof Kits]: EventPluginKitOf<Kits[Index]>;

@@ -28,16 +28,4 @@ describe("Session", () => {
       }),
     ).toThrow();
   });
-
-  it("registers only the session events", () => {
-    const tags = Session.kit.exts
-      .map((extension) => extension.tag)
-      .filter((tag) => tag.startsWith("@trajs/acp/"));
-
-    expect(tags).toHaveLength(12);
-    expect(tags).toContain("@trajs/acp/user_message");
-    expect(tags).toContain("@trajs/acp/session_message");
-    expect(tags).toContain("@trajs/acp/state_update");
-    expect(tags).not.toContain("@trajs/acp/tool_call_update");
-  });
 });

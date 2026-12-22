@@ -1,4 +1,4 @@
-import { Context, Effect, Layer } from "effect";
+import { Context, Effect, Layer, Option } from "effect";
 import * as AiDecisionModel from "effect/ai/DecisionModel";
 import * as AiEmbeddingModel from "effect/ai/EmbeddingModel";
 import * as AiLanguageModel from "effect/ai/LanguageModel";
@@ -74,10 +74,43 @@ export const language = {
   layer: languageLayer,
 };
 
+export const Default = language.role("@trajs/harness", "Default");
+
+export interface Registry {
+  readonly default: Model<LanguageModel.Model>;
+  readonly get: (modelId: string) => Option.Option<Model<LanguageModel.Model>>;
+}
+
+export const Registry = Context.Service<Registry, Registry>()("@trajs/harness/ModelRole/Registry");
+
+export const registry = <const Roles extends ReadonlyArray<Key<LanguageModel.Model>>>(
+  ...roles: Roles
+): Layer.Layer<Registry, never, typeof Default.Identifier | Requirements<Roles>> =>
+  Layer.effect(
+    Registry,
+    Effect.gen(function* () {
+      const defaultModel = yield* Default;
+      const registered = yield* Effect.forEach(roles, (role) => role);
+
+      const models = new Map<string, Model<LanguageModel.Model>>([
+        [defaultModel.modelId, defaultModel],
+      ]);
+
+      for (const model of registered) models.set(model.modelId, model);
+
+      return {
+        default: defaultModel,
+        get: (modelId) => {
+          const model = models.get(modelId);
+
+          return model === undefined ? Option.none() : Option.some(model);
+        },
+      };
+    }),
+  );
+
 export const decision = kind("decision", AiDecisionModel.DecisionModel);
 
 export const embedding = kind("embedding", AiEmbeddingModel.EmbeddingModel);
 
 export const transcription = kind("transcription", AiTranscriptionModel.TranscriptionModel);
-
-export const Default = language.role("@trajs/harness", "Default");
