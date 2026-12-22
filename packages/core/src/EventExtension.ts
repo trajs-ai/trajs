@@ -21,7 +21,12 @@ export class EventExtension<
   readonly dataSchema: DataSchema;
   readonly metadata: EventExtensionMetadata;
 
-  readonly event: EventSchema<EventExtension<Pkg, Id, DataSchema>>;
+  readonly event: Schema.Codec<
+    Event<EventExtension<Pkg, Id, DataSchema>>,
+    EventEncoded<EventExtension<Pkg, Id, DataSchema>>,
+    DataSchema["DecodingServices"],
+    DataSchema["EncodingServices"]
+  >;
 
   constructor({
     packageName,
@@ -42,7 +47,7 @@ export class EventExtension<
     this.dataSchema = dataSchema;
     this.metadata = new EventExtensionMetadata({ name, description });
 
-    this.event = Event(this);
+    this.event = Event<EventExtension<Pkg, Id, DataSchema>>(this);
   }
 }
 
@@ -59,12 +64,6 @@ export const make = <
   readonly description?: string;
   readonly dataSchema: DataSchema;
 }): EventExtension<Pkg, Id, DataSchema> => new EventExtension(options);
-
-export const UserInput = make({
-  packageName: "@trajs/core",
-  id: "user-input",
-  dataSchema: Empty,
-});
 
 export type EventPrompt = Readonly<{
   content: ReadonlyArray<Prompt.Message>;
@@ -106,28 +105,23 @@ export const UnknownEvent = Schema.Struct({
   ...EventFields,
 }) satisfies Schema.Codec<UnknownEvent, UnknownEventEncoded>;
 
-export type EventEncoded = Schema.Codec.Encoded<EventSchema<Any>>;
-
 export type EventSchema<Ext extends Any> = Schema.TaggedStruct<
   Ext["tag"],
   typeof EventFields & { readonly data: Ext["dataSchema"] }
 >;
 
 export type Event<Ext extends Any> = Schema.Schema.Type<EventSchema<Ext>>;
-//
-// export const Event = <Ext extends Any>({ tag, dataSchema }: Ext): EventSchema<Ext> =>
-//   Schema.TaggedStruct(tag, {
-//     ...EventFields,
-//     data: dataSchema,
-//   });
 
-export const Event: <Ext extends Any>(
-  ext: Ext,
-) => Schema.TaggedStruct<
-  Ext["tag"],
-  {
-    readonly data: Ext["dataSchema"];
-  }
-> = ({ tag, dataSchema }) => {
-  throw new Error("Not implemented");
-};
+export type EventEncoded<Ext extends Any = Any> = Schema.Codec.Encoded<EventSchema<Ext>>;
+
+export const Event: <Ext extends Any>(ext: Ext) => EventSchema<Ext> = ({ tag, dataSchema }) =>
+  Schema.TaggedStruct(tag, {
+    ...EventFields,
+    data: dataSchema,
+  });
+
+export const UserInput = make({
+  packageName: "@trajs/core",
+  id: "user-input",
+  dataSchema: Empty,
+});
