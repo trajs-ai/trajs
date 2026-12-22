@@ -6,7 +6,7 @@ import { dual } from "effect/Function";
 
 import * as internal from "#/internal/tool-registry.ts";
 import { PluginFailed } from "#/PluginError.ts";
-import type * as ToolkitPlugin from "#/ToolkitPlugin.ts";
+import type * as ToolPlugin from "#/ToolPlugin.ts";
 
 type Toolkits = Readonly<Record<string, Toolkit.WithHandler<any>>>;
 
@@ -212,7 +212,7 @@ export const merge = <const Registries extends ReadonlyArray<AnyRegistry>>(
     ),
   );
 
-type AnyPlugin = ToolkitPlugin.ToolkitPlugin<string, string, any, any>;
+type AnyPlugin = ToolPlugin.ToolPlugin<string, string, any, any>;
 
 type Options<P extends Prefix = Prefix> = { readonly prefix?: P };
 

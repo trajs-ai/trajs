@@ -1,6 +1,6 @@
 import { ToolExtension, ToolExtensionKit, Toolkit } from "@trajs/core";
 import { type FileSystemError, FileSystemEnv } from "@trajs/env";
-import * as ToolkitPlugin from "@trajs/harness/ToolkitPlugin";
+import * as ToolPlugin from "@trajs/harness/ToolPlugin";
 import { VersionedSchema } from "@trajs/utils";
 import { Effect, Layer, Schema, SchemaGetter, Stream } from "effect";
 import * as McpServer from "effect/ai/McpServer";
@@ -160,61 +160,64 @@ export const fileSystemKit = ToolExtensionKit.make(
 
 const encoder = new TextEncoder();
 
-export const plugin = ToolkitPlugin.make(packageName, "file-system", [FileSystemEnv.FileSystem])(
-  fileSystemKit,
-  (toolkit) =>
-    Effect.succeed(
-      toolkit.of({
-        read_file: Effect.fn(function* ({ path, encoding }) {
-          const fileSystem = yield* FileSystemEnv.FileSystem;
+export const plugin = ToolPlugin.make(packageName, "file-system", fileSystemKit, {
+  dependencies: [FileSystemEnv.FileSystem],
+});
 
-          return yield* fileSystem.read(path).pipe(
-            Stream.decodeText({ encoding }),
-            Stream.mkString,
-            Effect.map((content) => ({
-              _version: "1.0.0" as const,
-              content,
-            })),
-            Effect.mapError(failureOf),
-          );
-        }),
-        write_file: Effect.fn(function* ({ path, content }) {
-          const fileSystem = yield* FileSystemEnv.FileSystem;
+const buildHandlers = (toolkit: typeof plugin.toolkit) =>
+  Effect.succeed(
+    toolkit.of({
+      read_file: Effect.fn(function* ({ path, encoding }) {
+        const fileSystem = yield* FileSystemEnv.FileSystem;
 
-          return yield* fileSystem
-            .write(path, encoder.encode(content))
-            .pipe(Effect.as({ _version: "1.0.0" as const }), Effect.mapError(failureOf));
-        }),
-        list_directory: Effect.fn(function* ({ path }) {
-          const fileSystem = yield* FileSystemEnv.FileSystem;
-
-          return yield* fileSystem.readDirectory(path).pipe(
-            Effect.map((entries) => ({
-              _version: "1.0.0" as const,
-              entries,
-            })),
-            Effect.mapError(failureOf),
-          );
-        }),
-        make_directory: Effect.fn(function* ({ path, recursive }) {
-          const fileSystem = yield* FileSystemEnv.FileSystem;
-
-          return yield* fileSystem
-            .makeDirectory(path, { recursive })
-            .pipe(Effect.as({ _version: "1.0.0" as const }), Effect.mapError(failureOf));
-        }),
-        remove: Effect.fn(function* ({ path, recursive }) {
-          const fileSystem = yield* FileSystemEnv.FileSystem;
-
-          return yield* fileSystem
-            .remove(path, { recursive })
-            .pipe(Effect.as({ _version: "1.0.0" as const }), Effect.mapError(failureOf));
-        }),
+        return yield* fileSystem.read(path).pipe(
+          Stream.decodeText({ encoding }),
+          Stream.mkString,
+          Effect.map((content) => ({
+            _version: "1.0.0" as const,
+            content,
+          })),
+          Effect.mapError(failureOf),
+        );
       }),
-    ),
-);
+      write_file: Effect.fn(function* ({ path, content }) {
+        const fileSystem = yield* FileSystemEnv.FileSystem;
 
-export const handlers = plugin.toolkit.toLayer(plugin.handlers(plugin.toolkit));
+        return yield* fileSystem
+          .write(path, encoder.encode(content))
+          .pipe(Effect.as({ _version: "1.0.0" as const }), Effect.mapError(failureOf));
+      }),
+      list_directory: Effect.fn(function* ({ path }) {
+        const fileSystem = yield* FileSystemEnv.FileSystem;
+
+        return yield* fileSystem.readDirectory(path).pipe(
+          Effect.map((entries) => ({
+            _version: "1.0.0" as const,
+            entries,
+          })),
+          Effect.mapError(failureOf),
+        );
+      }),
+      make_directory: Effect.fn(function* ({ path, recursive }) {
+        const fileSystem = yield* FileSystemEnv.FileSystem;
+
+        return yield* fileSystem
+          .makeDirectory(path, { recursive })
+          .pipe(Effect.as({ _version: "1.0.0" as const }), Effect.mapError(failureOf));
+      }),
+      remove: Effect.fn(function* ({ path, recursive }) {
+        const fileSystem = yield* FileSystemEnv.FileSystem;
+
+        return yield* fileSystem
+          .remove(path, { recursive })
+          .pipe(Effect.as({ _version: "1.0.0" as const }), Effect.mapError(failureOf));
+      }),
+    }),
+  );
+
+export const handlers = plugin.toLayer(buildHandlers);
+
+const toolHandlers = plugin.toolkit.toLayer(buildHandlers(plugin.toolkit));
 
 const mcpToolkit = Toolkit.make(
   plugin.toolkit.tools.read_file.setParameters(
@@ -232,4 +235,4 @@ const mcpToolkit = Toolkit.make(
   plugin.toolkit.tools.remove.setParameters(plugin.toolkit.tools.remove.parametersSchema.self),
 );
 
-export const mcp = McpServer.toolkit(mcpToolkit).pipe(Layer.provide(handlers));
+export const mcp = McpServer.toolkit(mcpToolkit).pipe(Layer.provide(toolHandlers));
