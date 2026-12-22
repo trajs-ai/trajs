@@ -1,7 +1,7 @@
 packages:
   - packages/*
   - apps/*
-  - bytes/packages/*
+  - utils/bytes/packages/*
   - env/packages/*
   - env/rpc/*
   - env/alchemy/*

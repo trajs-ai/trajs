@@ -9,7 +9,7 @@ Scaffold new `@trajs` packages, or sync existing ones, to the templates in `temp
 
 ## Create a package
 
-1. Create `<group>/packages/<name>/` with `src/` and `tests/`. The root `packages/` holds the trajectory core, and `bytes/`, `env/`, and `harness/` each hold a `packages/` of their own; a runnable command goes in the `apps/` beside the `packages/` it belongs to.
+1. Create `<group>/packages/<name>/` with `src/` and `tests/`. The root `packages/` holds the trajectory core, and `utils/bytes/`, `env/`, and `harness/` each hold a `packages/` of their own; a runnable command goes in the `apps/` beside the `packages/` it belongs to.
 2. Render the templates (eta syntax: `<%= it.name %>`, `<%= it.description %>`) into the new package:
    - `templates/package.json.eta` → `package.json`, taking `homepage`, `license`, `author`, and `repository` from the top-level `package.json`
    - `templates/README.md` → `README.md`
