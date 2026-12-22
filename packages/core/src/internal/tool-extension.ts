@@ -18,6 +18,10 @@ export type ResponseTool<Ext extends ToolExtension.Any> = Tool.Tool<
   "client"
 > & { readonly requiresHandler: false };
 
+export type ResponseTools<ToolExts extends Record<string, ToolExtension.Any>> = {
+  readonly [Name in keyof ToolExts]: ResponseTool<ToolExts[Name]>;
+};
+
 /**
  * Minimal `Tool` for building Response Parts from a `ToolExtension`.
  *

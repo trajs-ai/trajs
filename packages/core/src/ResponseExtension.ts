@@ -1,6 +1,9 @@
 import type { VersionedSchema } from "@trajs/utils";
-import { Data, Effect, Schema, SchemaParser } from "effect";
-import { Response, Tool, Toolkit } from "effect/ai";
+import { Data, Schema } from "effect";
+import { Response } from "effect/ai";
+
+import type { ResponseTools } from "#/internal/tool-extension.ts";
+import type * as ToolExtension from "#/ToolExtension.ts";
 
 export class ResponseExtensionMetadata extends Schema.Class<
   ResponseExtensionMetadata,
@@ -50,156 +53,63 @@ export const make = <
   options: Options<Pkg, Id, Schemas>,
 ): ResponseExtension<Pkg, Id, Schemas> => new ResponseExtension(options);
 
-type AnyExtensions = Record<string, Any>;
-
-type AnyTools = Record<string, Tool.Any>;
-
-type ExtensionFields<Exts extends AnyExtensions, Kind extends ResponseExtensionKind> = {
+type ExtensionFields<RespExts extends Record<string, Any>, Kind extends ResponseExtensionKind> = {
   readonly [
-    Ext in Exts[keyof Exts] as Kind extends keyof Ext["response"] ? Ext["tag"] : never
+    Ext in RespExts[keyof RespExts] as Kind extends keyof Ext["response"] ? Ext["tag"] : never
   ]: Schema.optional<NonNullable<Ext["response"][Kind]>>;
 };
 
-type WithExtensions<Part, Exts extends AnyExtensions, Kind extends ResponseExtensionKind> = Part & {
-  readonly extensions?: Schema.Struct.Type<ExtensionFields<Exts, Kind>>;
+type WithExtensions<
+  Part,
+  RespExts extends Record<string, Any>,
+  Kind extends ResponseExtensionKind,
+> = Part & {
+  readonly extensions?: Schema.Struct.Type<ExtensionFields<RespExts, Kind>>;
 };
 
 type WithExtensionsEncoded<Part> = Part & {
   readonly extensions?: Readonly<Record<string, VersionedSchema.Any["Encoded"]>>;
 };
 
-const extensionField = <Exts extends AnyExtensions, Kind extends ResponseExtensionKind>(
-  exts: Exts,
-  kind: Kind,
-) => {
-  const fields: Record<string, Schema.Top> = {};
-
-  for (const { tag, response } of Object.values(exts)) {
-    const schema = response[kind];
-
-    if (schema !== undefined) fields[tag] = Schema.optional(schema);
-  }
-
-  // SAFETY: only extensions declaring `kind` contribute an optional field under their tag.
-  return Schema.optional(Schema.Struct(fields as ExtensionFields<Exts, Kind>));
-};
-
-const withExtensions =
-  <Fields extends Schema.Struct.Fields, Kind extends ResponseExtensionKind>(
-    part: Schema.Struct<Fields>,
-    kind: Kind,
-    identifier: string,
-  ) =>
-  <Exts extends AnyExtensions>(exts: Exts) =>
-    Schema.Struct({ ...part.fields, extensions: extensionField(exts, kind) }).annotate({
-      identifier,
-    });
-
-export type TextParts<Exts extends AnyExtensions> = WithExtensions<Response.TextPart, Exts, "text">;
+export type TextParts<RespExts extends Record<string, Any>> = WithExtensions<
+  Response.TextPart,
+  RespExts,
+  "text"
+>;
 
 export type TextPartsEncoded = WithExtensionsEncoded<Response.TextPartEncoded>;
 
-export const TextParts = withExtensions(Response.TextPart, "text", "TextParts");
-
-export type ReasoningParts<Exts extends AnyExtensions> = WithExtensions<
+export type ReasoningParts<RespExts extends Record<string, Any>> = WithExtensions<
   Response.ReasoningPart,
-  Exts,
+  RespExts,
   "reasoning"
 >;
 
 export type ReasoningPartsEncoded = WithExtensionsEncoded<Response.ReasoningPartEncoded>;
 
-export const ReasoningParts = withExtensions(Response.ReasoningPart, "reasoning", "ReasoningParts");
-
-export type FileParts<Exts extends AnyExtensions> = WithExtensions<Response.FilePart, Exts, "file">;
+export type FileParts<RespExts extends Record<string, Any>> = WithExtensions<
+  Response.FilePart,
+  RespExts,
+  "file"
+>;
 
 export type FilePartsEncoded = WithExtensionsEncoded<Response.FilePartEncoded>;
 
-export const FileParts = withExtensions(Response.FilePart, "file", "FileParts");
-
 export type ToolCallParts<
-  Tools extends AnyTools,
-  Exts extends AnyExtensions,
+  ToolExts extends Record<string, ToolExtension.Any>,
+  RespExts extends Record<string, Any>,
   ParametersMode extends Response.ToolParametersMode = "decoded",
-> = WithExtensions<Response.ToolCallParts<Tools, ParametersMode>, Exts, "toolCall">;
+> = WithExtensions<
+  Response.ToolCallParts<ResponseTools<ToolExts>, ParametersMode>,
+  RespExts,
+  "toolCall"
+>;
 
 export type ToolCallPartsEncoded = WithExtensionsEncoded<Response.ToolCallPartEncoded>;
 
-export const ToolCallParts = <
-  Tools extends AnyTools,
-  Exts extends AnyExtensions,
-  ParametersMode extends Response.ToolParametersMode = "decoded",
->(
-  tools: Tools,
-  exts: Exts,
-  parametersMode?: ParametersMode,
-) => {
-  const extensions = extensionField(exts, "toolCall");
-  const base = Response.ToolCallPart("", Schema.Unknown);
-
-  const parts: Array<Schema.Top> =
-    parametersMode === "deferred"
-      ? [Schema.Struct({ ...base.fields, name: Schema.String, extensions })]
-      : Object.values(tools).map((tool) => {
-          let params: Schema.Constraint = tool.parametersSchema;
-
-          if (parametersMode === "opaque") params = Schema.Unknown;
-
-          if (parametersMode === "encoded") {
-            params =
-              Tool.isProviderDefined(tool) && !tool.requiresHandler
-                ? Schema.toEncoded(tool.parametersSchema)
-                : Schema.Json;
-          }
-
-          return Schema.Struct({
-            ...base.fields,
-            name: Schema.Literal(tool.name),
-            params,
-            extensions,
-          });
-        });
-
-  // SAFETY: each declared name selects its parameters, while deferred calls accept any name.
-  return Schema.Union(parts).annotate({ identifier: "ToolCallParts" }) as Schema.Codec<
-    ToolCallParts<Tools, Exts, ParametersMode>,
-    ToolCallPartsEncoded,
-    unknown,
-    unknown
-  >;
-};
-
-export type ToolResultParts<Tools extends AnyTools, Exts extends AnyExtensions> = WithExtensions<
-  Response.ToolResultParts<Tools>,
-  Exts,
-  "toolResult"
->;
+export type ToolResultParts<
+  ToolExts extends Record<string, ToolExtension.Any>,
+  RespExts extends Record<string, Any>,
+> = WithExtensions<Response.ToolResultParts<ResponseTools<ToolExts>>, RespExts, "toolResult">;
 
 export type ToolResultPartsEncoded = WithExtensionsEncoded<Response.ToolResultPartEncoded>;
-
-export const ToolResultParts = <Tools extends AnyTools, Exts extends AnyExtensions>(
-  tools: Tools,
-  exts: Exts,
-): Schema.Codec<ToolResultParts<Tools, Exts>, ToolResultPartsEncoded, unknown, unknown> => {
-  const toolkit = Toolkit.make(...Object.values(tools));
-
-  const fields = Schema.Struct({
-    type: Schema.Literal("tool-result"),
-    extensions: extensionField(exts, "toolResult"),
-  });
-
-  // Tool results transform the whole object. Let Effect reverse both codecs when encoding.
-  return Schema.declareConstructor<ToolResultParts<Tools, Exts>, ToolResultPartsEncoded>()(
-    [fields, Response.Part(toolkit)],
-    ([fields, part]) => {
-      const parseFields = SchemaParser.decodeUnknownEffect(fields);
-      const parsePart = SchemaParser.decodeUnknownEffect(part);
-
-      return (input) =>
-        Effect.zipWith(parseFields(input), parsePart(input), (extra, result) => {
-          // SAFETY: `fields` restricts the toolkit's response union to tool results.
-          return { ...result, ...extra } as ToolResultParts<Tools, Exts>;
-        });
-    },
-  );
-};
