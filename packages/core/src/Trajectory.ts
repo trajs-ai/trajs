@@ -6,61 +6,151 @@ import * as Attach from "#/internal/attach.ts";
 import { Uuid } from "#/internal/schema.ts";
 import * as Session from "#/Session.ts";
 import * as SessionExtension from "#/SessionExtension.ts";
-import * as SessionExtensionKit from "#/SessionExtensionKit.ts";
+import type * as SessionExtensionKit from "#/SessionExtensionKit.ts";
 import * as ToolExtensionKit from "#/ToolExtensionKit.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
 
-export const SessionPartMeta = Schema.TaggedStruct("Session", {
-  uuid: Uuid,
-  session: Schema.Union([
-    SessionExtension.MainSession(SessionExtensionKit.empty),
-    SessionExtension.SubSession(SessionExtensionKit.empty),
-    SessionExtension.ResumeSession(SessionExtensionKit.empty),
-  ]),
-});
-
-export type SessionPartMeta = Schema.Schema.Type<typeof SessionPartMeta>;
-
-export type SessionPartMetaEncoded = Schema.Codec.Encoded<typeof SessionPartMeta>;
-
-export interface SessionPartBody {
-  readonly toolkitPatch?: ToolExtensionKit.ToolkitRepresentationPatch | undefined;
-}
-
-export type SessionPartBodyEncoded = SessionPartBody;
-
-export const SessionPartBody = (): Schema.Struct<{
-  readonly toolkitPatch: Schema.optional<typeof ToolExtensionKit.ToolkitRepresentationPatch>;
-}> =>
-  Schema.Struct({
-    toolkitPatch: Schema.optional(ToolExtensionKit.ToolkitRepresentationPatch),
+const sessionMetaOf = <SessionExtkit extends SessionExtensionKit.Any>(
+  session: SessionExtension.Session<SessionExtkit>,
+): SessionExtension.SessionMeta =>
+  Match.valueTags(session, {
+    main: ({ extensions: _extensions, ...meta }) => meta,
+    sub: ({ extensions: _extensions, ...meta }) => meta,
+    resume: ({ extensions: _extensions, ...meta }) => meta,
   });
 
-export type SessionPart = SessionPartMeta & SessionPartBody;
+export type SessionPartMeta = Readonly<{
+  _tag: "Session";
+  uuid: string;
+  session: SessionExtension.SessionMeta;
+}>;
 
-export type SessionPartEncoded = SessionPartMetaEncoded & SessionPartBodyEncoded;
+export type SessionPartMetaEncoded = Readonly<{
+  _tag: "Session";
+  uuid: string;
+  session: SessionExtension.SessionMetaEncoded;
+}>;
 
-export const SessionPart = (): Schema.Struct<
-  typeof SessionPartMeta.fields & {
-    readonly toolkitPatch: Schema.optional<typeof ToolExtensionKit.ToolkitRepresentationPatch>;
+export const SessionPartMeta: Schema.TaggedStruct<
+  "Session",
+  {
+    readonly uuid: typeof Uuid;
+    readonly session: typeof SessionExtension.SessionMeta;
   }
-> =>
+> = Schema.TaggedStruct("Session", {
+  uuid: Uuid,
+  session: SessionExtension.SessionMeta,
+}) satisfies Schema.Codec<SessionPartMeta, SessionPartMetaEncoded>;
+
+export type SessionPartBody<SessionExtkit extends SessionExtensionKit.Any> =
+  | Readonly<{
+      _tag: "new";
+      extensions: SessionExtension.Extensions<SessionExtkit>;
+      toolkitPatch?: ToolExtensionKit.ToolkitRepresentationPatch | undefined;
+    }>
+  | Readonly<{
+      _tag: "resume";
+      extensions?: SessionExtension.Extensions<SessionExtkit> | undefined;
+      toolkitPatch?: ToolExtensionKit.ToolkitRepresentationPatch | undefined;
+    }>;
+
+export type SessionPartBodyEncoded =
+  | Readonly<{
+      _tag: "new";
+      extensions: SessionExtension.ExtensionsEncoded;
+      toolkitPatch?: ToolExtensionKit.ToolkitRepresentationPatch | undefined;
+    }>
+  | Readonly<{
+      _tag: "resume";
+      extensions?: SessionExtension.ExtensionsEncoded | undefined;
+      toolkitPatch?: ToolExtensionKit.ToolkitRepresentationPatch | undefined;
+    }>;
+
+export const SessionPartBody = <SessionExtkit extends SessionExtensionKit.Any>({
+  session,
+}: Readonly<{
+  session: SessionExtkit;
+}>): Schema.Codec<
+  SessionPartBody<SessionExtkit>,
+  SessionPartBodyEncoded,
+  SessionExtension.SessionDecodingServices<SessionExtkit>,
+  SessionExtension.SessionEncodingServices<SessionExtkit>
+> => {
+  const extensions = SessionExtension.Extensions(session);
+
+  return Schema.Union([
+    Schema.TaggedStruct("new", {
+      extensions,
+      toolkitPatch: Schema.optional(ToolExtensionKit.ToolkitRepresentationPatch),
+    }),
+    Schema.TaggedStruct("resume", {
+      extensions: Schema.optional(extensions),
+      toolkitPatch: Schema.optional(ToolExtensionKit.ToolkitRepresentationPatch),
+    }),
+  ]) satisfies Schema.Codec<
+    SessionPartBody<SessionExtkit>,
+    SessionPartBodyEncoded,
+    SessionExtension.SessionDecodingServices<SessionExtkit>,
+    SessionExtension.SessionEncodingServices<SessionExtkit>
+  >;
+};
+
+export type SessionPart<SessionExtkit extends SessionExtensionKit.Any> = Readonly<{
+  _tag: "Session";
+  uuid: string;
+  session: SessionExtension.Session<SessionExtkit>;
+  toolkitPatch?: ToolExtensionKit.ToolkitRepresentationPatch | undefined;
+}>;
+
+export type SessionPartEncoded = Readonly<{
+  _tag: "Session";
+  uuid: string;
+  session: SessionExtension.SessionEncoded;
+  toolkitPatch?: ToolExtensionKit.ToolkitRepresentationPatch | undefined;
+}>;
+
+type SessionPartFields<SessionExtkit extends SessionExtensionKit.Any> = Omit<
+  typeof SessionPartMeta.fields,
+  "session"
+> & {
+  readonly session: Schema.Codec<
+    SessionExtension.Session<SessionExtkit>,
+    SessionExtension.SessionEncoded,
+    SessionExtension.SessionDecodingServices<SessionExtkit>,
+    SessionExtension.SessionEncodingServices<SessionExtkit>
+  >;
+  readonly toolkitPatch: Schema.optional<typeof ToolExtensionKit.ToolkitRepresentationPatch>;
+};
+
+export const SessionPart = <SessionExtkit extends SessionExtensionKit.Any>({
+  session,
+}: Readonly<{
+  session: SessionExtkit;
+}>): Schema.Struct<SessionPartFields<SessionExtkit>> =>
   Schema.Struct({
     ...SessionPartMeta.fields,
-    ...SessionPartBody().fields,
-  });
+    session: SessionExtension.Session(session),
+    toolkitPatch: Schema.optional(ToolExtensionKit.ToolkitRepresentationPatch),
+  }) satisfies Schema.Codec<
+    SessionPart<SessionExtkit>,
+    SessionPartEncoded,
+    SessionExtension.SessionDecodingServices<SessionExtkit>,
+    SessionExtension.SessionEncodingServices<SessionExtkit>
+  >;
 
 export type TrajectoryParts<Extkits extends ExtensionKits.Any> =
   | Session.SessionParts<Extkits>
-  | SessionPart;
+  | SessionPart<Extkits["session"]>;
 
 export type TrajectoryPartsEncoded = Session.SessionPartsEncoded | SessionPartEncoded;
 
 export type TrajectoryDecodingServices<Extkits extends ExtensionKits.Any> =
-  Session.SessionPartsDecodingServices<Extkits>;
+  | Session.SessionPartsDecodingServices<Extkits>
+  | SessionExtension.SessionDecodingServices<Extkits["session"]>;
 
 export type TrajectoryEncodingServices<Extkits extends ExtensionKits.Any> =
-  Session.SessionPartsEncodingServices<Extkits>;
+  | Session.SessionPartsEncodingServices<Extkits>
+  | SessionExtension.SessionEncodingServices<Extkits["session"]>;
 
 export const TrajectoryParts = <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
@@ -71,7 +161,10 @@ export const TrajectoryParts = <Extkits extends ExtensionKits.Any>(
   TrajectoryEncodingServices<Extkits>
 > =>
   // SAFETY: the union's encoded types widen to the shared encoded model, matching its decoded type.
-  Schema.Union([Session.SessionParts(extkits), SessionPart()]) as Schema.Codec<
+  Schema.Union([
+    Session.SessionParts(extkits),
+    SessionPart<Extkits["session"]>({ session: extkits.session }),
+  ]) as Schema.Codec<
     TrajectoryParts<Extkits>,
     TrajectoryPartsEncoded,
     TrajectoryDecodingServices<Extkits>,
@@ -130,7 +223,7 @@ const makeRoute = <Extkits extends ExtensionKits.Any>(): Route<Extkits> => {
       if (Predicate.isTagged(session, "sub") && !content.has(session.fork))
         return Effect.fail(TrajectoryError.sessionNotDeclared(session.id, session.fork));
 
-      declared.set(session.id, SessionPartMeta.make({ uuid, session }));
+      declared.set(session.id, SessionPartMeta.make({ uuid, session: sessionMetaOf(session) }));
 
       return Effect.succeed([]);
     }),

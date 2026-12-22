@@ -69,6 +69,36 @@ const makeBodyEncoder = <Extkits extends ExtensionKits.Any>(
 
   const responseOf = (sessionId: number) => codecOf(sessions.kits(sessionId));
 
+  const encodeSessionBody = encodeBinary(
+    Trajectory.SessionPartBody<Extkits["session"]>({ session: extkits.session }),
+  );
+
+  const sessionBodyOf = (
+    session: Trajectory.SessionPart<Extkits["session"]>["session"],
+    toolkitPatch: ToolExtensionKit.ToolkitRepresentationPatch | undefined,
+  ): Trajectory.SessionPartBody<Extkits["session"]> =>
+    Match.value(session).pipe(
+      Match.tag("resume", ({ extensions }) => {
+        const body =
+          extensions === undefined
+            ? { _tag: "resume" as const }
+            : { _tag: "resume" as const, extensions };
+
+        return toolkitPatch === undefined ? body : { ...body, toolkitPatch };
+      }),
+      Match.tag("main", ({ extensions }) => {
+        const body = { _tag: "new" as const, extensions };
+
+        return toolkitPatch === undefined ? body : { ...body, toolkitPatch };
+      }),
+      Match.tag("sub", ({ extensions }) => {
+        const body = { _tag: "new" as const, extensions };
+
+        return toolkitPatch === undefined ? body : { ...body, toolkitPatch };
+      }),
+      Match.exhaustive,
+    );
+
   return Match.typeTags<
     Trajectory.TrajectoryParts<Extkits>,
     Effect.Effect<Uint8Array, Schema.SchemaError, ExtensionKits.EncodingServices<Extkits>>
@@ -80,8 +110,7 @@ const makeBodyEncoder = <Extkits extends ExtensionKits.Any>(
       }).pipe(Effect.flatMap((encode) => encode(part))),
     Metric: encodeBinary(Session.MetricPartBody<Extkits["metric"]>({ metric: extkits.metric })),
     Event: encodeBinary(Session.EventPartBody<Extkits["event"]>({ event: extkits.event })),
-    // SAFETY: the body schema covers the part's body fields.
-    Session: encodeBinary(Trajectory.SessionPartBody()) as any,
+    Session: (part) => encodeSessionBody(sessionBodyOf(part.session, part.toolkitPatch)),
   });
 };
 
@@ -204,6 +233,53 @@ const decodeBinary = <Codec extends Schema.Constraint>(schema: Codec) =>
     input: Uint8Array,
   ) => Effect.Effect<Codec["Type"], Schema.SchemaError, Codec["DecodingServices"]>;
 
+const sessionPartOf = <Extkits extends ExtensionKits.Any>(
+  meta: Extract<Exchange.PartMeta, { readonly _tag: "Session" }>,
+  body: Trajectory.SessionPartBody<Extkits["session"]>,
+): Effect.Effect<Trajectory.SessionPart<Extkits["session"]>, Schema.SchemaError> => {
+  const partOf = (
+    session: Trajectory.SessionPart<Extkits["session"]>["session"],
+    toolkitPatch: ToolExtensionKit.ToolkitRepresentationPatch | undefined,
+  ): Trajectory.SessionPart<Extkits["session"]> => {
+    const part = { _tag: "Session" as const, uuid: meta.uuid, session };
+
+    return toolkitPatch === undefined ? part : { ...part, toolkitPatch };
+  };
+
+  return Match.value(meta.session).pipe(
+    Match.tag("resume", (session) =>
+      Match.value(body).pipe(
+        Match.tag("resume", ({ extensions, toolkitPatch }) =>
+          Effect.succeed(
+            partOf(extensions === undefined ? session : { ...session, extensions }, toolkitPatch),
+          ),
+        ),
+        Match.tag("new", () => invalidFile("Session body disagrees with its footer metadata")),
+        Match.exhaustive,
+      ),
+    ),
+    Match.tag("main", (session) =>
+      Match.value(body).pipe(
+        Match.tag("new", ({ extensions, toolkitPatch }) =>
+          Effect.succeed(partOf({ ...session, extensions }, toolkitPatch)),
+        ),
+        Match.tag("resume", () => invalidFile("Session body disagrees with its footer metadata")),
+        Match.exhaustive,
+      ),
+    ),
+    Match.tag("sub", (session) =>
+      Match.value(body).pipe(
+        Match.tag("new", ({ extensions, toolkitPatch }) =>
+          Effect.succeed(partOf({ ...session, extensions }, toolkitPatch)),
+        ),
+        Match.tag("resume", () => invalidFile("Session body disagrees with its footer metadata")),
+        Match.exhaustive,
+      ),
+    ),
+    Match.exhaustive,
+  );
+};
+
 const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
   sessions: SessionToolkits.Toolkits,
@@ -234,7 +310,9 @@ const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(
 
   const event = decodeBinary(Session.EventPartBody<Extkits["event"]>({ event: extkits.event }));
 
-  const session = decodeBinary(Trajectory.SessionPartBody());
+  const sessionBody = decodeBinary(
+    Trajectory.SessionPartBody<Extkits["session"]>({ session: extkits.session }),
+  );
 
   const { prompt, patch } = EventExtension.UnknownEvent.fields;
 
@@ -289,7 +367,7 @@ const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(
           : unreadEvent(meta.extTag)(frame).pipe(Effect.map((body) => ({ ...meta, ...body }))),
       ),
       Match.tag("Session", (meta) =>
-        session(frame).pipe(Effect.map((body) => ({ ...meta, ...body }))),
+        sessionBody(frame).pipe(Effect.flatMap((body) => sessionPartOf<Extkits>(meta, body))),
       ),
       Match.exhaustive,
     );

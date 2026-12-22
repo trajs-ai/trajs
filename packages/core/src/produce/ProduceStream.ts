@@ -5,7 +5,6 @@ import * as Attach from "#/internal/attach.ts";
 import * as MetricExtensionKit from "#/MetricExtensionKit.ts";
 import * as Session from "#/Session.ts";
 import * as SessionExtension from "#/SessionExtension.ts";
-import * as SessionExtensionKit from "#/SessionExtensionKit.ts";
 import * as Trajectory from "#/Trajectory.ts";
 
 import * as MetricProducerKit from "./MetricProducerKit.ts";
@@ -39,7 +38,7 @@ export const make = <Extkits extends ExtensionKits.Any>(
   Effect.gen(function* () {
     const registry = yield* Queue.unbounded<SessionRegistration<Extkits>, Cause.Done>();
 
-    const sessionPart = Trajectory.SessionPart();
+    const sessionPart = Trajectory.SessionPart<Extkits["session"]>({ session: extkits.session });
 
     const queues = new Set<SessionQueue.SessionQueue<Extkits>>();
     const declared = new Set<number>();
@@ -57,7 +56,7 @@ export const make = <Extkits extends ExtensionKits.Any>(
 
     const register = (
       sessionId: number,
-      session: Trajectory.SessionPart["session"],
+      session: Trajectory.SessionPart<Extkits["session"]>["session"],
     ): Effect.Effect<SessionQueue.SessionEnqueue<Extkits>, ProduceError> =>
       Effect.gen(function* () {
         if (yield* ended.pipe(Ref.get)) return yield* ProduceError.ended();
@@ -87,9 +86,12 @@ export const make = <Extkits extends ExtensionKits.Any>(
           return yield* ProduceError.notFound(`session:${sessionId}`);
 
         const session = known
-          ? SessionExtension.ResumeSession(SessionExtensionKit.empty).make({ id: sessionId })
-          : SessionExtension.MainSession(SessionExtensionKit.empty).make({
+          ? SessionExtension.ResumeSession<Extkits["session"]>(extkits.session).make({
+              id: sessionId,
+            })
+          : SessionExtension.MainSession<Extkits["session"]>(extkits.session).make({
               id: SessionExtension.mainSessionId,
+              extensions: {},
             });
 
         return yield* register(sessionId, session);
@@ -107,9 +109,10 @@ export const make = <Extkits extends ExtensionKits.Any>(
 
         return yield* register(
           sessionId,
-          SessionExtension.SubSession(SessionExtensionKit.empty).make({
+          SessionExtension.SubSession<Extkits["session"]>(extkits.session).make({
             id: sessionId,
             fork: uuid,
+            extensions: {},
           }),
         );
       }).pipe(
