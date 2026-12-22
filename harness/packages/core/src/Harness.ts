@@ -9,8 +9,8 @@ import {
 } from "@trajs/core";
 import { Effect, Effectable, Schema } from "effect";
 
-import * as EventPlugin from "#/EventPlugin.archive.ts";
-import * as EventPluginKit from "#/EventPluginKit.archive.ts";
+import * as EventPlugin from "#/EventPlugin.ts";
+import * as EventPluginKit from "#/EventPluginKit.ts";
 import type { Dependencies, DependencyServices } from "#/internal/service.ts";
 import * as MetricPlugin from "#/MetricPlugin.ts";
 import * as MetricPluginKit from "#/MetricPluginKit.ts";
