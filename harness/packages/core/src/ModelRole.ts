@@ -53,16 +53,16 @@ const kind = <Service, const KindName extends string>(
   layer: (key, aiModel) => bind(key, service, aiModel),
 });
 
-function languageLayer<Self, Provider extends string, R>(
+const languageLayer = <Self, Provider extends string, R>(
   key: Context.Service<Self, Model<LanguageModel.Model>>,
   model: AiModel.Model<Provider, AiLanguageModel.LanguageModel, R>,
-): Layer.Layer<Self, never, R> {
+): Layer.Layer<Self, never, R> => {
   const service = AiLanguageModel.LanguageModel.pipe(
     Effect.map((languageModel) => new LanguageModel.Model(languageModel)),
   );
 
   return bind(key, service, model);
-}
+};
 
 export const language = {
   role: <const Pkg extends string, const Name extends string>(pkg: Pkg, name: Name) =>

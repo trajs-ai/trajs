@@ -14,6 +14,7 @@ import * as EventPluginKit from "#/EventPluginKit.ts";
 import type { Dependencies, DependencyServices } from "#/internal/service.ts";
 import * as MetricPlugin from "#/MetricPlugin.ts";
 import * as MetricPluginKit from "#/MetricPluginKit.ts";
+import type * as ModelRole from "#/ModelRole.ts";
 import type * as PluginError from "#/PluginError.ts";
 import * as PluginKits from "#/PluginKits.ts";
 
@@ -33,7 +34,7 @@ export type HarnessError =
 
 export interface RunOptions {}
 
-export interface HarnessRunner<Extkits extends ExtensionKits.Any, R = never> {
+export interface HarnessRun<Extkits extends ExtensionKits.Any, R> {
   readonly run: (
     input?: Prompt.Prompt,
     options?: RunOptions,
@@ -55,12 +56,14 @@ type DependenciesOfKit<Kit> =
     ? DependenciesOfPlugin<Plugins>
     : never;
 
+type HarnessDependencies = TrajectoryStore.TrajectoryStore | typeof ModelRole.Default.Identifier;
+
 type RuntimeDependencies<Kits extends PluginKits.Any> =
-  | TrajectoryStore.TrajectoryStore
+  | HarnessDependencies
   | DependenciesOfKit<PluginKits.MetricPluginKitOf<Kits>>;
 
 export class Harness<Kits extends PluginKits.Any, R = never> extends Effectable.Class<
-  HarnessRunner<PluginKits.ExtensionKitsOf<Kits>, RuntimeDependencies<Kits>>,
+  HarnessRun<PluginKits.ExtensionKitsOf<Kits>, RuntimeDependencies<Kits>>,
   HarnessError,
   R
 > {
@@ -81,7 +84,7 @@ export class Harness<Kits extends PluginKits.Any, R = never> extends Effectable.
   }
 
   asEffect(): Effect.Effect<
-    HarnessRunner<PluginKits.ExtensionKitsOf<Kits>, RuntimeDependencies<Kits>>,
+    HarnessRun<PluginKits.ExtensionKitsOf<Kits>, RuntimeDependencies<Kits>>,
     HarnessError,
     R
   > {
