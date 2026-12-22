@@ -1,14 +1,35 @@
-import type { Tool, Toolkit } from "@trajs/core";
+import type { Tool, ToolExtensionKit, Toolkit } from "@trajs/core";
 import { Context, Effect, Effectable, Layer, Option, Predicate, Schema, Stream } from "effect";
 import * as AiError from "effect/ai/AiError";
 import { dual } from "effect/Function";
 
 import type { Dependencies, DependencyServices } from "#/internal/service.ts";
 import type { PluginError } from "#/PluginError.ts";
+import * as ToolPlugin from "#/ToolPlugin.ts";
 
 export const ToolRuntimeTypeId = "~trajs/harness/ToolRuntime";
 
 type Tools = Record<string, Tool.Any>;
+
+type AnyPlugin = ToolPlugin.ToolPlugin<any, any, any, any>;
+
+type ToolsOfPlugin<Plugin extends AnyPlugin> = Plugin extends {
+  readonly toolkit: Toolkit.Toolkit<infer Tools>;
+}
+  ? Tools
+  : never;
+
+type HandlersOfPlugin<Plugin extends AnyPlugin> = Toolkit.HandlersFrom<ToolsOfPlugin<Plugin>>;
+
+type PluginHandlerOf<Plugin extends AnyPlugin> =
+  Plugin extends ToolPlugin.ToolPlugin<
+    infer Pkg,
+    infer Id,
+    infer Produce extends ToolExtensionKit.Any,
+    any
+  >
+    ? ToolPlugin.Handler<Pkg, Id, Produce>
+    : never;
 
 type SourceServices<T extends Tools> =
   | Tool.HandlersFor<T>
@@ -60,67 +81,63 @@ const runtimeInput = <T extends Tools>(
     },
   }));
 
-export type RuntimeHandler<Expose extends Tools, R = never> = <Source extends Tools>(
+export type RuntimeHandler<Plugin extends AnyPlugin, R = never> = <Source extends Tools>(
   source: RuntimeInput<Source>,
-) => Toolkit.HandlersFrom<Expose> | Effect.Effect<Toolkit.HandlersFrom<Expose>, PluginError, R>;
+) => HandlersOfPlugin<Plugin> | Effect.Effect<HandlersOfPlugin<Plugin>, PluginError, R>;
 
-type RuntimeHandlerEffect<Expose extends Tools, R = never> = Effect.Effect<
-  RuntimeHandler<Expose, R>,
+type RuntimeHandlerEffect<Plugin extends AnyPlugin, R = never> = Effect.Effect<
+  RuntimeHandler<Plugin, R>,
   PluginError,
   R
 >;
 
-type OnRuntime<Expose extends Tools, R> =
-  | RuntimeHandler<Expose, R>
-  | RuntimeHandlerEffect<Expose, R>;
+type OnRuntime<Plugin extends AnyPlugin, R> =
+  | RuntimeHandler<Plugin, R>
+  | RuntimeHandlerEffect<Plugin, R>;
 
-type RuntimeBuilder<Expose extends Tools> = <Source extends Tools>(
+type RuntimeBuilder<Plugin extends AnyPlugin> = <Source extends Tools>(
   toolkit: Toolkit.Toolkit<Source>,
-) => Effect.Effect<Toolkit.WithHandler<Expose>, PluginError, SourceServices<Source>>;
+) => Effect.Effect<Context.Context<PluginHandlerOf<Plugin>>, PluginError, SourceServices<Source>>;
 
-type ExposeToolkit<T extends Tools> =
-  | Toolkit.Toolkit<T>
-  | ((tools: Readonly<Tools>) => Toolkit.Toolkit<T>);
-
-export interface Handler<Pkg extends string, Id extends string, Expose extends Tools> {
+export interface Handler<Pkg extends string, Id extends string, Plugin extends AnyPlugin> {
   readonly _: unique symbol;
   readonly packageName: Pkg;
   readonly id: Id;
-  readonly expose: Expose;
+  readonly plugin: Plugin;
 }
 
 export class ToolRuntime<
   Pkg extends string,
   Id extends string,
-  Expose extends Tools,
+  Plugin extends AnyPlugin,
   Deps extends Dependencies = readonly [],
 > extends Effectable.Class<
-  RuntimeBuilder<Expose>,
+  RuntimeBuilder<Plugin>,
   PluginError,
-  Handler<Pkg, Id, Expose> | DependencyServices<Deps>
+  Handler<Pkg, Id, Plugin> | DependencyServices<Deps>
 > {
   readonly [ToolRuntimeTypeId]: typeof ToolRuntimeTypeId = ToolRuntimeTypeId;
 
   readonly packageName: Pkg;
   readonly id: Id;
-  readonly toolkit: ExposeToolkit<Expose>;
+  readonly plugin: Plugin;
   readonly dependencies: Deps;
   readonly handler: Context.Service<
-    Handler<Pkg, Id, Expose>,
-    RuntimeHandlerEffect<Expose, DependencyServices<Deps>>
+    Handler<Pkg, Id, Plugin>,
+    RuntimeHandlerEffect<Plugin, DependencyServices<Deps>>
   >;
 
   constructor(options: {
     readonly packageName: Pkg;
     readonly id: Id;
-    readonly toolkit: ExposeToolkit<Expose>;
+    readonly plugin: Plugin;
     readonly dependencies: Deps;
   }) {
     super();
 
     this.packageName = options.packageName;
     this.id = options.id;
-    this.toolkit = options.toolkit;
+    this.plugin = options.plugin;
     this.dependencies = options.dependencies;
     this.handler = Context.Service(`${ToolRuntimeTypeId}/${this.tag}`);
   }
@@ -130,11 +147,11 @@ export class ToolRuntime<
   }
 
   asEffect(): Effect.Effect<
-    RuntimeBuilder<Expose>,
+    RuntimeBuilder<Plugin>,
     PluginError,
-    Handler<Pkg, Id, Expose> | DependencyServices<Deps>
+    Handler<Pkg, Id, Plugin> | DependencyServices<Deps>
   > {
-    const { toolkit: exposeToolkit, handler } = this;
+    const { plugin, handler } = this;
 
     return Effect.gen(function* () {
       const onRuntime = yield* handler.pipe(Effect.flatten);
@@ -142,51 +159,68 @@ export class ToolRuntime<
 
       return Effect.fnUntraced(function* <Source extends Tools>(toolkit: Toolkit.Toolkit<Source>) {
         const source = yield* Effect.context<SourceServices<Source>>();
-
-        const exposed = Effect.isEffect(exposeToolkit)
-          ? exposeToolkit
-          : exposeToolkit(toolkit.tools);
-
         const input = yield* runtimeInput(toolkit, source);
-        const handlers = onRuntime(input);
 
-        const handlerContext = yield* exposed.toHandlers(
-          Effect.isEffect(handlers) ? handlers.pipe(Effect.provideContext(context)) : handlers,
-        );
+        const buildHandlers = Effect.gen(function* () {
+          const handlers = onRuntime(input);
 
-        return yield* exposed.pipe(Effect.provideContext(handlerContext));
+          const effect = Effect.isEffect(handlers)
+            ? handlers.pipe(Effect.provideContext(context))
+            : Effect.succeed(handlers);
+
+          return yield* effect;
+        });
+
+        const toolHandler: Effect.Effect<
+          ToolPlugin.ToolHandler<any, any, any, any, any>,
+          PluginError
+        > = Effect.map(buildHandlers, (handlers) => () => Effect.succeed(handlers));
+
+        return yield* plugin.toHandlers(toolHandler);
       });
     });
   }
 
   toHandlers(
-    onRuntime: OnRuntime<Expose, DependencyServices<Deps>>,
-  ): Effect.Effect<Context.Context<Handler<Pkg, Id, Expose>>> {
+    onRuntime: OnRuntime<Plugin, DependencyServices<Deps>>,
+  ): Effect.Effect<Context.Context<Handler<Pkg, Id, Plugin>>> {
     const effect = Effect.isEffect(onRuntime) ? onRuntime : Effect.succeed(onRuntime);
 
     return Effect.succeed(Context.make(this.handler, effect));
   }
 
   toLayer(
-    onRuntime: OnRuntime<Expose, DependencyServices<Deps>>,
-  ): Layer.Layer<Handler<Pkg, Id, Expose>> {
+    onRuntime: OnRuntime<Plugin, DependencyServices<Deps>>,
+  ): Layer.Layer<Handler<Pkg, Id, Plugin>> {
     return Layer.effectContext(this.toHandlers(onRuntime));
   }
 }
 
-export type Any = ToolRuntime<string, string, any, any>;
+export type Any = ToolRuntime<string, string, AnyPlugin, any>;
 
 export type ExposeOf<Runtime> =
-  Runtime extends ToolRuntime<any, any, infer Expose extends Tools, any> ? Expose : never;
+  Runtime extends ToolRuntime<any, any, infer Plugin extends AnyPlugin, any>
+    ? ToolsOfPlugin<Plugin>
+    : never;
 
 export type RequirementOf<Runtime> =
-  Runtime extends ToolRuntime<infer Pkg, infer Id, infer Expose, infer Deps extends Dependencies>
-    ? Handler<Pkg, Id, Expose> | DependencyServices<Deps>
+  Runtime extends ToolRuntime<
+    infer Pkg,
+    infer Id,
+    infer Plugin extends AnyPlugin,
+    infer Deps extends Dependencies
+  >
+    ? Handler<Pkg, Id, Plugin> | DependencyServices<Deps>
     : never;
 
 export type RuntimeHandlerOf<Runtime> =
-  Runtime extends ToolRuntime<any, any, infer Expose extends Tools, infer Deps extends Dependencies>
-    ? RuntimeHandler<Expose, DependencyServices<Deps>>
+  Runtime extends ToolRuntime<
+    any,
+    any,
+    infer Plugin extends AnyPlugin,
+    infer Deps extends Dependencies
+  >
+    ? RuntimeHandler<Plugin, DependencyServices<Deps>>
     : never;
 
 type Options<Deps extends Dependencies = Dependencies> = { readonly dependencies?: Deps };
@@ -195,14 +229,15 @@ type Make = {
   <
     const Pkg extends string,
     const Id extends string,
-    Expose extends Tools,
+    Plugin extends AnyPlugin,
     const Deps extends Dependencies = readonly [],
   >(
-    toolkit: ExposeToolkit<Expose>,
+    plugin: Plugin,
     packageName: Pkg,
     id: Id,
     options?: Options<Deps>,
-  ): ToolRuntime<Pkg, Id, Expose, Deps>;
+  ): ToolRuntime<Pkg, Id, Plugin, Deps>;
+
   <
     const Pkg extends string,
     const Id extends string,
@@ -211,29 +246,29 @@ type Make = {
     packageName: Pkg,
     id: Id,
     options?: Options<Deps>,
-  ): <Expose extends Tools>(toolkit: ExposeToolkit<Expose>) => ToolRuntime<Pkg, Id, Expose, Deps>;
+  ): <Plugin extends AnyPlugin>(plugin: Plugin) => ToolRuntime<Pkg, Id, Plugin, Deps>;
 };
 
 export const make: Make = dual(
-  (args) => Predicate.isFunction(args[0]) || Effect.isEffect(args[0]),
+  (args) => Predicate.isObject(args[0]) && ToolPlugin.ToolPluginTypeId in args[0],
   <
     const Pkg extends string,
     const Id extends string,
-    Expose extends Tools,
+    Plugin extends AnyPlugin,
     const Deps extends Dependencies = readonly [],
   >(
-    toolkit: ExposeToolkit<Expose>,
+    plugin: Plugin,
     packageName: Pkg,
     id: Id,
     options?: Options<Deps>,
-  ): ToolRuntime<Pkg, Id, Expose, Deps> => {
+  ): ToolRuntime<Pkg, Id, Plugin, Deps> => {
     const dependencies = options?.dependencies ?? [];
 
     // SAFETY: when dependencies are omitted, `Deps` defaults to the empty tuple.
     return new ToolRuntime({
       packageName,
       id,
-      toolkit,
+      plugin,
       dependencies: dependencies as Deps,
     });
   },
