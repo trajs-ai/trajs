@@ -211,33 +211,22 @@ const makeRun = <Kits extends PluginKits.Any>(
         Effect.forkScoped,
       );
 
-      const written = yield* Queue.unbounded<string>();
-
-      const cacheFiber = yield* cached.stream.pipe(
-        Stream.tap((part) => Queue.offer(written, part.uuid)),
-        Stream.runDrain,
-        Effect.forkScoped,
-      );
-
       const waitForConsumer = <A, E>(fiber: Fiber.Fiber<A, E>) =>
         Fiber.join(fiber).pipe(Effect.flatMap(() => Effect.never));
 
-      const waitForFailure = Effect.race(waitForConsumer(cacheFiber), waitForConsumer(storeFiber));
+      const waitForStore = waitForConsumer(storeFiber);
 
-      const awaitWritten = (uuid: string) =>
-        Effect.gen(function* () {
-          let next = yield* Queue.take(written).pipe(Effect.race(waitForFailure));
-
-          while (next !== uuid) {
-            next = yield* Queue.take(written).pipe(Effect.race(waitForFailure));
-          }
-        });
+      const awaitAvailable = (uuid: string) =>
+        cached.awaitPart(uuid).pipe(
+          Effect.flatMap((available) => (available ? Effect.void : ProduceError.ended())),
+          Effect.race(waitForStore),
+        );
 
       const appendPart = (part: Session.SessionParts<Extkits>) =>
         Effect.gen(function* () {
           if (!(yield* Queue.offer(queue, part))) return yield* ProduceError.ended();
 
-          yield* awaitWritten(part.uuid);
+          yield* awaitAvailable(part.uuid);
         });
 
       const appendPrompt = (prompt: Prompt.Prompt, modelId?: string) =>
@@ -347,7 +336,7 @@ const makeRun = <Kits extends PluginKits.Any>(
       yield* Queue.shutdown(queue);
 
       const [cacheResult, storeResult] = yield* Effect.all([
-        Fiber.await(cacheFiber),
+        cached.done.pipe(Effect.exit),
         Fiber.await(storeFiber),
       ]);
 
