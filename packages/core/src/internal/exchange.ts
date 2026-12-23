@@ -48,15 +48,13 @@ const once = <Key, Value>(build: (key: Key) => Value) => {
 
 const makeBodyEncoder = <Extkits extends ExtensionKits.Any>(extkits: Extkits) => {
   const response = encodeBinary(
-    Session.ResponsePartBody<Extkits["tool"], Extkits["response"]>({
+    Session.ResponsePartBody({
       tool: extkits.tool,
       response: extkits.response,
     }),
   );
 
-  const encodeSessionBody = encodeBinary(
-    Trajectory.SessionPartBody<Extkits["session"]>({ session: extkits.session }),
-  );
+  const encodeSessionBody = encodeBinary(Trajectory.SessionPartBody({ session: extkits.session }));
 
   const sessionBodyOf = (
     session: Trajectory.SessionPart<Extkits["session"]>["session"],
@@ -81,8 +79,8 @@ const makeBodyEncoder = <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
     Effect.Effect<Uint8Array, Schema.SchemaError, ExtensionKits.EncodingServices<Extkits>>
   >()({
     Response: response,
-    Metric: encodeBinary(Session.MetricPartBody<Extkits["metric"]>({ metric: extkits.metric })),
-    Event: encodeBinary(Session.EventPartBody<Extkits["event"]>({ event: extkits.event })),
+    Metric: encodeBinary(Session.MetricPartBody({ metric: extkits.metric })),
+    Event: encodeBinary(Session.EventPartBody({ event: extkits.event })),
     Session: (part) => encodeSessionBody(sessionBodyOf(part.session)),
   });
 };
@@ -248,21 +246,17 @@ const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
   const eventTags = new Set<string>(Object.keys(extkits.event.exts));
 
   const response = decodeBinary(
-    Session.ResponsePartBody<Extkits["tool"], Extkits["response"]>({
+    Session.ResponsePartBody({
       tool: extkits.tool,
       response: extkits.response,
     }),
   );
 
-  const metric = decodeBinary(
-    Session.MetricPartBody<Extkits["metric"]>({ metric: extkits.metric }),
-  );
+  const metric = decodeBinary(Session.MetricPartBody({ metric: extkits.metric }));
 
-  const event = decodeBinary(Session.EventPartBody<Extkits["event"]>({ event: extkits.event }));
+  const event = decodeBinary(Session.EventPartBody({ event: extkits.event }));
 
-  const sessionBody = decodeBinary(
-    Trajectory.SessionPartBody<Extkits["session"]>({ session: extkits.session }),
-  );
+  const sessionBody = decodeBinary(Trajectory.SessionPartBody({ session: extkits.session }));
 
   const { prompt, patch } = EventExtension.UnknownEvent.fields;
 

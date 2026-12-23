@@ -60,15 +60,66 @@ export const EventPartMeta = Schema.TaggedStruct("Event", {
   extTag: Schema.String,
 }) satisfies Schema.Codec<Session.EventPartMeta, EventPartMetaEncoded>;
 
+const SessionMetaFields = {
+  name: Schema.optional(Schema.String),
+  description: Schema.optional(Schema.String),
+};
+
+type MainSessionMetaEncoded = Readonly<{
+  _tag: "main";
+  id: typeof SessionExtension.mainSessionId;
+  name?: string;
+  description?: string;
+}>;
+
+const MainSessionMeta = Schema.TaggedStruct("main", {
+  id: Schema.Literal(SessionExtension.mainSessionId),
+  ...SessionMetaFields,
+}) satisfies Schema.Codec<SessionExtension.MainSessionMeta, MainSessionMetaEncoded>;
+
+type SubSessionMetaEncoded = Readonly<{
+  _tag: "sub";
+  id: number;
+  fork: Uint8Array;
+  name?: string;
+  description?: string;
+}>;
+
+const SubSessionMeta = Schema.TaggedStruct("sub", {
+  id: Schema.Finite,
+  fork: UuidFromByte,
+  ...SessionMetaFields,
+}) satisfies Schema.Codec<SessionExtension.SubSessionMeta, SubSessionMetaEncoded>;
+
+type ResumeSessionMetaEncoded = Readonly<{
+  _tag: "resume";
+  id: number;
+  name?: string;
+  description?: string;
+}>;
+
+const ResumeSessionMeta = Schema.TaggedStruct("resume", {
+  id: Schema.Finite,
+  ...SessionMetaFields,
+}) satisfies Schema.Codec<SessionExtension.ResumeSessionMeta, ResumeSessionMetaEncoded>;
+
+type SessionMetaEncoded = MainSessionMetaEncoded | SubSessionMetaEncoded | ResumeSessionMetaEncoded;
+
+const SessionMeta = Schema.Union([
+  MainSessionMeta,
+  SubSessionMeta,
+  ResumeSessionMeta,
+]) satisfies Schema.Codec<SessionExtension.SessionMeta, SessionMetaEncoded>;
+
 export type SessionPartMetaEncoded = Readonly<{
   _tag: "Session";
   uuid: Uint8Array;
-  session: SessionExtension.SessionMetaEncoded;
+  session: SessionMetaEncoded;
 }>;
 
 export const SessionPartMeta = Schema.TaggedStruct("Session", {
   uuid: UuidFromByte,
-  session: SessionExtension.SessionMeta,
+  session: SessionMeta,
 }) satisfies Schema.Codec<Trajectory.SessionPartMeta, SessionPartMetaEncoded>;
 
 export const PartMeta = Schema.Union([
@@ -84,15 +135,18 @@ export const PartMetaArray = Schema.Array(PartMeta);
 
 export type PartMetaArray = Schema.Schema.Type<typeof PartMetaArray>;
 
-export const PartBody = <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
+export const PartBody = <Extkits extends ExtensionKits.Any>({
+  tool,
+  response,
+  metric,
+  event,
+  session,
+}: Extkits) =>
   Schema.Union([
-    Session.ResponsePartBody<Extkits["tool"], Extkits["response"]>({
-      tool: extkits.tool,
-      response: extkits.response,
-    }),
-    Session.MetricPartBody<Extkits["metric"]>({ metric: extkits.metric }),
-    Session.EventPartBody<Extkits["event"]>({ event: extkits.event }),
-    Trajectory.SessionPartBody<Extkits["session"]>({ session: extkits.session }),
+    Session.ResponsePartBody<Extkits["tool"], Extkits["response"]>({ tool, response }),
+    Session.MetricPartBody({ metric }),
+    Session.EventPartBody({ event }),
+    Trajectory.SessionPartBody({ session }),
   ]);
 
 export type PartBody<Extkits extends ExtensionKits.Any> = Schema.Schema.Type<
@@ -127,7 +181,7 @@ export const MetricPart = <Extkits extends ExtensionKits.Any>(
 > =>
   Schema.Struct({
     ...MetricPartMeta.fields,
-    ...Session.MetricPartBody<Extkits["metric"]>({ metric: extkits.metric }).fields,
+    ...Session.MetricPartBody({ metric: extkits.metric }).fields,
   });
 
 export const EventPart = <Extkits extends ExtensionKits.Any>(
@@ -140,7 +194,7 @@ export const EventPart = <Extkits extends ExtensionKits.Any>(
 > =>
   Schema.Struct({
     ...EventPartMeta.fields,
-    ...Session.EventPartBody<Extkits["event"]>({ event: extkits.event }).fields,
+    ...Session.EventPartBody({ event: extkits.event }).fields,
   });
 
 export const SessionPart = <Extkits extends ExtensionKits.Any>(
