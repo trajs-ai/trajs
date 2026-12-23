@@ -9,19 +9,18 @@ import {
   SessionExtension,
   SessionFile,
   Trajectory,
-  TrajectoryFile,
+  type TrajectoryFile,
   TrajectoryError,
   TrajectoryStore,
 } from "@trajs/core";
 import type * as EventExtensionKit from "@trajs/core/EventExtensionKit";
 import type * as MetricExtensionKit from "@trajs/core/MetricExtensionKit";
-import * as Produce from "@trajs/core/produce";
 import {
   Array as Arr,
+  type Cause,
   Data,
   Effect,
   Effectable,
-  Exit,
   Fiber,
   Predicate,
   Queue,
@@ -137,10 +136,17 @@ const makeRun = <Kits extends PluginKits.Any>(
         return Effect.fromOption(models.get(modelId), () => new ModelNotFound({ modelId }));
       };
 
-      const queue = yield* Produce.SessionQueue.make(extkits)();
+      const sessionId = SessionExtension.mainSessionId;
+      const parts = Session.parts(extkits);
+      const processEnd = Symbol();
+
+      type Entry = Trajectory.TrajectoryParts<Extkits> | typeof processEnd;
+
+      const queue = yield* Queue.unbounded<Entry, Cause.Done>();
+      const isPart = (entry: Entry) => entry !== processEnd;
 
       const mainSession = SessionExtension.MainSession(extkits.session).make({
-        id: SessionExtension.mainSessionId,
+        id: sessionId,
         extensions: {},
       });
 
@@ -148,72 +154,35 @@ const makeRun = <Kits extends PluginKits.Any>(
         session: mainSession,
       });
 
-      const base = Stream.make(sessionPart).pipe(Stream.concat(Stream.fromQueue(queue)));
-
-      const trajectory: Trajectory.Trajectory<
-        Extkits,
-        HarnessError,
-        RuntimeDependencies<Kits>
-      > = harness.pluginKits.metric.plugins.length === 0
-        ? base
-        : yield* Effect.gen(function* () {
-            const [mainSource, metricSource] = yield* base.pipe(
-              Stream.broadcastN({ n: 2, capacity: 16 }),
-            );
-
-            const metricPart = Session.MetricPart({ metric: extkits.metric });
-
-            const metrics = metricProducer(
-              Trajectory.castKits(metricSource, ExtensionKits.empty),
-            ).pipe(
-              Stream.map((metric) =>
-                metricPart.make({ extTag: metric._tag, metric, attach: metric.attach }),
-              ),
-              Stream.tap(file.append),
-            );
-
-            return mainSource.pipe(Stream.merge(metrics));
-          });
-
-      yield* file.append(sessionPart);
-
-      const storeSink = yield* store.write(extkits)(harness.id);
-
-      const storeFiber = yield* Stream.run(trajectory, storeSink).pipe(
-        Effect.asVoid,
-        Effect.forkScoped,
-      );
-
-      const waitForWorker = <A, E>(fiber: Fiber.Fiber<A, E>) =>
-        Fiber.join(fiber).pipe(Effect.flatMap(() => ProduceError.ended()));
-
-      const appendPart = (part: Session.SessionParts<Extkits>) =>
+      const appendPart = (part: Trajectory.TrajectoryParts<Extkits>) =>
         Effect.gen(function* () {
           yield* file.append(part);
 
           if (!(yield* Queue.offer(queue, part))) return yield* ProduceError.ended();
         });
 
+      yield* appendPart(sessionPart);
+
+      const storeSink = yield* store.write(extkits)(harness.id);
+
+      const [output, storeSource, metricSource] = yield* Stream.fromQueue(queue).pipe(
+        Stream.broadcastN({ n: 3, capacity: 16 }),
+      );
+
+      const storeFiber = yield* storeSource.pipe(
+        Stream.filter(isPart),
+        Stream.run(storeSink),
+        Effect.asVoid,
+        Effect.forkScoped,
+      );
+
       const appendPrompt = (prompt: Prompt.Prompt, modelId?: string) =>
-        appendPart(
-          queue.parts.prompt({
-            sessionId: queue.sessionId,
-            content: prompt.content,
-            modelId,
-          }),
-        );
+        appendPart(parts.prompt({ sessionId, content: prompt.content, modelId }));
 
       const appendEvents = (events: ReadonlyArray<EventExtension.Event<EventExtension.Any>>) =>
         Effect.forEach(
           events,
-          (event) =>
-            appendPart(
-              queue.parts.event({
-                sessionId: queue.sessionId,
-                extTag: event._tag,
-                event,
-              }),
-            ),
+          (event) => appendPart(parts.event({ sessionId, extTag: event._tag, event })),
           { discard: true },
         );
 
@@ -257,17 +226,11 @@ const makeRun = <Kits extends PluginKits.Any>(
             prompt: Prompt.concat(history, prompt),
           });
 
-          const parts = yield* Schema.decodeUnknownEffect(responseSchema)(response.content);
+          const content = yield* Schema.decodeUnknownEffect(responseSchema)(response.content);
 
           yield* Effect.forEach(
-            parts,
-            (part) =>
-              appendPart(
-                queue.parts.response({
-                  sessionId: queue.sessionId,
-                  response: part,
-                }),
-              ),
+            content,
+            (part) => appendPart(parts.response({ sessionId, response: part })),
             { discard: true },
           );
         });
@@ -296,23 +259,41 @@ const makeRun = <Kits extends PluginKits.Any>(
         }
       });
 
-      const result = yield* process.pipe(Effect.raceFirst(waitForWorker(storeFiber)), Effect.exit);
+      const metrics = metricSource.pipe(
+        Stream.takeWhile(isPart),
+        Stream.filter((part) => !Predicate.isTagged(part, "Metric")),
+        Trajectory.castKits(ExtensionKits.empty),
+        Stream.toPull,
+        Effect.map((pull) => Stream.fromPull(Effect.succeed(pull))),
+        Effect.map(metricProducer),
+        Stream.unwrap,
+        Stream.runForEach((metric) =>
+          appendPart(parts.metric({ extTag: metric._tag, metric, attach: metric.attach })),
+        ),
+      );
 
-      yield* Queue.end(queue);
+      const processFiber = yield* process.pipe(
+        Effect.ensuring(Queue.offer(queue, processEnd)),
+        Effect.exit,
+        Effect.zip(metrics, { concurrent: true }),
+        Effect.flatMap(([result]) => result),
+        Effect.raceFirst(Fiber.join(storeFiber).pipe(Effect.flatMap(() => ProduceError.ended()))),
+        Effect.ensuring(Queue.end(queue)),
+        Effect.forkScoped,
+      );
 
-      const storeResult = yield* Fiber.await(storeFiber);
+      return output.pipe(
+        Stream.filter(isPart),
+        Stream.onEnd(
+          Effect.gen(function* () {
+            const storeResult = yield* Fiber.await(storeFiber);
 
-      yield* Exit.match(result, {
-        onFailure: Effect.failCause,
-        onSuccess: Effect.succeed,
-      });
-      yield* Exit.match(storeResult, {
-        onFailure: Effect.failCause,
-        onSuccess: Effect.succeed,
-      });
-
-      return TrajectoryFile.toStream(file);
-    }).pipe(Effect.scoped, Stream.unwrap);
+            yield* Fiber.join(processFiber);
+            yield* storeResult;
+          }),
+        ),
+      );
+    }).pipe(Stream.unwrap);
 
   const trajectory = Effect.gen(function* () {
     const store = yield* TrajectoryStore.TrajectoryStore;
