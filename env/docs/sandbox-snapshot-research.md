@@ -11,6 +11,205 @@
 | Archil | Yes | Yes (pause) | Yes |
 | AgentENV | Yes | Yes | Yes |
 
+## Resource configuration
+
+### Boat
+
+Configurable items:
+
+- `type` (`--type` on create): machine size. `small` = 2 vCPU / 4 GB / 51 GB; `default` = 4 / 8 / 51; `large` = 8 / 16 / 111 ($100 plan); `xlarge` = 16 / 32 / 251 ($250 plan). Default is `default`.
+- No CPU-only or memory-only setting: the size picks CPU, memory and disk together.
+- No GPU setting: all sizes are x86_64 and no size has a GPU.
+
+Constraints:
+
+- These four sizes are the only sizes; there is no custom size and nothing above `xlarge`. Below the plan, the create fails with `403 machine_class_plan_required`.
+- Stop, resume and fork keep the size; a fork gets the source sandbox's size. Change it by stopping and resuming with `--type`.
+
+### E2B
+
+Configurable items:
+
+- `cpuCount` / `cpu_count` on `Template.build`: the template's CPU cores; every sandbox from a fixed template uses it.
+- `memoryMB` / `memory_mb` on `Template.build`: the template's memory.
+- `maxCpuCount` / `max_cpu_count` and `maxMemoryMB` / `max_memory_mb` on `Template.build`: per-sandbox maximums, which turn the template into a resizable one.
+- `cpuCount` / `memoryMB` on `Sandbox.create`: the size this sandbox chooses, on a resizable template only.
+- `cpuCount` / `memoryMB` inside `onResume` on `Sandbox.connect`: the size a paused sandbox comes back with.
+- `minFreeDiskMb` / `min_free_disk_mb` on `Template.build`: free disk target after the build (default 10 GiB Hobby, 20 GiB Pro/Enterprise; up to 25 GiB Hobby, 50 GiB Pro).
+- No GPU option in the SDKs, CLI, API or a template definition.
+
+Constraints:
+
+- Resizable templates are private beta (SDK 2.64 for CPU, 2.66 for memory and resume sizing). CPU is any whole count from 1 to the maximum (an even maximum, or 1); memory is the template value up to the maximum in 128 MiB steps, capped by default at 3x the template value.
+- On a fixed template only its own `cpuCount` and `memoryMB` are accepted. A running sandbox is never resized; sizes are chosen only when it starts.
+- Disk is not configurable per sandbox: `diskSizeMB` is an API response field.
+- Plan ceilings: 8 vCPU / 8 GiB on Hobby, up to 32 vCPU / 32 GiB on Pro and Enterprise.
+
+### Daytona
+
+Configurable items:
+
+- `resources.cpu`: cores, default 0.5, minimum 0.125, maximum the CPU limit (limit default 16 cores).
+- `resources.memory_mib`: MiB, default 1024, minimum 512, maximum the memory limit.
+- `resources.disk_mib`: writable disk in MiB, default 512 (10240 when CPU or memory is set), minimum 10240, limit default 256 GiB.
+- GPU: `daytona.v2.create_gpu(imageId, gpu_type=..., gpu_count=...)`. `gpu_count` 1–8 whole cards (max 1 with `gb10`); `gpu_type` is one type or a list in order of preference, from GB10 (DGX Spark), RTX 4090, RTX 5090, L40S, RTX PRO 6000, H100, H200, B200, B300, AMD MI355X. The GPU class also takes `resources` for CPU and memory.
+- Snapshot records `cpu`, `mem` and `disk` (GiB), so sandboxes from one snapshot share that shape.
+
+Constraints:
+
+- A sandbox created from an image sets `resources` on the create parameters; a sandbox created from a snapshot inherits the resources defined on the snapshot.
+- Resize: on a running sandbox CPU and memory can be increased without interruption; decreasing CPU or memory, or increasing disk, needs a stop first. Disk only grows and GPU allocation cannot be resized.
+- Every allocation must stay within the organization's per-sandbox limits. GPU sandboxes are never persistent (no stop/start/pause).
+
+### Modal
+
+Configurable items:
+
+- `cpu`: physical cores (1 core = 2 vCPUs), fractional, or (request, limit). Default request 0.125, range 0.125–64; the default limit is request + 16 cores.
+- `memory`: MiB, or (request, limit). Default request 128, range 128–336 GiB for CPU-only sandboxes; GPU sandboxes allow at least 1 TiB depending on the model.
+- `gpu`: a type or list of types, e.g. `"A100"`, `"T4:2"`, `"A100-80GB:4"` (`gpu?` / `gpuTypes` in the SDKs).
+- No disk field.
+
+Constraints:
+
+- Sandboxes burst above their request and are billed `max(request, actual)`. Requests exceeding the maximum are rejected with `InvalidError`.
+- Disk requests are billed by raising the memory request at 20:1 (500 GiB disk -> 25 GiB memory).
+- Memory snapshots are not available for GPU sandboxes.
+
+### Archil
+
+Configurable items:
+
+- `vcpu_count`: 1–32 vCPU per sandbox.
+- `mem_size_mib`: 256–65536 (0.25–64 GiB) per sandbox.
+- No disk size field: the root filesystem is an Archil disk, and `mounts` attaches additional existing disks at guest paths.
+- No GPU: Firecracker microVMs only, and GPU support is not documented.
+
+Constraints:
+
+- That is the full supported range; no other size fields exist.
+- Fork takes no CPU or memory fields; children inherit the source sandbox's CPU, memory and disk state.
+
+### AgentENV
+
+Configurable items:
+
+- `--cpu` on `aenv pull` / `aenv build`: template vCPUs, default `[machine].vcpu_count` from the server config (2).
+- `--memory` on `aenv pull` / `aenv build`: template memory in MiB, default `[machine].mem_size_mib` (1024).
+- `--cpu`, `--memory` and `--disk-size-mb` on a cold start (`aenv start --cold <image>`): per-sandbox overrides; disk must be at least 1024 MiB and a multiple of 1024.
+- No GPU option today: Firecracker boots Linux guests with no PCI bus or VFIO passthrough. A QEMU backend for GPU, Windows and macOS is an open proposal (issues #390, #520), not shipped.
+
+Constraints:
+
+- A warm start from a template or snapshot inherits CPU, memory and disk and cannot override them.
+- A snapshot saves CPU / memory / disk settings; fork children inherit them together with filesystem, memory and network policy, and run on the same node.
+
+## Network policy
+
+### Boat
+
+Configurable items:
+
+- `network.mode`: `open` (default), `deny` (no outbound at all, including raw TCP over IPv4 and IPv6), `allow` (only the entries in `network.allow`). Set at create (`boat new --network ...`) or with `boat network set` / `PUT /sandboxes/{id}/network`.
+- `network.allow`: up to 100 entries, each a domain, a wildcard (`*.github.com`) or a public IP / CIDR range. A domain entry allows TCP 443 and 80 to that name; a wildcard matches the domain and every subdomain; an IP or CIDR allows all protocols and ports except TCP 25. Domain entries do not allow SSH or a database port unless its IP or CIDR is added.
+- `inbound`: `boat-only` (optionally with `inboundAllow` addresses) stops code inside from making a port public.
+- `httpsAllow` / `httpsAllowAdd`: limits managed port URLs to your reverse proxy's addresses or CIDRs.
+- No outbound proxy setting.
+
+Constraints:
+
+- Outbound TCP port 25 is refused in every mode. Snapshots, restores, the boat API, the AI credentials proxy, `boat exec`, file transfers and public URLs keep working in every mode.
+- A change on a running sandbox also closes open connections the new mode does not allow. The policy stays across stop, resume, host move, fork (a fork copies its source's policy) and saved snapshots (a sandbox from one starts with the policy the saved sandbox had).
+- Changing a policy needs network controls ($500/month plan or a grandfathered account, else `403 plan_required`) and an API key with the `network.write` action (only `admin` and `evals` presets). Widening, keeping or removing a limit works on any plan.
+- Rules added inside the sandbox with `ufw` / `iptables` are not kept by snapshots and can be removed by root; the network policy is enforced outside the sandbox.
+
+### E2B
+
+Configurable items:
+
+- `allowInternetAccess` / `allow_internet_access`: boolean, default true; false is equivalent to `network.denyOut: ['0.0.0.0/0']`.
+- `network.allowOut`: IP addresses, CIDR blocks and domain names.
+- `network.denyOut`: IP addresses, CIDR blocks and domain names; all traffic is expressed as `0.0.0.0/0` (the SDK selector callback `({ allTraffic }) => [allTraffic]` is the recommended form).
+- `network.allowPublicTraffic`, `network.exposeLocalhostPorts`: inbound exposure of the sandbox.
+- `network.dnsServers`, `network.httpsPorts`, `network.maskRequestHost`.
+- `network.egressProxy`: bring-your-own SOCKS5 proxy (`address`, `username`, `password`, optional `tls` with `caCert`).
+- `PUT /sandboxes/{sandboxID}/network` replaces the policy on a running sandbox.
+
+Constraints:
+
+- Outbound internet is on by default; the BYOP proxy tunnels TCP only, filtering runs before the proxy, and egress fails closed if the proxy is unreachable.
+
+### Daytona
+
+Configurable items:
+
+- v2 `network_policy.block_all`: boolean, deny all egress not explicitly allowed.
+- v2 `network_policy.allow_domains`: up to 10 domains, with `*.daytona.io` wildcard form.
+- v2 `network_policy.allow_cidrs`: allowed CIDR ranges.
+- v2 `network_policy.outbound_proxy`: `url` (http or https) plus optional credentials secret (project secret holding `username:password`, needs an https URL); create time only.
+- v0 `networkAllowList` (IPv4 CIDRs), `domainAllowList` (domains and wildcards), `networkBlockAll` (boolean).
+- Ports API for inbound exposure.
+
+Constraints:
+
+- The v0 fields are mutually exclusive: at most one non-empty value, empty-string lists count as unset, a conflicting combination returns `400`.
+- A domain allow list implies blocking all other egress, and a non-null domain list cannot be combined with `block_all: false`.
+- Network limits are enforced outside the sandbox, per sandbox.
+- Organization tier applies first: Tier 1 and 2 restrict network at the organization level and sandbox settings cannot override them; Tier 3 and 4 give full internet by default and a sandbox-level allow list or block-all is strict (essential services such as GitHub, npm and PyPI no longer bypass it).
+- Updates apply asynchronously; the API reports `desired` and `applied` revisions with an ETag for conditional updates or reset. A sandbox installs dependencies with open egress and switches to block-all before untrusted code runs, staying in place.
+
+### Modal
+
+Configurable items:
+
+- `block_network`: boolean, default false; blocks all outbound traffic for the sandbox's lifetime and is irrevocable.
+- `outbound_policy`: an ordered list of `OutboundPolicy` routes, the last of which must be `OutboundRoute.any()` (allow) or `OutboundRoute.any().block()` (deny everything not matched). Route kinds: `OutboundRoute.tls(domains=[...])` allows TLS by SNI, `OutboundRoute.https(domains=[...], header_replacements=[...])` also verifies the `Host` header and can inject secrets without exposing them, `OutboundRoute.ip(cidrs=[...])` allows by address.
+- `allow_tls_decryption`: boolean on `OutboundPolicy`, creation time only; required for `https()` routes and secret injection.
+- `inbound_cidr_allowlist` and exposed ports (`encrypted_ports`, `h2_ports`, `unencrypted_ports`).
+- `set_outbound_policy()` changes a running sandbox's policy, including one created without a policy. `outbound_cidr_allowlist`, `outbound_domain_allowlist` and `_experimental_outbound_policy` are deprecated in favor of `outbound_policy`.
+
+Constraints:
+
+- Default: outbound connections to any public IP, while private, link-local and other reserved ranges are dropped; no incoming connections.
+- The first matching route handles the traffic and no later route has any effect. A policy ending in `.block()` filters DNS: names get NXDOMAIN unless a `tls` or `https` route matches.
+- `*.example.com` does not match `example.com`; list both.
+
+### Archil
+
+Configurable items:
+
+- `network.egress.default`: `allow` or `deny`; `deny` blocks all egress not explicitly allowed.
+- `network.egress.allow` and `network.egress.deny`: lists of CIDRs or domains.
+- `network.egress.drain_on_pause`: hostname selectors (e.g. `bedrock-runtime.*.amazonaws.com`).
+- Per-host request rules: a `transform` that adds headers (credential brokering) and a `forward_url` (egress forwarding).
+- Port exposure for inbound; ports and services are private until exposed.
+- `PUT /api/sandboxes/{sid}/network` replaces the policy on a running sandbox; `GET` reads the committed policy.
+- No separate outbound proxy field.
+
+Constraints:
+
+- An update applies to new connections only, leaves the previous policy unchanged on rejection, is retained across later stops and resumes, and returns `409` on a stopped sandbox or a concurrent policy change. Existing network sessions are not terminated.
+- Domain rules match hostnames read from HTTP and TLS traffic on any port: SNI for HTTPS (traffic stays encrypted), `Host` header and URI authority for plain HTTP. Once a policy has a domain rule, connections without a hostname (SSH, databases) are blocked unless their IP or CIDR is allowed, even with `default: "allow"`. HTTP/3 is blocked when domain filters or `drain_on_pause` selectors are present.
+- TLS is decrypted only for hosts that need request-level work (`transform`, `forward_url`, `drain_on_pause`); Archil then installs an egress CA into the sandbox and sets `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE` and AWS bundle variables.
+- Plans: Developer, Team and Enterprise can set policies; a sandbox without a policy on those plans has unrestricted egress. On Free every sandbox uses a managed allow list (package registries, Git hosts, container registries, OS mirrors, model APIs) and custom policies return `403 sandbox_network_plan_required`.
+
+### AgentENV
+
+Configurable items:
+
+- Node level: `[network.egress].always_denied_cidrs` in the server config, applied before any sandbox policy and not overridable by `allowOut`.
+- Sandbox `allow_internet_access` (`allowInternetAccess` on cold start): boolean, default true; false rejects destinations not explicitly allowed.
+- Sandbox `network.allowOut`: IPv4 CIDRs, IPs and domain patterns (exact and `*.example.com`).
+- Sandbox `network.denyOut`: IPv4 CIDRs and IPs only; domains are not supported.
+- Sandbox `network.allowPublicTraffic`: boolean, default true; false requires the traffic access token (`e2b-traffic-access-token`).
+- No outbound proxy setting.
+
+Constraints:
+
+- Evaluation order: node deny, then `allowOut`, then `denyOut`, then `allow_internet_access`. `allowOut` overrides an overlapping user `denyOut` but not node-level internal/reserved denies.
+- Domain names work only in `allowOut` and only for HTTP/HTTPS, through a per-sandbox-namespace transparent egress proxy that redirects ports 80 and 443 and reads the Host header and SNI. When `allowOut` contains a domain, also set `denyOut: ["0.0.0.0/0"]` to block everything else.
+- Both warm starts (template or snapshot) and cold starts (OCI image) accept the network policy; it can be replaced later with an update request.
+
 ## Remote-operation daemon
 
 | Provider | In-sandbox daemon | Covers filesystem | Covers processes | Reachable from outside |
