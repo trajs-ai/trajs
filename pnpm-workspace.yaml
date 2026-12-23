@@ -9,6 +9,7 @@ packages:
   - eval/packages/*
   - harness/packages/*
   - olap/packages/*
+  - rl/packages/*
   - tools/*
   - ui/*
 
