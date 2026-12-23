@@ -8,6 +8,7 @@ packages:
   - env/alchemy/*
   - eval/packages/*
   - harness/packages/*
+  - harness/apps/*
   - olap/packages/*
   - rl/packages/*
   - tools/*
@@ -33,9 +34,11 @@ catalog:
   "@effect/platform-bun": ^4.2.1
   "@effect/platform-node": ^4.2.1
   "@effect/sql-clickhouse": ^4.2.1
+  "@effect/ui-opentui": ^4.2.1
   "@effect/tsgo": ^0.79.0
   "@hyperlark/hyperlark": ^0.1.0-beta.5
   "@noble/hashes": ^2.5.0
+  "@opentui/core": ^0.9.12
   "@types/bun": ^1.4.5
   "@types/node": ^26.6.12
   alchemy: ^2.0.0-beta.88
