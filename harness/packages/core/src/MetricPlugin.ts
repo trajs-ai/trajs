@@ -7,7 +7,7 @@ import {
   type Session,
   type TrajectoryError,
 } from "@trajs/core";
-import { Context, Effect, Effectable, Layer, Stream } from "effect";
+import { Context, Effect, Effectable, Layer, Sink, Stream } from "effect";
 
 import type { Dependencies, DependencyServices } from "#/internal/service.ts";
 
@@ -159,10 +159,27 @@ export class MetricPlugin<
       (
         producer: SessionProducer<Produce, MetricResult<Produce>, DependencyServices<Deps>>,
       ): MetricProducer<Produce, MetricResult<Produce>, DependencyServices<Deps>> =>
-      (stream) =>
-        Trajectory.sessionStreams(stream).pipe(
-          Stream.flatMap(([, session]) => producer(session), { concurrency: "unbounded" }),
+      (
+        stream: Trajectory.UnknownTrajectory<ProduceError> & {
+          readonly session?: Session.UnknownSession<ProduceError>;
+        },
+      ) => {
+        if (stream.session === undefined)
+          return Trajectory.sessionStreams(stream).pipe(
+            Stream.flatMap(([, session]) => producer(session), { concurrency: "unbounded" }),
+          );
+
+        // A session starts with its first content part.
+        return stream.session.pipe(
+          Stream.peel(Sink.take<Session.SessionParts<ExtensionKits.Empty>>(1)),
+          Effect.map(([head, tail]) =>
+            head.length === 0
+              ? Stream.empty
+              : producer(Stream.fromArray(head).pipe(Stream.concat(tail))),
+          ),
+          Stream.unwrap,
         );
+      };
 
     const handler: MetricProducerEffect<Produce, DependencyServices<Deps>> = Effect.isEffect(
       onProduce,

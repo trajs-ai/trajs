@@ -27,7 +27,7 @@ export type ExtensionKitsOf<Kits extends Any> = ExtensionKits.ExtensionKits<
   ExtensionKits.Empty["response"]
 >;
 
-export const extensionKits = <Kits extends Any>(kits: Kits): ExtensionKitsOf<Kits> =>
+export const toExtensionKits = <Kits extends Any>(kits: Kits): ExtensionKitsOf<Kits> =>
   ExtensionKits.make({
     event: kits.event.produce,
     metric: kits.metric.produce,
