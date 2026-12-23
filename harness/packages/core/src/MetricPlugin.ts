@@ -176,17 +176,13 @@ export class MetricPlugin<
 
 export type Any = MetricPlugin<string, string, MetricExtensionKit.Any, Dependencies>;
 
-export type ProduceOf<Plugin> =
-  Plugin extends MetricPlugin<any, any, infer Produce extends MetricExtensionKit.Any, any>
-    ? Produce
-    : never;
+export type ProduceOf<Plugin extends Any> = Plugin["produce"];
 
-export type RequirementOf<Plugin> =
-  Plugin extends MetricPlugin<infer Pkg, infer Id, infer Produce, any>
-    ? Handler<Pkg, Id, Produce>
-    : never;
+export type RequirementOf<Plugin extends Any> = Plugin["handler"]["Identifier"];
 
-export type ProducerOf<Plugin> = MetricProducer<ProduceOf<Plugin>>;
+export type ProducerOf<Plugin extends Any> = MetricProducer<ProduceOf<Plugin>>;
+
+export type DependenciesOf<Plugin extends Any> = DependencyServices<Plugin["dependencies"]>;
 
 type Make = {
   <

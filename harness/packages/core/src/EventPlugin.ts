@@ -130,13 +130,13 @@ export class EventPlugin<
 
 export type Any = EventPlugin<string, string, EventExtension.Any, Dependencies>;
 
-export type ProduceOf<Plugin> =
-  Plugin extends EventPlugin<any, any, infer Ext extends EventExtension.Any, any> ? Ext : never;
+export type ProduceOf<Plugin extends Any> = Plugin["produce"];
 
-export type RequirementOf<Plugin> =
-  Plugin extends EventPlugin<infer Pkg, infer Id, infer Ext, any> ? Handler<Pkg, Id, Ext> : never;
+export type RequirementOf<Plugin extends Any> = Plugin["handler"]["Identifier"];
 
-export type OnResponseOf<Plugin> = OnResponse<ProduceOf<Plugin>>;
+export type OnResponseOf<Plugin extends Any> = OnResponse<ProduceOf<Plugin>>;
+
+export type DependenciesOf<Plugin extends Any> = DependencyServices<Plugin["dependencies"]>;
 
 type Make = {
   <

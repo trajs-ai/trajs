@@ -3,12 +3,6 @@ import { Context, Effect, Effectable } from "effect";
 import { dual } from "effect/Function";
 
 import * as EventPlugin from "#/EventPlugin.ts";
-import type { Dependencies, DependencyServices } from "#/internal/service.ts";
-
-type DependenciesOfPlugin<Plugin> =
-  Plugin extends EventPlugin.EventPlugin<any, any, any, infer Deps extends Dependencies>
-    ? DependencyServices<Deps>
-    : never;
 
 type ExtensionKitOf<Ext extends EventExtension.Any> = ReturnType<
   typeof EventExtensionKit.make<[Ext]>
@@ -45,6 +39,15 @@ const mergeOnResponse =
 
 export type Any = EventPluginKit<EventExtensionKit.Any, any>;
 
+export type RequirementsOf<Plugins extends EventPlugin.Any> = EventPlugin.RequirementOf<Plugins>;
+
+export type DependenciesOf<Plugins extends EventPlugin.Any> = EventPlugin.DependenciesOf<Plugins>;
+
+export type OnResponseOf<Plugins extends EventPlugin.Any> = EventPlugin.OnResponse<
+  EventExtension.Any,
+  DependenciesOf<Plugins>
+>;
+
 type MergedPluginProduce<Plugins extends ReadonlyArray<EventPlugin.Any>> =
   EventExtensionKit.Merged<{
     readonly [Index in keyof Plugins]: ExtensionKitOf<EventPlugin.ProduceOf<Plugins[Index]>>;
@@ -65,7 +68,7 @@ export class EventPluginKit<
   Produce extends EventExtensionKit.Any = EventExtensionKit.Empty,
   Plugins extends EventPlugin.Any = never,
 > extends Effectable.Class<
-  EventPlugin.OnResponse<EventExtension.Any, DependenciesOfPlugin<Plugins>>,
+  EventPlugin.OnResponse<EventExtension.Any, EventPlugin.DependenciesOf<Plugins>>,
   never,
   EventPlugin.RequirementOf<Plugins>
 > {
@@ -80,7 +83,7 @@ export class EventPluginKit<
   }
 
   asEffect(): Effect.Effect<
-    EventPlugin.OnResponse<EventExtension.Any, DependenciesOfPlugin<Plugins>>,
+    EventPlugin.OnResponse<EventExtension.Any, EventPlugin.DependenciesOf<Plugins>>,
     never,
     EventPlugin.RequirementOf<Plugins>
   > {

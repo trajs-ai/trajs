@@ -2,15 +2,22 @@ import { MetricExtensionKit } from "@trajs/core";
 import { Context, Effect, Effectable, Stream } from "effect";
 import { dual } from "effect/Function";
 
-import type { Dependencies, DependencyServices } from "#/internal/service.ts";
 import * as MetricPlugin from "#/MetricPlugin.ts";
 
-type DependenciesOfPlugin<Plugin> =
-  Plugin extends MetricPlugin.MetricPlugin<any, any, any, infer Deps extends Dependencies>
-    ? DependencyServices<Deps>
-    : never;
-
 export type Any = MetricPluginKit<MetricExtensionKit.Any, any>;
+
+export type RequirementsOf<Plugins extends MetricPlugin.Any> = MetricPlugin.RequirementOf<Plugins>;
+
+export type DependenciesOf<Plugins extends MetricPlugin.Any> = MetricPlugin.DependenciesOf<Plugins>;
+
+export type ProducerOf<
+  Produce extends MetricExtensionKit.Any,
+  Plugins extends MetricPlugin.Any,
+> = MetricPlugin.MetricProducer<
+  Produce,
+  MetricPlugin.MetricResult<Produce>,
+  DependenciesOf<Plugins>
+>;
 
 type MergedPluginProduce<Plugins extends ReadonlyArray<MetricPlugin.Any>> =
   MetricExtensionKit.Merged<{
@@ -35,7 +42,7 @@ export class MetricPluginKit<
   MetricPlugin.MetricProducer<
     Produce,
     MetricPlugin.MetricResult<Produce>,
-    DependenciesOfPlugin<Plugins>
+    MetricPlugin.DependenciesOf<Plugins>
   >,
   never,
   MetricPlugin.RequirementOf<Plugins>
@@ -54,7 +61,7 @@ export class MetricPluginKit<
     MetricPlugin.MetricProducer<
       Produce,
       MetricPlugin.MetricResult<Produce>,
-      DependenciesOfPlugin<Plugins>
+      MetricPlugin.DependenciesOf<Plugins>
     >,
     never,
     MetricPlugin.RequirementOf<Plugins>
