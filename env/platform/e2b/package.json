@@ -41,7 +41,8 @@
     "prepublishOnly": "vp run build"
   },
   "dependencies": {
-    "e2b": "catalog:"
+    "@distilled.cloud/e2b": "catalog:",
+    "effect": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
