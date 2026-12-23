@@ -161,7 +161,7 @@ const applyHunk = (
     ),
     Match.tag("UpdateFile", ({ path, movePath, chunks }) =>
       updateFile(path, movePath, chunks).pipe(
-        Effect.tap(() => Effect.sync(() => affected.modified.push(path))),
+        Effect.tap(() => Effect.sync(() => affected.modified.push(movePath ?? path))),
       ),
     ),
     Match.exhaustive,

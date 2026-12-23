@@ -722,6 +722,9 @@ importers:
         specifier: 'catalog:'
         version: 4.2.1
     devDependencies:
+      '@trajs/env-platform-node':
+        specifier: workspace:*
+        version: link:../../../env/packages/platform-node
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
