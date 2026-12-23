@@ -104,10 +104,14 @@ export class SessionMetadata extends Schema.Class<
   ...MetadataFields,
 }) {}
 
-export class SessionExtensionMetadata extends Schema.Class<
+export class SessionExtensionMetadata extends Schema.TaggedClass<
   SessionExtensionMetadata,
   { readonly brand: unique symbol }
->("SessionExtensionMetadata")(MetadataFields) {}
+>()("SessionExtensionMetadata", {
+  packageName: Schema.String,
+  id: Schema.String,
+  ...MetadataFields,
+}) {}
 
 export class SessionExtension<
   const Pkg extends string,
@@ -134,7 +138,7 @@ export class SessionExtension<
     super();
 
     this.tag = `${packageName}/${id}` as const;
-    this.metadata = new SessionExtensionMetadata({ name, description });
+    this.metadata = new SessionExtensionMetadata({ packageName, id, name, description });
     this.session = session;
   }
 }

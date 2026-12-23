@@ -6,10 +6,12 @@ import { type ResponseTools, toResponseTool } from "#/internal/tool-extension.ts
 import * as Tool from "#/Tool.ts";
 import type * as ToolExtension from "#/ToolExtension.ts";
 
-export class ResponseExtensionMetadata extends Schema.Class<
+export class ResponseExtensionMetadata extends Schema.TaggedClass<
   ResponseExtensionMetadata,
   { readonly brand: unique symbol }
->("ResponseExtensionMetadata")({
+>()("ResponseExtensionMetadata", {
+  packageName: Schema.String,
+  id: Schema.String,
   name: Schema.optional(Schema.String),
   description: Schema.optional(Schema.String),
 }) {}
@@ -39,7 +41,7 @@ export class ResponseExtension<
     super();
 
     this.tag = `${packageName}/${id}` as const;
-    this.metadata = new ResponseExtensionMetadata({ name, description });
+    this.metadata = new ResponseExtensionMetadata({ packageName, id, name, description });
     this.response = response;
   }
 }

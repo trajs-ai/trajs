@@ -1,10 +1,12 @@
 import { VersionedSchema } from "@trajs/utils";
 import { Data, Schema } from "effect";
 
-export class MetricExtensionMetadata extends Schema.Class<
+export class MetricExtensionMetadata extends Schema.TaggedClass<
   MetricExtensionMetadata,
   { readonly brand: unique symbol }
->("MetricExtensionMetadata")({
+>()("MetricExtensionMetadata", {
+  packageName: Schema.String,
+  id: Schema.String,
   name: Schema.optional(Schema.String),
   description: Schema.optional(Schema.String),
 }) {}
@@ -53,7 +55,7 @@ export class MetricExtension<
     this.success = success;
     this.failure = failure;
     this.dataSchema = VersionedSchema.TaggedUnion({ Success: success, Failure: failure });
-    this.metadata = new MetricExtensionMetadata({ name, description });
+    this.metadata = new MetricExtensionMetadata({ packageName, id, name, description });
 
     this.metric = Metric<MetricExtension<Pkg, Id, Success, Failure>>(this);
   }

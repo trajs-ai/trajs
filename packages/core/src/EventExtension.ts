@@ -4,10 +4,12 @@ import { Data, Schema } from "effect";
 import { Empty } from "#/internal/schema.ts";
 import * as Prompt from "#/Prompt.ts";
 
-export class EventExtensionMetadata extends Schema.Class<
+export class EventExtensionMetadata extends Schema.TaggedClass<
   EventExtensionMetadata,
   { readonly brand: unique symbol }
->("EventExtensionMetadata")({
+>()("EventExtensionMetadata", {
+  packageName: Schema.String,
+  id: Schema.String,
   name: Schema.optional(Schema.String),
   description: Schema.optional(Schema.String),
 }) {}
@@ -45,7 +47,7 @@ export class EventExtension<
 
     this.tag = `${packageName}/${id}` as const;
     this.dataSchema = dataSchema;
-    this.metadata = new EventExtensionMetadata({ name, description });
+    this.metadata = new EventExtensionMetadata({ packageName, id, name, description });
 
     this.event = Event<EventExtension<Pkg, Id, DataSchema>>(this);
   }
