@@ -57,7 +57,8 @@ export interface RunOptions {
   readonly cache?: Cache.CacheOptions;
 }
 
-export interface HarnessRun<Extkits extends ExtensionKits.Any, R> {
+export interface HarnessSession<Extkits extends ExtensionKits.Any, R> {
+  readonly id: string;
   readonly run: (
     input?: Prompt.Prompt,
     options?: RunOptions,
@@ -86,7 +87,6 @@ type PluginRequirementsOf<Kits extends PluginKits.Any> =
   | MetricPluginKit.RequirementsOf<MetricPluginsOf<Kits>>;
 
 type HarnessDependencies =
-  | TrajectoryStore.TrajectoryStore
   | KeyValueStore.KeyValueStore
   | typeof ModelRegistry.ModelRegistry.Identifier;
 
@@ -97,12 +97,22 @@ type RuntimeDependencies<Kits extends PluginKits.Any> =
   | EventPluginKit.DependenciesOf<EventPluginsOf<Kits>>
   | MetricPluginKit.DependenciesOf<MetricPluginsOf<Kits>>;
 
-const makeRun = <Kits extends PluginKits.Any>(
-  harness: { readonly id: string; readonly pluginKits: Kits },
+interface HarnessRuntime<Kits extends PluginKits.Any> {
+  readonly runSession: (
+    id?: string,
+  ) => Effect.Effect<
+    HarnessSession<PluginKits.ExtensionKitsOf<Kits>, RuntimeDependencies<Kits>>,
+    TrajectoryStore.TrajectoryStoreError,
+    TrajectoryStore.TrajectoryStore
+  >;
+}
+
+const makeRuntime = <Kits extends PluginKits.Any>(
+  pluginKits: Kits,
   onResponse: EventPluginKit.OnResponseOf<EventPluginsOf<Kits>>,
   metricProducers: Effect.Success<ReturnType<typeof metricProducersOf<MetricPluginsOf<Kits>>>>,
-): HarnessRun<PluginKits.ExtensionKitsOf<Kits>, RuntimeDependencies<Kits>> => {
-  const extkits = PluginKits.toExtensionKits(harness.pluginKits);
+): HarnessRuntime<Kits> => {
+  const extkits = PluginKits.toExtensionKits(pluginKits);
 
   type Extkits = PluginKits.ExtensionKitsOf<Kits>;
 
@@ -110,9 +120,8 @@ const makeRun = <Kits extends PluginKits.Any>(
 
   const parts = Session.parts(extkits);
 
-  const run: HarnessRun<Extkits, RuntimeDependencies<Kits>>["run"] = (input, options) =>
+  const run = (input?: Prompt.Prompt, options?: RunOptions) =>
     Effect.gen(function* () {
-      const store = yield* TrajectoryStore.TrajectoryStore;
       const models = yield* ModelRegistry.ModelRegistry;
 
       const responseSchema = Schema.Array(
@@ -293,34 +302,48 @@ const makeRun = <Kits extends PluginKits.Any>(
         Stream.catchCause(endWithFailure),
       );
 
-      const storeSink = yield* store.write(extkits)(harness.id);
-      const stored = yield* Deferred.make<void, TrajectoryStore.TrajectoryStoreError>();
+      return {
+        stream: process.pipe(withMetrics, Stream.catchCause(endWithFailure)),
+        result: Effect.suspend(() => result),
+      };
+    });
 
-      return process.pipe(
-        withMetrics,
-        Stream.catchCause(endWithFailure),
-        Stream.interruptWhen(
-          Deferred.await(stored).pipe(Effect.flatMap(() => ProduceError.ended())),
-        ),
-        Stream.tapSink(
-          storeSink.pipe(Sink.onExit((exit) => Deferred.done(stored, Exit.asVoid(exit)))),
-        ),
-        Stream.onEnd(Effect.suspend(() => result)),
-      );
-    }).pipe(Stream.unwrap);
+  const runSession: HarnessRuntime<Kits>["runSession"] = (id) =>
+    Effect.gen(function* () {
+      const store = yield* TrajectoryStore.TrajectoryStore;
+      const sessionId = id ?? crypto.randomUUID();
+      const sink = yield* store.write(extkits)(sessionId);
 
-  const trajectory = Effect.gen(function* () {
-    const store = yield* TrajectoryStore.TrajectoryStore;
-    const stored = yield* store.get(extkits)(harness.id);
+      const record: HarnessSession<Extkits, RuntimeDependencies<Kits>>["run"] = (input, options) =>
+        Effect.gen(function* () {
+          const { stream, result } = yield* run(input, options);
+          const stored = yield* Deferred.make<void, TrajectoryStore.TrajectoryStoreError>();
 
-    return yield* Cache.cache(extkits)(stored);
-  });
+          return stream.pipe(
+            Stream.interruptWhen(
+              Deferred.await(stored).pipe(Effect.flatMap(() => ProduceError.ended())),
+            ),
+            Stream.tapSink(
+              sink.pipe(Sink.onExit((exit) => Deferred.done(stored, Exit.asVoid(exit)))),
+            ),
+            Stream.onEnd(result),
+          );
+        }).pipe(Stream.unwrap);
 
-  return { run, trajectory };
+      const trajectory = Effect.gen(function* () {
+        const stored = yield* store.get(extkits)(sessionId);
+
+        return yield* Cache.cache(extkits)(stored);
+      });
+
+      return { id: sessionId, run: record, trajectory };
+    });
+
+  return { runSession };
 };
 
 export class Harness<Kits extends PluginKits.Any, R = never> extends Effectable.Class<
-  HarnessRun<PluginKits.ExtensionKitsOf<Kits>, RuntimeDependencies<Kits>>,
+  HarnessRuntime<Kits>,
   HarnessError,
   R | PluginRequirementsOf<Kits>
 > {
@@ -340,18 +363,16 @@ export class Harness<Kits extends PluginKits.Any, R = never> extends Effectable.
     this.pluginKits = options.pluginKits;
   }
 
-  asEffect(): Effect.Effect<
-    HarnessRun<PluginKits.ExtensionKitsOf<Kits>, RuntimeDependencies<Kits>>,
-    HarnessError,
-    R | PluginRequirementsOf<Kits>
-  > {
+  asEffect(): Effect.Effect<HarnessRuntime<Kits>, HarnessError, R | PluginRequirementsOf<Kits>> {
     return Effect.all({
       onResponse: eventOnResponse<Kits["event"]["produce"], EventPluginsOf<Kits>>(
         this.pluginKits.event,
       ),
       metricProducers: metricProducersOf<MetricPluginsOf<Kits>>(this.pluginKits.metric.plugins),
     }).pipe(
-      Effect.map(({ onResponse, metricProducers }) => makeRun(this, onResponse, metricProducers)),
+      Effect.map(({ onResponse, metricProducers }) =>
+        makeRuntime(this.pluginKits, onResponse, metricProducers),
+      ),
     );
   }
 }
