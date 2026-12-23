@@ -42,6 +42,7 @@
   },
   "dependencies": {
     "@distilled.cloud/e2b": "catalog:",
+    "@trajs/env": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

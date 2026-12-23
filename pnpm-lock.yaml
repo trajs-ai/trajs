@@ -569,6 +569,9 @@ importers:
       '@distilled.cloud/e2b':
         specifier: 'catalog:'
         version: 1.0.0-rc.24(effect@4.2.1)
+      '@trajs/env':
+        specifier: workspace:*
+        version: link:../../packages/core
       effect:
         specifier: 'catalog:'
         version: 4.2.1
