@@ -1,7 +1,4 @@
-import { Schema } from "effect";
-
 import type { IndexByKey } from "#/internal/types.ts";
-import * as Tool from "#/Tool.ts";
 import * as ToolExtension from "#/ToolExtension.ts";
 
 export interface Any {
@@ -29,33 +26,6 @@ export const make = <const Services extends ReadonlyArray<ToolExtension.Any>>(
 export const empty = make();
 
 export type Empty = typeof empty;
-
-export const ToolkitRepresentation = Schema.Record(Schema.String, ToolExtension.ToolRepresentation);
-
-export type ToolkitRepresentation = Schema.Schema.Type<typeof ToolkitRepresentation>;
-
-export const ToolkitRepresentationPatch = Schema.Record(
-  Schema.String,
-  Schema.NullOr(ToolExtension.ToolRepresentation),
-);
-
-export type ToolkitRepresentationPatch = Schema.Schema.Type<typeof ToolkitRepresentationPatch>;
-
-export const toRepresentation = <Kit extends Any>(kit: Kit): ToolkitRepresentation => {
-  const entries = Object.values(kit.exts).map(
-    (ext) => [ext.tag, ToolExtension.toRepresentation(ext)] as const,
-  );
-
-  return Object.fromEntries(entries);
-};
-
-export const fromRepresentation = (
-  representation: ToolkitRepresentation,
-  options?: Tool.FromRepresentationOptions,
-): Any =>
-  make(
-    ...Object.values(representation).map((ext) => ToolExtension.fromRepresentation(ext, options)),
-  );
 
 type MergeRecords<U> = {
   readonly [Key in Extract<U extends unknown ? keyof U : never, string>]: Extract<

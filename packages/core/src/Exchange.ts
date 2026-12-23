@@ -8,7 +8,6 @@ import * as internal from "#/internal/exchange.ts";
 import { TimestampInt, UuidFromByte } from "#/internal/schema.ts";
 import * as Session from "#/Session.ts";
 import * as SessionExtension from "#/SessionExtension.ts";
-import * as ToolExtensionKit from "#/ToolExtensionKit.ts";
 import * as Trajectory from "#/Trajectory.ts";
 import { TrajectoryError } from "#/TrajectoryError.ts";
 
@@ -152,7 +151,6 @@ export const SessionPart = <Extkits extends ExtensionKits.Any>(
     _tag: "Session";
     uuid: Uint8Array;
     session: SessionExtension.SessionEncoded;
-    toolkitPatch?: ToolExtensionKit.ToolkitRepresentationPatch | undefined;
   }>,
   ExtensionKits.DecodingServices<Extkits>,
   ExtensionKits.EncodingServices<Extkits>
@@ -160,7 +158,6 @@ export const SessionPart = <Extkits extends ExtensionKits.Any>(
   Schema.Struct({
     ...SessionPartMeta.fields,
     session: SessionExtension.Session<Extkits["session"]>(extkits.session),
-    toolkitPatch: Schema.optional(ToolExtensionKit.ToolkitRepresentationPatch),
   });
 
 export const CompressionAlgorithms: ReadonlyArray<Compress.Codec> = [

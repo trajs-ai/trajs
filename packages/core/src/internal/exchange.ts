@@ -17,9 +17,7 @@ import * as SchemaBinary from "effect/encoding/SchemaBinary";
 import * as EventExtension from "#/EventExtension.ts";
 import type * as Exchange from "#/Exchange.ts";
 import type * as ExtensionKits from "#/ExtensionKits.ts";
-import * as SessionToolkits from "#/internal/toolkits.ts";
 import * as Session from "#/Session.ts";
-import * as ToolExtensionKit from "#/ToolExtensionKit.ts";
 import * as Trajectory from "#/Trajectory.ts";
 
 const invalidFileError = (message: string) =>
@@ -48,26 +46,13 @@ const once = <Key, Value>(build: (key: Key) => Value) => {
   };
 };
 
-const makeBodyEncoder = <Extkits extends ExtensionKits.Any>(
-  extkits: Extkits,
-  sessions: SessionToolkits.Toolkits,
-) => {
-  const codecOf = once((declared: ToolExtensionKit.Any) => {
-    // SAFETY: the session's kit contains the writer's, so its schema covers the typed parts.
-    const writer = {
-      ...extkits,
-      tool: ToolExtensionKit.merge(extkits.tool, declared),
-    } as Extkits;
-
-    return encodeBinary(
-      Session.ResponsePartBody<Extkits["tool"], Extkits["response"]>({
-        tool: writer.tool,
-        response: writer.response,
-      }),
-    );
-  });
-
-  const responseOf = (sessionId: number) => codecOf(sessions.kits(sessionId));
+const makeBodyEncoder = <Extkits extends ExtensionKits.Any>(extkits: Extkits) => {
+  const response = encodeBinary(
+    Session.ResponsePartBody<Extkits["tool"], Extkits["response"]>({
+      tool: extkits.tool,
+      response: extkits.response,
+    }),
+  );
 
   const encodeSessionBody = encodeBinary(
     Trajectory.SessionPartBody<Extkits["session"]>({ session: extkits.session }),
@@ -75,26 +60,18 @@ const makeBodyEncoder = <Extkits extends ExtensionKits.Any>(
 
   const sessionBodyOf = (
     session: Trajectory.SessionPart<Extkits["session"]>["session"],
-    toolkitPatch: ToolExtensionKit.ToolkitRepresentationPatch | undefined,
   ): Trajectory.SessionPartBody<Extkits["session"]> =>
     Match.value(session).pipe(
       Match.tag("resume", ({ extensions }) => {
-        const body =
-          extensions === undefined
-            ? { _tag: "resume" as const }
-            : { _tag: "resume" as const, extensions };
-
-        return toolkitPatch === undefined ? body : { ...body, toolkitPatch };
+        return extensions === undefined
+          ? { _tag: "resume" as const }
+          : { _tag: "resume" as const, extensions };
       }),
       Match.tag("main", ({ extensions }) => {
-        const body = { _tag: "new" as const, extensions };
-
-        return toolkitPatch === undefined ? body : { ...body, toolkitPatch };
+        return { _tag: "new" as const, extensions };
       }),
       Match.tag("sub", ({ extensions }) => {
-        const body = { _tag: "new" as const, extensions };
-
-        return toolkitPatch === undefined ? body : { ...body, toolkitPatch };
+        return { _tag: "new" as const, extensions };
       }),
       Match.exhaustive,
     );
@@ -103,14 +80,10 @@ const makeBodyEncoder = <Extkits extends ExtensionKits.Any>(
     Trajectory.TrajectoryParts<Extkits>,
     Effect.Effect<Uint8Array, Schema.SchemaError, ExtensionKits.EncodingServices<Extkits>>
   >()({
-    Response: (part) =>
-      Effect.try({
-        try: () => responseOf(part.sessionId),
-        catch: () => invalidFileError("Unreadable toolkit representation"),
-      }).pipe(Effect.flatMap((encode) => encode(part))),
+    Response: response,
     Metric: encodeBinary(Session.MetricPartBody<Extkits["metric"]>({ metric: extkits.metric })),
     Event: encodeBinary(Session.EventPartBody<Extkits["event"]>({ event: extkits.event })),
-    Session: (part) => encodeSessionBody(sessionBodyOf(part.session, part.toolkitPatch)),
+    Session: (part) => encodeSessionBody(sessionBodyOf(part.session)),
   });
 };
 
@@ -163,13 +136,10 @@ export const makeEncoder = (
       return Effect.gen(function* () {
         const hasher = yield* Digest.Digest.use((service) => service.hasher(digestAlgorithm));
         const metas: Array<Exchange.PartMeta> = [];
-        const sessions = SessionToolkits.make();
-        const encodeBody = makeBodyEncoder(extkits, sessions);
+        const encodeBody = makeBodyEncoder(extkits);
 
         const encoded = Stream.mapEffect(stream, (part) =>
           Effect.gen(function* () {
-            yield* sessions.resolve(part);
-
             const body = yield* encodeBody(part);
             metas.push(yield* encodeMeta(part).pipe(Effect.flatMap(decodeMeta)));
 
@@ -239,20 +209,17 @@ const sessionPartOf = <Extkits extends ExtensionKits.Any>(
 ): Effect.Effect<Trajectory.SessionPart<Extkits["session"]>, Schema.SchemaError> => {
   const partOf = (
     session: Trajectory.SessionPart<Extkits["session"]>["session"],
-    toolkitPatch: ToolExtensionKit.ToolkitRepresentationPatch | undefined,
-  ): Trajectory.SessionPart<Extkits["session"]> => {
-    const part = { _tag: "Session" as const, uuid: meta.uuid, session };
-
-    return toolkitPatch === undefined ? part : { ...part, toolkitPatch };
-  };
+  ): Trajectory.SessionPart<Extkits["session"]> => ({
+    _tag: "Session" as const,
+    uuid: meta.uuid,
+    session,
+  });
 
   return Match.value(meta.session).pipe(
     Match.tag("resume", (session) =>
       Match.value(body).pipe(
-        Match.tag("resume", ({ extensions, toolkitPatch }) =>
-          Effect.succeed(
-            partOf(extensions === undefined ? session : { ...session, extensions }, toolkitPatch),
-          ),
+        Match.tag("resume", ({ extensions }) =>
+          Effect.succeed(partOf(extensions === undefined ? session : { ...session, extensions })),
         ),
         Match.tag("new", () => invalidFile("Session body disagrees with its footer metadata")),
         Match.exhaustive,
@@ -260,18 +227,14 @@ const sessionPartOf = <Extkits extends ExtensionKits.Any>(
     ),
     Match.tag("main", (session) =>
       Match.value(body).pipe(
-        Match.tag("new", ({ extensions, toolkitPatch }) =>
-          Effect.succeed(partOf({ ...session, extensions }, toolkitPatch)),
-        ),
+        Match.tag("new", ({ extensions }) => Effect.succeed(partOf({ ...session, extensions }))),
         Match.tag("resume", () => invalidFile("Session body disagrees with its footer metadata")),
         Match.exhaustive,
       ),
     ),
     Match.tag("sub", (session) =>
       Match.value(body).pipe(
-        Match.tag("new", ({ extensions, toolkitPatch }) =>
-          Effect.succeed(partOf({ ...session, extensions }, toolkitPatch)),
-        ),
+        Match.tag("new", ({ extensions }) => Effect.succeed(partOf({ ...session, extensions }))),
         Match.tag("resume", () => invalidFile("Session body disagrees with its footer metadata")),
         Match.exhaustive,
       ),
@@ -280,29 +243,16 @@ const sessionPartOf = <Extkits extends ExtensionKits.Any>(
   );
 };
 
-const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(
-  extkits: Extkits,
-  sessions: SessionToolkits.Toolkits,
-) => {
+const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(extkits: Extkits) => {
   const metricTags = new Set<string>(Object.keys(extkits.metric.exts));
   const eventTags = new Set<string>(Object.keys(extkits.event.exts));
 
-  const codecOf = once((declared: ToolExtensionKit.Any) => {
-    // SAFETY: the reader's kit contains the session's, so its schema covers the typed parts.
-    const session = {
-      ...extkits,
-      tool: ToolExtensionKit.merge(declared, extkits.tool),
-    } as Extkits;
-
-    return decodeBinary(
-      Session.ResponsePartBody<Extkits["tool"], Extkits["response"]>({
-        tool: session.tool,
-        response: session.response,
-      }),
-    );
-  });
-
-  const responseOf = (sessionId: number) => codecOf(sessions.kits(sessionId));
+  const response = decodeBinary(
+    Session.ResponsePartBody<Extkits["tool"], Extkits["response"]>({
+      tool: extkits.tool,
+      response: extkits.response,
+    }),
+  );
 
   const metric = decodeBinary(
     Session.MetricPartBody<Extkits["metric"]>({ metric: extkits.metric }),
@@ -336,13 +286,7 @@ const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(
   > =>
     Match.value(meta).pipe(
       Match.tag("Response", (meta) =>
-        Effect.try({
-          try: () => responseOf(meta.sessionId),
-          catch: () => invalidFileError("Unreadable toolkit representation"),
-        }).pipe(
-          Effect.flatMap((decode) => decode(frame)),
-          Effect.map((body) => ({ ...meta, ...body })),
-        ),
+        response(frame).pipe(Effect.map((body) => ({ ...meta, ...body }))),
       ),
       Match.tag("Metric", (meta) =>
         metricTags.has(meta.extTag)
@@ -426,8 +370,7 @@ export const makeDecoder = (
 
         const stream = Effect.gen(function* () {
           const hasher = yield* Digest.Digest.use((service) => service.hasher(algorithm));
-          const sessions = SessionToolkits.make();
-          const decodeBody = makeBodyDecoder(extkits, sessions);
+          const decodeBody = makeBodyDecoder(extkits);
 
           const state: BodyBuffer & { index: number } = {
             bytes: new Uint8Array(0),
@@ -461,7 +404,6 @@ export const makeDecoder = (
                   const frame = state.bytes.slice(offset, offset + size.success);
                   const part = yield* decodeBody(frame, meta);
 
-                  yield* sessions.resolve(part);
                   parts.push(part);
                   state.index++;
                   offset += size.success;

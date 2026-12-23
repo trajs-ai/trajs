@@ -1,5 +1,5 @@
 import { VersionedSchema } from "@trajs/utils";
-import { Data, Schema, SchemaRepresentation } from "effect";
+import { Data } from "effect";
 
 import * as Tool from "#/Tool.ts";
 
@@ -76,48 +76,3 @@ export const make = <
   readonly success: Success;
   readonly failure: Failure;
 }): ToolExtension<Pkg, Id, Parameters, Success, Failure, Mode> => new ToolExtension(options);
-
-export const ToolRepresentation = Schema.Struct({
-  packageName: Schema.String,
-  ...Tool.ToolRepresentation.fields,
-});
-
-export type ToolRepresentation = Schema.Schema.Type<typeof ToolRepresentation>;
-
-const toJson = (schema: Schema.Top): Schema.Json =>
-  SchemaRepresentation.toJson(SchemaRepresentation.toRepresentation(schema.ast));
-
-export const toRepresentation = (ext: Any): ToolRepresentation => ({
-  packageName: ext.packageName,
-  name: ext.id,
-  description: ext.description,
-  failureMode: ext.failureMode,
-  execution: undefined,
-  parameters: toJson(ext.parameters),
-  success: toJson(ext.success),
-  failure: toJson(ext.failure),
-});
-
-// The representation keeps every version as a union member, so a rebuilt schema still decodes
-// each version but no longer carries the `self` an authored versioned schema has.
-const versioned = (schema: Schema.Top): Any["parameters"] =>
-  // SAFETY: a versioned schema narrows the plain schema it is rebuilt from.
-  schema as Any["parameters"];
-
-export const fromRepresentation = (
-  { packageName, ...representation }: ToolRepresentation,
-  options?: Tool.FromRepresentationOptions,
-) => {
-  const { name, description, failureMode, parametersSchema, successSchema, failureSchema } =
-    Tool.fromRepresentation(representation, options);
-
-  return make({
-    packageName,
-    id: name,
-    description,
-    failureMode,
-    parameters: versioned(parametersSchema),
-    success: versioned(successSchema),
-    failure: versioned(failureSchema),
-  });
-};

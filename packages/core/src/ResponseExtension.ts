@@ -229,6 +229,10 @@ const ToolCallPart = (name: string, params: Schema.Top, extensions: Schema.Top) 
     Schema.fieldsAssign({ extensions: Schema.optional(extensions) }),
   );
 
+const jsonString = (schema: Schema.Top) => Schema.fromJsonString(Schema.toCodecJson(schema));
+
+const unknownJsonString = jsonString(Schema.Json);
+
 const ModelOutput = Schema.Array(Prompt.ToolModelOutputPart);
 
 const ToolResultPart = (
@@ -239,6 +243,7 @@ const ToolResultPart = (
 ) => {
   const makeSchema = (result: Schema.Top, isFailure: boolean) => {
     const encodedResult = Schema.toEncoded(result);
+    const decodedEncodedResult = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Json));
 
     const common = {
       id: Schema.String,
@@ -253,7 +258,7 @@ const ToolResultPart = (
       result,
       providerExecuted: Schema.Boolean,
       metadata: AiResponse.ProviderMetadata,
-      encodedResult,
+      encodedResult: Schema.Json,
       modelOutput: Schema.optional(ModelOutput),
       preliminary: Schema.Boolean,
       extensions: Schema.optional(extensions),
@@ -278,7 +283,7 @@ const ToolResultPart = (
             [ResponsePartTag]: ResponsePartTag,
             providerExecuted: value.providerExecuted ?? false,
             metadata: value.metadata ?? {},
-            encodedResult: value.result,
+            encodedResult: decodedEncodedResult(value.result),
             preliminary: value.preliminary ?? false,
           }),
           encode: (value) => value,
@@ -310,12 +315,12 @@ export const ToolCallParts = <
   const params = (parameters: ToolExtension.Any["parameters"]): Schema.Top => {
     switch (mode) {
       case "encoded":
-        return Schema.Json;
+        return unknownJsonString;
       case "opaque":
       case "deferred":
-        return Schema.Unknown;
+        return unknownJsonString;
       default:
-        return parameters;
+        return jsonString(parameters);
     }
   };
 
@@ -355,8 +360,8 @@ export const ToolResultParts = <
 
   const parts: Array<Schema.Constraint> = Object.entries(toolExts).map(([name, ext]) => {
     const tool = toResponseTool(ext);
-    const success = Schema.toCodecJson(tool.successSchema);
-    const failure = Schema.toCodecJson(Tool.failureResultSchema(tool));
+    const success = jsonString(tool.successSchema);
+    const failure = jsonString(Tool.failureResultSchema(tool));
 
     return ToolResultPart(name, success, failure, extensions);
   });
