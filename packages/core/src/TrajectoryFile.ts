@@ -25,6 +25,21 @@ export interface TrajectoryFile<
   readonly metas: Effect.Effect<ReadonlyArray<Trajectory.TrajectoryPartMeta>, E, R>;
 }
 
+export interface WritableTrajectoryFile<
+  Extkits extends ExtensionKits.Any,
+  E = never,
+  R = never,
+> extends TrajectoryFile<Extkits, E, R> {
+  readonly set: (
+    index: number,
+    part: Trajectory.TrajectoryParts<Extkits>,
+  ) => Effect.Effect<void, E, R>;
+
+  readonly append: (part: Trajectory.TrajectoryParts<Extkits>) => Effect.Effect<void, E, R>;
+
+  readonly concat: (parts: Trajectory.TrajectoryArray<Extkits>) => Effect.Effect<void, E, R>;
+}
+
 export type UnknownTrajectoryFile<E = never, R = never> = TrajectoryFile<ExtensionKits.Empty, E, R>;
 
 export const make = <Extkits extends ExtensionKits.Any, E = never, R = never>(file: {
