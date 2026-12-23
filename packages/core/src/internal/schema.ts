@@ -29,6 +29,8 @@ export const UuidFromByte = UuidByte.pipe(
   ),
 );
 
+export type TimestampString = DateTime.Utc;
+
 export const TimestampString = Schema.DateTimeUtcFromString.pipe(
   Schema.withConstructorDefault(DateTime.now),
 );
