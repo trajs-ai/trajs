@@ -3,8 +3,7 @@ packages:
   - apps/*
   - utils/bytes/packages/*
   - env/packages/*
-  - env/platform/*
-  - env/rpc/*
+  - env/apps/*
   - env/alchemy/*
   - eval/packages/*
   - harness/packages/*
@@ -29,6 +28,7 @@ catalog:
   "@changesets/changelog-github": ^2.0.1
   "@changesets/cli": ^3.1.0
   "@clickhouse/client": ^1.26.0
+  "@distilled.cloud/cloudflare": 1.0.0-rc.25
   "@distilled.cloud/e2b": 1.0.0-rc.24
   "@effect-aws/client-s3": ^2.0.0
   "@effect/ai-anthropic": ^4.2.1
@@ -70,6 +70,11 @@ minimumReleaseAgeExclude:
   - "@aws-sdk/*"
   - "@types/node"
   - "@astrojs/starlight@0.43.4"
+  - "@distilled.cloud/aws4signer@1.0.0-rc.25"
+  - "@distilled.cloud/cloudflare@1.0.0-rc.25"
+  - "@distilled.cloud/core@1.0.0-rc.25"
+  - "@distilled.cloud/s3@1.0.0-rc.25"
+  - "@distilled.cloud/upload@1.0.0-rc.25"
 allowBuilds:
   # chdb's install script is a no-op; the platform binary ships in an optional dependency.
   chdb: false
