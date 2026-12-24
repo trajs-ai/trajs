@@ -1,6 +1,6 @@
 import { ByteSize, Effect, Option } from "effect";
 
-import { readExactly } from "#/Bytes.ts";
+import { readExact } from "#/Bytes.ts";
 import type {
   ByteStore,
   ByteStoreError,
@@ -41,7 +41,7 @@ export const make = <E>(
           if (Option.isNone(entry)) return undefined;
 
           const length = Number(ByteSize.toBigInt(yield* entry.value.length));
-          const value = yield* readExactly(entry.value, size, { position: offset });
+          const value = yield* readExact(entry.value, size, { position: offset });
 
           return { length, value: Option.getOrElse(value, () => new Uint8Array(0)) };
         }),

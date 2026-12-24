@@ -147,26 +147,49 @@ const notFound = (key: string): ByteStoreError =>
   ByteStoreError.from(key)(new Error("No bytes are stored at this key"));
 
 /**
- * Minimal contract an object store implements to back a {@link ByteStore}.
+ * Minimal contract an object store implements to back a {@link ByteStore}
+ * through {@link layerFromStandard}.
  *
  * **Details**
  *
- * `get` returns a {@link Bytes} view so the adapter reads any byte range
- * without loading the whole object. Keys are arbitrary strings, and `keys`
- * returns every key that starts with the given prefix.
+ * `E` is the store's own failure type. {@link layerFromStandard} wraps each
+ * failure in a {@link ByteStoreError}, naming the affected key when the
+ * operation works on one.
  *
  * @stability stable
  * @category models
  */
 export interface StandardByteStore<E = never> {
+  /**
+   * Returns a {@link Bytes} view of the stored object, or `Option.none()` when
+   * the key is absent.
+   *
+   * **Gotchas**
+   *
+   * The view must support reads at any position. {@link layerFromStandard}
+   * reads single chunks rather than whole objects.
+   */
   readonly get: (key: string) => Effect.Effect<Option.Option<Bytes<E>>, E>;
+
+  /**
+   * Stores `value` at the key, replacing the bytes stored there before.
+   */
   readonly set: (key: string, value: Uint8Array) => Effect.Effect<void, E>;
+
+  /**
+   * Removes any object stored at the key.
+   */
   readonly remove: (key: string) => Effect.Effect<void, E>;
+
+  /**
+   * Returns every stored key that starts with `prefix`. The order is
+   * unspecified.
+   */
   readonly keys: (prefix: string) => Effect.Effect<ReadonlyArray<string>, E>;
 }
 
 /**
- * Options for storing chunks in a {@link StandardByteStore}.
+ * Options for {@link layerFromStandard}.
  *
  * @stability stable
  * @category models
@@ -219,6 +242,18 @@ export const layerSql = (options?: {
 /**
  * Adapts a {@link StandardByteStore} into a {@link ByteStore} by splitting
  * objects into fixed-size chunks.
+ *
+ * **Details**
+ *
+ * Each object lives under the configured prefix at `objects/<encoded key>/`,
+ * with a `meta` entry and one `chunk/<index>` entry per chunk.
+ *
+ * **Gotchas**
+ *
+ * Throws a `RangeError` when `chunkSize` is not a positive safe integer.
+ *
+ * A failed write can leave chunks the new value already replaced, because
+ * {@link StandardByteStore} has no transaction to roll them back.
  *
  * @stability stable
  * @category layers

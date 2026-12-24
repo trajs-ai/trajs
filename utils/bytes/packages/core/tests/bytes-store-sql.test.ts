@@ -68,7 +68,7 @@ describe("BytesStore SQL layer", () => {
       yield* store.set("key", encoder.encode("abcdefghij"));
 
       const bytes = yield* store.get("key");
-      const random = yield* Bytes.readExactly(bytes, 5, { position: 3 });
+      const random = yield* Bytes.readExact(bytes, 5, { position: 3 });
 
       yield* Stream.make(encoder.encode("kl")).pipe(
         Stream.run(store.write("key", { append: true })),
@@ -93,7 +93,7 @@ describe("BytesStore SQL layer", () => {
           yield* store.set("nested/path", encoder.encode("abcdefghij"));
 
           const bytes = yield* store.get("nested/path");
-          const random = yield* Bytes.readExactly(bytes, 4, { position: 5 });
+          const random = yield* Bytes.readExact(bytes, 4, { position: 5 });
 
           expect(Option.isSome(random) ? decoder.decode(random.value) : undefined).toBe("fghi");
 
