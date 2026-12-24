@@ -8,6 +8,7 @@ packages:
   - env/alchemy/*
   - eval/packages/*
   - harness/packages/*
+  - harness/toolkits/*
   - harness/apps/*
   - olap/packages/*
   - otel/packages/*

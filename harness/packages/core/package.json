@@ -27,6 +27,7 @@
     "./ModelRole": "./src/ModelRole.ts",
     "./PluginError": "./src/PluginError.ts",
     "./PluginKits": "./src/PluginKits.ts",
+    "./toolkits/FileSystem": "./src/toolkits/FileSystem.ts",
     "./ToolPlugin": "./src/ToolPlugin.ts",
     "./ToolRuntime": "./src/ToolRuntime.ts",
     "./package.json": "./package.json",
@@ -46,6 +47,7 @@
       "./ModelRole": "./dist/ModelRole.mjs",
       "./PluginError": "./dist/PluginError.mjs",
       "./PluginKits": "./dist/PluginKits.mjs",
+      "./toolkits/FileSystem": "./dist/toolkits/FileSystem.mjs",
       "./ToolPlugin": "./dist/ToolPlugin.mjs",
       "./ToolRuntime": "./dist/ToolRuntime.mjs",
       "./package.json": "./package.json",
@@ -64,6 +66,8 @@
   },
   "dependencies": {
     "@trajs/core": "workspace:*",
+    "@trajs/env": "workspace:*",
+    "@trajs/utils": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

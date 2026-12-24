@@ -747,7 +747,35 @@ importers:
         specifier: 'catalog:'
         version: 1.11.1(@astrojs/compiler-rs@0.6.0)(@types/node@26.6.12)(@vitest/ui@5.1.2)(esbuild@0.28.2)(typescript@7.1.2)(yaml@2.9.1)
 
-  harness/packages/apply-patch:
+  harness/packages/core:
+    dependencies:
+      '@trajs/core':
+        specifier: workspace:*
+        version: link:../../../packages/core
+      '@trajs/env':
+        specifier: workspace:*
+        version: link:../../../env/packages/core
+      '@trajs/utils':
+        specifier: workspace:*
+        version: link:../../../packages/utils
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(typescript@7.1.2)(yaml@2.9.1)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.11.1(@astrojs/compiler-rs@0.6.0)(@types/node@26.6.12)(@vitest/ui@5.1.2)(esbuild@0.28.2)(typescript@7.1.2)(yaml@2.9.1)
+
+  harness/toolkits/apply-patch:
     dependencies:
       '@hyperlark/hyperlark':
         specifier: 'catalog:'
@@ -760,7 +788,7 @@ importers:
         version: link:../../../env/packages/core
       '@trajs/harness':
         specifier: workspace:*
-        version: link:../core
+        version: link:../../packages/core
       '@trajs/utils':
         specifier: workspace:*
         version: link:../../../packages/utils
@@ -771,59 +799,6 @@ importers:
       '@trajs/env-platform-node':
         specifier: workspace:*
         version: link:../../../env/platform/node
-      '@types/node':
-        specifier: 'catalog:'
-        version: 26.6.12
-      typescript:
-        specifier: 'catalog:'
-        version: 7.1.2
-      vite:
-        specifier: 'catalog:'
-        version: '@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(typescript@7.1.2)(yaml@2.9.1)'
-      vite-plus:
-        specifier: 'catalog:'
-        version: 1.11.1(@astrojs/compiler-rs@0.6.0)(@types/node@26.6.12)(@vitest/ui@5.1.2)(esbuild@0.28.2)(typescript@7.1.2)(yaml@2.9.1)
-
-  harness/packages/core:
-    dependencies:
-      '@trajs/core':
-        specifier: workspace:*
-        version: link:../../../packages/core
-      effect:
-        specifier: 'catalog:'
-        version: 4.2.1
-    devDependencies:
-      '@types/node':
-        specifier: 'catalog:'
-        version: 26.6.12
-      typescript:
-        specifier: 'catalog:'
-        version: 7.1.2
-      vite:
-        specifier: 'catalog:'
-        version: '@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(typescript@7.1.2)(yaml@2.9.1)'
-      vite-plus:
-        specifier: 'catalog:'
-        version: 1.11.1(@astrojs/compiler-rs@0.6.0)(@types/node@26.6.12)(@vitest/ui@5.1.2)(esbuild@0.28.2)(typescript@7.1.2)(yaml@2.9.1)
-
-  harness/packages/toolkit:
-    dependencies:
-      '@trajs/core':
-        specifier: workspace:*
-        version: link:../../../packages/core
-      '@trajs/env':
-        specifier: workspace:*
-        version: link:../../../env/packages/core
-      '@trajs/harness':
-        specifier: workspace:*
-        version: link:../core
-      '@trajs/utils':
-        specifier: workspace:*
-        version: link:../../../packages/utils
-      effect:
-        specifier: 'catalog:'
-        version: 4.2.1
-    devDependencies:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
