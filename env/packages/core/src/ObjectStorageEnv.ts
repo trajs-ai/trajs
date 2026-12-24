@@ -1,4 +1,4 @@
-import { type Bytes } from "@trajs/bytes";
+import type { Bytes } from "@trajs/bytes";
 import { ByteSize, Context, Data, Effect, Formatter, Layer, Stream } from "effect";
 
 export interface Info {

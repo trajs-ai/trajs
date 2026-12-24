@@ -1,15 +1,8 @@
-import {
-  ByteSize,
-  Bytes,
-  Context,
-  Effect,
-  FileSystem as EffectFileSystem,
-  Layer,
-  Stream,
-} from "effect";
+import { ByteSize, Context, Effect, FileSystem as EffectFileSystem, Layer, Stream } from "effect";
 
 import { FileSystemError } from "#/FileSystemError.ts";
 import type { Entry, EntryType, Info } from "#/FileSystemTypes.ts";
+import { makeMemory } from "#/internal/file-system-env.ts";
 import * as internal from "#/internal/file-system-error.ts";
 
 export interface FileSystem {
@@ -82,6 +75,8 @@ export const layer: Layer.Layer<FileSystem, never, EffectFileSystem.FileSystem> 
   }),
 );
 
+export const layerMemory: Layer.Layer<FileSystem> = Layer.effect(FileSystem, makeMemory);
+
 export const exists = (path: string): Effect.Effect<boolean, FileSystemError, FileSystem> =>
   FileSystem.use((fileSystem) => fileSystem.stat(path)).pipe(
     Effect.as(true),
@@ -89,7 +84,7 @@ export const exists = (path: string): Effect.Effect<boolean, FileSystemError, Fi
   );
 
 export const read = (path: string): Stream.Stream<Uint8Array, FileSystemError, FileSystem> =>
-  FileSystem.use((fileSystem) => Effect.succeed(fileSystem.read(path))).pipe(Stream.unwrap);
+  FileSystem.useSync((fileSystem) => fileSystem.read(path)).pipe(Stream.unwrap);
 
 export const readFile = (path: string): Effect.Effect<Uint8Array, FileSystemError, FileSystem> =>
-  read(path).pipe(Stream.runCollect, Effect.map(Bytes.concat));
+  read(path).pipe(Stream.mkUint8Array);
