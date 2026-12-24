@@ -7,15 +7,11 @@ import type * as Trajectory from "#/Trajectory.ts";
 
 import { ProduceError } from "./ProduceError.ts";
 
-type MetricOf<Ext extends MetricExtension.Any> = Ext extends MetricExtension.Any
-  ? MetricExtension.Metric<Ext>
-  : never;
-
 export type MetricResult<
   Produce extends MetricExtensionKit.Any,
   Tag extends MetricExtensionKit.Tags<Produce> = MetricExtensionKit.Tags<Produce>,
 > = {
-  [Key in Tag]: MetricOf<MetricExtensionKit.ExtensionOfTag<Produce, Key>> &
+  [Key in Tag]: MetricExtension.Metric<MetricExtensionKit.ExtensionOfTag<Produce, Key>> &
     MetricExtension.MetricAttach;
 }[Tag];
 

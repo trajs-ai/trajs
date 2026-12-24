@@ -9,7 +9,7 @@ export type EventExtensionKit<Exts extends Record<string, EventExtension.Any>> =
 
 export type Any = EventExtensionKit<Record<string, EventExtension.Any>>;
 
-type ExtensionOf<Kit extends Any> = Kit["exts"][keyof Kit["exts"]];
+type ExtensionsOf<Kit extends Any> = Kit["exts"][keyof Kit["exts"]];
 
 const userInput = EventExtension.UserInput;
 
@@ -39,24 +39,20 @@ export const empty = make();
 
 export type Empty = typeof empty;
 
-export type Extensions<Kit extends Any> = IndexByKey<Kit["exts"], "tag">;
+export type Tags<Kit extends Any> = keyof Kit["exts"];
 
-export type Tags<Kit extends Any> = keyof Extensions<Kit>;
-
-export type ExtensionOfTag<Kit extends Any, Tag extends Tags<Kit>> = Extensions<Kit>[Tag] &
+export type ExtensionOfTag<Kit extends Any, Tag extends Tags<Kit>> = Kit["exts"][Tag] &
   EventExtension.Any;
 
-type DataSchemas<Kit extends Any> = ExtensionOf<Kit>["dataSchema"];
+type DataSchemas<Kit extends Any> = ExtensionsOf<Kit>["dataSchema"];
 
 export type DecodingServices<Kit extends Any> = DataSchemas<Kit>["DecodingServices"];
 
 export type EncodingServices<Kit extends Any> = DataSchemas<Kit>["EncodingServices"];
 
-type EventsFor<Ext extends EventExtension.Any> = Ext extends EventExtension.Any
-  ? EventExtension.Event<Ext>
-  : never;
-
-export type Events<Kit extends Any> = EventsFor<ExtensionOf<Kit>> | EventExtension.UnknownEvent;
+export type Events<Kit extends Any> =
+  | EventExtension.Event<ExtensionsOf<Kit>>
+  | EventExtension.UnknownEvent;
 
 export type EventsEncoded = EventExtension.EventEncoded | EventExtension.UnknownEventEncoded;
 

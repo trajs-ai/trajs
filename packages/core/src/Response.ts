@@ -2,49 +2,49 @@ import type { VersionedSchema } from "@trajs/utils";
 import { Schema, SchemaTransformation } from "effect";
 import { Prompt } from "effect/ai";
 import {
-  DocumentSourcePart,
+  DocumentSourcePart as BaseDocumentSourcePart,
   FilePart as BaseFilePart,
-  FinishPart,
-  ProviderMetadata,
-  ReasoningDeltaPart,
+  FinishPart as BaseFinishPart,
+  ProviderMetadata as BaseProviderMetadata,
+  ReasoningDeltaPart as BaseReasoningDeltaPart,
   ReasoningEndPart as BaseReasoningEndPart,
   ReasoningPart as BaseReasoningPart,
-  ReasoningStartPart,
-  ResponseMetadataPart,
-  TextDeltaPart,
+  ReasoningStartPart as BaseReasoningStartPart,
+  ResponseMetadataPart as BaseResponseMetadataPart,
+  TextDeltaPart as BaseTextDeltaPart,
   TextEndPart as BaseTextEndPart,
   TextPart as BaseTextPart,
-  TextStartPart,
-  ToolApprovalRequestPart,
+  TextStartPart as BaseTextStartPart,
+  ToolApprovalRequestPart as BaseToolApprovalRequestPart,
   ToolCallPart as BaseToolCallPart,
-  ToolParamsDeltaPart,
+  ToolParamsDeltaPart as BaseToolParamsDeltaPart,
   ToolParamsEndPart as BaseToolParamsEndPart,
-  ToolParamsStartPart,
-  UrlSourcePart,
+  ToolParamsStartPart as BaseToolParamsStartPart,
+  UrlSourcePart as BaseUrlSourcePart,
 } from "effect/ai/Response";
 import type {
-  DocumentSourcePartEncoded,
+  DocumentSourcePartEncoded as BaseDocumentSourcePartEncoded,
   FilePartEncoded as BaseFilePartEncoded,
-  FinishPartEncoded,
-  ReasoningDeltaPartEncoded,
+  FinishPartEncoded as BaseFinishPartEncoded,
+  ReasoningDeltaPartEncoded as BaseReasoningDeltaPartEncoded,
   ReasoningEndPartEncoded as BaseReasoningEndPartEncoded,
   ReasoningPartEncoded as BaseReasoningPartEncoded,
-  ReasoningStartPartEncoded,
-  ResponseMetadataPartEncoded,
-  TextDeltaPartEncoded,
+  ReasoningStartPartEncoded as BaseReasoningStartPartEncoded,
+  ResponseMetadataPartEncoded as BaseResponseMetadataPartEncoded,
+  TextDeltaPartEncoded as BaseTextDeltaPartEncoded,
   TextEndPartEncoded as BaseTextEndPartEncoded,
   TextPartEncoded as BaseTextPartEncoded,
-  TextStartPartEncoded,
-  ToolApprovalRequestPartEncoded,
-  ToolCallPartEncoded,
+  TextStartPartEncoded as BaseTextStartPartEncoded,
+  ToolApprovalRequestPartEncoded as BaseToolApprovalRequestPartEncoded,
+  ToolCallPartEncoded as BaseToolCallPartEncoded,
   ToolCallParts as BaseToolCallParts,
-  ToolParamsDeltaPartEncoded,
+  ToolParamsDeltaPartEncoded as BaseToolParamsDeltaPartEncoded,
   ToolParamsEndPartEncoded as BaseToolParamsEndPartEncoded,
-  ToolParamsStartPartEncoded,
-  ToolParametersMode,
-  ToolResultPartEncoded,
+  ToolParamsStartPartEncoded as BaseToolParamsStartPartEncoded,
+  ToolParametersMode as BaseToolParametersMode,
+  ToolResultPartEncoded as BaseToolResultPartEncoded,
   ToolResultParts as BaseToolResultParts,
-  UrlSourcePartEncoded,
+  UrlSourcePartEncoded as BaseUrlSourcePartEncoded,
 } from "effect/ai/Response";
 
 import { type ResponseTools, toResponseTool } from "#/internal/tool-extension.ts";
@@ -248,7 +248,7 @@ export const FilePart = <RespExts extends Record<string, Any>>(
 export type ToolCallParts<
   ToolExts extends Record<string, ToolExtension.Any>,
   RespExts extends Record<string, Any>,
-  ParametersMode extends ToolParametersMode = "decoded",
+  ParametersMode extends BaseToolParametersMode = "decoded",
 > = Readonly<
   BaseToolCallParts<ResponseTools<ToolExts>, ParametersMode> & {
     readonly extensions?: Schema.Struct.Type<ExtensionFields<RespExts, "toolCall">>;
@@ -256,7 +256,7 @@ export type ToolCallParts<
 >;
 
 export type ToolCallPartsEncoded = Readonly<
-  ToolCallPartEncoded & {
+  BaseToolCallPartEncoded & {
     readonly extensions?: Readonly<Record<string, VersionedSchema.Any["Encoded"]>>;
   }
 >;
@@ -271,7 +271,7 @@ export type ToolResultParts<
 >;
 
 export type ToolResultPartsEncoded = Readonly<
-  ToolResultPartEncoded & {
+  BaseToolResultPartEncoded & {
     readonly extensions?: Readonly<Record<string, VersionedSchema.Any["Encoded"]>>;
   }
 >;
@@ -311,7 +311,7 @@ const ToolResultPart = (
       [ResponsePartTag]: Schema.Literal(ResponsePartTag),
       result,
       providerExecuted: Schema.Boolean,
-      metadata: ProviderMetadata,
+      metadata: BaseProviderMetadata,
       encodedResult: Schema.Json,
       modelOutput: Schema.optional(ModelOutput),
       preliminary: Schema.Boolean,
@@ -323,7 +323,7 @@ const ToolResultPart = (
       result: encodedResult,
       modelOutput: Schema.optional(Schema.toEncoded(ModelOutput)),
       providerExecuted: Schema.optional(Schema.Boolean),
-      metadata: Schema.optional(ProviderMetadata),
+      metadata: Schema.optional(BaseProviderMetadata),
       preliminary: Schema.optional(Schema.Boolean),
       extensions: Schema.optional(extensions),
     });
@@ -352,7 +352,7 @@ const ToolResultPart = (
 export const ToolCallParts = <
   ToolExts extends Record<string, ToolExtension.Any>,
   RespExts extends Record<string, Any>,
-  ParametersMode extends ToolParametersMode = "decoded",
+  ParametersMode extends BaseToolParametersMode = "decoded",
 >(
   toolExts: ToolExts,
   respExts: RespExts,
@@ -364,7 +364,7 @@ export const ToolCallParts = <
   Schema.Struct.EncodingServices<ExtensionFields<RespExts, "toolCall">>
 > => {
   const extensions = extensionSchema(respExts, "toolCall");
-  const mode: ToolParametersMode = parametersMode ?? "decoded";
+  const mode: BaseToolParametersMode = parametersMode ?? "decoded";
 
   const params = (parameters: ToolExtension.Any["parameters"]): Schema.Top => {
     switch (mode) {
@@ -467,18 +467,18 @@ export const ToolParamsEndPart = <RespExts extends Record<string, Any>>(
 export type Response<
   ToolExts extends Record<string, ToolExtension.Any>,
   RespExts extends Record<string, Any>,
-  ParametersMode extends ToolParametersMode = "decoded",
+  ParametersMode extends BaseToolParametersMode = "decoded",
 > =
   | TextPart<RespExts>
   | ReasoningPart<RespExts>
   | FilePart<RespExts>
   | ToolCallParts<ToolExts, RespExts, ParametersMode>
   | ToolResultParts<ToolExts, RespExts>
-  | ToolApprovalRequestPart
-  | DocumentSourcePart
-  | UrlSourcePart
-  | ResponseMetadataPart
-  | FinishPart;
+  | BaseToolApprovalRequestPart
+  | BaseDocumentSourcePart
+  | BaseUrlSourcePart
+  | BaseResponseMetadataPart
+  | BaseFinishPart;
 
 export type ResponseEncoded =
   | TextPartEncoded
@@ -486,11 +486,11 @@ export type ResponseEncoded =
   | FilePartEncoded
   | ToolCallPartsEncoded
   | ToolResultPartsEncoded
-  | ToolApprovalRequestPartEncoded
-  | DocumentSourcePartEncoded
-  | UrlSourcePartEncoded
-  | ResponseMetadataPartEncoded
-  | FinishPartEncoded;
+  | BaseToolApprovalRequestPartEncoded
+  | BaseDocumentSourcePartEncoded
+  | BaseUrlSourcePartEncoded
+  | BaseResponseMetadataPartEncoded
+  | BaseFinishPartEncoded;
 
 export type ResponseDecodingServices<RespExts extends Record<string, Any>> = NonNullable<
   RespExts[keyof RespExts]["response"][ResponseExtensionKind]
@@ -503,7 +503,7 @@ export type ResponseEncodingServices<RespExts extends Record<string, Any>> = Non
 export const Response = <
   ToolExts extends Record<string, ToolExtension.Any>,
   RespExts extends Record<string, Any>,
-  ParametersMode extends ToolParametersMode = "decoded",
+  ParametersMode extends BaseToolParametersMode = "decoded",
 >(
   toolExts: ToolExts,
   respExts: RespExts,
@@ -520,11 +520,11 @@ export const Response = <
     FilePart(respExts),
     ToolCallParts(toolExts, respExts, parametersMode),
     ToolResultParts(toolExts, respExts),
-    ToolApprovalRequestPart,
-    DocumentSourcePart,
-    UrlSourcePart,
-    ResponseMetadataPart,
-    FinishPart,
+    BaseToolApprovalRequestPart,
+    BaseDocumentSourcePart,
+    BaseUrlSourcePart,
+    BaseResponseMetadataPart,
+    BaseFinishPart,
   ]).annotate({ identifier: "Response" }) satisfies Schema.Codec<
     Response<ToolExts, RespExts, ParametersMode>,
     ResponseEncoded,
@@ -533,25 +533,25 @@ export const Response = <
   >;
 
 export type StreamingResponse<RespExts extends Record<string, Any>> =
-  | TextStartPart
-  | TextDeltaPart
+  | BaseTextStartPart
+  | BaseTextDeltaPart
   | TextEndPart<RespExts>
-  | ReasoningStartPart
-  | ReasoningDeltaPart
+  | BaseReasoningStartPart
+  | BaseReasoningDeltaPart
   | ReasoningEndPart<RespExts>
-  | ToolParamsStartPart
-  | ToolParamsDeltaPart
+  | BaseToolParamsStartPart
+  | BaseToolParamsDeltaPart
   | ToolParamsEndPart<RespExts>;
 
 export type StreamingResponseEncoded =
-  | TextStartPartEncoded
-  | TextDeltaPartEncoded
+  | BaseTextStartPartEncoded
+  | BaseTextDeltaPartEncoded
   | TextEndPartEncoded
-  | ReasoningStartPartEncoded
-  | ReasoningDeltaPartEncoded
+  | BaseReasoningStartPartEncoded
+  | BaseReasoningDeltaPartEncoded
   | ReasoningEndPartEncoded
-  | ToolParamsStartPartEncoded
-  | ToolParamsDeltaPartEncoded
+  | BaseToolParamsStartPartEncoded
+  | BaseToolParamsDeltaPartEncoded
   | ToolParamsEndPartEncoded;
 
 export const StreamingResponse = <RespExts extends Record<string, Any>>(
@@ -563,14 +563,14 @@ export const StreamingResponse = <RespExts extends Record<string, Any>>(
   ResponseEncodingServices<RespExts>
 > =>
   Schema.Union([
-    TextStartPart,
-    TextDeltaPart,
+    BaseTextStartPart,
+    BaseTextDeltaPart,
     TextEndPart(respExts),
-    ReasoningStartPart,
-    ReasoningDeltaPart,
+    BaseReasoningStartPart,
+    BaseReasoningDeltaPart,
     ReasoningEndPart(respExts),
-    ToolParamsStartPart,
-    ToolParamsDeltaPart,
+    BaseToolParamsStartPart,
+    BaseToolParamsDeltaPart,
     ToolParamsEndPart(respExts),
   ]).annotate({ identifier: "StreamingResponse" }) satisfies Schema.Codec<
     StreamingResponse<RespExts>,

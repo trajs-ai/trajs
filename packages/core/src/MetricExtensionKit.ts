@@ -25,28 +25,24 @@ export const empty = make();
 
 export type Empty = typeof empty;
 
-type ExtensionOf<Kit extends Any> = Kit["exts"][keyof Kit["exts"]];
+type ExtensionsOf<Kit extends Any> = Kit["exts"][keyof Kit["exts"]];
 
-export type Extensions<Kit extends Any> = IndexByKey<Kit["exts"], "tag">;
+export type Tags<Kit extends Any> = keyof Kit["exts"];
 
-export type Tags<Kit extends Any> = keyof Extensions<Kit>;
-
-export type ExtensionOfTag<Kit extends Any, Tag extends Tags<Kit>> = Extensions<Kit>[Tag] &
+export type ExtensionOfTag<Kit extends Any, Tag extends Tags<Kit>> = Kit["exts"][Tag] &
   MetricExtension.Any;
 
 export type DecodingServices<Kit extends Any> =
-  | ExtensionOf<Kit>["success"]["DecodingServices"]
-  | ExtensionOf<Kit>["failure"]["DecodingServices"];
+  | ExtensionsOf<Kit>["success"]["DecodingServices"]
+  | ExtensionsOf<Kit>["failure"]["DecodingServices"];
 
 export type EncodingServices<Kit extends Any> =
-  | ExtensionOf<Kit>["success"]["EncodingServices"]
-  | ExtensionOf<Kit>["failure"]["EncodingServices"];
+  | ExtensionsOf<Kit>["success"]["EncodingServices"]
+  | ExtensionsOf<Kit>["failure"]["EncodingServices"];
 
-type MetricsFor<Ext extends MetricExtension.Any> = Ext extends MetricExtension.Any
-  ? MetricExtension.Metric<Ext>
-  : never;
-
-export type Metrics<Kit extends Any> = MetricsFor<ExtensionOf<Kit>> | MetricExtension.UnknownMetric;
+export type Metrics<Kit extends Any> =
+  | MetricExtension.Metric<ExtensionsOf<Kit>>
+  | MetricExtension.UnknownMetric;
 
 export type MetricsEncoded = MetricExtension.MetricEncoded | MetricExtension.UnknownMetricEncoded;
 

@@ -25,7 +25,7 @@ export class EventExtension<
 
   readonly event: Schema.Codec<
     Event<EventExtension<Pkg, Id, DataSchema>>,
-    EventEncoded<EventExtension<Pkg, Id, DataSchema>>,
+    EventEncoded,
     DataSchema["DecodingServices"],
     DataSchema["EncodingServices"]
   >;
@@ -78,12 +78,12 @@ export type EventPromptEncoded = Readonly<{
 }>;
 
 export const EventPrompt: Schema.Struct<{
-  readonly content: Schema.ArrayEnsure<typeof Prompt.Message>;
+  readonly content: Schema.$Array<typeof Prompt.Message>;
   readonly modelId: Schema.optional<Schema.String>;
 }> = Schema.Struct({
-  content: Schema.ArrayEnsure(Prompt.Message),
+  content: Schema.Array(Prompt.Message),
   modelId: Schema.optional(Schema.String),
-}) satisfies Schema.Codec<EventPrompt, EventPromptEncoded>;
+}).annotate({ identifier: "EventPrompt" }) satisfies Schema.Codec<EventPrompt, EventPromptEncoded>;
 
 const EventFields = {
   prompt: Schema.optional(EventPrompt),
@@ -102,25 +102,49 @@ export type UnknownEventEncoded = Readonly<{
   patch?: Prompt.PatchEncoded;
 }>;
 
-export const UnknownEvent = Schema.Struct({
+export const UnknownEvent: Schema.Struct<
+  {
+    readonly _tag: Schema.String;
+  } & typeof EventFields
+> = Schema.Struct({
   _tag: Schema.String,
   ...EventFields,
-}) satisfies Schema.Codec<UnknownEvent, UnknownEventEncoded>;
-
-export type EventSchema<Ext extends Any> = Schema.TaggedStruct<
-  Ext["tag"],
-  typeof EventFields & { readonly data: Ext["dataSchema"] }
+}).annotate({ identifier: "UnknownEvent" }) satisfies Schema.Codec<
+  UnknownEvent,
+  UnknownEventEncoded
 >;
 
-export type Event<Ext extends Any> = Schema.Schema.Type<EventSchema<Ext>>;
+export type Event<Ext extends Any> = Readonly<{
+  _tag: Ext["tag"];
+  prompt?: EventPrompt;
+  patch?: Prompt.Patch;
+  data: Ext["dataSchema"]["Type"];
+}>;
 
-export type EventEncoded<Ext extends Any = Any> = Schema.Codec.Encoded<EventSchema<Ext>>;
+export type EventEncoded = Readonly<{
+  _tag: string;
+  prompt?: EventPromptEncoded;
+  patch?: Prompt.PatchEncoded;
+  data: VersionedSchema.Any["Encoded"];
+}>;
 
-export const Event: <Ext extends Any>(ext: Ext) => EventSchema<Ext> = ({ tag, dataSchema }) =>
-  Schema.TaggedStruct(tag, {
+export const Event = <Ext extends Any>(
+  ext: Ext,
+): Schema.Codec<
+  Event<Ext>,
+  EventEncoded,
+  Ext["dataSchema"]["DecodingServices"],
+  Ext["dataSchema"]["EncodingServices"]
+> =>
+  Schema.TaggedStruct(ext.tag, {
     ...EventFields,
-    data: dataSchema,
-  });
+    data: ext.dataSchema,
+  }).annotate({ identifier: "Event" }) satisfies Schema.Codec<
+    Event<Ext>,
+    EventEncoded,
+    Ext["dataSchema"]["DecodingServices"],
+    Ext["dataSchema"]["EncodingServices"]
+  >;
 
 export const UserInput = make({
   packageName: "@trajs/core",

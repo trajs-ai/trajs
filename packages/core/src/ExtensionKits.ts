@@ -33,7 +33,7 @@ export type EventExtensionKitOf<Extkits> =
 export type EventExtensionOf<
   Extkits,
   Tag extends EventExtensionKit.Tags<EventExtensionKitOf<Extkits>>,
-> = EventExtensionKit.Extensions<EventExtensionKitOf<Extkits>>[Tag];
+> = EventExtensionKitOf<Extkits>["exts"][Tag];
 
 export type MetricExtensionKitOf<Extkits> =
   Extkits extends ExtensionKits<any, any, infer Kit extends MetricExtensionKit.Any> ? Kit : never;
@@ -41,7 +41,7 @@ export type MetricExtensionKitOf<Extkits> =
 export type MetricExtensionOf<
   Extkits,
   Tag extends MetricExtensionKit.Tags<MetricExtensionKitOf<Extkits>>,
-> = MetricExtensionKit.Extensions<MetricExtensionKitOf<Extkits>>[Tag];
+> = MetricExtensionKitOf<Extkits>["exts"][Tag];
 
 export type SessionExtensionKitOf<Extkits> =
   Extkits extends ExtensionKits<any, any, any, infer Kit extends SessionExtensionKit.Any, any>

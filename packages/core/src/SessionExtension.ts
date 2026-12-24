@@ -167,23 +167,17 @@ export type Extensions<Kit extends SessionExtensionKit.Any> = Schema.Struct.Type
 
 export type ExtensionsEncoded = Readonly<Record<string, VersionedSchema.Any["Encoded"]>>;
 
-type ExtensionDecodingServices<Kit extends SessionExtensionKit.Any> =
+export type SessionDecodingServices<Kit extends SessionExtensionKit.Any> =
   Schema.Struct.DecodingServices<ExtensionFields<Kit>>;
 
-type ExtensionEncodingServices<Kit extends SessionExtensionKit.Any> =
-  Schema.Struct.EncodingServices<ExtensionFields<Kit>>;
-
-export type SessionDecodingServices<Kit extends SessionExtensionKit.Any> =
-  ExtensionDecodingServices<Kit>;
-
 export type SessionEncodingServices<Kit extends SessionExtensionKit.Any> =
-  ExtensionEncodingServices<Kit>;
+  Schema.Struct.EncodingServices<ExtensionFields<Kit>>;
 
 type ExtensionSchema<Kit extends SessionExtensionKit.Any> = Schema.Codec<
   Extensions<Kit>,
   ExtensionsEncoded,
-  ExtensionDecodingServices<Kit>,
-  ExtensionEncodingServices<Kit>
+  SessionDecodingServices<Kit>,
+  SessionEncodingServices<Kit>
 >;
 
 const extensionFields = <Kit extends SessionExtensionKit.Any>(kit: Kit): ExtensionFields<Kit> => {
@@ -195,12 +189,9 @@ const extensionFields = <Kit extends SessionExtensionKit.Any>(kit: Kit): Extensi
   return Object.fromEntries(fields) as ExtensionFields<Kit>;
 };
 
-const extensionSchema = <Kit extends SessionExtensionKit.Any>(kit: Kit): ExtensionSchema<Kit> =>
+export const Extensions = <Kit extends SessionExtensionKit.Any>(kit: Kit): ExtensionSchema<Kit> =>
   // SAFETY: encoding widens the extension fields to the shared encoded record.
   Schema.Struct(extensionFields(kit)) as ExtensionSchema<Kit>;
-
-export const Extensions = <Kit extends SessionExtensionKit.Any>(kit: Kit): ExtensionSchema<Kit> =>
-  extensionSchema(kit);
 
 type NewSessionFields<Kit extends SessionExtensionKit.Any> = {
   readonly name: Schema.optional<Schema.String>;
@@ -208,24 +199,11 @@ type NewSessionFields<Kit extends SessionExtensionKit.Any> = {
   readonly extensions: ExtensionSchema<Kit>;
 };
 
-type ResumeSessionFields<Kit extends SessionExtensionKit.Any> = {
-  readonly name: Schema.optional<Schema.String>;
-  readonly description: Schema.optional<Schema.String>;
-  readonly extensions: Schema.optional<ExtensionSchema<Kit>>;
-};
-
 const newSessionFields = <Kit extends SessionExtensionKit.Any>(
   kit: Kit,
 ): NewSessionFields<Kit> => ({
   ...MetadataFields,
-  extensions: extensionSchema(kit),
-});
-
-const resumeSessionFields = <Kit extends SessionExtensionKit.Any>(
-  kit: Kit,
-): ResumeSessionFields<Kit> => ({
-  ...MetadataFields,
-  extensions: Schema.optional(extensionSchema(kit)),
+  extensions: Extensions(kit),
 });
 
 export type MainSession<Kit extends SessionExtensionKit.Any> = Readonly<{
@@ -244,22 +222,20 @@ export type MainSessionEncoded = Readonly<{
   extensions: ExtensionsEncoded;
 }>;
 
-type MainSessionSchema<Kit extends SessionExtensionKit.Any> = Schema.TaggedStruct<
-  "main",
-  NewSessionFields<Kit> & { readonly id: Schema.Literal<typeof mainSessionId> }
->;
-
 export const MainSession = <Kit extends SessionExtensionKit.Any>(
   kit: Kit,
-): MainSessionSchema<Kit> =>
+): Schema.TaggedStruct<
+  "main",
+  NewSessionFields<Kit> & { readonly id: Schema.Literal<typeof mainSessionId> }
+> =>
   Schema.TaggedStruct("main", {
     id: Schema.Literal(mainSessionId),
     ...newSessionFields(kit),
   }).annotate({ identifier: "MainSession" }) satisfies Schema.Codec<
     MainSession<Kit>,
     MainSessionEncoded,
-    ExtensionDecodingServices<Kit>,
-    ExtensionEncodingServices<Kit>
+    SessionDecodingServices<Kit>,
+    SessionEncodingServices<Kit>
   >;
 
 export type SubSession<Kit extends SessionExtensionKit.Any> = Readonly<{
@@ -280,15 +256,15 @@ export type SubSessionEncoded = Readonly<{
   extensions: ExtensionsEncoded;
 }>;
 
-type SubSessionSchema<Kit extends SessionExtensionKit.Any> = Schema.TaggedStruct<
+export const SubSession = <Kit extends SessionExtensionKit.Any>(
+  kit: Kit,
+): Schema.TaggedStruct<
   "sub",
   NewSessionFields<Kit> & {
     readonly id: Schema.Finite;
     readonly fork: typeof UuidFromByte;
   }
->;
-
-export const SubSession = <Kit extends SessionExtensionKit.Any>(kit: Kit): SubSessionSchema<Kit> =>
+> =>
   Schema.TaggedStruct("sub", {
     id: Schema.Finite,
     fork: UuidFromByte,
@@ -296,8 +272,8 @@ export const SubSession = <Kit extends SessionExtensionKit.Any>(kit: Kit): SubSe
   }).annotate({ identifier: "SubSession" }) satisfies Schema.Codec<
     SubSession<Kit>,
     SubSessionEncoded,
-    ExtensionDecodingServices<Kit>,
-    ExtensionEncodingServices<Kit>
+    SessionDecodingServices<Kit>,
+    SessionEncodingServices<Kit>
   >;
 
 export type ResumeSession<Kit extends SessionExtensionKit.Any> = Readonly<{
@@ -316,22 +292,26 @@ export type ResumeSessionEncoded = Readonly<{
   extensions?: ExtensionsEncoded;
 }>;
 
-type ResumeSessionSchema<Kit extends SessionExtensionKit.Any> = Schema.TaggedStruct<
-  "resume",
-  ResumeSessionFields<Kit> & { readonly id: Schema.Finite }
->;
-
 export const ResumeSession = <Kit extends SessionExtensionKit.Any>(
   kit: Kit,
-): ResumeSessionSchema<Kit> =>
+): Schema.TaggedStruct<
+  "resume",
+  {
+    readonly name: Schema.optional<Schema.String>;
+    readonly description: Schema.optional<Schema.String>;
+    readonly extensions: Schema.optional<ExtensionSchema<Kit>>;
+    readonly id: Schema.Finite;
+  }
+> =>
   Schema.TaggedStruct("resume", {
     id: Schema.Finite,
-    ...resumeSessionFields(kit),
+    ...MetadataFields,
+    extensions: Schema.optional(Extensions(kit)),
   }).annotate({ identifier: "ResumeSession" }) satisfies Schema.Codec<
     ResumeSession<Kit>,
     ResumeSessionEncoded,
-    ExtensionDecodingServices<Kit>,
-    ExtensionEncodingServices<Kit>
+    SessionDecodingServices<Kit>,
+    SessionEncodingServices<Kit>
   >;
 
 export type Session<Kit extends SessionExtensionKit.Any> =
@@ -350,16 +330,20 @@ export const toSessionMeta = <Kit extends SessionExtensionKit.Any>(
     resume: ({ extensions: _extensions, ...meta }) => meta,
   });
 
-type SessionSchema<Kit extends SessionExtensionKit.Any> = Schema.Union<
-  readonly [MainSessionSchema<Kit>, SubSessionSchema<Kit>, ResumeSessionSchema<Kit>]
->;
-
-export const Session = <Kit extends SessionExtensionKit.Any>(kit: Kit): SessionSchema<Kit> =>
+export const Session = <Kit extends SessionExtensionKit.Any>(
+  kit: Kit,
+): Schema.Union<
+  readonly [
+    ReturnType<typeof MainSession<Kit>>,
+    ReturnType<typeof SubSession<Kit>>,
+    ReturnType<typeof ResumeSession<Kit>>,
+  ]
+> =>
   Schema.Union([MainSession(kit), SubSession(kit), ResumeSession(kit)]).annotate({
     identifier: "Session",
   }) satisfies Schema.Codec<
     Session<Kit>,
     SessionEncoded,
-    ExtensionDecodingServices<Kit>,
-    ExtensionEncodingServices<Kit>
+    SessionDecodingServices<Kit>,
+    SessionEncodingServices<Kit>
   >;

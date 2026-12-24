@@ -15,13 +15,11 @@ const extsByTag = <Exts extends ReadonlyArray<ToolExtension.Any>>(
   // SAFETY: every extension is keyed by its tag.
   Object.fromEntries(exts.map((ext) => [ext.tag, ext] as const)) as IndexByKey<Exts, "tag">;
 
-const makeKit = <Exts extends Record<string, ToolExtension.Any>>(
-  exts: Exts,
-): ToolExtensionKit<Exts> => ({ exts });
-
 export const make = <const Services extends ReadonlyArray<ToolExtension.Any>>(
   ...services: Services
-): ToolExtensionKit<IndexByKey<Services, "tag">> => makeKit(extsByTag(...services));
+): ToolExtensionKit<IndexByKey<Services, "tag">> => ({
+  exts: extsByTag(...services),
+});
 
 export const empty = make();
 
@@ -46,5 +44,5 @@ export const merge = <Kits extends ReadonlyArray<Any>>(...kits: Kits): Merged<Ki
   }
 
   // SAFETY: `exts` holds every kit's extensions.
-  return makeKit(exts as Merged<Kits>["exts"]);
+  return { exts } as Merged<Kits>;
 };

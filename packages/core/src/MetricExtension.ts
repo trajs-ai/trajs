@@ -25,11 +25,11 @@ export class MetricExtension<
 
   readonly metric: Schema.Codec<
     Metric<MetricExtension<Pkg, Id, Success, Failure>>,
-    MetricEncoded<MetricExtension<Pkg, Id, Success, Failure>>,
-    Schema.Codec.DecodingServices<MetricExtension<Pkg, Id, Success, Failure>["dataSchema"]>,
-    Schema.Codec.EncodingServices<MetricExtension<Pkg, Id, Success, Failure>["dataSchema"]>
+    MetricEncoded,
+    Schema.Codec.DecodingServices<MetricExtension<Pkg, Id, Success, Failure>["data"]>,
+    Schema.Codec.EncodingServices<MetricExtension<Pkg, Id, Success, Failure>["data"]>
   >;
-  readonly dataSchema: VersionedSchema.TaggedUnion<{
+  readonly data: VersionedSchema.TaggedUnion<{
     readonly Success: Success;
     readonly Failure: Failure;
   }>;
@@ -54,7 +54,7 @@ export class MetricExtension<
     this.tag = `${packageName}/${id}` as const;
     this.success = success;
     this.failure = failure;
-    this.dataSchema = VersionedSchema.TaggedUnion({ Success: success, Failure: failure });
+    this.data = VersionedSchema.TaggedUnion({ Success: success, Failure: failure });
     this.metadata = new MetricExtensionMetadata({ packageName, id, name, description });
 
     this.metric = Metric<MetricExtension<Pkg, Id, Success, Failure>>(this);
@@ -93,7 +93,10 @@ export const MetricAttach: Schema.Struct<{
   readonly attach: Schema.optional<Schema.NonEmptyArray<Schema.String>>;
 }> = Schema.Struct({
   attach: Schema.optional(Schema.NonEmptyArray(Schema.String)),
-}) satisfies Schema.Codec<MetricAttach, MetricAttachEncoded>;
+}).annotate({ identifier: "MetricAttach" }) satisfies Schema.Codec<
+  MetricAttach,
+  MetricAttachEncoded
+>;
 
 export type UnknownMetric = Readonly<{
   _tag: string;
@@ -105,24 +108,33 @@ export type UnknownMetricEncoded = Readonly<{
 
 export const UnknownMetric: Schema.Struct<{
   readonly _tag: Schema.String;
-}> = Schema.Struct({ _tag: Schema.String }) satisfies Schema.Codec<
-  UnknownMetric,
-  UnknownMetricEncoded
->;
+}> = Schema.Struct({ _tag: Schema.String }).annotate({
+  identifier: "UnknownMetric",
+}) satisfies Schema.Codec<UnknownMetric, UnknownMetricEncoded>;
 
 export type Metric<Ext extends Any> = Readonly<{
   _tag: Ext["tag"];
-  data: Ext["dataSchema"]["Type"];
+  data: Ext["data"]["Type"];
 }>;
 
-export type MetricEncoded<Ext extends Any = Any> = Readonly<{
-  _tag: Ext["tag"];
-  data: Ext["dataSchema"]["Encoded"];
+export type MetricEncoded = Readonly<{
+  _tag: string;
+  data: VersionedSchema.Any["Encoded"];
 }>;
 
-export const Metric: <Ext extends Any>(
+export const Metric = <Ext extends Any>(
   ext: Ext,
-) => Schema.TaggedStruct<Ext["tag"], { readonly data: Ext["dataSchema"] }> = ({
-  tag,
-  dataSchema,
-}) => Schema.TaggedStruct(tag, { data: dataSchema });
+): Schema.Codec<
+  Metric<Ext>,
+  MetricEncoded,
+  Ext["data"]["DecodingServices"],
+  Ext["data"]["EncodingServices"]
+> =>
+  Schema.TaggedStruct(ext.tag, {
+    data: ext.data,
+  }).annotate({ identifier: "Metric" }) satisfies Schema.Codec<
+    Metric<Ext>,
+    MetricEncoded,
+    Ext["data"]["DecodingServices"],
+    Ext["data"]["EncodingServices"]
+  >;
