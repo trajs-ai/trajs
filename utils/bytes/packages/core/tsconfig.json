@@ -27,7 +27,10 @@
           "effect/ByteSize",
           "effect/encoding/SchemaBinary",
           "effect/FileSystem",
-          "effect/PlatformError"
+          "effect/PlatformError",
+          "effect/sql/SqlClient",
+          "effect/sql/SqlError",
+          "@effect/sql-sqlite-node/SqliteClient"
         ]
       }
     ]

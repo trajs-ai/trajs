@@ -1,3 +1,14 @@
+/**
+ * Provides object-storage-style binary storage backends.
+ *
+ * `ByteStore` is a service for storing binary objects by key. It supports
+ * random-access reads of stored objects and streaming writes with optional
+ * append, along with listing, checking, and removal operations. This module
+ * includes store operations, error values, and layers for memory, filesystem,
+ * temporary filesystem, standard object stores, and SQL.
+ *
+ * @stability stable
+ */
 import {
   Bytes as ByteArray,
   Context,
@@ -5,41 +16,123 @@ import {
   Effect,
   Formatter,
   Layer,
+  Option,
   PlatformError,
   FileSystem,
   Sink,
 } from "effect";
+import type * as SqlClient from "effect/sql/SqlClient";
+import type * as SqlError from "effect/sql/SqlError";
 
 import { type Bytes, type BytesSink, make, makeFromFile, makeFromUint8Array } from "#/Bytes.ts";
+import * as SqlByteStoreInternal from "#/internal/sql-byte-store.ts";
+import * as StandardByteStoreInternal from "#/internal/standard-byte-store.ts";
 
+/**
+ * Effectful object-storage-style store for binary objects.
+ *
+ * @stability stable
+ * @category models
+ */
 export interface ByteStore {
+  /**
+   * Returns a random-access view of the object stored at the specified key.
+   *
+   * **Gotchas**
+   *
+   * Fails with a {@link ByteStoreError} when the key does not exist.
+   */
   readonly get: (key: string) => Effect.Effect<Bytes<ByteStoreError>, ByteStoreError>;
 
-  readonly write: (key: string) => BytesSink<ByteStoreError>;
+  /**
+   * Returns a sink that writes chunks to the object at the specified key.
+   *
+   * **Details**
+   *
+   * The sink emits a {@link Bytes} view of the stored object after all chunks
+   * are written. When `append` is `true`, the chunks are appended to the
+   * existing object instead of replacing it.
+   */
+  readonly write: (
+    key: string,
+    options?: {
+      /**
+       * Appends to the existing object instead of replacing it.
+       *
+       * @default false
+       */
+      readonly append?: boolean;
+    },
+  ) => BytesSink<ByteStoreError>;
 
+  /**
+   * Sets the object at the specified key to the given bytes.
+   */
   readonly set: (key: string, value: Uint8Array) => Effect.Effect<void, ByteStoreError>;
 
+  /**
+   * Removes the object at the specified key.
+   */
   readonly remove: (key: string) => Effect.Effect<void, ByteStoreError>;
 
+  /**
+   * Removes all objects from the store.
+   */
   readonly clear: Effect.Effect<void, ByteStoreError>;
 
+  /**
+   * Removes all objects whose key starts with the specified prefix.
+   */
   readonly clearPrefix: (prefix: string) => Effect.Effect<void, ByteStoreError>;
 
+  /**
+   * Returns the number of objects in the store.
+   */
   readonly size: Effect.Effect<number, ByteStoreError>;
 
+  /**
+   * Returns a snapshot of the keys in the store. The order is unspecified.
+   */
   readonly keys: Effect.Effect<ReadonlyArray<string>, ByteStoreError>;
 
+  /**
+   * Returns true if the store contains an object at the specified key.
+   */
   readonly has: (key: string) => Effect.Effect<boolean, ByteStoreError>;
 
+  /**
+   * Checks whether the store contains any objects.
+   */
   readonly isEmpty: Effect.Effect<boolean, ByteStoreError>;
 }
 
+/**
+ * Service tag for object-storage-style binary storage.
+ *
+ * **When to use**
+ *
+ * Use to access or provide a backend for storing binary objects.
+ *
+ * @stability stable
+ * @category services
+ */
 export const ByteStore = Context.Service<ByteStore, ByteStore>()("@trajs/bytes/ByteStore");
 
+/**
+ * Error raised by {@link ByteStore} operations, including the failed key and
+ * cause.
+ *
+ * @stability stable
+ * @category errors
+ */
 export class ByteStoreError extends Data.TaggedError("ByteStoreError")<{
   key: string | undefined;
   cause: unknown;
 }> {
+  /**
+   * Creates a constructor for a {@link ByteStoreError} associated with the
+   * specified key.
+   */
   static readonly from = (key: string | undefined) => (cause: unknown) =>
     new ByteStoreError({ key, cause });
 
@@ -53,6 +146,97 @@ export class ByteStoreError extends Data.TaggedError("ByteStoreError")<{
 const notFound = (key: string): ByteStoreError =>
   ByteStoreError.from(key)(new Error("No bytes are stored at this key"));
 
+/**
+ * Minimal contract an object store implements to back a {@link ByteStore}.
+ *
+ * **Details**
+ *
+ * `get` returns a {@link Bytes} view so the adapter reads any byte range
+ * without loading the whole object. Keys are arbitrary strings, and `keys`
+ * returns every key that starts with the given prefix.
+ *
+ * @stability stable
+ * @category models
+ */
+export interface StandardByteStore<E = never> {
+  readonly get: (key: string) => Effect.Effect<Option.Option<Bytes<E>>, E>;
+  readonly set: (key: string, value: Uint8Array) => Effect.Effect<void, E>;
+  readonly remove: (key: string) => Effect.Effect<void, E>;
+  readonly keys: (prefix: string) => Effect.Effect<ReadonlyArray<string>, E>;
+}
+
+/**
+ * Options for storing chunks in a {@link StandardByteStore}.
+ *
+ * @stability stable
+ * @category models
+ */
+export interface StandardByteStoreOptions {
+  /**
+   * Namespace prefix under which chunks and metadata are stored.
+   *
+   * @default "@trajs/bytes/v1/"
+   */
+  readonly prefix?: string;
+
+  /**
+   * Maximum number of bytes stored in one chunk.
+   *
+   * @default 32768
+   */
+  readonly chunkSize?: number;
+}
+
+/**
+ * Provides a {@link ByteStore} backed by rows in a SQL table.
+ *
+ * **Details**
+ *
+ * Creates the table if it does not exist. Each object is stored as a metadata
+ * row and one row per chunk, and each write or truncation runs in a
+ * transaction.
+ *
+ * @stability stable
+ * @category layers
+ */
+export const layerSql = (options?: {
+  /**
+   * Name of the table that stores the rows.
+   *
+   * @default "trajs_byte_store"
+   */
+  readonly table?: string;
+
+  /**
+   * Maximum number of bytes stored in one chunk.
+   *
+   * @default 32768
+   */
+  readonly chunkSize?: number;
+}): Layer.Layer<ByteStore, SqlError.SqlError, SqlClient.SqlClient> =>
+  Layer.effect(ByteStore, SqlByteStoreInternal.make(options, ByteStoreError.from, notFound));
+
+/**
+ * Adapts a {@link StandardByteStore} into a {@link ByteStore} by splitting
+ * objects into fixed-size chunks.
+ *
+ * @stability stable
+ * @category layers
+ */
+export const layerFromStandard = <E>(
+  standard: StandardByteStore<E>,
+  options?: StandardByteStoreOptions,
+): Layer.Layer<ByteStore> =>
+  Layer.succeed(ByteStore)(
+    StandardByteStoreInternal.make(standard, options, ByteStoreError.from, notFound),
+  );
+
+/**
+ * Provides a process-local in-memory {@link ByteStore} backed by a `Map`.
+ *
+ * @stability stable
+ * @category layers
+ */
 export const layerMemory: Layer.Layer<ByteStore> = Layer.sync(ByteStore)(() => {
   const store = new Map<string, Uint8Array>();
 
@@ -65,11 +249,16 @@ export const layerMemory: Layer.Layer<ByteStore> = Layer.sync(ByteStore)(() => {
           ? Effect.fail(notFound(key))
           : Effect.succeed(makeFromUint8Array(value));
       }),
-    write: (key) =>
+    write: (key, options) =>
       Sink.collect<Uint8Array>().pipe(
         Sink.mapEffect((chunks) =>
           Effect.sync(() => {
-            const value = ByteArray.concat(chunks);
+            const incoming = ByteArray.concat(chunks);
+
+            const existing = options?.append ? store.get(key) : undefined;
+
+            const value =
+              existing === undefined ? incoming : ByteArray.concat([existing, incoming]);
 
             store.set(key, value);
 
@@ -105,6 +294,22 @@ export const layerMemory: Layer.Layer<ByteStore> = Layer.sync(ByteStore)(() => {
 
 const namePrefix = "key-";
 
+/**
+ * Provides a {@link ByteStore} backed by files in the specified root directory.
+ *
+ * **Details**
+ *
+ * The root directory is created if needed, and each key is stored as a single
+ * percent-encoded file name. Files in the root directory without the `key-`
+ * prefix are ignored.
+ *
+ * **Gotchas**
+ *
+ * Keys are only guaranteed to be distinct on case-sensitive file systems.
+ *
+ * @stability stable
+ * @category layers
+ */
 export const layerFileSystem = (
   root: string,
 ): Layer.Layer<ByteStore, PlatformError.PlatformError, FileSystem.FileSystem> =>
@@ -156,8 +361,8 @@ export const layerFileSystem = (
               found ? Effect.succeed(bytesOf(key)) : Effect.fail(notFound(key)),
             ),
           ),
-        write: (key) =>
-          fs.sink(fileOf(key)).pipe(
+        write: (key, options) =>
+          fs.sink(fileOf(key), { flag: options?.append ? "a" : "w" }).pipe(
             Sink.map(() => bytesOf(key)),
             Sink.mapError(ByteStoreError.from(key)),
           ),
@@ -177,6 +382,17 @@ export const layerFileSystem = (
     }),
   );
 
+/**
+ * Provides a {@link ByteStore} backed by a temporary root directory.
+ *
+ * **Details**
+ *
+ * The temporary directory is created with the specified prefix and removed
+ * when the layer's scope closes.
+ *
+ * @stability stable
+ * @category layers
+ */
 export const layerTempFileSystem = (
   prefix: string,
 ): Layer.Layer<ByteStore, PlatformError.PlatformError, FileSystem.FileSystem> =>

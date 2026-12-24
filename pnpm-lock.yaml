@@ -234,6 +234,9 @@ catalogs:
     '@effect/sql-clickhouse':
       specifier: ^4.2.1
       version: 4.2.1
+    '@effect/sql-sqlite-node':
+      specifier: ^4.2.1
+      version: 4.2.1
     '@effect/tsgo':
       specifier: ^0.79.0
       version: 0.79.0
@@ -1098,6 +1101,9 @@ importers:
         specifier: 'catalog:'
         version: 4.2.1
     devDependencies:
+      '@effect/sql-sqlite-node':
+        specifier: 'catalog:'
+        version: 4.2.1(effect@4.2.1)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -1879,6 +1885,11 @@ packages:
 
   '@effect/sql-d1@4.2.1':
     resolution: {integrity: sha512-zZY9r3Maefehz3ZmauZNrczJyXpHO+hp4/lqhKw5nvEZ3DG0aelVuoFV0vCUna2+DfeKCR1LUWKfbcYqYd3bnw==}
+    peerDependencies:
+      effect: ^4.2.1
+
+  '@effect/sql-sqlite-node@4.2.1':
+    resolution: {integrity: sha512-0GB2+aieNykbrC2IDNURRm1elicgk7TVxXRK0kIB1c50RCrE7XaVUKtzisXFsBt5+GY92gqwx7f32h8eNjb/0Q==}
     peerDependencies:
       effect: ^4.2.1
 
@@ -6155,6 +6166,10 @@ snapshots:
   '@effect/sql-d1@4.2.1(effect@4.2.1)':
     dependencies:
       '@cloudflare/workers-types': 5.20261211.1
+      effect: 4.2.1
+
+  '@effect/sql-sqlite-node@4.2.1(effect@4.2.1)':
+    dependencies:
       effect: 4.2.1
 
   '@effect/tsgo-darwin-arm64@0.79.0':

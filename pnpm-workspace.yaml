@@ -54,6 +54,7 @@ catalog:
   uuid: ^14.0.3
   vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
   vite-plus: 1.11.1
+  "@effect/sql-sqlite-node": ^4.2.1
 overrides:
   vite@*: "catalog:"
 publicHoistPattern:
