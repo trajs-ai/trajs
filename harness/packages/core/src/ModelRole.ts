@@ -5,8 +5,6 @@ import * as AiLanguageModel from "effect/ai/LanguageModel";
 import * as AiModel from "effect/ai/Model";
 import * as AiTranscriptionModel from "effect/ai/TranscriptionModel";
 
-import * as LanguageModel from "#/Model.ts";
-
 declare const RoleTypeId: unique symbol;
 
 export interface Role<Service, Name extends string> {
@@ -53,26 +51,7 @@ const kind = <Service, const KindName extends string>(
   layer: (key, aiModel) => bind(key, service, aiModel),
 });
 
-const languageLayer = <Self, Provider extends string, R>(
-  key: Context.Service<Self, Model<LanguageModel.Model>>,
-  model: AiModel.Model<Provider, AiLanguageModel.LanguageModel, R>,
-): Layer.Layer<Self, never, R> => {
-  const service = AiLanguageModel.LanguageModel.pipe(
-    Effect.map((languageModel) => new LanguageModel.Model(languageModel)),
-  );
-
-  return bind(key, service, model);
-};
-
-export const language = {
-  role: <const Pkg extends string, const Name extends string>(pkg: Pkg, name: Name) =>
-    Context.Service<
-      Role<LanguageModel.Model, `${Pkg}/language/${Name}`>,
-      Model<LanguageModel.Model>
-    >()(`${pkg}/language/${name}`),
-
-  layer: languageLayer,
-};
+export const language = kind("language", AiLanguageModel.LanguageModel);
 
 export const Default = language.role("@trajs/harness", "Default");
 

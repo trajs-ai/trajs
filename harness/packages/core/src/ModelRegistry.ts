@@ -1,6 +1,6 @@
 import { Context, Data, Effect, Layer } from "effect";
+import type * as AiLanguageModel from "effect/ai/LanguageModel";
 
-import * as LanguageModel from "#/Model.ts";
 import * as ModelRole from "#/ModelRole.ts";
 
 export class ModelNotFound extends Data.TaggedError("ModelNotFound")<{
@@ -16,11 +16,13 @@ export class ModelRegistry extends Context.Service<
   {
     readonly get: (
       modelId?: string,
-    ) => Effect.Effect<ModelRole.Model<LanguageModel.Model>, ModelNotFound>;
+    ) => Effect.Effect<ModelRole.Model<AiLanguageModel.LanguageModel>, ModelNotFound>;
   }
 >()("@trajs/harness/ModelRegistry") {}
 
-export const make = <const Roles extends ReadonlyArray<ModelRole.Key<LanguageModel.Model>>>(
+export const make = <
+  const Roles extends ReadonlyArray<ModelRole.Key<AiLanguageModel.LanguageModel>>,
+>(
   ...roles: Roles
 ): Layer.Layer<
   ModelRegistry,
@@ -33,7 +35,7 @@ export const make = <const Roles extends ReadonlyArray<ModelRole.Key<LanguageMod
       const defaultModel = yield* ModelRole.Default;
       const registered = yield* Effect.forEach(roles, (role) => role);
 
-      const models = new Map<string, ModelRole.Model<LanguageModel.Model>>([
+      const models = new Map<string, ModelRole.Model<AiLanguageModel.LanguageModel>>([
         [defaultModel.modelId, defaultModel],
       ]);
 

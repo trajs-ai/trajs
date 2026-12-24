@@ -70,14 +70,6 @@ export interface HarnessSession<Extkits extends ExtensionKits.Any, R> {
   >;
 }
 
-type EventPluginsOf<Kits extends PluginKits.Any> = Kits["event"]["plugins"][number];
-
-type MetricPluginsOf<Kits extends PluginKits.Any> = Kits["metric"]["plugins"][number];
-
-type PluginRequirementsOf<Kits extends PluginKits.Any> =
-  | EventPluginKit.RequirementsOf<EventPluginsOf<Kits>>
-  | MetricPluginKit.RequirementsOf<MetricPluginsOf<Kits>>;
-
 type HarnessDependencies =
   | KeyValueStore.KeyValueStore
   | typeof ModelRegistry.ModelRegistry.Identifier;
@@ -86,8 +78,8 @@ type RuntimeDependencies<Kits extends PluginKits.Any> =
   | HarnessDependencies
   | ExtensionKits.EncodingServices<PluginKits.ExtensionKitsOf<Kits>>
   | ExtensionKits.DecodingServices<PluginKits.ExtensionKitsOf<Kits>>
-  | EventPluginKit.DependenciesOf<EventPluginsOf<Kits>>
-  | MetricPluginKit.DependenciesOf<MetricPluginsOf<Kits>>;
+  | EventPluginKit.DependenciesOf<PluginKits.EventPluginsOf<Kits>>
+  | MetricPluginKit.DependenciesOf<PluginKits.MetricPluginsOf<Kits>>;
 
 interface HarnessRuntime<Kits extends PluginKits.Any> {
   readonly runSession: (
@@ -101,8 +93,11 @@ interface HarnessRuntime<Kits extends PluginKits.Any> {
 
 const makeRuntime = <Kits extends PluginKits.Any>(
   pluginKits: Kits,
-  onResponse: EventPluginKit.OnResponseOf<EventPluginsOf<Kits>>,
-  metricProducer: MetricPluginKit.ProducerOf<Kits["metric"]["produce"], MetricPluginsOf<Kits>>,
+  onResponse: EventPluginKit.OnResponseOf<PluginKits.EventPluginsOf<Kits>>,
+  metricProducer: MetricPluginKit.ProducerOf<
+    Kits["metric"]["produce"],
+    PluginKits.MetricPluginsOf<Kits>
+  >,
 ): HarnessRuntime<Kits> => {
   const extkits = PluginKits.toExtensionKits(pluginKits);
 
@@ -221,7 +216,7 @@ const makeRuntime = <Kits extends PluginKits.Any>(
         const content = Effect.gen(function* () {
           const model = yield* models.get(modelId);
 
-          const response = yield* model.service.languageModel.generateText({
+          const response = yield* model.service.generateText({
             prompt: Prompt.concat(history, prompt),
           });
 
@@ -324,7 +319,7 @@ const makeRuntime = <Kits extends PluginKits.Any>(
 export class Harness<Kits extends PluginKits.Any, R = never> extends Effectable.Class<
   HarnessRuntime<Kits>,
   HarnessError,
-  R | PluginRequirementsOf<Kits>
+  R | PluginKits.RequirementsOf<Kits>
 > {
   readonly id: string;
   readonly metadata: HarnessMetadata;
@@ -342,15 +337,19 @@ export class Harness<Kits extends PluginKits.Any, R = never> extends Effectable.
     this.pluginKits = options.pluginKits;
   }
 
-  asEffect(): Effect.Effect<HarnessRuntime<Kits>, HarnessError, R | PluginRequirementsOf<Kits>> {
+  asEffect(): Effect.Effect<
+    HarnessRuntime<Kits>,
+    HarnessError,
+    R | PluginKits.RequirementsOf<Kits>
+  > {
     const eventKit: EventPluginKit.EventPluginKit<
       Kits["event"]["produce"],
-      EventPluginsOf<Kits>
+      PluginKits.EventPluginsOf<Kits>
     > = this.pluginKits.event;
 
     const metricKit: MetricPluginKit.MetricPluginKit<
       Kits["metric"]["produce"],
-      MetricPluginsOf<Kits>
+      PluginKits.MetricPluginsOf<Kits>
     > = this.pluginKits.metric;
 
     return Effect.all({

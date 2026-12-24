@@ -19,6 +19,14 @@ export type EventPluginKitOf<Kits> =
 export type MetricPluginKitOf<Kits> =
   Kits extends PluginKits<any, infer Kit extends MetricPluginKit.Any> ? Kit : never;
 
+export type EventPluginsOf<Kits extends Any> = Kits["event"]["plugins"][number];
+
+export type MetricPluginsOf<Kits extends Any> = Kits["metric"]["plugins"][number];
+
+export type RequirementsOf<Kits extends Any> =
+  | EventPluginKit.RequirementsOf<EventPluginsOf<Kits>>
+  | MetricPluginKit.RequirementsOf<MetricPluginsOf<Kits>>;
+
 export type ExtensionKitsOf<Kits extends Any> = ExtensionKits.ExtensionKits<
   ExtensionKits.Empty["tool"],
   Kits["event"]["produce"],
