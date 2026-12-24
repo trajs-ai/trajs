@@ -1,8 +1,9 @@
-import { type DateTime, Predicate, Stream } from "effect";
-import { Response } from "effect/ai";
+import { type DateTime, Predicate, type Schema, Stream } from "effect";
+import type { Response } from "effect/ai";
 import type { Mutable } from "effect/Types";
 
 import type * as Extkits from "#/ExtensionKits.ts";
+import type { ToolCallParts } from "#/Response.ts";
 import * as Session from "#/Session.ts";
 import type * as StreamingSession from "#/StreamingSession.ts";
 import type * as Trajectory from "#/Trajectory.ts";
@@ -12,21 +13,24 @@ type ResponsePartOf<Extkits extends Extkits.Any> = Session.ResponsePart<
   Extkits["response"]
 >;
 
+type StreamingResponsePartOf<Extkits extends Extkits.Any> = StreamingSession.StreamingResponsePart<
+  Extkits["response"]
+>;
+
 type Assembly = {
-  readonly sessionId: number;
   readonly start:
     | Response.TextStartPart
     | Response.ReasoningStartPart
     | Response.ToolParamsStartPart;
+  readonly startTimestamp: DateTime.Utc;
   metadata?: Mutable<Response.ProviderMetadata>;
   text: string;
-  timestamp: DateTime.Utc;
 };
 
 const initialState = () => {
-  const text = new Map<number, Map<string, Assembly>>();
-  const reasoning = new Map<number, Map<string, Assembly>>();
-  const tools = new Map<number, Map<string, Assembly>>();
+  const text = new Map<string, Assembly>();
+  const reasoning = new Map<string, Assembly>();
+  const tools = new Map<string, Assembly>();
 
   return {
     "text-start": text,
@@ -38,11 +42,8 @@ const initialState = () => {
     "tool-params-start": tools,
     "tool-params-delta": tools,
     "tool-params-end": tools,
-    pendingText: new Set<Assembly>(),
   };
 };
-
-type State = ReturnType<typeof initialState>;
 
 const mergeMetadata = (assembly: Assembly, delta: Response.ProviderMetadata): void => {
   for (const key in delta) {
@@ -58,82 +59,36 @@ const mergeMetadata = (assembly: Assembly, delta: Response.ProviderMetadata): vo
   }
 };
 
-const finish = ({ start, text, metadata }: Assembly) => {
-  switch (start.type) {
-    case "text-start":
-      return Response.makePart("text", { text, metadata });
-    case "reasoning-start":
-      return Response.makePart("reasoning", { text, metadata });
-    case "tool-params-start": {
-      let params: unknown;
-
-      try {
-        params = JSON.parse(text);
-      } catch {
-        params = text;
-      }
-
-      return Response.makePart("tool-call", {
-        id: start.id,
-        name: start.name,
-        params,
-        providerExecuted: start.providerExecuted,
-        metadata,
-      });
-    }
+const parseParams = (text: string): Schema.Json => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
   }
 };
 
-const responsePart = <Extkits extends Extkits.Any>(
-  assembly: Assembly,
-): ResponsePartOf<Extkits> => ({
-  ...Session.ResponsePartMeta.make({
-    sessionId: assembly.sessionId,
-    timestamp: assembly.timestamp,
-  }),
-  // SAFETY: folded responses contain only the core response parts stored in sessions.
-  response: finish(assembly) as ResponsePartOf<Extkits>["response"],
-});
-
-const advance = (
-  state: State,
-  { sessionId, timestamp, response }: StreamingSession.StreamingResponsePart,
-): Assembly | undefined => {
-  const { id, type, metadata } = response;
-  const sessions = state[type];
-  let parts = sessions.get(sessionId);
+const advance = <Extkits extends Extkits.Any>(
+  state: ReturnType<typeof initialState>,
+  { sessionId, timestamp, uuid, response }: StreamingResponsePartOf<Extkits>,
+): ResponsePartOf<Extkits> | undefined => {
+  const { type } = response;
+  const parts = state[type];
+  const key = `${sessionId}:${response.id}`;
 
   if (type === "text-start" || type === "reasoning-start" || type === "tool-params-start") {
-    if (parts === undefined) {
-      parts = new Map();
-      sessions.set(sessionId, parts);
-    }
+    const assembly: Assembly = { start: response, startTimestamp: timestamp, text: "" };
 
-    const assembly: Assembly = { sessionId, start: response, text: "", timestamp };
-
-    mergeMetadata(assembly, metadata);
-
-    if (type === "text-start") {
-      const previous = parts.get(id);
-
-      if (previous !== undefined) state.pendingText.delete(previous);
-
-      state.pendingText.add(assembly);
-    }
-
-    parts.set(id, assembly);
+    mergeMetadata(assembly, response.metadata);
+    parts.set(key, assembly);
 
     return;
   }
 
-  if (parts === undefined) return;
-
-  const assembly = parts.get(id);
+  const assembly = parts.get(key);
 
   if (assembly === undefined) return;
 
-  assembly.timestamp = timestamp;
-  mergeMetadata(assembly, metadata);
+  mergeMetadata(assembly, response.metadata);
 
   if ("delta" in response) {
     assembly.text += response.delta;
@@ -141,14 +96,34 @@ const advance = (
     return;
   }
 
-  parts.delete(id);
+  parts.delete(key);
 
-  // Keeping one empty map avoids allocating a new one per response in a single session.
-  if (parts.size === 0 && sessions.size > 1) sessions.delete(sessionId);
+  const { start, startTimestamp, text, metadata = response.metadata } = assembly;
+  const { id, ...end } = response;
+  const meta = Session.ResponsePartMeta.make({ uuid, sessionId, timestamp, startTimestamp });
 
-  if (type === "text-end") state.pendingText.delete(assembly);
+  switch (end.type) {
+    case "text-end":
+      return { ...meta, response: { ...end, type: "text", text, metadata } };
+    case "reasoning-end":
+      return { ...meta, response: { ...end, type: "reasoning", text, metadata } };
+    case "tool-params-end":
+      if (start.type !== "tool-params-start") return;
 
-  return assembly;
+      return {
+        ...meta,
+        // SAFETY: the stream supplies the tool name and parameters for the session's tool kit.
+        response: {
+          ...end,
+          type: "tool-call",
+          id,
+          name: start.name,
+          providerExecuted: start.providerExecuted,
+          params: parseParams(text),
+          metadata,
+        } as ToolCallParts<Extkits["tool"]["exts"], Extkits["response"]["exts"]>,
+      };
+  }
 };
 
 export const foldResponses = <
@@ -157,37 +132,20 @@ export const foldResponses = <
   R,
   Part extends Trajectory.TrajectoryParts<Extkits>,
 >(
-  stream: Stream.Stream<Part | StreamingSession.StreamingResponsePart, E, R>,
+  stream: Stream.Stream<NoInfer<Part> | StreamingResponsePartOf<Extkits>, E, R>,
 ): Stream.Stream<Part | ResponsePartOf<Extkits>, E, R> =>
   stream.pipe(
-    Stream.mapAccumArray(
-      initialState,
-      (state, chunk) => {
-        const parts: Array<Part | ResponsePartOf<Extkits>> = [];
+    Stream.mapAccumArray(initialState, (state, chunk) => {
+      const parts: Array<Part | ResponsePartOf<Extkits>> = [];
 
-        for (const part of chunk) {
-          if (!Predicate.isTagged(part, "StreamingResponse")) {
-            parts.push(part);
-            continue;
-          }
+      for (const part of chunk) {
+        const folded = Predicate.isTagged(part, "StreamingResponse")
+          ? advance<Extkits>(state, part)
+          : part;
 
-          const assembly = advance(state, part);
+        if (folded !== undefined) parts.push(folded);
+      }
 
-          if (assembly !== undefined) parts.push(responsePart<Extkits>(assembly));
-        }
-
-        return [state, parts];
-      },
-      {
-        onHalt: ({ pendingText }) => {
-          const parts: Array<ResponsePartOf<Extkits>> = [];
-
-          for (const assembly of pendingText) {
-            if (assembly.text.length > 0) parts.push(responsePart<Extkits>(assembly));
-          }
-
-          return parts;
-        },
-      },
-    ),
+      return [state, parts];
+    }),
   );
