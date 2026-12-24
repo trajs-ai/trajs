@@ -285,6 +285,9 @@ catalogs:
     portless:
       specifier: ^0.19.0
       version: 0.19.0
+    quickjs-wasi:
+      specifier: ^3.10.0
+      version: 3.10.0
     smol-toml:
       specifier: ^1.9.1
       version: 1.9.1
@@ -761,6 +764,40 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(typescript@7.1.2)(yaml@2.9.1)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.11.1(@astrojs/compiler-rs@0.6.0)(@types/node@26.6.12)(@vitest/ui@5.1.2)(esbuild@0.28.2)(typescript@7.1.2)(yaml@2.9.1)
+
+  harness/plugins/codemode:
+    dependencies:
+      '@trajs/core':
+        specifier: workspace:*
+        version: link:../../../packages/core
+      '@trajs/env':
+        specifier: workspace:*
+        version: link:../../../env/packages/core
+      '@trajs/harness':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@trajs/utils':
+        specifier: workspace:*
+        version: link:../../../packages/utils
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+      quickjs-wasi:
+        specifier: 'catalog:'
+        version: 3.10.0
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -4736,6 +4773,10 @@ packages:
 
   property-information@7.2.0:
     resolution: {integrity: sha512-IAtzIB6sUiWaJYrX9smp3V46pBGbBeLFRGdh25kg1334VcBlD8HzhPeNIWQH9zhGmo2itIe25EHt9dQP7G5hmg==}
+
+  quickjs-wasi@3.10.0:
+    resolution: {integrity: sha512-+qCDxjbYcxIuIeIv0M/LTL7tePYFwvEhmuhZzhAzjLUtWQLkNE+UVOC+rBQXUXiK0hl4E8gAYk9UjWYSWk8Vqw==}
+    engines: {node: '>=20'}
 
   radix3@1.1.2:
     resolution: {integrity: sha512-b484I/7b8rDEdSDKckSSBA8knMpcdsXudlE/LNL639wFoHKwLbEkQFZHWEYwDC0wa0FKUcCY+GAF73Z7wxNVFA==}
@@ -8767,6 +8808,8 @@ snapshots:
   process-ancestry@0.1.0: {}
 
   property-information@7.2.0: {}
+
+  quickjs-wasi@3.10.0: {}
 
   radix3@1.1.2: {}
 

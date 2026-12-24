@@ -9,6 +9,7 @@ packages:
   - eval/packages/*
   - harness/packages/*
   - harness/toolkits/*
+  - harness/plugins/*
   - harness/apps/*
   - olap/packages/*
   - otel/packages/*
@@ -58,6 +59,7 @@ catalog:
   vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
   vite-plus: 1.11.1
   "@effect/sql-sqlite-node": ^4.2.1
+  quickjs-wasi: ^3.10.0
 overrides:
   vite@*: "catalog:"
 publicHoistPattern:
