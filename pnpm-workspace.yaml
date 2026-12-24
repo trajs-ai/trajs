@@ -56,6 +56,8 @@ catalog:
   vite-plus: 1.11.1
 overrides:
   vite@*: "catalog:"
+publicHoistPattern:
+  - "*effect*"
 minimumReleaseAgeExclude:
   - effect
   - "@effect/*"
