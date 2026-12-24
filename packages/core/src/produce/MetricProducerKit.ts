@@ -126,16 +126,16 @@ export const register: {
     }),
 );
 
-const producerOf =
-  <Produce extends MetricExtensionKit.Any>(
-    reads: ReadonlyArray<MetricProducer<Produce>>,
-  ): MetricProducer<Produce> =>
-  (stream) => {
-    if (reads.length === 0) return Stream.empty;
+const producerOf = <Produce extends MetricExtensionKit.Any>(
+  reads: ReadonlyArray<MetricProducer<Produce>>,
+): MetricProducer<Produce> => {
+  // A producer drains the stream it is given, even when it emits no metrics.
+  if (reads.length === 0) return (stream) => stream.pipe(Stream.drain);
 
-    if (reads.length === 1) return reads[0](stream);
+  if (reads.length === 1) return reads[0];
 
-    return Effect.gen(function* () {
+  return (stream) =>
+    Effect.gen(function* () {
       const copies = yield* stream.pipe(Stream.broadcastN({ n: reads.length, capacity: 16 }));
 
       const metrics = copies.map((copy, index) =>
@@ -149,4 +149,4 @@ const producerOf =
 
       return Stream.mergeAll(metrics, { concurrency: "unbounded" });
     }).pipe(Stream.unwrap);
-  };
+};

@@ -12,7 +12,6 @@ import {
   TrajectoryError,
   TrajectoryStore,
 } from "@trajs/core";
-import type * as EventExtensionKit from "@trajs/core/EventExtensionKit";
 import {
   Array as Arr,
   type Cause,
@@ -71,13 +70,6 @@ export interface HarnessSession<Extkits extends ExtensionKits.Any, R> {
   >;
 }
 
-const eventOnResponse = <Produce extends EventExtensionKit.Any, Plugins extends EventPlugin.Any>(
-  kit: EventPluginKit.EventPluginKit<Produce, Plugins>,
-) => kit.asEffect();
-
-const metricProducersOf = <Plugins extends MetricPlugin.Any>(plugins: ReadonlyArray<Plugins>) =>
-  Effect.forEach(plugins, (plugin) => MetricPluginKit.make(plugin).asEffect());
-
 type EventPluginsOf<Kits extends PluginKits.Any> = Kits["event"]["plugins"][number];
 
 type MetricPluginsOf<Kits extends PluginKits.Any> = Kits["metric"]["plugins"][number];
@@ -110,7 +102,7 @@ interface HarnessRuntime<Kits extends PluginKits.Any> {
 const makeRuntime = <Kits extends PluginKits.Any>(
   pluginKits: Kits,
   onResponse: EventPluginKit.OnResponseOf<EventPluginsOf<Kits>>,
-  metricProducers: Effect.Success<ReturnType<typeof metricProducersOf<MetricPluginsOf<Kits>>>>,
+  metricProducer: MetricPluginKit.ProducerOf<Kits["metric"]["produce"], MetricPluginsOf<Kits>>,
 ): HarnessRuntime<Kits> => {
   const extkits = PluginKits.toExtensionKits(pluginKits);
 
@@ -141,19 +133,12 @@ const makeRuntime = <Kits extends PluginKits.Any>(
         session: mainSession,
       });
 
-      const queues = yield* Effect.forEach(metricProducers, () =>
-        Queue.bounded<ReadonlyArray<ProcessPart>, Cause.Done>(0),
-      );
+      const queue = yield* Queue.bounded<ReadonlyArray<ProcessPart>, Cause.Done>(0);
 
       const offer = (chunk: ReadonlyArray<ProcessPart>) =>
-        Effect.forEach(queues, (queue) => Queue.offer(queue, chunk), { discard: true });
+        Queue.offer(queue, chunk).pipe(Effect.asVoid);
 
       const withMetrics = <R>(process: Stream.Stream<ProcessPart, never, R>) => {
-        if (queues.length === 0)
-          return process.pipe(
-            Stream.mapArrayEffect((chunk) => file.concat(chunk).pipe(Effect.as(chunk))),
-          );
-
         const emit = (chunk: Arr.NonEmptyReadonlyArray<Trajectory.TrajectoryParts<Extkits>>) => {
           const written = Deferred.makeUnsafe<void>();
           const wait = Deferred.await(written).pipe(Stream.fromEffectDrain);
@@ -161,25 +146,21 @@ const makeRuntime = <Kits extends PluginKits.Any>(
           return Stream.make({ chunk, written }).pipe(Stream.concat(wait));
         };
 
-        const metrics = queues.map((queue, index) => {
-          const source = Stream.fromQueue(queue).pipe(
-            Stream.flattenIterable,
-            Trajectory.castKits(ExtensionKits.empty),
-          );
+        const source = Stream.fromQueue(queue).pipe(
+          Stream.flattenIterable,
+          Trajectory.castKits(ExtensionKits.empty),
+        );
 
-          const session = source.pipe(
-            Stream.filter((part) => !Predicate.isTagged(part, "Session")),
-          );
+        const session = source.pipe(Stream.filter((part) => !Predicate.isTagged(part, "Session")));
 
-          return metricProducers[index](Object.assign(source, { session })).pipe(
-            Stream.map((metric) =>
-              parts.metric({ extTag: metric._tag, metric, attach: metric.attach }),
-            ),
-            Stream.chunks,
-            Stream.flatMap(emit),
-            Stream.ensuring(Queue.shutdown(queue)),
-          );
-        });
+        const metrics = metricProducer(Object.assign(source, { session })).pipe(
+          Stream.map((metric) =>
+            parts.metric({ extTag: metric._tag, metric, attach: metric.attach }),
+          ),
+          Stream.chunks,
+          Stream.flatMap(emit),
+          Stream.ensuring(Queue.shutdown(queue)),
+        );
 
         const trajectory = process.pipe(
           Stream.chunks,
@@ -189,13 +170,11 @@ const makeRuntime = <Kits extends PluginKits.Any>(
 
             return emit(chunk).pipe(Stream.concat(publish));
           }),
-          Stream.onEnd(Effect.forEach(queues, Queue.end, { discard: true })),
+          Stream.onEnd(Queue.end(queue)),
         );
 
-        const merged = Stream.mergeAll(metrics, { concurrency: "unbounded" });
-
         return trajectory.pipe(
-          Stream.merge(merged),
+          Stream.merge(metrics),
           Stream.mapEffect(({ chunk, written }) =>
             file
               .concat(chunk)
@@ -364,14 +343,22 @@ export class Harness<Kits extends PluginKits.Any, R = never> extends Effectable.
   }
 
   asEffect(): Effect.Effect<HarnessRuntime<Kits>, HarnessError, R | PluginRequirementsOf<Kits>> {
+    const eventKit: EventPluginKit.EventPluginKit<
+      Kits["event"]["produce"],
+      EventPluginsOf<Kits>
+    > = this.pluginKits.event;
+
+    const metricKit: MetricPluginKit.MetricPluginKit<
+      Kits["metric"]["produce"],
+      MetricPluginsOf<Kits>
+    > = this.pluginKits.metric;
+
     return Effect.all({
-      onResponse: eventOnResponse<Kits["event"]["produce"], EventPluginsOf<Kits>>(
-        this.pluginKits.event,
-      ),
-      metricProducers: metricProducersOf<MetricPluginsOf<Kits>>(this.pluginKits.metric.plugins),
+      onResponse: eventKit.asEffect(),
+      metricProducer: metricKit.asEffect(),
     }).pipe(
-      Effect.map(({ onResponse, metricProducers }) =>
-        makeRuntime(this.pluginKits, onResponse, metricProducers),
+      Effect.map(({ onResponse, metricProducer }) =>
+        makeRuntime(this.pluginKits, onResponse, metricProducer),
       ),
     );
   }

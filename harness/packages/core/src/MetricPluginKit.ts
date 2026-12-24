@@ -84,16 +84,16 @@ export class MetricPluginKit<
   }
 }
 
-const mergeProducers =
-  <D>(
-    producers: ReadonlyArray<MetricPlugin.MetricProducer<MetricExtensionKit.Any, any, D>>,
-  ): MetricPlugin.MetricProducer<MetricExtensionKit.Any, any, D> =>
-  (stream) => {
-    if (producers.length === 0) return Stream.empty;
+const mergeProducers = <D>(
+  producers: ReadonlyArray<MetricPlugin.MetricProducer<MetricExtensionKit.Any, any, D>>,
+): MetricPlugin.MetricProducer<MetricExtensionKit.Any, any, D> => {
+  // A producer drains the stream it is given, even when it emits no metrics.
+  if (producers.length === 0) return (stream) => stream.pipe(Stream.drain);
 
-    if (producers.length === 1) return producers[0](stream);
+  if (producers.length === 1) return producers[0];
 
-    return Effect.gen(function* () {
+  return (stream) =>
+    Effect.gen(function* () {
       const copies = yield* stream.pipe(Stream.broadcastN({ n: producers.length, capacity: 16 }));
 
       const metrics = copies.map((copy, index) =>
@@ -107,7 +107,7 @@ const mergeProducers =
 
       return Stream.mergeAll(metrics, { concurrency: "unbounded" });
     }).pipe(Stream.unwrap);
-  };
+};
 
 const makeKit = <Produce extends MetricExtensionKit.Any, Plugins extends MetricPlugin.Any>(
   produce: MetricExtensionKit.Any,
