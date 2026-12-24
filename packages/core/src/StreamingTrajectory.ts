@@ -7,7 +7,7 @@ import * as Trajectory from "#/Trajectory.ts";
 
 export type StreamingTrajectoryParts<Extkits extends Extkits.Any> =
   | Trajectory.TrajectoryParts<Extkits>
-  | StreamingSession.StreamingResponsePart;
+  | StreamingSession.StreamingResponsePart<Extkits["response"]>;
 
 export type StreamingTrajectoryPartsEncoded =
   | Trajectory.TrajectoryPartsEncoded
@@ -29,7 +29,7 @@ export const StreamingTrajectoryParts = <Extkits extends Extkits.Any>(
 > =>
   Schema.Union([
     Trajectory.TrajectoryParts(extkits),
-    StreamingSession.StreamingResponsePart,
+    StreamingSession.StreamingResponsePart<Extkits["response"]>(extkits.response),
   ]) satisfies Schema.Codec<
     StreamingTrajectoryParts<Extkits>,
     StreamingTrajectoryPartsEncoded,
