@@ -249,6 +249,9 @@ catalogs:
     '@noble/hashes':
       specifier: ^2.5.0
       version: 2.5.0
+    '@opentelemetry/semantic-conventions':
+      specifier: ^1.45.0
+      version: 1.45.0
     '@opentui/core':
       specifier: ^0.9.12
       version: 0.9.19
@@ -848,6 +851,25 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(typescript@7.1.2)(yaml@2.9.1)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.11.1(@astrojs/compiler-rs@0.6.0)(@types/node@26.6.12)(@vitest/ui@5.1.2)(esbuild@0.28.2)(typescript@7.1.2)(yaml@2.9.1)
+
+  otel/packages/genai:
+    dependencies:
+      '@opentelemetry/semantic-conventions':
+        specifier: 'catalog:'
+        version: 1.45.0
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -2332,6 +2354,10 @@ packages:
   '@noble/hashes@2.5.0':
     resolution: {integrity: sha512-SJV8dKyHXdSX3YveupF9LGoP5fzCZVsB0uC9m30zc0b3/K6yElQq4VKAaCnw06yr2/sznoE7FrBBFRVtiUi7nA==}
     engines: {node: '>= 20.19.0'}
+
+  '@opentelemetry/semantic-conventions@1.45.0':
+    resolution: {integrity: sha512-aOP45mbcOKbQVvFWfQmgoOPT8R2iwbbbgl83k4CujGV9BrJhFr3qG55MFpwFs4YLabpuW3HhzUY9eQxPlDqaZw==}
+    engines: {node: '>=14'}
 
   '@opentui/core-darwin-arm64@0.9.19':
     resolution: {integrity: sha512-zZeFFeKE/eVoZXYNw1ZYJqqhUVjt4k+ezYs/0u9Kn/Y7XaVNSVg6qjTbJiRgxrkpjx4qbrLO7/xTL7Vb9I7ffQ==}
@@ -6529,6 +6555,8 @@ snapshots:
     optional: true
 
   '@noble/hashes@2.5.0': {}
+
+  '@opentelemetry/semantic-conventions@1.45.0': {}
 
   '@opentui/core-darwin-arm64@0.9.19':
     optional: true
