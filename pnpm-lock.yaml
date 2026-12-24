@@ -637,6 +637,12 @@ importers:
 
   env/packages/memenv:
     dependencies:
+      '@trajs/env':
+        specifier: workspace:*
+        version: link:../core
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
       run:
         specifier: 'catalog:'
         version: 3.0.0(typescript@7.1.2)

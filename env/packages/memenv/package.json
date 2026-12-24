@@ -41,6 +41,8 @@
     "prepublishOnly": "vp run build"
   },
   "dependencies": {
+    "@trajs/env": "workspace:*",
+    "effect": "catalog:",
     "run": "catalog:",
     "unbash": "catalog:"
   },
