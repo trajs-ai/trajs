@@ -1,13 +1,15 @@
 import { Schema } from "effect";
 import { Html } from "effect/ui/html";
 
-export const TraceProps = Schema.Struct({});
+export const MessageProps = Schema.Struct({
+  align: Schema.optional(Schema.Literals(["start", "end"])),
+});
 
-export type TraceProps = typeof TraceProps.Type;
+export type MessageProps = typeof MessageProps.Type;
 
-export const Trace = Html.component({
-  name: "Trace",
-  props: TraceProps,
+export const Message = Html.component({
+  name: "Message",
+  props: MessageProps,
   model: Schema.Struct({}),
   message: Schema.Never,
 }).make({

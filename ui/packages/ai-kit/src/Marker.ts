@@ -1,7 +1,9 @@
 import { Schema } from "effect";
 import { Html } from "effect/ui/html";
 
-export const MarkerProps = Schema.Struct({});
+export const MarkerProps = Schema.Struct({
+  variant: Schema.optional(Schema.Literals(["default", "separator", "border"])),
+});
 
 export type MarkerProps = typeof MarkerProps.Type;
 

@@ -1197,7 +1197,7 @@ importers:
         specifier: ^0.35.3
         version: 0.35.6(@types/node@26.6.12)
 
-  ui/packages/kit:
+  ui/packages/ai-kit:
     dependencies:
       effect:
         specifier: 'catalog:'
