@@ -31,15 +31,15 @@ catalog:
   "@clickhouse/client": ^1.26.0
   "@distilled.cloud/cloudflare": 1.0.0-rc.25
   "@distilled.cloud/e2b": 1.0.0-rc.24
-  "@effect-aws/client-s3": ^2.0.0
-  "@effect/ai-anthropic": ^4.2.1
-  "@effect/ai-openai": ^4.2.1
-  "@effect/ai-openai-compat": ^4.2.1
-  "@effect/platform-bun": ^4.2.1
-  "@effect/platform-node": ^4.2.1
-  "@effect/sql-clickhouse": ^4.2.1
-  "@effect/ui-opentui": ^4.2.1
-  "@effect/tsgo": ^0.79.0
+  "@effect-aws/client-s3": ^2.1.0
+  "@effect/ai-anthropic": ^4.2.2
+  "@effect/ai-openai": ^4.2.2
+  "@effect/ai-openai-compat": ^4.2.2
+  "@effect/platform-bun": ^4.2.2
+  "@effect/platform-node": ^4.2.2
+  "@effect/sql-clickhouse": ^4.2.2
+  "@effect/ui-opentui": ^4.2.2
+  "@effect/tsgo": ^0.80.0
   "@hyperlark/hyperlark": ^0.1.0-beta.5
   "@noble/hashes": ^2.5.0
   "@opentelemetry/semantic-conventions": ^1.45.0
@@ -48,7 +48,7 @@ catalog:
   "@types/node": ^26.6.12
   alchemy: ^2.0.0-beta.88
   chdb: ^3.6.0
-  effect: ^4.2.1
+  effect: ^4.2.2
   esbuild: 0.28.2
   node-pty: ^1.2.0-beta.19
   ondine: ^0.0.3
@@ -61,8 +61,8 @@ catalog:
   uuid: ^14.0.3
   vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
   vite-plus: 1.11.1
-  "@effect/sql-sqlite-node": ^4.2.1
-  "@effect/vitest": ^4.2.1
+  "@effect/sql-sqlite-node": ^4.2.2
+  "@effect/vitest": ^4.2.2
   vitest: 5.1.2
   quickjs-wasi: ^3.10.0
 overrides:
@@ -80,6 +80,7 @@ minimumReleaseAgeExclude:
   - "@distilled.cloud/core@1.0.0-rc.25"
   - "@distilled.cloud/s3@1.0.0-rc.25"
   - "@distilled.cloud/upload@1.0.0-rc.25"
+  - "@effect-aws/client-s3@2.1.0"
 allowBuilds:
   # chdb's install script is a no-op; the platform binary ships in an optional dependency.
   chdb: false
