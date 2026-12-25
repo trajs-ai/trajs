@@ -243,6 +243,9 @@ catalogs:
     '@effect/tsgo':
       specifier: ^0.79.0
       version: 0.79.0
+    '@effect/ui-devtools':
+      specifier: 4.2.1
+      version: 4.2.1
     '@effect/ui-opentui':
       specifier: ^4.2.1
       version: 4.2.1
@@ -1203,6 +1206,12 @@ importers:
         specifier: 'catalog:'
         version: 4.2.1
     devDependencies:
+      '@effect/platform-node':
+        specifier: 'catalog:'
+        version: 4.2.1(effect@4.2.1)(redis@6.4.0)
+      '@effect/ui-devtools':
+        specifier: 'catalog:'
+        version: 4.2.1(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(effect@4.2.1)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -2077,6 +2086,16 @@ packages:
   '@effect/tsgo@0.79.0':
     resolution: {integrity: sha512-+9FsYe09SKjfN1SGisNFQpmg8D2pR/n/hVpswrS0NSP8ehJMKMG215/JyBYFPGQsLyYjm48u4FPuY4m3IrnXcg==}
     hasBin: true
+
+  '@effect/ui-devtools@4.2.1':
+    resolution: {integrity: sha512-xiVobha7xTKz8WDRn3BK6tNOBsJynsbGFlo1VCbhpxxQ1vLa6ToBoWELySnMHvlNji1k6KRfg0BZkCJ/v0WuYA==}
+    hasBin: true
+    peerDependencies:
+      '@effect/platform-node': ^4.2.1
+      effect: ^4.2.1
+    peerDependenciesMeta:
+      '@effect/platform-node':
+        optional: true
 
   '@effect/ui-opentui@4.2.1':
     resolution: {integrity: sha512-prCXi9uo31nhtmv1+5KQ3iCVs2e0sVfYLH0zrZjuVGdwj6UaEropGGoU3SAr7SsoFMuiIvuAg3kC7iLWBsLxeA==}
@@ -6395,6 +6414,12 @@ snapshots:
       '@effect/tsgo-linux-x64': 0.79.0
       '@effect/tsgo-win32-arm64': 0.79.0
       '@effect/tsgo-win32-x64': 0.79.0
+
+  '@effect/ui-devtools@4.2.1(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0))(effect@4.2.1)':
+    dependencies:
+      effect: 4.2.1
+    optionalDependencies:
+      '@effect/platform-node': 4.2.1(effect@4.2.1)(redis@6.4.0)
 
   '@effect/ui-opentui@4.2.1(@opentui/core@0.9.19(typescript@7.1.2)(web-tree-sitter@0.25.10))(effect@4.2.1)':
     dependencies:

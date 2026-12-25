@@ -1,6 +1,8 @@
+import { DevToolsVite } from "@effect/ui-devtools/node";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
+  plugins: [DevToolsVite.plugin({ workbench: { cases: "/gallery/**/*.cases.ts" } })],
   pack: {
     unbundle: true,
     dts: {

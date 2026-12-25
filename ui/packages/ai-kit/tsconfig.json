@@ -22,7 +22,7 @@
     "plugins": [
       {
         "name": "@effect/language-service",
-        "allowedExperimentalApis": ["effect/ui"],
+        "allowedExperimentalApis": ["effect/ui", "@effect/ui-devtools"],
         "allowedUnstableApis": ["effect/ai"]
       }
     ]
