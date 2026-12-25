@@ -1,21 +1,15 @@
 packages:
-  - packages/*
-  - apps/*
-  - utils/bytes/packages/*
-  - utils/vendored/*
-  - env/packages/*
-  - env/apps/*
-  - env/alchemy/*
-  - eval/packages/*
-  - harness/packages/*
-  - harness/toolkits/*
-  - harness/plugins/*
-  - harness/apps/*
-  - olap/packages/*
-  - otel/packages/*
-  - rl/packages/*
-  - tools/*
-  - ui/*
+  - packages/**
+  - apps/**
+  - env/**
+  - eval/**
+  - harness/**
+  - olap/**
+  - otel/**
+  - rl/**
+  - tools/**
+  - ui/**
+  - utils/**
 
 catalogMode: prefer
 
