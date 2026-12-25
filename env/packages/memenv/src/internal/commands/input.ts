@@ -1,6 +1,6 @@
 import { resolve } from "node:path/posix";
 
-import type { FileSystemEnv, FileSystemError, FileSystemTypes } from "@trajs/env";
+import type { FileSystemError, FileSystemTypes } from "@trajs/env";
 import { Bytes, type Stdio, Stream } from "effect";
 import type { PlatformError } from "effect/PlatformError";
 
@@ -8,12 +8,20 @@ import type { Storage } from "#/internal/storage.ts";
 
 export type Input = Stream.Stream<Uint8Array, FileSystemError | PlatformError>;
 
-export const input = (
-  io: Stdio.Stdio,
-  fs: FileSystemEnv.FileSystem,
-  directory: string,
-  name: string,
-): Input => (name === "-" ? io.stdin : fs.read(resolve(directory, name)));
+interface Operand {
+  readonly path: string;
+  readonly stream?: Input;
+}
+
+export const input = (io: Stdio.Stdio, directory: string, name: string): Operand => {
+  const path = resolve(directory, name);
+
+  if (name === "-" || path === "/dev/stdin") return { path, stream: io.stdin };
+
+  if (path === "/dev/null") return { path, stream: Stream.empty };
+
+  return { path };
+};
 
 interface Block {
   readonly data: Uint8Array;
@@ -25,7 +33,7 @@ export interface Line {
   readonly number: number;
 }
 
-export const lines = (source: Stream.Stream<Block, FileSystemError | PlatformError>) =>
+export const lines = <R>(source: Stream.Stream<Block, FileSystemError | PlatformError, R>) =>
   source.pipe(
     Stream.mapAccum(
       () => ({ pending: new Array<Uint8Array>(), number: 1 }),
@@ -60,10 +68,12 @@ export const walk = (
   directory: string,
   root: string,
   type?: FileSystemTypes.EntryType,
+  depth?: number,
+  size?: string,
 ) => {
   const path = resolve(directory, root);
 
-  return files.walk(path, type).pipe(
+  return files.walk(path, type, depth, size).pipe(
     Stream.map((entry) => {
       if (entry === path) return root;
 

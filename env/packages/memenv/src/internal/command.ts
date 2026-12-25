@@ -3,6 +3,7 @@ import { Effect, type Scope, type Stdio } from "effect";
 import type * as Command from "#/Command.ts";
 import { bash } from "#/internal/commands/bash.ts";
 import { standard } from "#/internal/commands/standard.ts";
+import { withWriter } from "#/internal/pipe.ts";
 import type { Storage } from "#/internal/storage.ts";
 import type { Env } from "#/Memenv.ts";
 
@@ -18,7 +19,12 @@ export const registry = <R>(
 
     const { shell, isBuiltin } = bash<R | Env | Storage>((name) => runs.get(name));
 
-    for (const { name, run } of [shell, { ...shell, name: "sh" }, ...standard, ...commands]) {
+    const registered = commands.map(({ name, run }) => ({
+      name,
+      run: (invocation: Command.Invocation) => withWriter(run(invocation)),
+    }));
+
+    for (const { name, run } of [shell, { ...shell, name: "sh" }, ...standard, ...registered]) {
       if (name.length === 0) return yield* Effect.fail("Empty command name");
 
       if (isBuiltin(name) || runs.has(name))

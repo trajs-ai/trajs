@@ -49,6 +49,7 @@
     "unbash": "catalog:"
   },
   "devDependencies": {
+    "@trajs/env-platform-node": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",

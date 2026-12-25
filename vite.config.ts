@@ -1,7 +1,12 @@
 import { recommended } from "@effect/tsgo/oxlint-presets";
 import { configDefaults, defineConfig } from "vite-plus";
 
-const ignoredByFmtAndLint = [".agents/**", "**/CHANGELOG.md", "tools/oxlint/anti-slop/**"];
+const ignoredByFmtAndLint = [
+  ".agents/**",
+  "**/CHANGELOG.md",
+  "tools/oxlint/anti-slop/**",
+  "utils/vendored/**",
+];
 
 const antiSlopRules = {
   "oxc/no-accumulating-spread": "error",

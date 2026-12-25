@@ -1,60 +1,90 @@
-import { Deferred, Effect, Queue, Stdio } from "effect";
+import { Effect, Queue, Stdio } from "effect";
 import type { CommandNode, Pipeline } from "unbash";
 
-import type { Execution } from "#/internal/bash/shell.ts";
+import { OutputFile } from "#/internal/bash/redirection.ts";
+import { child, type Execution } from "#/internal/bash/shell.ts";
 import * as Pipe from "#/internal/pipe.ts";
+import { withInput } from "#/internal/stdin.ts";
 
-const pipe = Effect.gen(function* () {
-  const { stream, sink, queue } = yield* Pipe.output;
-  const closed = yield* Deferred.make<void>();
-
-  return {
-    stdin: stream,
-    stdout: sink,
-    end: Queue.end(queue),
-    close: Deferred.succeed(closed, undefined),
-    awaitClose: Deferred.await(closed),
-  };
-});
+type Stage<R> = Execution<R, number, never>;
 
 export const pipeline = <R>(
   node: Pipeline,
-  command: (stage: CommandNode) => Execution<R>,
-): Execution<R> =>
-  Effect.gen(function* () {
-    const io = yield* Stdio.Stdio;
-    const pipes = yield* Effect.forEach(node.operators, () => pipe);
+  command: (stage: CommandNode, pipeStderr: boolean) => Stage<R>,
+): Stage<R> => {
+  for (const { type } of node.prefixes) {
+    if (type === "Negation") continue;
 
-    const statuses = yield* Effect.forEach(
-      node.commands,
+    if (type === "Time") throw new SyntaxError("unsupported pipeline prefix: time");
+
+    throw new SyntaxError("unsupported pipeline prefix: " + (type satisfies never));
+  }
+
+  if (node.commands.length !== node.operators.length + 1)
+    throw new SyntaxError("expected a command on both sides of a pipe");
+
+  const negate = node.prefixes.length % 2 !== 0;
+
+  const pipeStderr = node.operators.map((op) => {
+    if (op === "|") return false;
+
+    if (op === "|&") return true;
+
+    throw new SyntaxError("unsupported pipeline operator: " + (op satisfies never));
+  });
+
+  const stages = node.commands.map((stage, i) => command(stage, pipeStderr[i] ?? false));
+
+  const run = stages.length === 1 ? stages[0] : connect(stages);
+
+  return negate ? (state) => run(state).pipe(Effect.map((code) => Number(code === 0))) : run;
+};
+
+const connect = <R>(stages: ReadonlyArray<Stage<R>>): Stage<R> => {
+  const outputs = Pipe.output.pipe(Effect.replicateEffect(stages.length - 1));
+
+  return Effect.fnUntraced(function* (state) {
+    const io = yield* Stdio.Stdio;
+    const pipes = yield* outputs;
+
+    let code = 0;
+
+    yield* Effect.forEach(
+      stages,
       (stage, i) => {
         const input = pipes[i - 1];
         const output = pipes[i];
 
-        const run = command(stage).pipe(
+        const run = stage(child(state)).pipe(
+          withInput,
           Effect.provideService(Stdio.Stdio, {
             ...io,
-            stdin: input?.stdin ?? io.stdin,
-            stdout: output?.stdout ?? ((options) => io.stdout(options)),
-            stderr: node.operators[i] === "|&" ? output.stdout : (options) => io.stderr(options),
+            stdin: input?.stream ?? io.stdin,
+            stdout: output?.sink ?? ((options) => io.stdout(options)),
+            stderr: (options) => io.stderr(options),
           }),
         );
 
         const stageExit = output
           ? run.pipe(
-              Effect.raceFirst(output.awaitClose.pipe(Effect.as(141))),
-              Effect.ensuring(output.end),
+              Effect.provideService(OutputFile, undefined),
+              Effect.catchIf(
+                (error) => error === output.closed,
+                () => Effect.void,
+              ),
+              Effect.ensuring(Queue.end(output.queue)),
             )
-          : run;
+          : run.pipe(
+              Effect.map((status) => {
+                code = status;
+              }),
+            );
 
         return input ? stageExit.pipe(Effect.ensuring(input.close)) : stageExit;
       },
-      { concurrency: "unbounded" },
+      { concurrency: "unbounded", discard: true },
     );
 
-    const code = statuses[statuses.length - 1];
-
-    const negations = node.prefixes.filter((prefix) => prefix.type === "Negation");
-
-    return negations.length % 2 === 0 ? code : Number(code === 0);
+    return code;
   });
+};
