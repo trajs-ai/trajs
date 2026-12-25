@@ -24,12 +24,18 @@ const comparisons = new Map<string, (a: bigint, b: bigint) => boolean>([
 
 const invert = (status: number) => (status === 2 ? 2 : Number(status === 0));
 
-const stat = (state: State, path: string) =>
-  !path
-    ? Effect.undefined
-    : FileSystemEnv.FileSystem.use((fs) => fs.stat(resolve(state.directory, path))).pipe(
-        Effect.catchTag("FileSystemError", () => Effect.undefined),
-      );
+const stat = (state: State, name: string) => {
+  if (!name) return Effect.undefined;
+
+  const path = resolve(state.directory, name);
+
+  if (path === "/dev/null" || path === "/dev/stdin" || path === "/dev/stdout")
+    return Effect.succeed({ type: "device", size: 0 });
+
+  return FileSystemEnv.FileSystem.use((fs) => fs.stat(path)).pipe(
+    Effect.catchTag("FileSystemError", () => Effect.undefined),
+  );
+};
 
 const unary = Effect.fnUntraced(function* (state: State, operator: string, operand: string) {
   switch (operator) {

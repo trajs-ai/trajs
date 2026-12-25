@@ -33,6 +33,47 @@ test.each([
   ),
 );
 
+test.each([
+  { args: ["-R"], stdout: ".:\na.log\nsub\n\n./sub:\nb.log\nempty\n\n./sub/empty:\n" },
+  {
+    args: ["-AR", "."],
+    stdout:
+      ".:\n.cache\n.hidden\na.log\nsub\n\n./.cache:\nentry\n\n./sub:\nb.log\nempty\n\n./sub/empty:\n",
+  },
+  { args: ["-R", "sub"], stdout: "sub:\nb.log\nempty\n\nsub/empty:\n" },
+])(
+  "ls $args prints a section for each visible directory, including empty ones",
+  ({ args, stdout }) =>
+    inSandbox(
+      Effect.gen(function* () {
+        const fs = yield* FileSystemEnv.FileSystem;
+
+        yield* setup;
+        yield* fs.makeDirectory("/work/.cache");
+        yield* fs.write("/work/.cache/entry", bytes("hidden"));
+        expectResult(yield* ProcessEnv.run({ program: "ls", directory, args }), stdout);
+      }),
+    ),
+);
+
+test("ls -l lists a directory total, entry types and file sizes in bytes", () =>
+  inSandbox(
+    Effect.gen(function* () {
+      yield* setup;
+
+      const result = yield* ProcessEnv.run({ program: "ls", directory, args: ["-l", "sub"] });
+
+      expect(result.exit).toMatchObject({ _tag: "Exited", code: 0 });
+      expect(result.stderr).toHaveLength(0);
+      expect(text(result.stdout).split("\n")).toEqual([
+        expect.stringMatching(/^total \d+$/),
+        expect.stringMatching(/^-[rwx-]{9}\S*\s+\d+\s+\S+\s+\S+\s+3\s+.+ b\.log$/),
+        expect.stringMatching(/^d[rwx-]{9}\S*\s+\d+\s+\S+\s+\S+\s+\d+\s+.+ empty$/),
+        "",
+      ]);
+    }),
+  ));
+
 test("ls -l includes the file size in bytes alongside its name", () =>
   inSandbox(
     Effect.gen(function* () {
@@ -64,7 +105,14 @@ test.each([
   { args: [".", "-name", "?.log", "-type", "f"], paths: ["./a.log", "./sub/b.log"] },
   { args: [".", "-type", "f", "-size", "+2c"], paths: ["./sub/b.log"] },
   { args: [".", "-type", "f", "-size", "2c"], paths: ["./a.log"] },
+  { args: [".", "-maxdepth", "0"], paths: ["."] },
+  { args: [".", "-maxdepth", "0", "-type", "f"], paths: [] },
+  { args: [".", "-maxdepth", "1"], paths: [".", "./.hidden", "./a.log", "./sub"] },
   { args: [".", "-maxdepth", "1", "-type", "f"], paths: ["./a.log", "./.hidden"] },
+  { args: [".", "-maxdepth", "1", "-name", "*.log"], paths: ["./a.log"] },
+  { args: [".", "-maxdepth", "2", "-name", "*.log"], paths: ["./a.log", "./sub/b.log"] },
+  { args: ["sub", "-maxdepth", "1"], paths: ["sub", "sub/b.log", "sub/empty"] },
+  { args: ["a.log", "sub", "-maxdepth", "0"], paths: ["a.log", "sub"] },
   { args: [".", "-name", "*", "-type", "f"], paths: ["./a.log", "./.hidden", "./sub/b.log"] },
   { args: ["sub", "-type", "f"], paths: ["sub/b.log"] },
   { args: ["a.log"], paths: ["a.log"] },
@@ -76,6 +124,21 @@ test.each([
       expectPaths(yield* ProcessEnv.run({ program: "find", directory, args }), paths);
     }),
   ),
+);
+
+test.each([
+  { args: [".", "-maxdepth"], diagnostic: "-maxdepth" },
+  { args: [".", "-maxdepth", "-1"], diagnostic: "-1" },
+  { args: [".", "-maxdepth", "1.5"], diagnostic: "1.5" },
+])(
+  "find rejects invalid depth limits before printing any paths for $args",
+  async ({ args, diagnostic }) => {
+    const result = await inSandbox(ProcessEnv.run({ program: "find", args }));
+
+    expect(result.exit).toMatchObject({ _tag: "Exited", code: 1 });
+    expect(result.stdout).toHaveLength(0);
+    expect(text(result.stderr)).toContain(diagnostic);
+  },
 );
 
 test("find emits every file once across a large directory", () =>

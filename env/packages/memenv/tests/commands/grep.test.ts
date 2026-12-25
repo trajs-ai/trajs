@@ -9,6 +9,7 @@ import { bytes, expectResult, inSandbox, text } from "../sandbox.ts";
 test.each([
   { args: ["-rnF", "ERROR", "logs"], rows: ["logs/a:2:ERROR A", "logs/sub/b:1:ERROR B"] },
   { args: ["-Rc", "ERROR", "logs"], rows: ["logs/a:1", "logs/sub/b:1", "logs/sub/c:0"] },
+  { args: ["-rlF", "ERROR", "logs"], rows: ["logs/a", "logs/sub/b"] },
 ])("grep $args recurses only under the given root and restarts counts per file", ({ args, rows }) =>
   inSandbox(
     Effect.gen(function* () {
@@ -119,6 +120,94 @@ test.each([
       expectResult(
         yield* ProcessEnv.run({ program: "grep", args: ["-q", pattern, "data"] }),
         "",
+        code,
+      );
+    }),
+  ),
+);
+
+test("grep -qiF reads a pipe and suppresses matching lines", async () => {
+  expectResult(await inSandbox(Memenv.runShell("printf 'ok\\nA.B' | grep -qiF a.b")), "");
+});
+
+test.each(["-q", "-ql"])("grep %s stops before a missing file after the first match", (flag) =>
+  inSandbox(
+    Effect.gen(function* () {
+      const fs = yield* FileSystemEnv.FileSystem;
+
+      yield* fs.write("/data", bytes("hit\nhit\n"));
+      expectResult(
+        yield* ProcessEnv.run({ program: "grep", args: [flag, "hit", "data", "missing"] }),
+        "",
+      );
+    }),
+  ),
+);
+
+test("grep -lc prints the matching filename once and still reports later read errors", () =>
+  inSandbox(
+    Effect.gen(function* () {
+      const fs = yield* FileSystemEnv.FileSystem;
+
+      yield* fs.write("/data", bytes("hit\nhit\n"));
+
+      const result = yield* ProcessEnv.run({
+        program: "grep",
+        args: ["-lc", "hit", "data", "missing"],
+      });
+
+      expect(result.exit).toMatchObject({ _tag: "Exited", code: 2 });
+      expect(text(result.stdout)).toBe("data\n");
+      expect(text(result.stderr)).toContain("missing");
+    }),
+  ));
+
+test("grep -l labels matching stdin once", async () => {
+  expectResult(
+    await inSandbox(Memenv.runShell("printf 'hit\\nhit\\n' | grep -l hit")),
+    "(standard input)\n",
+  );
+});
+
+test.each([
+  { flag: "-q", pattern: "hit", code: 0, stdout: "" },
+  { flag: "-q", pattern: "absent", code: 2, stdout: "" },
+  { flag: "-l", pattern: "hit", code: 2, stdout: "data\n" },
+])(
+  "grep $flag $pattern reports an earlier read error and exits with $code",
+  ({ flag, pattern, code, stdout }) =>
+    inSandbox(
+      Effect.gen(function* () {
+        const fs = yield* FileSystemEnv.FileSystem;
+
+        yield* fs.write("/data", bytes("hit\n"));
+
+        const result = yield* ProcessEnv.run({
+          program: "grep",
+          args: [flag, pattern, "missing", "data"],
+        });
+
+        expect(result.exit).toMatchObject({ _tag: "Exited", code });
+        expect(text(result.stderr)).toContain("missing");
+        expect(text(result.stdout)).toBe(stdout);
+      }),
+    ),
+);
+
+test.each([
+  { pattern: "hit", stdout: "z log\na\n", code: 0 },
+  { pattern: "absent", stdout: "", code: 1 },
+])("grep -l $pattern lists each matching file once in operand order", ({ pattern, stdout, code }) =>
+  inSandbox(
+    Effect.gen(function* () {
+      const fs = yield* FileSystemEnv.FileSystem;
+
+      yield* fs.write("/z log", bytes("hit\nhit\n"));
+      yield* fs.write("/b", bytes("ok\n"));
+      yield* fs.write("/a", bytes("hit"));
+      expectResult(
+        yield* ProcessEnv.run({ program: "grep", args: ["-l", pattern, "z log", "b", "a"] }),
+        stdout,
         code,
       );
     }),

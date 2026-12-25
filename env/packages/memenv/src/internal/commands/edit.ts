@@ -1,10 +1,11 @@
 import { basename, resolve } from "node:path/posix";
 
 import { FileSystemEnv, FileSystemError } from "@trajs/env";
-import { Effect } from "effect";
+import { Effect, Stdio, Stream } from "effect";
 
 import * as Command from "#/Command.ts";
 import { diagnostic, options } from "#/internal/cli.ts";
+import { input, type Input } from "#/internal/commands/input.ts";
 import { Storage } from "#/internal/storage.ts";
 
 const edit = (name: "mkdir" | "rm") =>
@@ -37,6 +38,24 @@ const edit = (name: "mkdir" | "rm") =>
     }),
   });
 
+const copy = Effect.fnUntraced(function* (files: Storage, source: string, target: string) {
+  const io = yield* Stdio.Stdio;
+  const { stream } = input(io, "/", source);
+
+  if (target === "/dev/null" || target === "/dev/stdout") {
+    const data: Input = stream ?? files.fs.read(source);
+
+    if (target === "/dev/null") return yield* data.pipe(Stream.runDrain);
+
+    return yield* data.pipe(Command.write);
+  }
+
+  if (!stream) return yield* files.copy(source, target);
+
+  yield* files.fs.write(target, new Uint8Array());
+  yield* stream.pipe(Stream.runForEach((data) => files.append(target, data)));
+});
+
 const transfer = (name: "mv" | "cp") =>
   Command.make(name, {
     dependencies: [Storage],
@@ -58,7 +77,7 @@ const transfer = (name: "mv" | "cp") =>
       if (source === target) return yield* diagnostic(name, "source and destination are the same");
 
       if (name === "mv") yield* fs.rename(source, target);
-      else yield* files.copy(source, target);
+      else yield* copy(files, source, target);
 
       return 0;
     }),

@@ -1,11 +1,9 @@
-import { resolve } from "node:path/posix";
-
 import type { FileSystemError } from "@trajs/env";
 import { Bytes, Effect, Option, Stdio, Stream } from "effect";
 
 import * as Command from "#/Command.ts";
 import { diagnostic, options } from "#/internal/cli.ts";
-import { type Line, lines, walk } from "#/internal/commands/input.ts";
+import { input, type Line, lines, walk } from "#/internal/commands/input.ts";
 import { Storage } from "#/internal/storage.ts";
 
 const matcher = (pattern: string, flags: string) => {
@@ -78,12 +76,12 @@ export const grep = Command.make("grep", {
 
     const searchFile = Effect.fnUntraced(function* (file: string, showName: boolean) {
       const prefix = showName ? file + ":" : "";
+      const { path, stream } = input(io, directory, file);
 
       // TODO: Benchmark when grep -F should skip SQLite instr and scan bytes directly.
-      const source =
-        file === "-"
-          ? io.stdin.pipe(Stream.map((data) => ({ data })))
-          : storage.scan(resolve(directory, file), invert ? undefined : needle);
+      const source = stream
+        ? stream.pipe(Stream.map((data) => ({ data })))
+        : storage.scan(path, invert ? undefined : needle);
 
       const matches = lines(source).pipe(
         Stream.filter(
@@ -114,7 +112,9 @@ export const grep = Command.make("grep", {
 
     for (const root of paths.length ? paths : [recursive ? "." : "-"]) {
       const inputs =
-        recursive && root !== "-" ? walk(storage, directory, root, "file") : Stream.make(root);
+        recursive && !input(io, directory, root).stream
+          ? walk(storage, directory, root, "file")
+          : Stream.make(root);
 
       yield* inputs.pipe(
         Stream.runForEach((path) =>

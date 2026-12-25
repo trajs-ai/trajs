@@ -1,5 +1,3 @@
-import { resolve } from "node:path/posix";
-
 import { FileSystemEnv } from "@trajs/env";
 import { Effect, Stdio, Stream } from "effect";
 
@@ -16,7 +14,9 @@ export const cat = Command.make("cat", {
     const fs = yield* FileSystemEnv.FileSystem;
 
     for (const file of args.length ? args : ["-"]) {
-      yield* input(io, fs, directory, file).pipe(Command.write);
+      const { path, stream } = input(io, directory, file);
+
+      yield* (stream ?? fs.read(path)).pipe(Command.write);
     }
 
     return 0;
@@ -38,24 +38,24 @@ const takeLines = (name: "head" | "tail") =>
       }
 
       for (const file of operands.length ? operands : ["-"]) {
+        const { path, stream } = input(io, directory, file);
+
         if (count === 0) {
-          if (file !== "-") yield* files.metadata(resolve(directory, file));
+          if (!stream) yield* files.metadata(path);
 
           continue;
         }
 
         if (name === "head") {
-          const source = input(io, files.fs, directory, file);
-
-          yield* firstLines(source, count).pipe(Command.write);
-        } else if (file === "-") {
-          yield* lines(io.stdin.pipe(Stream.map((data) => ({ data })))).pipe(
+          yield* firstLines(stream ?? files.fs.read(path), count).pipe(Command.write);
+        } else if (stream) {
+          yield* lines(stream.pipe(Stream.map((data) => ({ data })))).pipe(
             Stream.takeRight(count),
             Stream.map(({ data }) => data),
             Command.write,
           );
         } else {
-          yield* files.tail(resolve(directory, file), count).pipe(Command.write);
+          yield* files.tail(path, count).pipe(Command.write);
         }
       }
 

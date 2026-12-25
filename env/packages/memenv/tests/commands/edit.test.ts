@@ -127,7 +127,129 @@ test("rm -r removes only the requested tree", () =>
     }),
   ));
 
+test("cp -r merges a tree into an existing directory and preserves empty directories", () =>
+  inSandbox(
+    Effect.gen(function* () {
+      const fs = yield* FileSystemEnv.FileSystem;
+
+      yield* fs.makeDirectory("/src/sub/empty", { recursive: true });
+      yield* fs.write("/src/sub/.config", bytes("new"));
+      yield* fs.makeDirectory("/out/src", { recursive: true });
+      yield* fs.write("/out/src/keep", bytes("old"));
+      expectResult(yield* ProcessEnv.run({ program: "cp", args: ["-r", "src", "out"] }), "");
+      expect(yield* fs.readDirectory("/out/src/sub/empty")).toEqual([]);
+      expect(yield* FileSystemEnv.readFile("/out/src/sub/.config")).toEqual(bytes("new"));
+      expect(yield* FileSystemEnv.readFile("/out/src/keep")).toEqual(bytes("old"));
+      expect(yield* FileSystemEnv.readFile("/src/sub/.config")).toEqual(bytes("new"));
+    }),
+  ));
+
+test("cp -rn skips existing files but copies new siblings into the same subtree", () =>
+  inSandbox(
+    Effect.gen(function* () {
+      const fs = yield* FileSystemEnv.FileSystem;
+
+      yield* fs.makeDirectory("/src/sub", { recursive: true });
+      yield* fs.write("/src/sub/old", bytes("conflict"));
+      yield* fs.write("/src/sub/new", bytes("new"));
+      yield* fs.makeDirectory("/out/src/sub", { recursive: true });
+      yield* fs.write("/out/src/sub/old", bytes("old"));
+      expectResult(yield* ProcessEnv.run({ program: "cp", args: ["-rn", "src", "out"] }), "");
+      expect(yield* FileSystemEnv.readFile("/out/src/sub/old")).toEqual(bytes("old"));
+      expect(yield* FileSystemEnv.readFile("/out/src/sub/new")).toEqual(bytes("new"));
+      expect(yield* FileSystemEnv.readFile("/src/sub/old")).toEqual(bytes("conflict"));
+    }),
+  ));
+
+test("cp without a recursive flag refuses a directory without creating the target", () =>
+  inSandbox(
+    Effect.gen(function* () {
+      const fs = yield* FileSystemEnv.FileSystem;
+
+      yield* fs.makeDirectory("/src");
+      expectFailure(yield* ProcessEnv.run({ program: "cp", args: ["src", "out"] }), "src");
+      expect(yield* FileSystemEnv.exists("/out")).toBe(false);
+    }),
+  ));
+
 for (const program of ["cp", "mv"]) {
+  test(program + " -n skips a conflicting target and continues with the next source", () =>
+    inSandbox(
+      Effect.gen(function* () {
+        const fs = yield* FileSystemEnv.FileSystem;
+
+        yield* fs.makeDirectory("/out");
+        yield* fs.write("/out/a", bytes("old"));
+        yield* fs.write("/a", bytes("new"));
+        yield* fs.write("/b c", bytes("second"));
+        expectResult(yield* ProcessEnv.run({ program, args: ["-n", "a", "b c", "out"] }), "");
+        expect(yield* FileSystemEnv.readFile("/out/a")).toEqual(bytes("old"));
+        expect(yield* FileSystemEnv.readFile("/a")).toEqual(bytes("new"));
+        expect(yield* FileSystemEnv.readFile("/out/b c")).toEqual(bytes("second"));
+        expect(yield* FileSystemEnv.exists("/b c")).toBe(program === "cp");
+      }),
+    ),
+  );
+
+  test(program + " -n transfers the file when the destination is absent", () =>
+    inSandbox(
+      Effect.gen(function* () {
+        const fs = yield* FileSystemEnv.FileSystem;
+
+        yield* fs.write("/data", bytes("new"));
+        expectResult(yield* ProcessEnv.run({ program, args: ["-n", "data", "dest"] }), "");
+        expect(yield* FileSystemEnv.readFile("/dest")).toEqual(bytes("new"));
+        expect(yield* FileSystemEnv.exists("/data")).toBe(program === "cp");
+      }),
+    ),
+  );
+
+  test(program + " -n preserves both files when the target already exists", () =>
+    inSandbox(
+      Effect.gen(function* () {
+        const fs = yield* FileSystemEnv.FileSystem;
+
+        yield* fs.makeDirectory("/out");
+        yield* fs.write("/data", bytes("new"));
+        yield* fs.write("/out/data", bytes("old"));
+        expectResult(yield* ProcessEnv.run({ program, args: ["-n", "data", "out"] }), "");
+        expect(yield* FileSystemEnv.readFile("/data")).toEqual(bytes("new"));
+        expect(yield* FileSystemEnv.readFile("/out/data")).toEqual(bytes("old"));
+      }),
+    ),
+  );
+
+  test(program + " -f replaces the destination and treats -n after -- as a file", () =>
+    inSandbox(
+      Effect.gen(function* () {
+        const fs = yield* FileSystemEnv.FileSystem;
+
+        yield* fs.write("/-n", bytes("new"));
+        yield* fs.write("/dest", bytes("old"));
+        expectResult(yield* ProcessEnv.run({ program, args: ["-f", "--", "-n", "dest"] }), "");
+        expect(yield* FileSystemEnv.readFile("/dest")).toEqual(bytes("new"));
+        expect(yield* FileSystemEnv.exists("/-n")).toBe(program === "cp");
+      }),
+    ),
+  );
+
+  test(program + " rejects an unknown option even when a file has the same name", () =>
+    inSandbox(
+      Effect.gen(function* () {
+        const fs = yield* FileSystemEnv.FileSystem;
+
+        yield* fs.write("/--invalid", bytes("source"));
+        yield* fs.write("/dest", bytes("keep"));
+
+        const result = yield* ProcessEnv.run({ program, args: ["--invalid", "dest"] });
+
+        expect(yield* FileSystemEnv.readFile("/dest")).toEqual(bytes("keep"));
+        expect(yield* FileSystemEnv.readFile("/--invalid")).toEqual(bytes("source"));
+        expectFailure(result, "--invalid");
+      }),
+    ),
+  );
+
   test(program + " uses the source basename for a directory destination", () =>
     inSandbox(
       Effect.gen(function* () {

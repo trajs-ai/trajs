@@ -1,5 +1,3 @@
-import { resolve } from "node:path/posix";
-
 import { Effect, Stdio, Stream } from "effect";
 
 import * as Command from "#/Command.ts";
@@ -57,10 +55,12 @@ export const wc = Command.make("wc", {
     if (/[^lwc]/.test(show)) return yield* diagnostic("wc", "invalid option");
 
     for (const name of operands.length ? operands : ["-"]) {
+      const { path, stream } = input(io, directory, name);
+
       const counts =
-        name !== "-" && !show.includes("w")
-          ? yield* files.metadata(resolve(directory, name))
-          : yield* measure(input(io, files.fs, directory, name), show);
+        !stream && !show.includes("w")
+          ? yield* files.metadata(path)
+          : yield* measure(stream ?? files.fs.read(path), show);
 
       const columns: Array<string> = [];
 

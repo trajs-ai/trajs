@@ -81,8 +81,14 @@ export const redirect = <R>(
         const fd = redirect.descriptor?.value ?? (op === "<" ? 0 : 1);
 
         if (op === "<" && fd === 0) {
-          yield* files.metadata(path);
-          io.stdin = files.fs.read(path).pipe(Stream.mapError(fileError));
+          if (path === "/dev/stdin") continue;
+
+          if (path === "/dev/null") io.stdin = Stream.empty;
+          else {
+            yield* files.metadata(path);
+            io.stdin = files.fs.read(path).pipe(Stream.mapError(fileError));
+          }
+
           continue;
         }
 
@@ -102,14 +108,20 @@ export const redirect = <R>(
 
         if (!mode) return yield* unsupported("redirection: " + op);
 
-        if (mode.append) yield* files.append(path, new Uint8Array());
-        else yield* files.fs.write(path, new Uint8Array());
+        let sink: ReturnType<Stdio.Stdio["stdout"]>;
 
-        const output = () => fileSink(files, path);
+        if (path === "/dev/null") sink = Sink.drain;
+        else if (path === "/dev/stdout") sink = io.stdout({ endOnDone: false });
+        else {
+          if (mode.append) yield* files.append(path, new Uint8Array());
+          else yield* files.fs.write(path, new Uint8Array());
 
-        io[stream] = output;
+          sink = fileSink(files, path);
+        }
 
-        if (mode.both) io.stderr = output;
+        io[stream] = () => sink;
+
+        if (mode.both) io.stderr = () => sink;
       }
 
       return yield* withInput(run);

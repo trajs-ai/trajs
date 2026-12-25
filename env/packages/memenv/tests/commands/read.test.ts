@@ -106,6 +106,10 @@ test.each([
   { program: "tail", args: ["-n", "+2"], stdout: "b\nc\nd\n" },
   { program: "head", args: ["-n2"], stdout: "a\nb\n" },
   { program: "tail", args: ["-n2"], stdout: "c\nd\n" },
+  { program: "head", args: ["-c0"], stdout: "" },
+  { program: "head", args: ["-c3"], stdout: "a\nb" },
+  { program: "head", args: ["-c", "20"], stdout: "a\nb\nc\nd\n" },
+  { program: "head", args: ["-c", "-3"], stdout: "a\nb\nc" },
 ])("$program supports the count syntax $args", ({ program, args, stdout }) =>
   inSandbox(
     Effect.gen(function* () {
@@ -137,6 +141,63 @@ test.each(["head", "tail"])("%s -c counts bytes even inside a multibyte characte
     }),
   ),
 );
+
+test.each([
+  { args: ["-c", "2"], stdout: "==> a <==\non\n==> b <==\ntw" },
+  { args: ["-qc2"], stdout: "ontw" },
+])(
+  "head $args resets the byte limit for each input without padding short lines",
+  ({ args, stdout }) =>
+    inSandbox(
+      Effect.gen(function* () {
+        const fs = yield* FileSystemEnv.FileSystem;
+
+        yield* fs.write("/a", bytes("one\n"));
+        yield* fs.write("/b", bytes("two\n"));
+        expectResult(yield* ProcessEnv.run({ program: "head", args: [...args, "a", "b"] }), stdout);
+      }),
+    ),
+);
+
+test.each([
+  { count: 2, stdout: "abc" },
+  { count: 7, stdout: "" },
+])("head -c -$count omits the last $count bytes of a pipe", async ({ count, stdout }) => {
+  expectResult(await inSandbox(Memenv.runShell("printf abcde | head -c -" + count)), stdout);
+});
+
+test("head -c rejects a fractional byte count even when a file is named -c", () =>
+  inSandbox(
+    Effect.gen(function* () {
+      const fs = yield* FileSystemEnv.FileSystem;
+
+      yield* fs.write("/-c", bytes("literal"));
+      yield* fs.write("/data", bytes("input"));
+
+      const result = yield* ProcessEnv.run({ program: "head", args: ["-c", "1.5", "data"] });
+
+      expect(result.exit).toMatchObject({ _tag: "Exited", code: 1 });
+      expect(result.stdout).toHaveLength(0);
+      expect(text(result.stderr)).toContain("1.5");
+    }),
+  ));
+
+test("head -c stops at the requested byte across multiple reads from a pipe", () =>
+  inSandbox(
+    Effect.gen(function* () {
+      const fs = yield* FileSystemEnv.FileSystem;
+      const data = Uint8Array.from({ length: 1024 * 1024 + 256 }, (_, i) => i % 256);
+      const count = 1024 * 1024 + 1;
+
+      yield* fs.write("/data", data);
+
+      const result = yield* Memenv.runShell("cat data | head -c " + count);
+
+      expect(result.exit).toMatchObject({ _tag: "Exited", code: 0 });
+      expect(result.stderr).toHaveLength(0);
+      expect(Buffer.compare(result.stdout, data.subarray(0, count))).toBe(0);
+    }),
+  ));
 
 test.each(["head", "tail"])("%s labels each named input unless -q is supplied", (program) =>
   inSandbox(
