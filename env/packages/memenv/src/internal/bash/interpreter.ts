@@ -1,23 +1,67 @@
-import type { FileSystemEnv, ProcessEnv } from "@trajs/env";
 import { Effect } from "effect";
-import type { ParsedScript, Pipeline, Redirection, Word } from "unbash";
+import type { CommandNode, CompoundList, ParsedScript, PipelineNode } from "unbash";
 
 import type * as Command from "#/Command.ts";
+import * as Expansion from "#/internal/bash/expansion.ts";
+import { pipeline } from "#/internal/bash/pipeline.ts";
+import { redirect } from "#/internal/bash/redirection.ts";
+import {
+  child,
+  type Execution,
+  failure,
+  type Lookup,
+  make as makeState,
+  type State,
+} from "#/internal/bash/shell.ts";
+import { simple } from "#/internal/bash/simple.ts";
 
-type Execution = ReturnType<Command.Run<FileSystemEnv.FileSystem | ProcessEnv.Process>>;
+export const make = <R>(lookup: Lookup<R>) => {
+  const expand = Expansion.make<R>((state, script) => execute(state, script));
 
-interface Interpreter {
-  readonly execute: (script: ParsedScript) => Execution;
-  readonly expand: (
-    word: Word,
-  ) => Effect.Effect<ReadonlyArray<string>, Effect.Error<Execution>, Effect.Services<Execution>>;
-  readonly redirect: (redirects: ReadonlyArray<Redirection>, command: Execution) => Execution;
-  readonly pipeline: (pipeline: Pipeline) => Execution;
-}
+  const command = (state: State, node: CommandNode): Execution<R> => {
+    switch (node.type) {
+      case "Command":
+        return redirect(expand, state, node.redirects, simple(lookup, expand, state, node));
+      case "Subshell":
+        return execute(child(state), node.body);
+      case "BraceGroup":
+        return execute(state, node.body);
+      case "Redirected":
+        return redirect(expand, state, node.redirects, command(state, node.command));
+      default:
+        return failure(`unsupported command: ${node.type}`, 2);
+    }
+  };
 
-export const make = (_invocation: Command.Invocation): Interpreter => ({
-  execute: () => Effect.die("bash execution not implemented"),
-  expand: () => Effect.die("bash expansion not implemented"),
-  redirect: () => Effect.die("bash redirection not implemented"),
-  pipeline: () => Effect.die("bash pipeline not implemented"),
-});
+  const step = (state: State, node: PipelineNode) =>
+    node.type === "Pipeline"
+      ? pipeline(node, (stage) => command(child(state), stage))
+      : command(state, node);
+
+  const execute = (state: State, script: ParsedScript | CompoundList): Execution<R> =>
+    Effect.gen(function* () {
+      for (const { command } of script.commands) {
+        if (command.type !== "AndOr") {
+          state.status = yield* step(state, command);
+          continue;
+        }
+
+        for (const [i, node] of command.commands.entries()) {
+          const operator = command.operators[i - 1];
+
+          if (
+            (operator === "&&" && state.status !== 0) ||
+            (operator === "||" && state.status === 0)
+          )
+            continue;
+
+          state.status = yield* step(state, node);
+        }
+      }
+
+      return state.status;
+    });
+
+  return (invocation: Command.Invocation, script: ParsedScript) =>
+    execute(makeState(invocation), script);
+};

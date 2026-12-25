@@ -1,6 +1,7 @@
 import { Effect, type Scope, type Stdio } from "effect";
 
 import type * as Command from "#/Command.ts";
+import { bash } from "#/internal/commands/bash.ts";
 import { standard } from "#/internal/commands/standard.ts";
 import type { Storage } from "#/internal/storage.ts";
 import type { Env } from "#/Memenv.ts";
@@ -15,7 +16,9 @@ export const registry = <R>(
   Effect.gen(function* () {
     const runs = new Map<string, Command.Run<R | Env | Storage>>();
 
-    for (const { name, run } of [...standard, ...commands]) {
+    const shell = bash<R | Env | Storage>((name) => runs.get(name));
+
+    for (const { name, run } of [shell, { ...shell, name: "sh" }, ...standard, ...commands]) {
       if (name.length === 0) return yield* Effect.fail("Empty command name");
 
       if (runs.has(name)) return yield* Effect.fail(`Duplicate command: ${name}`);

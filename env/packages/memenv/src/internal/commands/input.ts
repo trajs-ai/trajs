@@ -1,0 +1,75 @@
+import { resolve } from "node:path/posix";
+
+import type { FileSystemEnv, FileSystemError, FileSystemTypes } from "@trajs/env";
+import { Bytes, type Stdio, Stream } from "effect";
+import type { PlatformError } from "effect/PlatformError";
+
+import type { Storage } from "#/internal/storage.ts";
+
+export type Input = Stream.Stream<Uint8Array, FileSystemError | PlatformError>;
+
+export const input = (
+  io: Stdio.Stdio,
+  fs: FileSystemEnv.FileSystem,
+  directory: string,
+  name: string,
+): Input => (name === "-" ? io.stdin : fs.read(resolve(directory, name)));
+
+interface Block {
+  readonly data: Uint8Array;
+  readonly firstLine?: number;
+}
+
+export interface Line {
+  readonly data: Uint8Array;
+  readonly number: number;
+}
+
+export const lines = (source: Stream.Stream<Block, FileSystemError | PlatformError>) =>
+  source.pipe(
+    Stream.mapAccum(
+      () => ({ pending: new Array<Uint8Array>(), number: 1 }),
+      (state, { data, firstLine }) => {
+        const output: Array<Line> = [];
+        let start = 0;
+
+        state.number = firstLine ?? state.number;
+
+        for (let i = data.indexOf(10); i >= 0; i = data.indexOf(10, start)) {
+          const part = data.subarray(start, i + 1);
+          const line = state.pending.length ? Bytes.concat([...state.pending, part]) : part;
+
+          output.push({ number: state.number++, data: line });
+          state.pending.length = 0;
+          start = i + 1;
+        }
+
+        if (start < data.length) state.pending.push(data.subarray(start));
+
+        return [state, output];
+      },
+      {
+        onHalt: ({ pending, number }) =>
+          pending.length ? [{ number, data: Bytes.concat(pending) }] : [],
+      },
+    ),
+  );
+
+export const walk = (
+  files: Storage,
+  directory: string,
+  root: string,
+  type?: FileSystemTypes.EntryType,
+) => {
+  const path = resolve(directory, root);
+
+  return files.walk(path, type).pipe(
+    Stream.map((entry) => {
+      if (entry === path) return root;
+
+      const suffix = entry.slice(path === "/" ? 0 : path.length);
+
+      return root.replace(/\/$/, "") + suffix;
+    }),
+  );
+};

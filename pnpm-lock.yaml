@@ -637,6 +637,12 @@ importers:
 
   env/packages/memenv:
     dependencies:
+      '@effect/sql-sqlite-node':
+        specifier: 'catalog:'
+        version: 4.2.1(effect@4.2.1)
+      '@trajs/bytes':
+        specifier: workspace:*
+        version: link:../../../utils/bytes/packages/core
       '@trajs/env':
         specifier: workspace:*
         version: link:../core

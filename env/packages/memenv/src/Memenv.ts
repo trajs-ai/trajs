@@ -36,7 +36,10 @@ export const layer = <const R extends ReadonlyArray<unknown> = readonly []>(opti
       );
 
       return {
-        create: () => internal.open(commands, services),
+        create: () =>
+          internal
+            .open(commands, services)
+            .pipe(Effect.mapError((cause) => new SandboxError({ cause }))),
       };
     }),
   );

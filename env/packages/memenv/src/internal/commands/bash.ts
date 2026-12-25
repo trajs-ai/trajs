@@ -1,14 +1,59 @@
-import { FileSystemEnv, ProcessEnv } from "@trajs/env";
-import { Effect } from "effect";
-import type { ParsedScript } from "unbash";
+import { Effect, Match } from "effect";
+import { forEachChild, parse, type SyntaxNode } from "unbash";
 
-import * as Command from "#/Command.ts";
+import type * as Command from "#/Command.ts";
 import * as Interpreter from "#/internal/bash/interpreter.ts";
+import { parameter } from "#/internal/bash/parameter.ts";
+import { failure, type Lookup, type Services } from "#/internal/bash/shell.ts";
 
-const parse = (_invocation: Command.Invocation): Effect.Effect<ParsedScript> =>
-  Effect.die("bash parsing not implemented");
+const check = Match.type<SyntaxNode>().pipe(
+  Match.discriminators("type")({
+    Script: ({ errors }) => {
+      if (errors?.length) throw new SyntaxError(errors[0].message);
+    },
+    Statement: ({ background }) => {
+      if (background) throw new SyntaxError("unsupported background command");
+    },
+    ParameterExpansion: parameter,
+  }),
+  Match.discriminator("type")(
+    "ProcessSubstitution",
+    "ArithmeticExpansion",
+    "ExtendedGlob",
+    "BraceExpansion",
+    (node) => {
+      throw new SyntaxError(`unsupported expansion: ${node.text}`);
+    },
+  ),
+  Match.orElse(() => undefined),
+);
 
-export const bash = Command.make("bash", {
-  dependencies: [FileSystemEnv.FileSystem, ProcessEnv.Process],
-  run: (invocation) => parse(invocation).pipe(Effect.flatMap(Interpreter.make(invocation).execute)),
-});
+const validate = (node: SyntaxNode) => {
+  check(node);
+  forEachChild(node, validate);
+};
+
+export const bash = <R>(lookup: Lookup<R>): Command.Command<Services<R>> => {
+  const execute = Interpreter.make(lookup);
+
+  return {
+    name: "bash",
+    run: (invocation) =>
+      Effect.try(() => {
+        const [option, source] = invocation.args;
+
+        if (option !== "-c" || source === undefined) throw new SyntaxError("expected -c SCRIPT");
+
+        const script = parse(source);
+
+        validate(script);
+
+        return script;
+      }).pipe(
+        Effect.matchEffect({
+          onFailure: (error) => failure(String(error.cause), 2),
+          onSuccess: (script) => execute(invocation, script),
+        }),
+      ),
+  };
+};

@@ -41,6 +41,8 @@
     "prepublishOnly": "vp run build"
   },
   "dependencies": {
+    "@effect/sql-sqlite-node": "catalog:",
+    "@trajs/bytes": "workspace:*",
     "@trajs/env": "workspace:*",
     "effect": "catalog:",
     "run": "catalog:",

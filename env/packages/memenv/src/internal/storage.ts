@@ -1,14 +1,23 @@
-import { Context, Effect, type Scope } from "effect";
-import type { SqlClient } from "effect/sql/SqlClient";
+import { Context, Effect } from "effect";
 
-import type { SandboxError } from "#/Memenv.ts";
+import * as FileSystem from "#/internal/file-system.ts";
+import * as ObjectStorage from "#/internal/object-storage.ts";
+import * as Blocks from "#/internal/storage/blocks.ts";
+import * as Database from "#/internal/storage/database.ts";
+import * as Entries from "#/internal/storage/entries.ts";
+import * as Objects from "#/internal/storage/objects.ts";
 
-export interface Storage {
-  readonly sql: Effect.Effect<SqlClient>;
-}
+export type Storage = ReturnType<typeof FileSystem.make>;
 
-export const Storage = Context.Service<Storage, Storage>()("@trajs/env-memenv/internal/Storage");
+export const Storage = Context.Service<Storage, Storage>("@trajs/env-memenv/internal/Storage");
 
-export const open: Effect.Effect<Storage, SandboxError, Scope.Scope> = Effect.sync(() => ({
-  sql: Effect.die("SQLite not implemented"),
-}));
+export const open = Effect.gen(function* () {
+  const sql = yield* Database.open;
+  const blocks = Blocks.make(sql);
+  const entries = Entries.make(sql);
+
+  return {
+    files: FileSystem.make(entries, blocks, sql.withTransaction),
+    objects: ObjectStorage.make(Objects.make(sql), blocks, sql.withTransaction),
+  };
+});
