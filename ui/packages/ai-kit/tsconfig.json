@@ -17,12 +17,13 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
-    // effect/ui is experimental. The kit is built on it, so the usage is
-    // allowed here instead of being suppressed one call at a time.
+    // effect/ui and effect/ai are experimental. The kit is built on them, so
+    // the usage is allowed here instead of being suppressed one call at a time.
     "plugins": [
       {
         "name": "@effect/language-service",
-        "allowedExperimentalApis": ["effect/ui"]
+        "allowedExperimentalApis": ["effect/ui"],
+        "allowedUnstableApis": ["effect/ai"]
       }
     ]
   }
