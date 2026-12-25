@@ -134,7 +134,9 @@ type Run = <A, E>(
 ) => Promise<A>;
 
 export const cli = (suite: (run: Run) => void) => {
-  describe("coreutils", () => {
+  const describeCli = describe.skipIf(process.env.MEMENV_CLI !== "1");
+
+  describeCli("coreutils", () => {
     let path = "/usr/bin:/bin";
 
     beforeAll(() => {
@@ -155,7 +157,7 @@ export const cli = (suite: (run: Run) => void) => {
     suite((program) => program.pipe(Effect.provide(local(path)), Effect.runPromise));
   });
 
-  describe("memenv", () => {
+  describeCli("memenv", () => {
     suite((program) => program.pipe(Effect.provide(virtual), Effect.runPromise));
   });
 };

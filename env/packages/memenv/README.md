@@ -42,7 +42,9 @@ their own commands when creating the layer.
 
 ## Running the compatibility tests
 
-From the repository root, run `vp test env/packages/memenv/tests`.
+The command and shell cases are opt-in because they need host tools: from the
+repository root, run `MEMENV_CLI=1 vp test env/packages/memenv/tests`. Without
+`MEMENV_CLI=1` those files register no tests.
 [The CLI harness](tests/cli.ts) runs every standard command and shell case twice
 with the same fixtures and assertions. Each run gets a fresh directory or
 sandbox through an Effect Layer providing `FileSystemEnv` and `ProcessEnv`.
