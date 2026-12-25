@@ -75,6 +75,12 @@ export const make = (sql: SqlClient) => {
     );
   };
 
+  const range = (body: string, position: number, end: number) =>
+    blocks(body, end, { start: Math.max(0, position - blockSize + 1) }).pipe(
+      Stream.map(({ start, data }) => data.subarray(Math.max(0, position - start), end - start)),
+      Stream.filter((data) => data.length > 0),
+    );
+
   const objectRange = (body: string, position: number, end: number) =>
     blocks(body, end, { start: position - (position % blockSize) });
 
@@ -117,5 +123,5 @@ export const make = (sql: SqlClient) => {
       );
     }).pipe(Stream.unwrap);
 
-  return { insertFile, scan: blocks, insertObject, objectRange, copy, tail };
+  return { insertFile, scan: blocks, range, insertObject, objectRange, copy, tail };
 };

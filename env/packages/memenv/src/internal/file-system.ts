@@ -125,6 +125,13 @@ export const make = (
       Stream.mapError(errorOf(path)),
     );
 
+  const range = (path: string, start: number, end: number) =>
+    file(path).pipe(
+      Effect.map(({ body }) => blocks.range(body, start, end)),
+      Stream.unwrap,
+      Stream.mapError(errorOf(path)),
+    );
+
   const tail = (path: string, count: number) =>
     file(path).pipe(
       Effect.map((entry) => blocks.tail(entry, count)),
@@ -132,15 +139,40 @@ export const make = (
       Stream.mapError(errorOf(path)),
     );
 
-  const walk = (path: string, type?: FileSystemTypes.EntryType) =>
+  const walk = (path: string, type?: FileSystemTypes.EntryType, depth?: number, size?: string) =>
     requireEntry(path).pipe(
-      Effect.as(entries.walk(path, type)),
+      Effect.as(entries.walk(path, type, depth, size)),
       Stream.unwrap,
       Stream.mapError(errorOf(path)),
     );
 
-  const usage = (path: string) =>
-    requireEntry(path).pipe(Effect.andThen(entries.usage(path)), Effect.mapError(errorOf(path)));
+  const move = (from: string, to: string, overwrite = true) =>
+    mutate(
+      from,
+      Effect.fnUntraced(function* (source) {
+        const target = yield* normalize(to);
+
+        const entry = yield* requireEntry(source);
+
+        if (source === "/" || target.startsWith(source + "/"))
+          return yield* FileSystemError.invalidPath(to);
+
+        if (source === target) return;
+
+        const existing = yield* entries.lookup(target);
+
+        if (existing) {
+          if (!overwrite || entry.type !== existing.type || existing.type === "directory")
+            return yield* FileSystemError.alreadyExists(to);
+
+          yield* entries.unlink(target);
+        }
+
+        const parent = yield* parentOf(target);
+
+        yield* entries.rename(source, target, parent);
+      }),
+    );
 
   const fs: FileSystemEnv.FileSystem = {
     stat: (path) =>
@@ -203,26 +235,7 @@ export const make = (
           yield* entries.remove(path);
         }),
       ),
-    rename: (from, to) =>
-      mutate(
-        from,
-        Effect.fnUntraced(function* (source) {
-          const target = yield* normalize(to);
-
-          yield* requireEntry(source);
-
-          if (source === "/" || target.startsWith(source + "/"))
-            return yield* FileSystemError.invalidPath(to);
-
-          if (source === target) return;
-
-          if (yield* entries.lookup(target)) return yield* FileSystemError.alreadyExists(to);
-
-          const parent = yield* parentOf(target);
-
-          yield* entries.rename(source, target, parent);
-        }),
-      ),
+    rename: (from, to) => move(from, to, false),
     read: (path) => scan(path).pipe(Stream.map(({ data }) => data)),
     write,
   };
@@ -230,5 +243,5 @@ export const make = (
   const metadata = (path: string) =>
     file(path).pipe(Effect.map(({ size, lines }) => ({ size, lines })));
 
-  return { fs, metadata, scan, walk, usage, copy, tail, append };
+  return { fs, metadata, scan, range, walk, copy, move, tail, append };
 };

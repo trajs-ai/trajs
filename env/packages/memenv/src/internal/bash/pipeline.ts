@@ -1,6 +1,7 @@
 import { Effect, Queue, Stdio } from "effect";
 import type { CommandNode, Pipeline } from "unbash";
 
+import { OutputFile } from "#/internal/bash/redirection.ts";
 import type { Execution } from "#/internal/bash/shell.ts";
 import * as Pipe from "#/internal/pipe.ts";
 import { withInput } from "#/internal/stdin.ts";
@@ -33,6 +34,7 @@ export const pipeline = <R>(
 
         const stageExit = output
           ? run.pipe(
+              Effect.provideService(OutputFile, undefined),
               Effect.catchIf(
                 (error) => error === output.closed,
                 () => Effect.void,

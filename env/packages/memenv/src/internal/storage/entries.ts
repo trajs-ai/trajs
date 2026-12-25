@@ -31,13 +31,30 @@ export const make = (sql: SqlClient) => {
       Effect.map((rows) => rows.length > 0),
     );
 
-  const walk = (path: string, type?: FileSystemTypes.EntryType) => {
+  const walk = (path: string, type?: FileSystemTypes.EntryType, depth?: number, size?: string) => {
+    const limit =
+      depth === undefined
+        ? sql``
+        : depth === 0
+          ? sql`AND path = ${path}`
+          : sql`AND length(path) - length(replace(path, '/', '')) <= ${depth + (path === "/" ? 0 : path.split("/").length - 1)}`;
+
+    const amount = size ? Math.abs(Number.parseInt(size, 10)) : 0;
+
+    const bytes = !size
+      ? sql``
+      : size[0] === "+"
+        ? sql`AND size > ${amount}`
+        : size[0] === "-"
+          ? sql`AND size < ${amount}`
+          : sql`AND size = ${amount}`;
+
     const filter = type ? sql`AND type = ${type}` : sql``;
 
     return Stream.paginate("", (cursor) =>
       sql<{
         path: string;
-      }>`SELECT path FROM entry WHERE ${tree(path)} AND path > ${cursor} ${filter}
+      }>`SELECT path FROM entry WHERE ${tree(path)} AND path > ${cursor} ${filter} ${limit} ${bytes}
         ORDER BY path LIMIT ${pageSize}`.pipe(
         Effect.map(
           (rows) =>
@@ -49,13 +66,6 @@ export const make = (sql: SqlClient) => {
       ),
     ).pipe(Stream.map((row) => row.path));
   };
-
-  const usage = (path: string) =>
-    sql<{
-      size: number;
-    }>`SELECT coalesce(sum(size), 0) AS size FROM entry WHERE ${tree(path)}`.pipe(
-      Effect.map(([row]) => row.size),
-    );
 
   const directory = (path: string, parent: string, modified: number) =>
     sql`INSERT INTO entry (path, parent, type, modified)
@@ -91,7 +101,6 @@ export const make = (sql: SqlClient) => {
     children,
     hasChildren,
     walk,
-    usage,
     directory,
     file,
     update,
