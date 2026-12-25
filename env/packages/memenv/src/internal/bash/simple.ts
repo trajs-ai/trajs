@@ -1,6 +1,3 @@
-import { resolve } from "node:path/posix";
-
-import { FileSystemEnv, FileSystemError } from "@trajs/env";
 import { Effect, Stdio } from "effect";
 import type { Command } from "unbash";
 
@@ -55,19 +52,7 @@ export const simple = <R>(
 
     if (program === undefined) return state.substitution ?? 0;
 
-    if (program === "cd") {
-      const path = resolve(state.directory, args[0] ?? "/");
-      const fs = yield* FileSystemEnv.FileSystem;
-
-      if ((yield* fs.stat(path)).type !== "directory")
-        return yield* FileSystemError.typeMismatch(path, "directory");
-
-      state.directory = path;
-
-      return 0;
-    }
-
-    const run = lookup(program);
+    const run = lookup(program, state);
 
     if (!run) return yield* failure(`${program}: command not found`, 127);
 

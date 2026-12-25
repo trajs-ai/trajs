@@ -16,12 +16,13 @@ export const registry = <R>(
   Effect.gen(function* () {
     const runs = new Map<string, Command.Run<R | Env | Storage>>();
 
-    const shell = bash<R | Env | Storage>((name) => runs.get(name));
+    const { shell, isBuiltin } = bash<R | Env | Storage>((name) => runs.get(name));
 
     for (const { name, run } of [shell, { ...shell, name: "sh" }, ...standard, ...commands]) {
       if (name.length === 0) return yield* Effect.fail("Empty command name");
 
-      if (runs.has(name)) return yield* Effect.fail(`Duplicate command: ${name}`);
+      if (isBuiltin(name) || runs.has(name))
+        return yield* Effect.fail(`Duplicate command: ${name}`);
 
       runs.set(name, run);
     }

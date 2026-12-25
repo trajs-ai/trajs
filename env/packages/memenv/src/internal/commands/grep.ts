@@ -79,6 +79,7 @@ export const grep = Command.make("grep", {
     const searchFile = Effect.fnUntraced(function* (file: string, showName: boolean) {
       const prefix = showName ? file + ":" : "";
 
+      // TODO: Benchmark when grep -F should skip SQLite instr and scan bytes directly.
       const source =
         file === "-"
           ? io.stdin.pipe(Stream.map((data) => ({ data })))

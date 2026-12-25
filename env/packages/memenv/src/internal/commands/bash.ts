@@ -1,10 +1,13 @@
+import { resolve } from "node:path/posix";
+
+import { FileSystemEnv, FileSystemError } from "@trajs/env";
 import { Effect, Match } from "effect";
 import { forEachChild, parse, type SyntaxNode } from "unbash";
 
 import type * as Command from "#/Command.ts";
 import * as Interpreter from "#/internal/bash/interpreter.ts";
 import { parameter } from "#/internal/bash/parameter.ts";
-import { failure, type Lookup, type Services } from "#/internal/bash/shell.ts";
+import { type Execution, failure, type Services, type State } from "#/internal/bash/shell.ts";
 
 const check = Match.type<SyntaxNode>().pipe(
   Match.discriminators("type")({
@@ -33,10 +36,30 @@ const validate = (node: SyntaxNode) => {
   forEachChild(node, validate);
 };
 
-export const bash = <R>(lookup: Lookup<R>): Command.Command<Services<R>> => {
-  const execute = Interpreter.make(lookup);
+type Builtin = (state: State, args: ReadonlyArray<string>) => Execution<never>;
 
-  return {
+const cd: Builtin = Effect.fnUntraced(function* (state, args) {
+  const path = resolve(state.directory, args[0] ?? "/");
+  const fs = yield* FileSystemEnv.FileSystem;
+
+  if ((yield* fs.stat(path)).type !== "directory")
+    return yield* FileSystemError.typeMismatch(path, "directory");
+
+  state.directory = path;
+
+  return 0;
+});
+
+const builtins = new Map<string, Builtin>([["cd", cd]]);
+
+export const bash = <R>(lookup: (name: string) => Command.Run<R> | undefined) => {
+  const execute = Interpreter.make<R>((name, state) => {
+    const builtin = builtins.get(name);
+
+    return builtin ? ({ args }) => builtin(state, args) : lookup(name);
+  });
+
+  const shell: Command.Command<Services<R>> = {
     name: "bash",
     run: (invocation) =>
       Effect.try(() => {
@@ -56,4 +79,6 @@ export const bash = <R>(lookup: Lookup<R>): Command.Command<Services<R>> => {
         }),
       ),
   };
+
+  return { shell, isBuiltin: (name: string) => builtins.has(name) };
 };

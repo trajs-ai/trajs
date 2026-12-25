@@ -7,7 +7,7 @@ import type * as Command from "#/Command.ts";
 import { diagnostic } from "#/internal/cli.ts";
 import type { Storage } from "#/internal/storage.ts";
 
-export type Lookup<R> = (name: string) => Command.Run<R> | undefined;
+export type Lookup<R> = (name: string, state: State) => Command.Run<Services<R>> | undefined;
 
 export type Services<R> = R | FileSystemEnv.FileSystem | Storage;
 
