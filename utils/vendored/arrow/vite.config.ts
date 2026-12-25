@@ -8,6 +8,7 @@ const upstream = [
   { find: /^effect\/arrow$/, replacement: "./src/arrow/index.ts" },
   // SHIM: local barrel of the vendored encoding modules, for the `effect/encoding` import.
   { find: /^effect\/encoding$/, replacement: "./src/encoding/index.ts" },
+  { find: /^effect\/encoding\/Compression$/, replacement: "./src/encoding/Compression.ts" },
   { find: /^effect\/encoding\/FlatBuffers$/, replacement: "./src/encoding/FlatBuffers.ts" },
   { find: /^effect\/encoding\/Parquet$/, replacement: "./src/encoding/Parquet.ts" },
   { find: /^effect\/encoding\/Thrift$/, replacement: "./src/encoding/Thrift.ts" },

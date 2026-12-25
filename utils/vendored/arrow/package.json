@@ -2,7 +2,7 @@
   "name": "@trajs/vendored-arrow",
   "version": "0.0.0",
   "private": true,
-  "description": "Vendored copy of Effect's unreleased Arrow, Parquet, Thrift and FlatBuffers modules.",
+  "description": "Vendored copy of Effect's unreleased Arrow, Parquet, Thrift, Compression and FlatBuffers modules.",
   "homepage": "https://github.com/trajs-ai/trajs",
   "license": "SEE LICENSE IN LICENSE",
   "author": "Bowei Wang <wozluohd@gmail.com>",
@@ -16,6 +16,7 @@
   },
   "exports": {
     ".": "./src/arrow/index.ts",
+    "./encoding/Compression": "./src/encoding/Compression.ts",
     "./encoding/FlatBuffers": "./src/encoding/FlatBuffers.ts",
     "./encoding/Parquet": "./src/encoding/Parquet.ts",
     "./encoding/Thrift": "./src/encoding/Thrift.ts",

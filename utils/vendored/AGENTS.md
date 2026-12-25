@@ -21,13 +21,20 @@ merged: `feat/arrow-support` at `468005af8e` and `feat/encoding-parquet` at
 | #10649 | `effect/arrow` | `src/arrow/{ArrowSchema,ArrowData,ArrowColumn,ArrowTable,ArrowExtension,ArrowIpc}.ts`, `src/arrow/index.ts`, `src/arrow/internal/*` |
 | #10652 | `effect/encoding/Thrift` | `src/encoding/Thrift.ts` |
 | #10655 | `effect/encoding/Parquet` | `src/encoding/Parquet.ts`, `src/internal/parquet/*`, `src/internal/crc32.ts` |
+| #10657 | `effect/encoding/Compression` | `src/encoding/Compression.ts`, `src/internal/compression/*`, `src/internal/inflate.ts` |
 | #10666 | `effect/arrow` (`ArrowParquet`) | `src/arrow/ArrowParquet.ts` |
 
-`src/internal/utf8.ts` is `effect`'s own file at that branch, vendored because
-the PRs import `internal/utf8.ts` and the published `effect` does not export it.
+`#10657` is not on the Arrow branch, so `src/encoding/Compression.ts`,
+`src/internal/compression/*`, its tests and fixtures come from
+`feat/encoding-compression` at `3110798d9733b78454c4224a292f0d881056fc82`
+instead. `src/internal/inflate.ts` and `src/internal/crc32.ts` are identical on
+both branches, so the Arrow copy of `crc32.ts` already serves Compression.
 
-Not vendored, as outside the Arrow stack: #10657 `effect/encoding/Compression`,
-#10641 `effect/dataframe`.
+`src/internal/utf8.ts` and `src/internal/inflate.ts` are `effect`'s own files at
+those branches, vendored because the PRs import `internal/*` and the published
+`effect` does not export them.
+
+Not vendored, as outside the Arrow stack: #10641 `effect/dataframe`.
 
 `src/` keeps upstream's directory layout (`arrow/`, `encoding/`, `internal/`) and
 `tests/` mirrors `packages/effect/test/` of the branch. All of `tests/` is
@@ -52,22 +59,23 @@ Sources, and only these:
 - Shims are marked with a `SHIM:` comment, both at their definition and at each
   place that uses or aliases them, so a later copy from upstream has every
   shim point to check.
-- `package.json` exports only the upstream module paths (`.`, `./encoding/{FlatBuffers,Parquet,Thrift}`). No `build`/`prepublishOnly`
-  scripts: the package is `private` and never published, so it is not in
-  `.changeset/config.json`.
+- `package.json` exports only the upstream module paths (`.`,
+  `./encoding/{Compression,FlatBuffers,Parquet,Thrift}`). No
+  `build`/`prepublishOnly` scripts: the package is `private` and never published,
+  so it is not in `.changeset/config.json`.
 - `vite.config.ts` aliases `effect/arrow`, `effect/encoding`,
-  `effect/encoding/{FlatBuffers,Parquet,Thrift}` and `effect/internal/dateTime`
-  at the vendored files, so the tests run unmodified, and inlines `effect` in the
-  test server dependencies because `vi.spyOn` needs a configurable module
-  namespace.
+  `effect/encoding/{Compression,FlatBuffers,Parquet,Thrift}` and
+  `effect/internal/dateTime` at the vendored files, so the tests run unmodified,
+  and inlines `effect` in the test server dependencies because `vi.spyOn` needs a
+  configurable module namespace.
 
 ## Replacing with the official implementation
 
 Once `effect` ships these modules, delete this directory, drop the
 `utils/vendored/*` workspace pattern and the two catalog entries added for its
 tests (`@effect/vitest`, `vitest`), and import `effect/arrow` and
-`effect/encoding/{FlatBuffers,Parquet,Thrift}` directly. The public API is
-upstream's.
+`effect/encoding/{Compression,FlatBuffers,Parquet,Thrift}` directly. The public
+API is upstream's.
 
 ## Updating
 
