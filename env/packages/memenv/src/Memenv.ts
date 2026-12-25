@@ -17,8 +17,10 @@ export class ConfigurationError extends Data.TaggedError("ConfigurationError")<{
 
 export type Sandbox = Context.Context<Env>;
 
+type CreateOptions = Record<PropertyKey, never>;
+
 export interface Memenv {
-  readonly create: () => Effect.Effect<Sandbox, SandboxError, Scope.Scope>;
+  readonly create: (options?: CreateOptions) => Effect.Effect<Sandbox, SandboxError, Scope.Scope>;
 }
 
 export const Memenv = Context.Service<Memenv, Memenv>()("@trajs/env-memenv/Memenv");
@@ -36,7 +38,7 @@ export const layer = <const R extends ReadonlyArray<unknown> = readonly []>(opti
       );
 
       return {
-        create: () =>
+        create: (_options?: CreateOptions) =>
           internal
             .open(commands, services)
             .pipe(Effect.mapError((cause) => new SandboxError({ cause }))),
