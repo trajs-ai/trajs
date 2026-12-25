@@ -41,6 +41,7 @@ type Control =
 export interface State {
   directory: string;
   readonly exported: Set<string>;
+  readonly arrays: Map<string, { next: number; entries: Map<number, string> }>;
   readonly variables: Map<string, string>;
   readonly functions: Map<string, ShellFunction>;
   readonly name: string;
@@ -58,6 +59,12 @@ export const child = (state: State): State => ({
   ...state,
   exported: new Set(state.exported),
   variables: new Map(state.variables),
+  arrays: new Map(
+    Array.from(state.arrays, ([name, { next, entries }]) => [
+      name,
+      { next, entries: new Map(entries) },
+    ]),
+  ),
   functions: new Map(state.functions),
   frame: { ...state.frame, loops: 0 },
   control: undefined,
@@ -68,6 +75,7 @@ export const make = (invocation: Command.Invocation): State => ({
   exported: new Set(Object.keys(invocation.environment)),
   variables: new Map(Object.entries(invocation.environment)),
   functions: new Map(),
+  arrays: new Map(),
   name: invocation.args[2] ?? "bash",
   frame: { args: invocation.args.slice(3), loops: 0, inFunction: false },
   status: 0,

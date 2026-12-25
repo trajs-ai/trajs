@@ -1,7 +1,7 @@
 import { resolve } from "node:path/posix";
 
 import type { FileSystemError } from "@trajs/env";
-import { Bytes, Effect, Match, Predicate, Sink, Stdio, Stream } from "effect";
+import { Bytes, Context, Effect, Match, Predicate, Sink, Stdio, Stream } from "effect";
 import type { Redirection, RedirectOperator } from "unbash";
 
 import type { Expand } from "#/internal/bash/expansion.ts";
@@ -9,6 +9,10 @@ import { type Evaluation, failure, type State, unsupported } from "#/internal/ba
 import { bytes, ioError } from "#/internal/pipe.ts";
 import { withInput } from "#/internal/stdin.ts";
 import { Storage } from "#/internal/storage.ts";
+
+export const OutputFile = Context.Reference<string | undefined>("@trajs/env-memenv/OutputFile", {
+  defaultValue: () => undefined,
+});
 
 const fileError = (cause: FileSystemError) =>
   ioError(
@@ -43,6 +47,7 @@ export const redirect = <R>(
   return Effect.gen(function* () {
     const io = { ...(yield* Stdio.Stdio) };
     const files = yield* Storage;
+    let output = yield* OutputFile;
 
     const open = Effect.gen(function* () {
       for (const redirect of redirects) {
@@ -100,6 +105,7 @@ export const redirect = <R>(
           const sink =
             target === "1" ? io.stdout({ endOnDone: false }) : io.stderr({ endOnDone: false });
 
+          if (fd === 1 && target === "2") output = undefined;
           io[stream] = () => sink;
           continue;
         }
@@ -121,10 +127,12 @@ export const redirect = <R>(
 
         io[stream] = () => sink;
 
+        if (fd === 1 && path !== "/dev/stdout") output = path === "/dev/null" ? undefined : path;
+
         if (mode.both) io.stderr = () => sink;
       }
 
-      return yield* withInput(run);
+      return yield* withInput(run).pipe(Effect.provideService(OutputFile, output));
     });
 
     return yield* open.pipe(

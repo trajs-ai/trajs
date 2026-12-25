@@ -33,7 +33,7 @@ export interface Line {
   readonly number: number;
 }
 
-export const lines = (source: Stream.Stream<Block, FileSystemError | PlatformError>) =>
+export const lines = <R>(source: Stream.Stream<Block, FileSystemError | PlatformError, R>) =>
   source.pipe(
     Stream.mapAccum(
       () => ({ pending: new Array<Uint8Array>(), number: 1 }),
@@ -68,10 +68,12 @@ export const walk = (
   directory: string,
   root: string,
   type?: FileSystemTypes.EntryType,
+  depth?: number,
+  size?: string,
 ) => {
   const path = resolve(directory, root);
 
-  return files.walk(path, type).pipe(
+  return files.walk(path, type, depth, size).pipe(
     Stream.map((entry) => {
       if (entry === path) return root;
 

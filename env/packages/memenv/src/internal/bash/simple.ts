@@ -1,5 +1,5 @@
 import { Effect, Stdio } from "effect";
-import type { Command } from "unbash";
+import type { Assignment, Command } from "unbash";
 
 import type { Expand } from "#/internal/bash/expansion.ts";
 import { redirect } from "#/internal/bash/redirection.ts";
@@ -26,6 +26,47 @@ const restore = (state: State, bindings: ReadonlyMap<string, Binding>) => {
     if (!exported) state.exported.delete(name);
   }
 };
+
+const assignArray = <R>(expand: Expand<R>, state: State, item: Assignment): Evaluation<R, void> =>
+  Effect.gen(function* () {
+    const { name, index, append } = item;
+
+    const array = state.arrays.get(name) ?? {
+      next: Number(state.variables.has(name)),
+      entries: new Map<number, string>(),
+    };
+
+    const put = (i: number, text: string) => {
+      if (i === 0) state.variables.set(name, text);
+      else array.entries.set(i, text);
+
+      array.next = Math.max(array.next, i + 1);
+    };
+
+    if (item.value.type === "ArrayValue") {
+      const words: Array<string> = [];
+
+      for (const word of item.value.elements) {
+        for (const text of yield* expand.fields(state, word)) words.push(text);
+      }
+
+      if (!append) {
+        state.variables.delete(name);
+        array.entries.clear();
+        array.next = 0;
+      }
+
+      for (const text of words) put(Math.max(array.next, Number(state.variables.has(name))), text);
+    } else if (index) {
+      const i = yield* expand.index(state, index);
+      const text = yield* expand.scalar(state, item.value);
+      const previous = i === 0 ? state.variables.get(name) : array.entries.get(i);
+
+      put(i, append ? (previous ?? "") + text : text);
+    }
+
+    state.arrays.set(name, array);
+  });
 
 export const simple = <R>(
   lookup: Lookup<R>,
@@ -57,7 +98,12 @@ export const simple = <R>(
       for (const item of node.prefix) {
         if (item.type !== "Assignment") continue;
 
-        if (item.value.type !== "Word" || item.index) return yield* unsupported("array assignment");
+        if (item.value.type !== "Word" || item.index) {
+          if (program !== undefined) return yield* unsupported("temporary array assignment");
+
+          yield* assignArray(expand, state, item);
+          continue;
+        }
 
         const text = yield* expand.scalar(state, item.value);
         const name = item.name;

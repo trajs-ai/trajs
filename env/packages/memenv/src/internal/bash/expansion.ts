@@ -2,8 +2,9 @@ import { Effect, Iterable, Predicate, Sink, Stdio } from "effect";
 import type { ArithmeticWord, HereDocBody, ParsedScript, Word, WordPart } from "unbash";
 
 import * as Arithmetic from "#/internal/bash/arithmetic.ts";
-import { fields, matches, type Piece } from "#/internal/bash/fields.ts";
-import { parameter, parameterValue } from "#/internal/bash/parameter.ts";
+import { compile, fields, matches, type Piece } from "#/internal/bash/fields.ts";
+import { parameterValue, select, subscript } from "#/internal/bash/parameter.ts";
+import { OutputFile } from "#/internal/bash/redirection.ts";
 import { child, type Evaluation, type State, unsupported } from "#/internal/bash/shell.ts";
 import { bytes } from "#/internal/pipe.ts";
 
@@ -23,6 +24,7 @@ export const make = <R>(execute: (state: State, script: ParsedScript) => Evaluat
       );
 
       state.substitution = yield* execute(child(state), script).pipe(
+        Effect.provideService(OutputFile, undefined),
         Effect.provideService(Stdio.Stdio, { ...io, stdout: () => stdout }),
       );
 
@@ -59,15 +61,33 @@ export const make = <R>(execute: (state: State, script: ParsedScript) => Evaluat
                 const selected =
                   part.type === "SimpleExpansion"
                     ? parameterValue(state, part.text.slice(1))
-                    : parameter(part)(state);
+                    : select(
+                        state,
+                        part,
+                        part.index && part.index.text !== "@" && part.index.text !== "*"
+                          ? yield* index(state, part.index)
+                          : undefined,
+                      );
 
-                if (Predicate.isString(selected)) result.push({ text: selected, kind });
+                const operation = part.type === "ParameterExpansion" ? part.operation : undefined;
+
+                const pattern =
+                  operation?.type === "Remove"
+                    ? yield* compile(yield* pieces(state, operation.operand), operation.operator)
+                    : undefined;
+
+                const transform = (text: string) =>
+                  pattern
+                    ? text.replace(pattern, operation?.operator.startsWith("%") ? "$1" : "")
+                    : text;
+
+                if (Predicate.isString(selected)) result.push({ text: transform(selected), kind });
                 else if ("type" in selected) {
                   if (selected.parts) yield* visit(selected.parts, quoted, true);
                   else result.push({ text: selected.value, kind });
                 } else {
                   for (const [i, text] of selected.entries())
-                    result.push({ text, kind, boundary: i > 0 });
+                    result.push({ text: transform(text), kind, boundary: i > 0 });
                 }
 
                 break;
@@ -118,6 +138,15 @@ export const make = <R>(execute: (state: State, script: ParsedScript) => Evaluat
 
   const { arithmetic, numeric } = Arithmetic.make<R>(scalar, substitute);
 
+  const index = (state: State, word: Word): Evaluation<R, number> =>
+    Effect.gen(function* () {
+      const n = Number(yield* arithmetic(state, yield* subscript(word)));
+
+      if (!Number.isSafeInteger(n) || n < 0) return yield* unsupported("array index: " + word.text);
+
+      return n;
+    });
+
   const expand = (state: State, word: Word): Evaluation<R, Iterable<string>> =>
     Effect.gen(function* () {
       if (!word.parts) return [word.value];
@@ -142,6 +171,7 @@ export const make = <R>(execute: (state: State, script: ParsedScript) => Evaluat
 
   return {
     fields: expand,
+    index,
     scalar,
     arithmetic,
     numeric,

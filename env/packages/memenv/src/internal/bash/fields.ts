@@ -98,7 +98,7 @@ export const fields = Effect.fnUntraced(function* (state: State, pieces: Readonl
   return result;
 });
 
-export const matches = (text: string, pieces: ReadonlyArray<Piece>) =>
+export const compile = (pieces: ReadonlyArray<Piece>, operator?: "#" | "##" | "%" | "%%") =>
   Effect.try({
     try: () => {
       const pattern = pieces
@@ -109,7 +109,7 @@ export const matches = (text: string, pieces: ReadonlyArray<Piece>) =>
         .join("");
 
       const source = pattern.replace(/\\.|\\$|\*+|\?|\[!?[^\]]+\]|./gsu, (token) => {
-        if (token.startsWith("*")) return ".*";
+        if (token.startsWith("*")) return operator === "#" ? ".*?" : ".*";
 
         if (token === "?") return ".";
 
@@ -122,7 +122,15 @@ export const matches = (text: string, pieces: ReadonlyArray<Piece>) =>
         return Regex.escape(token.startsWith("\\") && token.length > 1 ? token.slice(1) : token);
       });
 
-      return new RegExp("^(?:" + source + ")$", "su").test(text);
+      if (operator === "#" || operator === "##") return new RegExp("^(?:" + source + ")", "su");
+
+      if (operator)
+        return new RegExp((operator === "%" ? "^(.*)" : "^(.*?)") + "(?:" + source + ")$", "su");
+
+      return new RegExp("^(?:" + source + ")$", "su");
     },
     catch: () => unsupported("pattern"),
   });
+
+export const matches = (text: string, pieces: ReadonlyArray<Piece>) =>
+  compile(pieces).pipe(Effect.map((pattern) => pattern.test(text)));
