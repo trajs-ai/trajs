@@ -2,6 +2,7 @@ import { matchesGlob, resolve } from "node:path/posix";
 
 import { FileSystemEnv } from "@trajs/env";
 import { Effect, RegExp as Regex } from "effect";
+import type { ParameterRemoveOperation } from "unbash";
 
 import { type State, unsupported } from "#/internal/bash/shell.ts";
 
@@ -47,7 +48,10 @@ const glob = Effect.fnUntraced(function* (directory: string, pattern: string) {
   return paths;
 });
 
-export const fields = Effect.fnUntraced(function* (state: State, pieces: ReadonlyArray<Piece>) {
+export const fields = Effect.fnUntraced(function* <R>(
+  state: State<R>,
+  pieces: ReadonlyArray<Piece>,
+) {
   const result: Array<string> = [];
   const ifs = state.variables.get("IFS") ?? " \t\n";
   let field: string | undefined;
@@ -98,39 +102,41 @@ export const fields = Effect.fnUntraced(function* (state: State, pieces: Readonl
   return result;
 });
 
-export const compile = (pieces: ReadonlyArray<Piece>, operator?: "#" | "##" | "%" | "%%") =>
-  Effect.try({
-    try: () => {
-      const pattern = pieces
-        .map(
-          ({ text, kind, boundary }) =>
-            (boundary ? " " : "") + (kind === "literal" ? text.replace(/[\\*?[]/g, "\\$&") : text),
-        )
-        .join("");
+export const compile = (
+  pieces: ReadonlyArray<Piece>,
+  operator?: ParameterRemoveOperation["operator"],
+) => {
+  const pattern = pieces
+    .map(
+      ({ text, kind, boundary }) =>
+        (boundary ? " " : "") + (kind === "literal" ? text.replace(/[\\*?[]/g, "\\$&") : text),
+    )
+    .join("");
 
-      const source = pattern.replace(/\\.|\\$|\*+|\?|\[!?[^\]]+\]|./gsu, (token) => {
-        if (token.startsWith("*")) return operator === "#" ? ".*?" : ".*";
+  const source = pattern.replace(/\\.|\\$|\*+|\?|\[!?[^\]]+\]|./gsu, (token) => {
+    if (token.startsWith("*")) return operator === "#" ? ".*?" : ".*";
 
-        if (token === "?") return ".";
+    if (token === "?") return ".";
 
-        if (token.startsWith("[") && token.length > 1) {
-          if (!/^\[!?[\w .-]+\]$/.test(token)) throw new SyntaxError();
+    if (token.startsWith("[") && token.length > 1) {
+      if (!/^\[!?[\w .-]+\]$/.test(token)) throw new SyntaxError("unsupported pattern: " + token);
 
-          return token.replace(/^\[!/, "[^");
-        }
+      return token.replace(/^\[!/, "[^");
+    }
 
-        return Regex.escape(token.startsWith("\\") && token.length > 1 ? token.slice(1) : token);
-      });
-
-      if (operator === "#" || operator === "##") return new RegExp("^(?:" + source + ")", "su");
-
-      if (operator)
-        return new RegExp((operator === "%" ? "^(.*)" : "^(.*?)") + "(?:" + source + ")$", "su");
-
-      return new RegExp("^(?:" + source + ")$", "su");
-    },
-    catch: () => unsupported("pattern"),
+    return Regex.escape(token.startsWith("\\") && token.length > 1 ? token.slice(1) : token);
   });
 
-export const matches = (text: string, pieces: ReadonlyArray<Piece>) =>
-  compile(pieces).pipe(Effect.map((pattern) => pattern.test(text)));
+  switch (operator) {
+    case "#":
+    case "##":
+      return new RegExp("^(?:" + source + ")", "su");
+    case "%":
+    case "%%":
+      return new RegExp((operator === "%" ? "^(.*)" : "^(.*?)") + "(?:" + source + ")$", "su");
+    case undefined:
+      return new RegExp("^(?:" + source + ")$", "su");
+  }
+
+  throw new SyntaxError("unsupported pattern operator: " + (operator satisfies never));
+};

@@ -2,85 +2,116 @@ import { Effect, Iterable } from "effect";
 import type { ArithmeticFor, CompoundList, For, While } from "unbash";
 
 import type { Expand } from "#/internal/bash/expansion.ts";
-import type { Evaluation, State } from "#/internal/bash/shell.ts";
+import type { Evaluation, Execution, State } from "#/internal/bash/shell.ts";
 
 type Loop = For | ArithmeticFor | While;
 
+const loop = Effect.fnUntraced(function* <R>(
+  state: State<R>,
+  body: Evaluation<R>,
+  next: Evaluation<R, boolean>,
+  update?: Evaluation<R, bigint>,
+) {
+  let status = 0;
+
+  state.frame.loops++;
+
+  try {
+    while (yield* next) {
+      status = state.control ? state.status : yield* body;
+
+      const control = state.control;
+
+      if (control) {
+        if ("status" in control) return control.status;
+
+        if (--control.levels > 0) return status;
+
+        state.control = undefined;
+
+        if (control.kind === "break") return status;
+      }
+
+      if (update) yield* update;
+    }
+
+    return status;
+  } finally {
+    state.frame.loops--;
+  }
+});
+
 export const make = <R>(
   { fields, arithmetic }: Expand<R>,
-  execute: (state: State, body: CompoundList) => Evaluation<R>,
+  list: (body: CompoundList) => Execution<R>,
 ) => {
-  const loop = (state: State, node: Loop, next: Evaluation<R, boolean>): Evaluation<R> =>
-    Effect.gen(function* () {
-      let status = 0;
+  return (node: Loop): Execution<R> => {
+    const { type } = node;
+    const body = list(node.body);
 
-      state.frame.loops++;
+    switch (type) {
+      case "While": {
+        const clause = list(node.clause);
+        const { kind } = node;
 
-      try {
-        while (yield* next) {
-          status = state.control ? state.status : yield* execute(state, node.body);
+        if (kind !== "while" && kind !== "until")
+          throw new SyntaxError("unsupported loop: " + (kind satisfies never));
 
-          const control = state.control;
+        const success = kind === "while";
 
-          if (control) {
-            if ("status" in control) return control.status;
-
-            if (--control.levels > 0) return status;
-
-            state.control = undefined;
-
-            if (control.kind === "break") return status;
-          }
-
-          if (node.type === "ArithmeticFor" && node.update) yield* arithmetic(state, node.update);
-        }
-
-        return status;
-      } finally {
-        state.frame.loops--;
-      }
-    });
-
-  return (state: State, node: Loop): Evaluation<R> =>
-    Effect.gen(function* () {
-      switch (node.type) {
-        case "While": {
-          const next = execute(state, node.clause).pipe(
-            Effect.map((code) => !!state.control || (code === 0) === (node.kind === "while")),
+        return (state) => {
+          const next = clause(state).pipe(
+            Effect.map((code) => !!state.control || (code === 0) === success),
           );
 
-          return yield* loop(state, node, next);
-        }
+          return loop(state, body(state), next);
+        };
+      }
 
-        case "ArithmeticFor": {
-          if (node.initialize) yield* arithmetic(state, node.initialize);
+      case "ArithmeticFor": {
+        const initialize = node.initialize && arithmetic(node.initialize);
+        const test = node.test && arithmetic(node.test);
+        const update = node.update && arithmetic(node.update);
 
-          const next = node.test
-            ? arithmetic(state, node.test).pipe(Effect.map(Boolean))
-            : Effect.succeed(true);
+        return Effect.fnUntraced(function* (state) {
+          if (initialize) yield* initialize(state);
 
-          return yield* loop(state, node, next);
-        }
+          const next = test ? test(state).pipe(Effect.map(Boolean)) : Effect.succeed(true);
 
-        case "For": {
-          const words = node.wordlist
-            ? Iterable.flatten(yield* Effect.forEach(node.wordlist, (word) => fields(state, word)))
+          return yield* loop(state, body(state), next, update?.(state));
+        });
+      }
+
+      case "For": {
+        const name = node.name.value;
+
+        if (node.name.parts || !/^[a-zA-Z_]\w*$/.test(name))
+          throw new SyntaxError("invalid loop variable: " + node.name.text);
+
+        const words = node.wordlist?.map(fields);
+
+        return Effect.fnUntraced(function* (state) {
+          const values = words
+            ? Iterable.flatten(yield* Effect.forEach(words, (word) => word(state)))
             : state.frame.args;
 
-          const iterator = words[Symbol.iterator]();
+          const iterator = values[Symbol.iterator]();
 
           const advance = Effect.sync(() => {
             const next = iterator.next();
 
             if (next.done) return false;
 
-            state.variables.set(node.name.value, next.value);
+            state.variables.set(name, next.value);
 
             return true;
           });
 
-          return yield* loop(state, node, advance);
-        }
+          return yield* loop(state, body(state), advance);
+        });
       }
-    });
+    }
+
+    throw new SyntaxError("unsupported loop: " + (type satisfies never));
+  };
 };

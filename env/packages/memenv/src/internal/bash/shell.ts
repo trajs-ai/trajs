@@ -2,7 +2,6 @@ import { resolve } from "node:path/posix";
 
 import type { FileSystemEnv } from "@trajs/env";
 import { Data, type Effect } from "effect";
-import type { Function as ShellFunction } from "unbash";
 
 import type * as Command from "#/Command.ts";
 import { diagnostic } from "#/internal/cli.ts";
@@ -10,7 +9,7 @@ import type { Storage } from "#/internal/storage.ts";
 
 export type Lookup<R> = (
   name: string,
-  state: State,
+  state: State<R>,
   persist: (name: string) => void,
 ) => ((invocation: Command.Invocation) => Evaluation<R>) | undefined;
 
@@ -18,7 +17,7 @@ export type Services<R> = R | FileSystemEnv.FileSystem | Storage;
 
 type Run<R> = ReturnType<Command.Run<Services<R>>>;
 
-export type Execution<R, A = number, E = never> = Effect.Effect<
+export type Evaluation<R, A = number, E = EvaluationError> = Effect.Effect<
   A,
   Effect.Error<Run<R>> | E,
   Effect.Services<Run<R>>
@@ -32,18 +31,20 @@ export class EvaluationError extends Data.TaggedError("EvaluationError")<{
 export const unsupported = (feature: string) =>
   new EvaluationError({ message: "unsupported " + feature, status: 2 });
 
-export type Evaluation<R, A = number> = Execution<R, A, EvaluationError>;
+export type Execution<R, A = number, E = EvaluationError> = (
+  state: State<R>,
+) => Evaluation<R, A, E>;
 
 type Control =
   | { readonly kind: "break" | "continue"; levels: number }
   | { readonly kind: "return" | "exit"; readonly status: number };
 
-export interface State {
+export interface State<R> {
   directory: string;
   readonly exported: Set<string>;
   readonly arrays: Map<string, { next: number; entries: Map<number, string> }>;
   readonly variables: Map<string, string>;
-  readonly functions: Map<string, ShellFunction>;
+  readonly functions: Map<string, Execution<R, number, never>>;
   readonly name: string;
   frame: {
     readonly args: ReadonlyArray<string>;
@@ -55,7 +56,7 @@ export interface State {
   substitution?: number;
 }
 
-export const child = (state: State): State => ({
+export const child = <R>(state: State<R>): State<R> => ({
   ...state,
   exported: new Set(state.exported),
   variables: new Map(state.variables),
@@ -70,7 +71,7 @@ export const child = (state: State): State => ({
   control: undefined,
 });
 
-export const make = (invocation: Command.Invocation): State => ({
+export const make = <R>(invocation: Command.Invocation): State<R> => ({
   directory: resolve("/", invocation.directory),
   exported: new Set(Object.keys(invocation.environment)),
   variables: new Map(Object.entries(invocation.environment)),
@@ -81,7 +82,7 @@ export const make = (invocation: Command.Invocation): State => ({
   status: 0,
 });
 
-const lookup = (state: State, name: string) => {
+const lookup = <R>(state: State<R>, name: string) => {
   switch (name) {
     case "?":
       return String(state.status);
@@ -102,9 +103,9 @@ const lookup = (state: State, name: string) => {
   return state.variables.get(name);
 };
 
-export const defined = (state: State, name: string) =>
+export const defined = <R>(state: State<R>, name: string) =>
   name === "@" || name === "*" ? state.frame.args.length > 0 : lookup(state, name) !== undefined;
 
-export const value = (state: State, name: string) => lookup(state, name) ?? "";
+export const value = <R>(state: State<R>, name: string) => lookup(state, name) ?? "";
 
 export const failure = (message: string, code = 1) => diagnostic("bash", message, code);

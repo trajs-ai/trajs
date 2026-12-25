@@ -8,8 +8,8 @@ import { test } from "#/internal/bash/condition.ts";
 import { type Evaluation, failure, type State, unsupported } from "#/internal/bash/shell.ts";
 import { readLine } from "#/internal/stdin.ts";
 
-type Builtin = (
-  state: State,
+type Builtin = <R>(
+  state: State<R>,
   invocation: Command.Invocation,
   persist: (name: string) => void,
 ) => Evaluation<never>;

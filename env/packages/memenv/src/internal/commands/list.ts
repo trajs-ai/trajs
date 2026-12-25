@@ -94,6 +94,8 @@ export const ls = Command.make("ls", {
   }),
 });
 
+const compileName = Option.liftThrowable(compile);
+
 export const find = Command.make("find", {
   dependencies: [Storage],
   run: Effect.fnUntraced(function* ({ args, directory }) {
@@ -125,9 +127,7 @@ export const find = Command.make("find", {
     }
 
     const regex =
-      pattern === undefined
-        ? undefined
-        : yield* compile([{ kind: "glob", text: pattern }]).pipe(Effect.option);
+      pattern === undefined ? undefined : compileName([{ kind: "glob", text: pattern }]);
 
     if (regex && Option.isNone(regex)) return yield* diagnostic("find", "invalid pattern");
 
