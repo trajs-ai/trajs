@@ -131,3 +131,150 @@ test("sh is available for simple shell scripts in a new sandbox", async () => {
 
   expectResult(result, "hello\n");
 });
+
+// Expected output and exit codes verified with GNU Bash 5.3.20.
+test.each([
+  {
+    name: "expands arguments before opening the output file",
+    script: `echo old > data
+echo "$(cat data)-new" > data
+cat data`,
+    stdout: "old-new\n",
+    code: 0,
+  },
+  {
+    name: "an expansion error leaves the redirection target intact",
+    script: `echo saved > data
+(echo "$((1/0))" > data) 2>err
+echo "$?"
+cat data
+test -s err`,
+    stdout: "1\nsaved\n",
+    code: 0,
+  },
+  {
+    name: "assignment-only redirection uses the newly assigned target",
+    script: `echo before > data
+file=data saved=$(cat data) > "$file"
+echo "$saved"
+test ! -s data`,
+    stdout: "before\n",
+    code: 0,
+  },
+  {
+    name: "a temporary assignment affects the command but not the redirection target",
+    script: `file=out
+file=inner bash -c 'echo "$file"' > "$file"
+cat out
+echo "$file"`,
+    stdout: "inner\nout\n",
+    code: 0,
+  },
+  {
+    name: "a pipeline waits for work that does not write to the pipe",
+    script: `{
+  for i in {1..1000}; do :; done
+  echo done > marker
+} | true
+cat marker`,
+    stdout: "done\n",
+    code: 0,
+  },
+  {
+    name: "a function can only break its own loops",
+    script: `f() {
+  for inner in x; do break 2; done
+  echo "$1"
+}
+for outer in a b; do f "$outer"; done`,
+    stdout: "a\nb\n",
+    code: 0,
+  },
+  {
+    name: "a function restores positional arguments after a nested return",
+    script: `inner() { return 7; }
+outer() {
+  inner changed
+  echo "$?:$#"
+  for arg in "$@"; do echo "<$arg>"; done
+}
+outer 'a b' '' c`,
+    stdout: "7:3\n<a b>\n<>\n<c>\n",
+    code: 0,
+  },
+  {
+    name: "continue 2 advances the outer arithmetic loop",
+    script: `for ((i=0; i<3; i++)); do
+  for j in a b; do
+    if ((i == 1)); then continue 2; fi
+    echo "$i$j"
+  done
+done`,
+    stdout: "0a\n0b\n2a\n2b\n",
+    code: 0,
+  },
+  {
+    name: "a loop reads raw lines including an unterminated last line",
+    script: `printf '  a  \\nb\\\\c\\nlast' | while IFS= read -r line || [[ -n "$line" ]]; do
+  echo "<$line>"
+done`,
+    stdout: "<  a  >\n<b\\c>\n<last>\n",
+    code: 0,
+  },
+  {
+    name: "a quoted wildcard stays literal in a default pattern",
+    script: `case abc in
+  \${missing:-"*"}) echo literal ;;
+  a?c) echo match ;;
+esac
+[[ abc == \${missing:-"*"} ]]`,
+    stdout: "match\n",
+    code: 1,
+  },
+  {
+    name: "only unquoted parts of a default word are split",
+    script: `for word in \${missing:-one two" three"}; do echo "<$word>"; done`,
+    stdout: "<one>\n<two three>\n",
+    code: 0,
+  },
+  {
+    name: "elif sees the failed condition status and skips the other branches",
+    script: `if false; then
+  echo wrong
+elif [ "$?" -eq 1 ]; then
+  echo selected
+  false
+else
+  echo wrong
+fi`,
+    stdout: "selected\n",
+    code: 1,
+  },
+  {
+    name: "until returns the status of the last body command",
+    script: `n=0
+until ((n == 2)); do
+  echo "$n"
+  ((n++))
+  false
+done`,
+    stdout: "0\n1\n",
+    code: 1,
+  },
+  {
+    name: "exit in a subshell stops its loop without exiting the parent",
+    script: `x=outer
+(for i in a b; do x=inner; exit 9; done; echo wrong)
+echo "$?:$x"`,
+    stdout: "9:outer\n",
+    code: 0,
+  },
+  {
+    name: "read leaves the rest of the input available to the next command",
+    script: `printf 'header\\nbody\\n' | { read -r header; echo "[$header]"; cat; }`,
+    stdout: "[header]\nbody\n",
+    code: 0,
+  },
+])("$name", async ({ script, stdout, code }) => {
+  expectResult(await inSandbox(Memenv.runShell(script)), stdout, code);
+});

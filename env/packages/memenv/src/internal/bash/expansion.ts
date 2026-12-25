@@ -1,59 +1,16 @@
-import { matchesGlob, resolve } from "node:path/posix";
+import { Effect, Iterable, Predicate, Sink, Stdio } from "effect";
+import type { ArithmeticWord, HereDocBody, ParsedScript, Word, WordPart } from "unbash";
 
-import { FileSystemEnv } from "@trajs/env";
-import { Effect, Predicate, Sink, Stdio } from "effect";
-import type { ParsedScript, Word, WordPart } from "unbash";
-
-import { parameter } from "#/internal/bash/parameter.ts";
-import { child, type Execution, type State, value } from "#/internal/bash/shell.ts";
+import * as Arithmetic from "#/internal/bash/arithmetic.ts";
+import { fields, matches, type Piece } from "#/internal/bash/fields.ts";
+import { parameter, parameterValue } from "#/internal/bash/parameter.ts";
+import { child, type Evaluation, type State, unsupported } from "#/internal/bash/shell.ts";
 import { bytes } from "#/internal/pipe.ts";
 
-const glob = Effect.fnUntraced(function* (directory: string, pattern: string) {
-  const fs = yield* FileSystemEnv.FileSystem;
-  const parts = pattern.split("/");
-  let paths = [pattern.startsWith("/") ? "/" : ""];
+export type Expand<R> = ReturnType<typeof make<R>>;
 
-  for (const part of parts) {
-    if (!part) continue;
-
-    const next: Array<string> = [];
-
-    for (const path of paths) {
-      const prefix = path && path !== "/" ? path + "/" : path;
-
-      if (part === "." || part === "..") {
-        next.push(prefix + part);
-        continue;
-      }
-
-      const children = yield* fs.readDirectory(resolve(directory, path)).pipe(
-        Effect.catchReasons("FileSystemError", {
-          FileSystemNotFound: () => Effect.succeed([]),
-          FileSystemTypeMismatch: () => Effect.succeed([]),
-        }),
-      );
-
-      for (const { name } of children) {
-        if (matchesGlob(name, part)) next.push(prefix + name);
-      }
-    }
-
-    paths = next;
-  }
-
-  return paths;
-});
-
-export type Expand<R> = (
-  state: State,
-  word: Word,
-  assignment?: boolean,
-) => Execution<R, Array<string>>;
-
-export const make = <R>(
-  execute: (state: State, script: ParsedScript) => Execution<R>,
-): Expand<R> => {
-  const substitute = (state: State, script: ParsedScript): Execution<R, string> =>
+export const make = <R>(execute: (state: State, script: ParsedScript) => Evaluation<R>) => {
+  const substitute = (state: State, script: ParsedScript): Evaluation<R, string> =>
     Effect.gen(function* () {
       const io = yield* Stdio.Stdio;
       const decoder = new TextDecoder();
@@ -72,87 +29,123 @@ export const make = <R>(
       return (text + decoder.decode()).replace(/\n+$/, "");
     });
 
-  const evaluate = (state: State, part: WordPart): Execution<R, string> => {
-    switch (part.type) {
-      case "SimpleExpansion":
-        return Effect.succeed(value(state, part.text.slice(1)));
-      case "ParameterExpansion": {
-        const selected = parameter(part)(state);
+  const pieces = (
+    state: State,
+    word: Word | ArithmeticWord | HereDocBody,
+  ): Evaluation<R, Array<Piece>> =>
+    Effect.gen(function* () {
+      if (!word.parts)
+        return [{ text: word.type === "HereDocBody" ? word.text : word.value, kind: "literal" }];
 
-        return Predicate.isString(selected)
-          ? Effect.succeed(selected)
-          : expand(state, selected, true).pipe(Effect.map((fields) => fields.join("")));
-      }
+      const result: Array<Piece> = [];
 
-      case "CommandExpansion":
-        return part.script ? substitute(state, part.script) : Effect.succeed("");
-      case "DoubleQuoted":
-      case "LocaleString":
-        return Effect.forEach(part.parts, (piece) => evaluate(state, piece)).pipe(
-          Effect.map((parts) => parts.join("")),
-        );
-      default:
-        return Effect.succeed("value" in part ? part.value : part.text);
-    }
-  };
+      const visit = (
+        parts: ReadonlyArray<WordPart>,
+        quoted: boolean,
+        operand: boolean,
+      ): Evaluation<R, void> =>
+        Effect.gen(function* () {
+          for (const part of parts) {
+            const kind = quoted ? "literal" : "split";
 
-  const expand = (state: State, word: Word, assignment = false): Execution<R, Array<string>> =>
+            switch (part.type) {
+              case "DoubleQuoted":
+              case "LocaleString":
+                if (!part.parts.length) result.push({ text: "", kind: "literal" });
+                yield* visit(part.parts, true, operand);
+                break;
+              case "SimpleExpansion":
+              case "ParameterExpansion": {
+                const selected =
+                  part.type === "SimpleExpansion"
+                    ? parameterValue(state, part.text.slice(1))
+                    : parameter(part)(state);
+
+                if (Predicate.isString(selected)) result.push({ text: selected, kind });
+                else if ("type" in selected) {
+                  if (selected.parts) yield* visit(selected.parts, quoted, true);
+                  else result.push({ text: selected.value, kind });
+                } else {
+                  for (const [i, text] of selected.entries())
+                    result.push({ text, kind, boundary: i > 0 });
+                }
+
+                break;
+              }
+
+              case "CommandExpansion":
+                result.push({
+                  text: part.script ? yield* substitute(state, part.script) : "",
+                  kind,
+                });
+                break;
+              case "ArithmeticExpansion": {
+                const n = yield* arithmetic(state, part.expression).pipe(
+                  Effect.tapErrorTag("EvaluationError", ({ status }) =>
+                    Effect.sync(() => {
+                      state.control = { kind: "exit", status };
+                    }),
+                  ),
+                );
+
+                result.push({ text: String(n), kind: "literal" });
+                break;
+              }
+
+              case "Glob":
+                result.push({ text: part.value, kind: quoted ? "literal" : "glob" });
+                break;
+              case "Literal":
+                result.push({ text: part.value, kind: operand ? kind : "literal" });
+                break;
+              default:
+                result.push({ text: "value" in part ? part.value : part.text, kind: "literal" });
+            }
+          }
+        });
+
+      yield* visit(word.parts, false, false);
+
+      return result;
+    });
+
+  const scalar = (state: State, word: Word | ArithmeticWord | HereDocBody) =>
+    pieces(state, word).pipe(
+      Effect.map((parts) =>
+        parts.map(({ boundary, text }) => (boundary ? " " + text : text)).join(""),
+      ),
+    );
+
+  const { arithmetic, numeric } = Arithmetic.make<R>(scalar, substitute);
+
+  const expand = (state: State, word: Word): Evaluation<R, Iterable<string>> =>
     Effect.gen(function* () {
       if (!word.parts) return [word.value];
 
-      const fields: Array<string> = [];
-      let field: string | undefined;
-      let pattern = "";
-      let wildcard = false;
+      if (word.parts.some((part) => part.type === "BraceExpansion")) {
+        const match = /^\{(-?(?:0|[1-9]\d*))\.\.(-?(?:0|[1-9]\d*))\}$/.exec(word.text);
 
-      const finish = Effect.fnUntraced(function* () {
-        if (field === undefined) return;
+        if (!match) return yield* unsupported("brace expansion: " + word.text);
 
-        const paths = wildcard && !assignment ? yield* glob(state.directory, pattern) : [];
+        const start = Number(match[1]);
+        const end = Number(match[2]);
+        const length = Math.abs(end - start) + 1;
 
-        if (paths.length) {
-          for (const path of paths) fields.push(path);
-        } else fields.push(field);
+        if (![start, end, length].every(Number.isSafeInteger))
+          return yield* unsupported("range: " + word.text);
 
-        field = undefined;
-        pattern = "";
-        wildcard = false;
-      });
-
-      for (const part of word.parts) {
-        const text = yield* evaluate(state, part);
-
-        const split =
-          !assignment &&
-          (part.type === "SimpleExpansion" ||
-            part.type === "ParameterExpansion" ||
-            part.type === "CommandExpansion");
-
-        if (split && !text) continue;
-
-        for (const piece of split ? text.split(/([ \t\n]+)/) : [text]) {
-          if (split && !piece) continue;
-
-          if (split && /^[ \t\n]/.test(piece)) {
-            yield* finish();
-            continue;
-          }
-
-          field = (field ?? "") + piece;
-
-          if (split || part.type === "Glob") {
-            pattern += piece;
-            wildcard ||= /[*?[]/.test(piece);
-          } else {
-            pattern += piece.replace(/[?*[]/g, "[$&]");
-          }
-        }
+        return Iterable.makeBy((i) => String(start <= end ? start + i : start - i), { length });
       }
 
-      yield* finish();
-
-      return fields;
+      return yield* fields(state, yield* pieces(state, word));
     });
 
-  return expand;
+  return {
+    fields: expand,
+    scalar,
+    arithmetic,
+    numeric,
+    matches: (state: State, text: string, word: Word) =>
+      pieces(state, word).pipe(Effect.flatMap((parts) => matches(text, parts))),
+  };
 };

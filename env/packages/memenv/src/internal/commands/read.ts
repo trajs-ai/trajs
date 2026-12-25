@@ -5,34 +5,9 @@ import { Effect, Stdio, Stream } from "effect";
 
 import * as Command from "#/Command.ts";
 import { diagnostic } from "#/internal/cli.ts";
-import { type Input, input, lines } from "#/internal/commands/input.ts";
+import { input, lines } from "#/internal/commands/input.ts";
+import { firstLines } from "#/internal/stdin.ts";
 import { Storage } from "#/internal/storage.ts";
-
-const firstLines = (source: Input, count: number) =>
-  source.pipe(
-    Stream.mapAccum(
-      () => count,
-      (remaining, data) => {
-        let end = 0;
-
-        while (remaining > 0) {
-          const next = data.indexOf(10, end);
-
-          if (next < 0) break;
-
-          end = next + 1;
-          remaining--;
-        }
-
-        return [
-          remaining,
-          [{ done: remaining === 0, data: remaining ? data : data.subarray(0, end) }],
-        ];
-      },
-    ),
-    Stream.takeUntil(({ done }) => done),
-    Stream.map(({ data }) => data),
-  );
 
 export const cat = Command.make("cat", {
   dependencies: [FileSystemEnv.FileSystem],

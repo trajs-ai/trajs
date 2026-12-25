@@ -1,52 +1,38 @@
-import { Match } from "effect";
 import type { ParameterExpansionPart, Word } from "unbash";
 
-import { type State, value } from "#/internal/bash/shell.ts";
+import { defined, type State, value } from "#/internal/bash/shell.ts";
 
-type Parameter = (state: State) => string | Word;
+type Parameter = (state: State) => string | Word | ReadonlyArray<string>;
 
-const unsupported = (part: ParameterExpansionPart): never => {
-  throw new SyntaxError(`unsupported expansion: ${part.text}`);
+export const parameterValue = (state: State, name: string) =>
+  name === "@" ? state.frame.args : value(state, name);
+
+export const parameter = (part: ParameterExpansionPart): Parameter => {
+  const { parameter: name, operation, prefix } = part;
+
+  if (part.index || prefix === "!" || (prefix && operation))
+    throw new SyntaxError("unsupported expansion: " + part.text);
+
+  if (prefix === "#")
+    return (state) =>
+      String(
+        name === "@" || name === "*"
+          ? state.frame.args.length
+          : Array.from(value(state, name)).length,
+      );
+
+  if (!operation) return (state) => parameterValue(state, name);
+
+  if (operation.type !== "Default" || !["-", ":-", "+", ":+"].includes(operation.operator))
+    throw new SyntaxError("unsupported expansion: " + part.text);
+
+  return (state) => {
+    const present = operation.operator.startsWith(":")
+      ? !!value(state, name)
+      : defined(state, name);
+
+    if (operation.operator.endsWith("+")) return present ? operation.operand : "";
+
+    return present ? parameterValue(state, name) : operation.operand;
+  };
 };
-
-export const parameter = Match.type<ParameterExpansionPart>().pipe(
-  Match.withReturnType<Parameter>(),
-  Match.whenOr({ index: Match.defined }, { prefix: "!" }, unsupported),
-  Match.when(
-    { prefix: "#", operation: undefined },
-    ({ parameter }) =>
-      (state) =>
-        String(Array.from(value(state, parameter)).length),
-  ),
-  Match.when(
-    { operation: undefined },
-    ({ parameter }) =>
-      (state) =>
-        value(state, parameter),
-  ),
-  Match.when(
-    { operation: { type: "Default", operator: "-" } },
-    ({ parameter, operation }) =>
-      (state) =>
-        state.variables.has(parameter) ? value(state, parameter) : operation.operand,
-  ),
-  Match.when(
-    { operation: { type: "Default", operator: ":-" } },
-    ({ parameter, operation }) =>
-      (state) =>
-        value(state, parameter) || operation.operand,
-  ),
-  Match.when(
-    { operation: { type: "Default", operator: "+" } },
-    ({ parameter, operation }) =>
-      (state) =>
-        state.variables.has(parameter) ? operation.operand : "",
-  ),
-  Match.when(
-    { operation: { type: "Default", operator: ":+" } },
-    ({ parameter, operation }) =>
-      (state) =>
-        value(state, parameter) ? operation.operand : "",
-  ),
-  Match.orElse(unsupported),
-);

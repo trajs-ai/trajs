@@ -1,21 +1,9 @@
-import { Deferred, Effect, Queue, Stdio } from "effect";
+import { Effect, Queue, Stdio } from "effect";
 import type { CommandNode, Pipeline } from "unbash";
 
 import type { Execution } from "#/internal/bash/shell.ts";
 import * as Pipe from "#/internal/pipe.ts";
-
-const pipe = Effect.gen(function* () {
-  const { stream, sink, queue } = yield* Pipe.output;
-  const closed = yield* Deferred.make<void>();
-
-  return {
-    stdin: stream,
-    stdout: sink,
-    end: Queue.end(queue),
-    close: Deferred.succeed(closed, undefined),
-    awaitClose: Deferred.await(closed),
-  };
-});
+import { withInput } from "#/internal/stdin.ts";
 
 export const pipeline = <R>(
   node: Pipeline,
@@ -23,36 +11,44 @@ export const pipeline = <R>(
 ): Execution<R> =>
   Effect.gen(function* () {
     const io = yield* Stdio.Stdio;
-    const pipes = yield* Effect.forEach(node.operators, () => pipe);
+    const pipes = yield* Effect.forEach(node.operators, () => Pipe.output);
 
-    const statuses = yield* Effect.forEach(
+    let code = 0;
+
+    yield* Effect.forEach(
       node.commands,
       (stage, i) => {
         const input = pipes[i - 1];
         const output = pipes[i];
 
         const run = command(stage).pipe(
+          withInput,
           Effect.provideService(Stdio.Stdio, {
             ...io,
-            stdin: input?.stdin ?? io.stdin,
-            stdout: output?.stdout ?? ((options) => io.stdout(options)),
-            stderr: node.operators[i] === "|&" ? output.stdout : (options) => io.stderr(options),
+            stdin: input?.stream ?? io.stdin,
+            stdout: output?.sink ?? ((options) => io.stdout(options)),
+            stderr: node.operators[i] === "|&" ? output.sink : (options) => io.stderr(options),
           }),
         );
 
         const stageExit = output
           ? run.pipe(
-              Effect.raceFirst(output.awaitClose.pipe(Effect.as(141))),
-              Effect.ensuring(output.end),
+              Effect.catchIf(
+                (error) => error === output.closed,
+                () => Effect.void,
+              ),
+              Effect.ensuring(Queue.end(output.queue)),
             )
-          : run;
+          : run.pipe(
+              Effect.map((status) => {
+                code = status;
+              }),
+            );
 
         return input ? stageExit.pipe(Effect.ensuring(input.close)) : stageExit;
       },
-      { concurrency: "unbounded" },
+      { concurrency: "unbounded", discard: true },
     );
-
-    const code = statuses[statuses.length - 1];
 
     const negations = node.prefixes.filter((prefix) => prefix.type === "Negation");
 

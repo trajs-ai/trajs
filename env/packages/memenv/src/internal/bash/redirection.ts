@@ -1,22 +1,22 @@
 import { resolve } from "node:path/posix";
 
 import type { FileSystemError } from "@trajs/env";
-import { Bytes, Effect, Match, PlatformError, Predicate, Sink, Stdio, Stream } from "effect";
+import { Bytes, Effect, Match, Predicate, Sink, Stdio, Stream } from "effect";
 import type { Redirection, RedirectOperator } from "unbash";
 
 import type { Expand } from "#/internal/bash/expansion.ts";
-import { type Execution, failure, type State } from "#/internal/bash/shell.ts";
-import { bytes } from "#/internal/pipe.ts";
+import { type Evaluation, failure, type State, unsupported } from "#/internal/bash/shell.ts";
+import { bytes, ioError } from "#/internal/pipe.ts";
+import { withInput } from "#/internal/stdin.ts";
 import { Storage } from "#/internal/storage.ts";
 
 const fileError = (cause: FileSystemError) =>
-  PlatformError.systemError({
-    _tag: Predicate.isTagged(cause.reason, "FileSystemNotFound") ? "NotFound" : "Unknown",
-    module: "bash",
-    method: "redirect",
-    description: cause.message,
+  ioError(
+    "redirect",
+    Predicate.isTagged(cause.reason, "FileSystemNotFound") ? "NotFound" : "Unknown",
+    cause.message,
     cause,
-  });
+  );
 
 const outputMode = Match.type<RedirectOperator>().pipe(
   Match.whenOr(">", ">|", "&>", (op) => ({ append: false, both: op === "&>" })),
@@ -36,30 +36,46 @@ export const redirect = <R>(
   expand: Expand<R>,
   state: State,
   redirects: ReadonlyArray<Redirection>,
-  run: Execution<R>,
-): Execution<R> =>
-  Effect.gen(function* () {
-    if (redirects.length === 0)
-      return yield* run.pipe(Effect.catchTag("FileSystemError", (error) => failure(error.message)));
+  run: Evaluation<R>,
+): Evaluation<R> => {
+  if (redirects.length === 0) return run;
 
+  return Effect.gen(function* () {
     const io = { ...(yield* Stdio.Stdio) };
     const files = yield* Storage;
 
     const open = Effect.gen(function* () {
       for (const redirect of redirects) {
         if (
-          redirect.type !== "Redirect" ||
-          !redirect.target ||
-          redirect.descriptor?.type === "FileDescriptorVariable"
-        ) {
-          return yield* failure(`unsupported redirection: ${redirect.operator}`, 2);
+          redirect.descriptor?.type === "FileDescriptorVariable" ||
+          (redirect.type !== "Redirect" && redirect.descriptor?.value)
+        )
+          return yield* unsupported("redirection: " + redirect.operator);
+
+        if (redirect.type === "HereDoc") {
+          const text = yield* expand.scalar(state, redirect.body);
+
+          io.stdin = Stream.make(
+            bytes(redirect.operator === "<<-" ? text.replace(/^\t+/gm, "") : text),
+          );
+          continue;
         }
 
-        const targets = yield* expand(state, redirect.target);
+        if (!redirect.target) return yield* unsupported("redirection: " + redirect.operator);
 
-        if (targets.length !== 1) return yield* failure("ambiguous redirect");
+        if (redirect.type === "HereString") {
+          const text = yield* expand.scalar(state, redirect.target);
 
-        const target = targets[0];
+          io.stdin = Stream.make(bytes(text + "\n"));
+          continue;
+        }
+
+        const targets = (yield* expand.fields(state, redirect.target))[Symbol.iterator]();
+        const first = targets.next();
+
+        if (first.done || !targets.next().done) return yield* failure("ambiguous redirect");
+
+        const target = first.value;
         const path = resolve(state.directory, target);
         const op = redirect.operator;
         const fd = redirect.descriptor?.value ?? (op === "<" ? 0 : 1);
@@ -70,7 +86,7 @@ export const redirect = <R>(
           continue;
         }
 
-        if (fd !== 1 && fd !== 2) return yield* failure(`unsupported descriptor: ${fd}`, 2);
+        if (fd !== 1 && fd !== 2) return yield* unsupported("descriptor: " + fd);
 
         const stream = fd === 1 ? "stdout" : "stderr";
 
@@ -84,7 +100,7 @@ export const redirect = <R>(
 
         const mode = outputMode(op);
 
-        if (!mode) return yield* failure(`unsupported redirection: ${op}`, 2);
+        if (!mode) return yield* unsupported("redirection: " + op);
 
         if (mode.append) yield* files.append(path, new Uint8Array());
         else yield* files.fs.write(path, new Uint8Array());
@@ -96,7 +112,7 @@ export const redirect = <R>(
         if (mode.both) io.stderr = output;
       }
 
-      return yield* run;
+      return yield* withInput(run);
     });
 
     return yield* open.pipe(
@@ -104,3 +120,4 @@ export const redirect = <R>(
       Effect.provideService(Stdio.Stdio, io),
     );
   });
+};
