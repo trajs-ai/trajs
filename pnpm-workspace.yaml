@@ -14,7 +14,8 @@ packages:
   - otel/packages/*
   - rl/packages/*
   - tools/*
-  - ui/*
+  - ui/packages/*
+  - ui/apps/*
 
 catalogMode: prefer
 
