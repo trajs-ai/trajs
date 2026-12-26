@@ -770,6 +770,12 @@ importers:
 
   envirt/packages/platform-bun:
     dependencies:
+      '@effect/platform-bun':
+        specifier: 'catalog:'
+        version: 4.2.2(effect@4.2.2)
+      '@trajs/env':
+        specifier: workspace:*
+        version: link:../../../env/packages/core
       '@trajs/envirt':
         specifier: workspace:*
         version: link:../core
@@ -777,6 +783,9 @@ importers:
         specifier: 'catalog:'
         version: 4.2.2
     devDependencies:
+      '@types/bun':
+        specifier: 'catalog:'
+        version: 1.4.5
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12

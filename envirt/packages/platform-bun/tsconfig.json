@@ -5,8 +5,9 @@
     "moduleDetection": "force",
     "module": "nodenext",
     "moduleResolution": "nodenext",
+    "paths": { "#/*": ["./src/*"] },
     "resolveJsonModule": true,
-    "types": ["node"],
+    "types": ["node", "bun"],
     "strict": true,
     "noUnusedLocals": true,
     "declaration": true,
@@ -16,6 +17,18 @@
     "esModuleInterop": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "allowedUnstableApis": [
+          "@effect/platform-bun/BunFileSystem",
+          "@effect/platform-bun/BunPath",
+          "effect/FileSystem",
+          "effect/PlatformError",
+          "effect/Stdio"
+        ]
+      }
+    ]
   }
 }
