@@ -50,6 +50,11 @@ provide them to the layer. The runtime supplies the current `Stdio`, command
 scope and virtual `ProcessEnv`. Commands run as trusted code with their own
 access to the host. The interpreter does not isolate arbitrary JavaScript.
 
+For WASI Preview 1 programs, add `Command.wasm("sed", path)` to the same
+`commands` array as `copy`. The path points to a module on the host.
+`NodeBash.layer` and `BunBash.layer` supply the `Command.Wasi` service.
+When using `Bash.layer` directly, provide that service alongside the files.
+
 ## Errors
 
 `Bash.layer` fails with `EnvirtError` for invalid, reserved or duplicate

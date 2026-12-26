@@ -13,14 +13,14 @@ only BusyBox `sed` via WASI. The layer has no host PATH lookup.
 ```ts
 import { createRequire } from "node:module";
 
-import { Bash } from "@trajs/envirt";
+import { Bash, Command } from "@trajs/envirt";
 import { NodeBash } from "@trajs/envirt-platform-node";
 import { Effect } from "effect";
 
 const { resolve } = createRequire(import.meta.url);
 const sed = resolve("@webpodjs/tool-busybox/bin/busybox.wasm");
 
-const shell = NodeBash.layer({ wasm: { sed } });
+const shell = NodeBash.layer({ commands: [Command.wasm("sed", sed)] });
 
 const result = await Bash.runShell(`
   echo before > source
@@ -32,21 +32,20 @@ const result = await Bash.runShell(`
 console.log(new TextDecoder().decode(result.stdout)); // "before\nafter\n"
 ```
 
-Each key in `wasm` becomes a command name and its `argv[0]`. This lets one
-multicall module supply several utilities. Paths refer to host files and
-resolve when the layer is built. Use `commands` to register Effect commands
-alongside WASM commands. Both go through `Bash.layer`'s name checks.
+Use the same `commands` array for `Command.make` and `Command.wasm`. Both
+follow the same name checks. The name becomes the guest's `argv[0]`, so
+several commands can share a multicall binary. Relative module paths use
+the host working directory at layer build time.
 
 ## TypeScript and QuickJS
 
-`@typescript/typescript-wasip1-wasm` runs `tsc` as a WASI command with the same
-`wasm` option. Its library files come from the module itself, so the layer only
-needs the binary path. The virtual directory becomes `PWD`, which `tsc` uses to
-find `tsconfig.json` and resolve relative paths.
+Register `tsc` from `@typescript/typescript-wasip1-wasm` with `Command.wasm`.
+The module includes its library files. The virtual directory becomes `PWD`,
+which `tsc` uses to find `tsconfig.json` and resolve relative paths.
 
 ```ts
 const tsc = resolve("@typescript/typescript-wasip1-wasm/lib/tsc.wasm");
-const layer = NodeBash.layer({ wasm: { tsc } });
+const layer = NodeBash.layer({ commands: [Command.wasm("tsc", tsc)] });
 
 await Bash.runShell("cd /work && tsc").pipe(Effect.provide(layer), Effect.runPromise);
 ```

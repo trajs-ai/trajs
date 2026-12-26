@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 
 import { FileSystemEnv, ProcessEnv } from "@trajs/env";
+import { Command } from "@trajs/envirt";
 import { Effect, Option, Stream } from "effect";
 import { expect, test } from "vite-plus/test";
 
@@ -128,5 +129,5 @@ test("an invalid module fails the process instead of returning a guest exit stat
       expect(error.reason).toMatchObject({ _tag: "ProcessFailed", program: "invalid" });
       expect(error.message).toContain("CompileError");
     }),
-    NodeBash.layer({ wasm: { invalid: fileURLToPath(import.meta.url) } }),
+    NodeBash.layer({ commands: [Command.wasm("invalid", fileURLToPath(import.meta.url))] }),
   ));

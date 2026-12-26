@@ -1,5 +1,5 @@
-import type { FileSystemError, ProcessEnv } from "@trajs/env";
-import { type Context, type Effect, type Scope, Stdio, Stream } from "effect";
+import { FileSystemEnv, FileSystemError, type ProcessEnv } from "@trajs/env";
+import { Context, Effect, type Scope, Stdio, Stream } from "effect";
 import type { PlatformError } from "effect/PlatformError";
 
 import type { EnvirtError } from "#/EnvirtError.ts";
@@ -35,6 +35,32 @@ export const make = <
   name,
   run: options.run,
 });
+
+export class Wasi extends Context.Service<
+  Wasi,
+  {
+    readonly run: (
+      name: string,
+      path: string,
+      invocation: Invocation,
+    ) => Effect.Effect<number, PlatformError | ProcessEnv.ProcessError, Stdio.Stdio | Scope.Scope>;
+  }
+>()("@trajs/envirt/Command/Wasi") {}
+
+export const wasm = (name: string, path: string): Command<Wasi | FileSystemEnv.FileSystemEnv> =>
+  make(name, {
+    dependencies: [Wasi, FileSystemEnv.FileSystemEnv],
+    run: Effect.fnUntraced(function* (invocation) {
+      const fs = yield* FileSystemEnv.FileSystemEnv;
+
+      if ((yield* fs.stat(invocation.directory)).type !== "directory")
+        return yield* FileSystemError.typeMismatch(invocation.directory, "directory");
+
+      const wasi = yield* Wasi;
+
+      return yield* wasi.run(name, path, invocation);
+    }),
+  });
 
 export const write = <E = never, R = never>(
   data: string | Uint8Array | Stream.Stream<string | Uint8Array, E, R>,

@@ -1,8 +1,8 @@
 import { resolve } from "node:path";
 
-import { FileSystemEnv, FileSystemError, ProcessEnv } from "@trajs/env";
+import { ProcessEnv } from "@trajs/env";
 import { Command } from "@trajs/envirt";
-import { Context, Deferred, Effect, Predicate, Stdio, Stream } from "effect";
+import { Context, Deferred, Effect, Layer, Predicate, Stdio, Stream } from "effect";
 
 const runner = Bun.fileURLToPath(new URL("./wasi-runner.mjs", import.meta.url));
 
@@ -11,11 +11,6 @@ const run = Effect.fnUntraced(function* (
   argv: Array<string>,
   { args, directory, environment }: Command.Invocation,
 ) {
-  const fs = yield* FileSystemEnv.FileSystemEnv;
-
-  if ((yield* fs.stat(directory)).type !== "directory")
-    return yield* FileSystemError.typeMismatch(directory, "directory");
-
   const io = yield* Stdio.Stdio;
   const status = yield* Deferred.make<number | string>();
   const unavailable = (cause: unknown) => ProcessEnv.ProcessError.unavailable(name, cause);
@@ -72,12 +67,11 @@ const run = Effect.fnUntraced(function* (
   return result;
 });
 
-export const make = (root: string, modules: Readonly<Record<string, string>> = {}) =>
-  Object.entries(modules).map(([name, path]) => {
-    const argv = [process.execPath, runner, resolve(path), root];
+export const layer = (root: string) => {
+  const cwd = resolve();
 
-    return Command.make(name, {
-      dependencies: [FileSystemEnv.FileSystemEnv],
-      run: (invocation) => run(name, argv, invocation),
-    });
+  return Layer.succeed(Command.Wasi, {
+    run: (name, path, invocation) =>
+      run(name, [process.execPath, runner, resolve(cwd, path), root], invocation),
   });
+};

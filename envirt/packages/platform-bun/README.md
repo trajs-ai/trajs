@@ -10,22 +10,24 @@ without searching the host PATH.
 This example uses the WASI binary from `@webpodjs/tool-busybox` for `sed`.
 
 ```ts
-import { Bash } from "@trajs/envirt";
+import { Bash, Command } from "@trajs/envirt";
 import { BunBash } from "@trajs/envirt-platform-bun";
 import { Effect } from "effect";
 
 const sed = Bun.resolveSync("@webpodjs/tool-busybox/bin/busybox.wasm", import.meta.dir);
 
 const result = await Bash.runShell("echo before | sed 's/before/after/' > note && cat note").pipe(
-  Effect.provide(BunBash.layer({ wasm: { sed } })),
+  Effect.provide(BunBash.layer({ commands: [Command.wasm("sed", sed)] })),
   Effect.runPromise,
 );
 
 console.log(new TextDecoder().decode(result.stdout)); // "after\n"
 ```
 
-Each key in `wasm` becomes the command name and `argv[0]`. Module paths resolve
-on the host when the layer is built. Register Effect commands with `commands`.
+Use the same `commands` array for `Command.make` and `Command.wasm`. Both
+follow the same name checks. The name becomes the guest's `argv[0]`, so
+several commands can share a multicall binary. Relative module paths use
+the host working directory at layer build time.
 
 Each layer build creates a private directory under `tempDirectory` or the OS
 temporary directory. Provide the layer once around several calls to share files.

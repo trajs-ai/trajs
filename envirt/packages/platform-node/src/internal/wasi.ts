@@ -3,9 +3,9 @@ import { execPath } from "node:process";
 import { fileURLToPath } from "node:url";
 
 import * as NodeChildProcessSpawner from "@effect/platform-node/NodeChildProcessSpawner";
-import { FileSystemEnv, FileSystemError, ProcessEnv } from "@trajs/env";
+import { ProcessEnv } from "@trajs/env";
 import { Command } from "@trajs/envirt";
-import { Context, Effect, Layer, Option, Stdio, Stream } from "effect";
+import { Effect, Layer, Option, Stdio, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 const runner = fileURLToPath(new URL("./wasi-runner.mjs", import.meta.url));
@@ -17,11 +17,6 @@ const run = Effect.fnUntraced(function* (
   argv: ReadonlyArray<string>,
   { args, directory, environment }: Command.Invocation,
 ) {
-  const fs = yield* FileSystemEnv.FileSystemEnv;
-
-  if ((yield* fs.stat(directory)).type !== "directory")
-    return yield* FileSystemError.typeMismatch(directory, "directory");
-
   const io = yield* Stdio.Stdio;
 
   const invocation = JSON.stringify({
@@ -62,23 +57,19 @@ const run = Effect.fnUntraced(function* (
   return status.value[0];
 });
 
-export const make = Effect.fnUntraced(function* (
-  root: string,
-  modules: Readonly<Record<string, string>> = {},
-) {
-  const entries = Object.entries(modules);
+export const layer = (root: string) =>
+  Layer.effect(
+    Command.Wasi,
+    Effect.gen(function* () {
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const cwd = resolve();
 
-  if (entries.length === 0) return [];
+      return Command.Wasi.of({
+        run: (name, path, invocation) => {
+          const argv = ["--disable-warning=ExperimentalWarning", runner, resolve(cwd, path), root];
 
-  const platform = yield* NodeChildProcessSpawner.layer.pipe(Layer.build);
-  const spawner = Context.get(platform, ChildProcessSpawner.ChildProcessSpawner);
-
-  return entries.map(([name, path]) => {
-    const argv = ["--disable-warning=ExperimentalWarning", runner, resolve(path), root];
-
-    return Command.make(name, {
-      dependencies: [FileSystemEnv.FileSystemEnv],
-      run: (invocation) => run(spawner, name, argv, invocation),
-    });
-  });
-});
+          return run(spawner, name, argv, invocation);
+        },
+      });
+    }),
+  ).pipe(Layer.provide(NodeChildProcessSpawner.layer));

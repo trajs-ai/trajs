@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { posix } from "node:path";
 
 import { FileSystemEnv } from "@trajs/env";
-import { Bash } from "@trajs/envirt";
+import { Bash, Command } from "@trajs/envirt";
 import { Effect } from "effect";
 import { EvalFlags, QuickJS } from "quickjs-wasi";
 import { expect, test } from "vite-plus/test";
@@ -16,7 +16,7 @@ const { resolve } = createRequire(import.meta.url);
 const tsc = resolve("@typescript/typescript-wasip1-wasm/lib/tsc.wasm");
 const quickjs = resolve("quickjs-wasi/quickjs.wasm");
 
-const layer = NodeBash.layer({ wasm: { tsc } });
+const layer = NodeBash.layer({ commands: [Command.wasm("tsc", tsc)] });
 
 const tsconfig = JSON.stringify(
   {

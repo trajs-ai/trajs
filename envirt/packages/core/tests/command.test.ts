@@ -69,6 +69,34 @@ test("dependencies determine the services required by a mixed registry", () => {
   expectTypeOf(mixed).not.toExtend<Layer.Layer<ProcessEnv.ProcessEnv, EnvirtError>>();
 });
 
+test("a wasm command delegates its name, module path and invocation to the provided WASI service", async () => {
+  const sed = Command.wasm("sed", "tools/busybox.wasm");
+  const shell = Bash.layer({ commands: [sed] });
+
+  expectTypeOf<Layer.Services<typeof shell>>().toEqualTypeOf<Files | Command.Wasi>();
+
+  const wasi = Layer.succeed(Command.Wasi, {
+    run: (name, path, invocation) => {
+      expect(name).toBe("sed");
+      expect(path).toBe("tools/busybox.wasm");
+      expect(invocation).toEqual({
+        args: ["-n", "1p"],
+        directory: "/",
+        environment: { LANG: "C" },
+      });
+
+      return Effect.succeed(3);
+    },
+  });
+
+  const result = await inSandbox(
+    ProcessEnv.run({ program: "sed", args: ["-n", "1p"], environment: { LANG: "C" } }),
+    shell.pipe(Layer.provide(wasi)),
+  );
+
+  expectResult(result, "", 3);
+});
+
 test.each([
   { args: ["42"], code: 0, stdout: "INFO 42\nERROR disk\nERROR api\n", stderr: "" },
   { args: [], code: 2, stdout: "", stderr: "usage: logs BUILD\n" },

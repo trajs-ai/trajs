@@ -16,13 +16,12 @@ type Provided = ProcessEnv.ProcessEnv | Stdio.Stdio | Scope.Scope;
 const host = Layer.merge(NodeFileSystem.layer, NodePath.layer);
 
 export const layer = <const R extends ReadonlyArray<unknown> = readonly []>(options?: {
-  readonly wasm?: Readonly<Record<string, string>> | undefined;
   readonly commands?: { readonly [K in keyof R]: Command.Command<R[K]> } | undefined;
   readonly tempDirectory?: string | undefined;
 }): Layer.Layer<
   Files | ProcessEnv.ProcessEnv,
   PlatformError | FileSystemError | EnvirtError,
-  Exclude<Exclude<R[number], Provided>, Files>
+  Exclude<Exclude<Exclude<R[number], Provided>, Command.Wasi>, Files>
 > =>
   Effect.gen(function* () {
     const platform = yield* host.pipe(Layer.build);
@@ -33,17 +32,15 @@ export const layer = <const R extends ReadonlyArray<unknown> = readonly []>(opti
       prefix: "envirt-",
     });
 
+    const services = Layer.succeedContext(platform);
+
     const files = Layer.merge(
       FileSystemEnv.layerHostDir(root),
       FileHandleEnv.layerHostDir(root),
-    ).pipe(Layer.provide(Layer.succeedContext(platform)));
+    ).pipe(Layer.provide(services));
 
-    const wasm = yield* Wasi.make(root, options?.wasm).pipe(Effect.provideContext(platform));
-
-    const commands: Array<Command.Command<R[number] | FileSystemEnv.FileSystemEnv>> = [
-      ...(options?.commands ?? []),
-      ...wasm,
-    ];
-
-    return Bash.layer({ commands }).pipe(Layer.provideMerge(files));
+    return Bash.layer<R>(options).pipe(
+      Layer.provide(Wasi.layer(root).pipe(Layer.provide(services))),
+      Layer.provideMerge(files),
+    );
   }).pipe(Layer.unwrap);

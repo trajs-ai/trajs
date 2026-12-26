@@ -9,7 +9,7 @@ import { expect, expectTypeOf, onTestFinished, test } from "vite-plus/test";
 
 import { NodeBash } from "#/index.ts";
 
-import { bytes, expectResult, inSandbox, text, wasm } from "./sandbox.ts";
+import { bytes, commands, expectResult, inSandbox, text } from "./sandbox.ts";
 
 test("core file commands work without registering WASM modules", async () => {
   const result = await inSandbox(
@@ -76,7 +76,7 @@ test("registered Effect commands and WASI share handles, files and pipes", () =>
       }),
   });
 
-  const layer = NodeBash.layer({ commands: [append], wasm });
+  const layer = NodeBash.layer({ commands: [append, ...commands] });
 
   expectTypeOf<Layer.Services<typeof layer>>().toEqualTypeOf<Line>();
 
@@ -145,7 +145,7 @@ const temporary = async () => {
 
 test("each build owns one root and removes only that directory", async () => {
   const parent = await temporary();
-  const layer = NodeBash.layer({ wasm, tempDirectory: parent });
+  const layer = NodeBash.layer({ commands, tempDirectory: parent });
 
   await inSandbox(
     Effect.gen(function* () {
@@ -175,7 +175,12 @@ test("each build owns one root and removes only that directory", async () => {
 
 test("registration failures release the temporary directory", async () => {
   const parent = await temporary();
-  const layer = NodeBash.layer({ tempDirectory: parent, wasm: { echo: wasm.head } });
+
+  const layer = NodeBash.layer({
+    tempDirectory: parent,
+    commands: [Command.wasm("echo", "unused.wasm")],
+  });
+
   const error = await Effect.void.pipe(Effect.provide(layer), Effect.flip, Effect.runPromise);
 
   expect(error.reason).toMatchObject({ _tag: "EnvirtReservedCommand", name: "echo" });
@@ -184,7 +189,7 @@ test("registration failures release the temporary directory", async () => {
 
 test("closing the layer stops a live command even while its caller scope stays open", async () => {
   const parent = await temporary();
-  const layer = NodeBash.layer({ tempDirectory: parent, wasm });
+  const layer = NodeBash.layer({ tempDirectory: parent, commands });
 
   const running = Effect.gen(function* () {
     const process = yield* ProcessEnv.ProcessEnv;
