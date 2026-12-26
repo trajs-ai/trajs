@@ -1,8 +1,9 @@
-import { Context, Effect, FileSystem as EffectFileSystem, Layer, Option } from "effect";
+import { Context, Effect, FileSystem as EffectFileSystem, Layer, Option, Path } from "effect";
 import type { Scope } from "effect/Scope";
 
 import { type FileSystemError } from "#/FileSystemError.ts";
 import * as internal from "#/internal/file-system-error.ts";
+import { resolveIn, rootOf } from "#/internal/host-dir.ts";
 
 export type Access = "read" | "write" | "append" | "readWrite";
 
@@ -54,16 +55,40 @@ const handleOf =
     truncate: (length) => file.truncate(length).pipe(Effect.mapError(internal.errorOf(path))),
   });
 
+const makeHost = (
+  host: EffectFileSystem.FileSystem,
+  resolve: (path: string) => Effect.Effect<string, FileSystemError>,
+): FileHandleEnv => ({
+  open: (path, options) =>
+    resolve(path).pipe(
+      Effect.flatMap((file) =>
+        host
+          .open(file, { flag: flagOf(options?.access) })
+          .pipe(Effect.mapError(internal.errorOf(path)), Effect.map(handleOf(path))),
+      ),
+    ),
+});
+
 export const layer: Layer.Layer<FileHandleEnv, never, EffectFileSystem.FileSystem> = Layer.effect(
   FileHandleEnv,
   Effect.gen(function* () {
     const host = yield* EffectFileSystem.FileSystem;
 
-    return {
-      open: (path, options) =>
-        host
-          .open(path, { flag: flagOf(options?.access) })
-          .pipe(Effect.mapError(internal.errorOf(path)), Effect.map(handleOf(path))),
-    };
+    return makeHost(host, Effect.succeed);
   }),
 );
+
+export const layerHostDir = (
+  directory: string,
+): Layer.Layer<FileHandleEnv, FileSystemError, EffectFileSystem.FileSystem | Path.Path> =>
+  Layer.effect(
+    FileHandleEnv,
+    Effect.gen(function* () {
+      const host = yield* EffectFileSystem.FileSystem;
+      const paths = yield* Path.Path;
+      const root = yield* rootOf(host, directory);
+      const resolve = resolveIn(host, paths, root);
+
+      return makeHost(host, (path) => resolve(path, "create"));
+    }),
+  );
