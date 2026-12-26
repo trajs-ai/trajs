@@ -1,7 +1,9 @@
 import { Context, Effect, FileSystem as EffectFileSystem, Layer, Option, Path } from "effect";
 import type { Scope } from "effect/Scope";
 
+import { FileSystemEnv } from "#/FileSystemEnv.ts";
 import { type FileSystemError } from "#/FileSystemError.ts";
+import { makeMemory } from "#/internal/file-handle-env.ts";
 import * as internal from "#/internal/file-system-error.ts";
 import { resolveIn, rootOf } from "#/internal/host-dir.ts";
 
@@ -76,6 +78,11 @@ export const layer: Layer.Layer<FileHandleEnv, never, EffectFileSystem.FileSyste
 
     return makeHost(host, Effect.succeed);
   }),
+);
+
+export const layerMemory: Layer.Layer<FileHandleEnv, never, FileSystemEnv> = Layer.effect(
+  FileHandleEnv,
+  makeMemory,
 );
 
 export const layerHostDir = (
