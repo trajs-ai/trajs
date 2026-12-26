@@ -89,7 +89,7 @@ export default defineConfig({
     overrides: [
       { files: testFilePatterns, rules: antiSlopRulesOffInTests },
       {
-        files: ["env/packages/memenv/**"],
+        files: ["envirt/packages/core/**"],
         rules: { "effecttsgo/unstable-api-usage": "off" },
       },
     ],

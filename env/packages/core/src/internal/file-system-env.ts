@@ -1,12 +1,22 @@
 import * as Bytes from "@trajs/bytes/Bytes";
 import { Clock, Effect, Option, Order, Stream } from "effect";
 
+import type { Access } from "#/FileHandleEnv.ts";
 import type { FileSystemEnv } from "#/FileSystemEnv.ts";
 import { FileSystemError } from "#/FileSystemError.ts";
 
-type Entry =
-  | Directory
-  | { readonly type: "file"; readonly data: Uint8Array; readonly modifiedAt: number };
+export interface MemoryFile {
+  readonly type: "file";
+  data: Uint8Array;
+  modifiedAt: number;
+}
+
+type Entry = Directory | MemoryFile;
+
+export const memoryFiles = new WeakMap<
+  FileSystemEnv,
+  (path: string, access: Access) => Effect.Effect<MemoryFile, FileSystemError>
+>();
 
 class Directory {
   readonly type = "directory" as const;
@@ -97,7 +107,37 @@ export const makeMemory: Effect.Effect<FileSystemEnv> = Effect.gen(function* () 
     return { parent, name, entry };
   };
 
-  return {
+  const open = Effect.fnUntraced(function* (path: string, access: Access, data?: Uint8Array) {
+    const now = yield* Clock.currentTimeMillis;
+    const { parent, name, entry, directoryOnly } = yield* lookup(path);
+
+    if (!entry && access !== "write" && access !== "append") {
+      return yield* FileSystemError.notFound(path);
+    }
+
+    if (name === undefined || directoryOnly || entry?.type === "directory") {
+      return yield* FileSystemError.typeMismatch(path, "file");
+    }
+
+    if (entry && access !== "write") return entry;
+
+    const content = data ? new Uint8Array(data) : new Uint8Array();
+
+    if (entry) {
+      entry.data = content;
+      entry.modifiedAt = now;
+
+      return entry;
+    }
+
+    const file: MemoryFile = { type: "file", data: content, modifiedAt: now };
+
+    parent.set(name, file);
+
+    return file;
+  });
+
+  const fs: FileSystemEnv = {
     stat: Effect.fnUntraced(function* (path) {
       const { entry } = yield* existing(path);
 
@@ -172,15 +212,10 @@ export const makeMemory: Effect.Effect<FileSystemEnv> = Effect.gen(function* () 
 
       return Bytes.makeFromUint8Array(entry.data).stream({ bytesToRead: entry.data.byteLength });
     }, Stream.unwrap),
-    write: Effect.fnUntraced(function* (path, data) {
-      const now = yield* Clock.currentTimeMillis;
-      const { parent, name, entry, directoryOnly } = yield* lookup(path);
+    write: (path, data) => open(path, "write", data).pipe(Effect.asVoid),
+  };
 
-      if (name === undefined || directoryOnly || entry?.type === "directory") {
-        return yield* FileSystemError.typeMismatch(path, "file");
-      }
+  memoryFiles.set(fs, open);
 
-      parent.set(name, { type: "file", data: new Uint8Array(data), modifiedAt: now });
-    }),
-  } satisfies FileSystemEnv;
+  return fs;
 });
