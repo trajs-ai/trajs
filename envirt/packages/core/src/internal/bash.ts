@@ -4,6 +4,7 @@ import { parse } from "unbash";
 
 import type * as Command from "#/Command.ts";
 import { EnvirtError } from "#/EnvirtError.ts";
+import * as Coreutils from "#/internal/bash/coreutils.ts";
 import * as Interpreter from "#/internal/bash/interpreter.ts";
 import { failure, type Services } from "#/internal/bash/shell.ts";
 import { withWriter } from "#/internal/pipe.ts";
@@ -32,6 +33,12 @@ export const make = <R>(commands: ReadonlyArray<Command.Command<R>>) =>
 
     runs.set("bash", shell);
     runs.set("sh", shell);
+    runs.set("ls", (invocation) => Coreutils.ls(invocation).pipe(withWriter));
+    runs.set("cat", (invocation) => Coreutils.cat(invocation).pipe(withWriter));
+    runs.set("mkdir", (invocation) => Coreutils.mkdir(invocation).pipe(withWriter));
+    runs.set("rm", (invocation) => Coreutils.rm(invocation).pipe(withWriter));
+    runs.set("mv", (invocation) => Coreutils.mv(invocation).pipe(withWriter));
+    runs.set("cp", (invocation) => Coreutils.cp(invocation).pipe(withWriter));
 
     const services = yield* Effect.context<
       Exclude<R, Provided> | FileSystemEnv.FileSystemEnv | FileHandleEnv.FileHandleEnv
