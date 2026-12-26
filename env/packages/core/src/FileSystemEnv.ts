@@ -1,4 +1,14 @@
-import { ByteSize, Context, Effect, FileSystem as EffectFileSystem, Layer, Stream } from "effect";
+import {
+  ByteSize,
+  Context,
+  Effect,
+  FileSystem as EffectFileSystem,
+  Layer,
+  Option,
+  Path,
+  Stream,
+} from "effect";
+import type { PlatformError } from "effect/PlatformError";
 
 import { FileSystemError } from "#/FileSystemError.ts";
 import type { Entry, EntryType, Info } from "#/FileSystemTypes.ts";
@@ -36,44 +46,126 @@ export const FileSystem = Context.Service<FileSystem, FileSystem>()("@trajs/env/
 const entryTypeOf = (type: EffectFileSystem.File.Type): EntryType =>
   type === "Directory" ? "directory" : "file";
 
+type ResolveMode = "existing" | "create" | "entry";
+
+const makeHost = (
+  host: EffectFileSystem.FileSystem,
+  resolve: (path: string, mode: ResolveMode) => Effect.Effect<string, FileSystemError>,
+): FileSystem => {
+  const run = <A>(
+    path: string,
+    mode: ResolveMode,
+    f: (file: string) => Effect.Effect<A, PlatformError>,
+  ) =>
+    resolve(path, mode).pipe(
+      Effect.flatMap((file) => f(file).pipe(Effect.mapError(internal.errorOf(path)))),
+    );
+
+  return {
+    stat: (path) =>
+      run(path, "existing", host.stat).pipe(
+        Effect.map((info) => {
+          const type = entryTypeOf(info.type);
+
+          return {
+            type,
+            size: type === "directory" ? 0 : ByteSize.toNumberUnsafe(info.size),
+            modifiedAt: info.mtime,
+          };
+        }),
+      ),
+    readDirectory: (path) =>
+      run(path, "existing", host.readDirectoryEntries).pipe(
+        Effect.map((entries) =>
+          entries.map((entry) => ({ name: entry.name, type: entryTypeOf(entry.type) })),
+        ),
+      ),
+    makeDirectory: (path, options) =>
+      run(path, "create", (file) => host.makeDirectory(file, options)),
+    remove: (path, options) => run(path, "entry", (file) => host.remove(file, options)),
+    rename: Effect.fnUntraced(function* (from, to) {
+      const source = yield* resolve(from, "entry");
+      const target = yield* resolve(to, "entry");
+
+      return yield* host
+        .rename(source, target)
+        .pipe(Effect.mapError((error) => FileSystemError.failed(from, error)));
+    }),
+    read: Effect.fnUntraced(function* (path) {
+      const file = yield* resolve(path, "existing");
+
+      return host.stream(file).pipe(Stream.mapError(internal.errorOf(path)));
+    }, Stream.unwrap),
+    write: (path, data) => run(path, "create", (file) => host.writeFile(file, data)),
+  };
+};
+
 export const layer: Layer.Layer<FileSystem, never, EffectFileSystem.FileSystem> = Layer.effect(
   FileSystem,
-  Effect.gen(function* () {
-    const host = yield* EffectFileSystem.FileSystem;
-
-    return {
-      stat: (path) =>
-        host.stat(path).pipe(
-          Effect.mapError(internal.errorOf(path)),
-          Effect.map((info) => {
-            const type = entryTypeOf(info.type);
-
-            return {
-              type,
-              size: type === "directory" ? 0 : ByteSize.toNumberUnsafe(info.size),
-              modifiedAt: info.mtime,
-            };
-          }),
-        ),
-      readDirectory: (path) =>
-        host.readDirectoryEntries(path).pipe(
-          Effect.mapError(internal.errorOf(path)),
-          Effect.map((entries) =>
-            entries.map((entry) => ({ name: entry.name, type: entryTypeOf(entry.type) })),
-          ),
-        ),
-      makeDirectory: (path, options) =>
-        host.makeDirectory(path, options).pipe(Effect.mapError(internal.errorOf(path))),
-      remove: (path, options) =>
-        host.remove(path, options).pipe(Effect.mapError(internal.errorOf(path))),
-      rename: (from, to) =>
-        host.rename(from, to).pipe(Effect.mapError((error) => FileSystemError.failed(from, error))),
-      read: (path) => host.stream(path).pipe(Stream.mapError(internal.errorOf(path))),
-      write: (path, data) =>
-        host.writeFile(path, data).pipe(Effect.mapError(internal.errorOf(path))),
-    };
-  }),
+  EffectFileSystem.FileSystem.useSync((host) => makeHost(host, Effect.succeed)),
 );
+
+const resolveIn = (host: EffectFileSystem.FileSystem, paths: Path.Path, root: string) =>
+  Effect.fnUntraced(function* (path: string, mode: ResolveMode) {
+    const file = Option.getOrUndefined(paths.resolveWithin(root, path.replace(/^\/+/, "")));
+
+    if (file === undefined || path.includes("\0")) return yield* FileSystemError.invalidPath(path);
+
+    if (mode === "entry" && paths.relative(root, file) === "") {
+      return yield* FileSystemError.invalidPath(path);
+    }
+
+    // Rename and remove act on the entry itself, without following its final symlink.
+    let existing = mode === "entry" ? paths.dirname(file) : file;
+
+    // Stop at dangling symlinks too, so realPath fails before a write can follow one.
+    while (mode === "create" && existing !== root) {
+      const found = yield* host.lstat(existing).pipe(
+        Effect.as(true),
+        Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(false)),
+        Effect.mapError(internal.errorOf(path)),
+      );
+
+      if (found) break;
+
+      existing = paths.dirname(existing);
+    }
+
+    const real = yield* host.realPath(existing).pipe(Effect.mapError(internal.errorOf(path)));
+
+    if (real === existing) return file;
+
+    if (Option.isNone(paths.resolveWithin(root, paths.relative(root, real)))) {
+      return yield* FileSystemError.permissionDenied(path);
+    }
+
+    return paths.join(real, paths.relative(existing, file));
+  });
+
+export const layerHostDir = (
+  directory: string,
+): Layer.Layer<FileSystem, FileSystemError, EffectFileSystem.FileSystem | Path.Path> =>
+  Layer.effect(
+    FileSystem,
+    Effect.gen(function* () {
+      const host = yield* EffectFileSystem.FileSystem;
+      const paths = yield* Path.Path;
+
+      if (!directory || directory.includes("\0")) {
+        return yield* FileSystemError.invalidPath(directory);
+      }
+
+      const errorOf = internal.errorOf(directory);
+      const root = yield* host.realPath(directory).pipe(Effect.mapError(errorOf));
+      const info = yield* host.stat(root).pipe(Effect.mapError(errorOf));
+
+      if (info.type !== "Directory") {
+        return yield* FileSystemError.typeMismatch(directory, "directory");
+      }
+
+      return makeHost(host, resolveIn(host, paths, root));
+    }),
+  );
 
 export const layerMemory: Layer.Layer<FileSystem> = Layer.effect(FileSystem, makeMemory);
 

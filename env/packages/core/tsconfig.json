@@ -26,6 +26,7 @@
           "effect/Bytes",
           "effect/ByteSize",
           "effect/FileSystem",
+          "effect/Path",
           "effect/PlatformError",
           "effect/process"
         ]
