@@ -48,8 +48,10 @@
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "@typescript/typescript-wasip1-wasm": "catalog:",
     "@webpodjs/tool-busybox": "catalog:",
     "@webpodjs/tool-coreutils": "catalog:",
+    "quickjs-wasi": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"

@@ -37,6 +37,34 @@ multicall module supply several utilities. Paths refer to host files and
 resolve when the layer is built. Use `commands` to register Effect commands
 alongside WASM commands. Both go through `Bash.layer`'s name checks.
 
+## TypeScript and QuickJS
+
+`@typescript/typescript-wasip1-wasm` runs `tsc` as a WASI command with the same
+`wasm` option. Its library files come from the module itself, so the layer only
+needs the binary path. The virtual directory becomes `PWD`, which `tsc` uses to
+find `tsconfig.json` and resolve relative paths.
+
+```ts
+const tsc = resolve("@typescript/typescript-wasip1-wasm/lib/tsc.wasm");
+const layer = NodeBash.layer({ wasm: { tsc } });
+
+await Bash.runShell("cd /work && tsc").pipe(Effect.provide(layer), Effect.runPromise);
+```
+
+`quickjs-wasi` runs the emitted JavaScript on the host. `QuickJS.create` is
+host-side, so it reads the module from disk and evaluates the source `tsc`
+wrote into the layer's directory.
+
+```ts
+const vm = await QuickJS.create({
+  wasm: readFileSync(resolve("quickjs-wasi/quickjs.wasm")),
+  moduleLoader: { load: (name) => sources.get(name) ?? "" },
+});
+const promise = vm.evalCode(source, "main.js", EvalFlags.TYPE_MODULE);
+vm.executePendingJobs();
+const result = await vm.resolvePromise(promise);
+```
+
 ## One directory per layer build
 
 The layer creates a private child of `tempDirectory` (the OS temporary
@@ -91,3 +119,6 @@ It needs no host utilities or network access during the tests.
 - `tests/node-bash.test.ts` runs scripts across builtins, Effect commands,
   uutils and BusyBox sed. It checks file contents, pipelines, diagnostics,
   independent layer builds and cleanup after failed registration.
+- `tests/typescript.test.ts` compiles TypeScript with WASI `tsc` inside the
+  layer and runs the emitted modules in QuickJS. It checks the type error
+  diagnostic, the empty output on failure and the program's printed result.

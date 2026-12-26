@@ -270,6 +270,9 @@ catalogs:
     '@types/node':
       specifier: ^26.6.12
       version: 26.6.12
+    '@typescript/typescript-wasip1-wasm':
+      specifier: 7.1.2
+      version: 7.1.2
     '@webpodjs/tool-busybox':
       specifier: 1.37.0-wp.2
       version: 1.37.0-wp.2
@@ -827,12 +830,18 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
+      '@typescript/typescript-wasip1-wasm':
+        specifier: 'catalog:'
+        version: 7.1.2
       '@webpodjs/tool-busybox':
         specifier: 'catalog:'
         version: 1.37.0-wp.2
       '@webpodjs/tool-coreutils':
         specifier: 'catalog:'
         version: 0.13.0-wp.1
+      quickjs-wasi:
+        specifier: 'catalog:'
+        version: 3.10.0
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -4075,6 +4084,9 @@ packages:
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [sunos]
+
+  '@typescript/typescript-wasip1-wasm@7.1.2':
+    resolution: {integrity: sha512-FtNhzKDjYLAqHqgNfJhHuCwZCEyvJPBJMBkP+DsYc6O9dOU1NNj6iiqSAPp3bef9cCU63y5ePGb2np4FBI22pg==}
 
   '@typescript/typescript-win32-arm64@7.1.2':
     resolution: {integrity: sha512-rX04yghyJ/j+MHeTZ4tF+UEGxJd5ou3vN8/MhEP1HyiGwxDx+di6AWv7jfQppBW5L31d9eIraIgkI64SDwYiFA==}
@@ -8398,6 +8410,8 @@ snapshots:
 
   '@typescript/typescript-sunos-x64@7.1.2':
     optional: true
+
+  '@typescript/typescript-wasip1-wasm@7.1.2': {}
 
   '@typescript/typescript-win32-arm64@7.1.2':
     optional: true
