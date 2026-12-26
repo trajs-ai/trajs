@@ -45,7 +45,6 @@
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",
-    "@effect/ui-devtools": "catalog:",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",

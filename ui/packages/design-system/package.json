@@ -1,0 +1,57 @@
+{
+  "name": "@trajs/design-system",
+  "version": "0.0.0",
+  "description": "Styled component library: effect/ui and ai-kit components with a UnoCSS style preset.",
+  "homepage": "https://github.com/trajs-ai/trajs",
+  "license": "SEE LICENSE IN LICENSE",
+  "author": "Bowei Wang <wozluohd@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/trajs-ai/trajs.git"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "imports": {
+    "#/*": "./src/*"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./Style": "./src/Style.ts",
+    "./package.json": "./package.json",
+    "./*": "./src/*.ts",
+    "./internal/*": null,
+    "./*/index": null
+  },
+  "publishConfig": {
+    "exports": {
+      ".": "./dist/index.mjs",
+      "./Style": "./dist/Style.mjs",
+      "./package.json": "./package.json",
+      "./*": "./dist/*.mjs",
+      "./internal/*": null,
+      "./*/index": null
+    },
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "dev": "vp pack --watch",
+    "test": "vp test",
+    "check": "effect-tsgo vp check",
+    "prepublishOnly": "vp run build"
+  },
+  "dependencies": {
+    "@trajs/ai-kit": "workspace:*",
+    "effect": "catalog:",
+    "unocss": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/ui-devtools": "catalog:",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

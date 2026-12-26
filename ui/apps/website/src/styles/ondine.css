@@ -1,8 +1,0 @@
-.ondine {
-  --ondine-bg: var(--sl-color-bg);
-  --ondine-fg: var(--sl-color-text);
-  --ondine-line: var(--sl-color-gray-3);
-  --ondine-border: var(--sl-color-gray-3);
-  --ondine-muted: var(--sl-color-gray-3);
-  --ondine-surface: var(--sl-color-bg);
-}

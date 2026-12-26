@@ -1,0 +1,36 @@
+@import "tailwindcss" source(none);
+@source "./";
+
+@theme {
+  --color-background: oklch(100% 0 0);
+  --color-foreground: oklch(21% 0.006 285.885);
+  --color-muted: oklch(96.7% 0.001 286.375);
+  --color-muted-foreground: oklch(44.2% 0.017 285.786);
+  --color-border: oklch(92% 0.004 286.32);
+  --color-accent: oklch(55% 0.2 270);
+  --color-accent-foreground: oklch(100% 0 0);
+  --radius-md: 6px;
+  --radius-lg: 8px;
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-background: oklch(14.1% 0.005 285.823);
+      --color-foreground: oklch(98.5% 0 0);
+      --color-muted: oklch(21% 0.006 285.885);
+      --color-muted-foreground: oklch(70.5% 0.015 286.067);
+      --color-border: oklch(27.4% 0.006 286.033);
+    }
+  }
+
+  html {
+    background: var(--color-background);
+    color: var(--color-foreground);
+    -webkit-font-smoothing: antialiased;
+  }
+}

@@ -1,6 +1,6 @@
 name: Deploy site
 
-# Publishes the site to GitHub Pages: the workflow builds `ui/site` with Vite and
+# Publishes the site to GitHub Pages: the workflow builds `ui/apps/site` with Vite and
 # hands its `dist` directory to Pages as the site. Nothing is served on a request —
 # the app is a bundle of static files — so the deploy needs no server and no
 # secrets beyond the token Pages gives the job.
@@ -61,7 +61,7 @@ jobs:
           SITE_BASE_PATH: ${{ steps.pages.outputs.base_path }}/
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: ui/site/dist
+          path: ui/apps/site/dist
 
   deploy:
     needs: build
