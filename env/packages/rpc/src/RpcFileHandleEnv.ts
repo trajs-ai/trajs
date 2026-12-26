@@ -4,7 +4,7 @@ import { Context, Effect, Exit, Layer, Match, Schema, Scope } from "effect";
 import { Rpc, RpcClient, RpcGroup, RpcServer } from "effect/rpc";
 import type { RpcClientError } from "effect/rpc/RpcClientError";
 
-const Access = Schema.Literals(["read", "write", "readWrite"]);
+const Access = Schema.Literals(["read", "write", "append", "readWrite"]);
 
 const SeekMode = Schema.Literals(["start", "current"]);
 

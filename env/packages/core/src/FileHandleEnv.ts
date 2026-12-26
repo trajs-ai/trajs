@@ -4,7 +4,7 @@ import type { Scope } from "effect/Scope";
 import { type FileSystemError } from "#/FileSystemError.ts";
 import * as internal from "#/internal/file-system-error.ts";
 
-export type Access = "read" | "write" | "readWrite";
+export type Access = "read" | "write" | "append" | "readWrite";
 
 export type SeekMode = "start" | "current";
 
@@ -35,6 +35,8 @@ const flagOf = (access: Access | undefined): EffectFileSystem.OpenFlag => {
   switch (access) {
     case "write":
       return "w+";
+    case "append":
+      return "a+";
     case "readWrite":
       return "r+";
     default:
