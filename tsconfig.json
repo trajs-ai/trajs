@@ -4,7 +4,8 @@
     "module": "nodenext",
     "moduleResolution": "nodenext",
     "allowImportingTsExtensions": true,
-    "esModuleInterop": true
+    "esModuleInterop": true,
+    "types": ["@cloudflare/vitest-plugin/types"]
   },
   // `references/` holds symlinks to sibling checkouts. Those are separate
   // repositories with their own dependencies, so this project does not

@@ -1,3 +1,4 @@
+import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { recommended } from "@effect/tsgo/oxlint-presets";
 import { configDefaults, defineConfig } from "vite-plus";
 
@@ -51,6 +52,7 @@ const antiSlopRulesOffInTests = Object.fromEntries(
 const testFilePatterns = ["**/*.test.*", "**/*.spec.*"];
 
 export default defineConfig({
+  plugins: [cloudflareTest({})],
   staged: {
     "*": "effect-tsgo vp check --fix",
   },

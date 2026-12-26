@@ -11,6 +11,7 @@
   "devDependencies": {
     "@changesets/changelog-github": "catalog:",
     "@changesets/cli": "catalog:",
+    "@cloudflare/vitest-plugin": "catalog:",
     "@effect/tsgo": "catalog:",
     "pkg-pr-new": "catalog:",
     "portless": "catalog:",
