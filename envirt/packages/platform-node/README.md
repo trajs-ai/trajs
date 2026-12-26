@@ -8,19 +8,15 @@ a temporary filesystem and registered WASI Preview 1 commands. It provides
 
 `NodeBash.layer()` already provides the core commands `ls`, `cat`, `mkdir`,
 `rm`, `mv` and `cp`. They run in the interpreter process. This example adds
-only BusyBox `sed` via WASI. The layer has no host PATH lookup.
+`Command.coreutils`, which includes the packaged uutils `sed` command.
+The layer has no host PATH lookup.
 
 ```ts
-import { createRequire } from "node:module";
-
 import { Bash, Command } from "@trajs/envirt";
 import { NodeBash } from "@trajs/envirt-platform-node";
 import { Effect } from "effect";
 
-const { resolve } = createRequire(import.meta.url);
-const sed = resolve("@webpodjs/tool-busybox/bin/busybox.wasm");
-
-const shell = NodeBash.layer({ commands: [Command.wasm("sed", sed)] });
+const shell = NodeBash.layer({ commands: Command.coreutils });
 
 const result = await Bash.runShell(`
   echo before > source
@@ -44,6 +40,9 @@ The module includes its library files. The virtual directory becomes `PWD`,
 which `tsc` uses to find `tsconfig.json` and resolve relative paths.
 
 ```ts
+import { createRequire } from "node:module";
+
+const { resolve } = createRequire(import.meta.url);
 const tsc = resolve("@typescript/typescript-wasip1-wasm/lib/tsc.wasm");
 const layer = NodeBash.layer({ commands: [Command.wasm("tsc", tsc)] });
 

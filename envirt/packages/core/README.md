@@ -55,6 +55,42 @@ For WASI Preview 1 programs, add `Command.wasm("sed", path)` to the same
 `NodeBash.layer` and `BunBash.layer` supply the `Command.Wasi` service.
 When using `Bash.layer` directly, provide that service alongside the files.
 
+## File commands
+
+`Bash.layer()` already includes `ls`, `cat`, `mkdir`, `rm`, `mv` and `cp`.
+Pass `Command.coreutils` to register the additional commands together.
+
+```ts
+import { Bash, Command } from "@trajs/envirt";
+import { NodeBash } from "@trajs/envirt-platform-node";
+import { Effect } from "effect";
+
+const shell = NodeBash.layer({ commands: Command.coreutils });
+const result = await Bash.runShell(`
+  mkdir work && cd work
+  printf 'old\\nabc\\n' > notes
+  sed -i 's/old/new/' notes
+  rg -n new . | head -n 1
+`).pipe(Effect.provide(shell), Effect.runPromise);
+
+console.log(new TextDecoder().decode(result.stdout)); // "./notes:1:new\n"
+```
+
+| Commands                    | Implementation                                      |
+| --------------------------- | --------------------------------------------------- |
+| `head`, `tail`, `wc`        | TypeScript streams over the virtual files and stdin |
+| `cut`, `sort`, `tr`, `uniq` | Official uutils coreutils WASI Preview 1 release    |
+| `diff`, `grep`, `sed`       | Built from uutils release sources                   |
+| `rg`                        | Built from ripgrep with PCRE2                       |
+
+`head` and `tail` support line and byte counts (`-n`, `-c`), `-q` and `-v`.
+`tail` reads to EOF without following files. `wc` counts newlines, words
+separated by ASCII whitespace and bytes (`-lwc`). Use `rg pattern` to search
+the current directory and `rg pattern -` to search piped input.
+
+The [WASM modules](./wasm/README.md) ship with this package. Both
+`NodeBash.layer` and `BunBash.layer` can run them without downloading tools.
+
 ## Errors
 
 `Bash.layer` fails with `EnvirtError` for invalid, reserved or duplicate

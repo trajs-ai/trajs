@@ -10,7 +10,8 @@
     "url": "git+https://github.com/trajs-ai/trajs.git"
   },
   "files": [
-    "dist"
+    "dist",
+    "wasm"
   ],
   "type": "module",
   "imports": {

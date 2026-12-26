@@ -1,8 +1,12 @@
+import { fileURLToPath } from "node:url";
+
 import { FileSystemEnv, FileSystemError, type ProcessEnv } from "@trajs/env";
-import { Context, Effect, type Scope, Stdio, Stream } from "effect";
+import { Context, Effect, type Scope, type Stdio, type Stream } from "effect";
 import type { PlatformError } from "effect/PlatformError";
 
 import type { EnvirtError } from "#/EnvirtError.ts";
+import * as Cli from "#/internal/cli.ts";
+import * as internal from "#/internal/command.ts";
 
 export interface Invocation {
   readonly args: ReadonlyArray<string>;
@@ -62,14 +66,35 @@ export const wasm = (name: string, path: string): Command<Wasi | FileSystemEnv.F
     }),
   });
 
-export const write = <E = never, R = never>(
+export const write: <E = never, R = never>(
   data: string | Uint8Array | Stream.Stream<string | Uint8Array, E, R>,
   options?: {
     readonly stream?: "stdout" | "stderr" | undefined;
   },
-): Effect.Effect<void, PlatformError | E, Stdio.Stdio | R> =>
-  Stdio.Stdio.use((io) => {
-    const output = io[options?.stream ?? "stdout"]({ endOnDone: false });
+) => Effect.Effect<void, PlatformError | E, Stdio.Stdio | R> = Cli.write;
 
-    return (Stream.isStream(data) ? data : Stream.make(data)).pipe(Stream.run(output));
+const bundled = (name: string, module = name) =>
+  wasm(name, fileURLToPath(new URL(`../wasm/${module}.wasm`, import.meta.url)));
+
+const uutils = (name: "cut" | "sort" | "uniq") => {
+  const command = bundled(name, "coreutils");
+
+  return make(name, {
+    dependencies: [Wasi, FileSystemEnv.FileSystemEnv],
+    run: (invocation) => command.run(internal.operands(name, invocation)),
   });
+};
+
+export const coreutils: ReadonlyArray<Command<Wasi | FileSystemEnv.FileSystemEnv>> = [
+  make("head", { dependencies: [FileSystemEnv.FileSystemEnv], run: internal.slice("head") }),
+  make("tail", { dependencies: [FileSystemEnv.FileSystemEnv], run: internal.slice("tail") }),
+  make("wc", { dependencies: [FileSystemEnv.FileSystemEnv], run: internal.wc }),
+  uutils("cut"),
+  uutils("sort"),
+  bundled("tr", "coreutils"),
+  uutils("uniq"),
+  bundled("diff", "diffutils"),
+  bundled("grep"),
+  bundled("rg"),
+  bundled("sed"),
+];

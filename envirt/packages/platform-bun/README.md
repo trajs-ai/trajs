@@ -7,17 +7,15 @@ without searching the host PATH.
 
 ## Run a script
 
-This example uses the WASI binary from `@webpodjs/tool-busybox` for `sed`.
+This example registers `Command.coreutils` and uses its packaged uutils `sed`.
 
 ```ts
 import { Bash, Command } from "@trajs/envirt";
 import { BunBash } from "@trajs/envirt-platform-bun";
 import { Effect } from "effect";
 
-const sed = Bun.resolveSync("@webpodjs/tool-busybox/bin/busybox.wasm", import.meta.dir);
-
 const result = await Bash.runShell("echo before | sed 's/before/after/' > note && cat note").pipe(
-  Effect.provide(BunBash.layer({ commands: [Command.wasm("sed", sed)] })),
+  Effect.provide(BunBash.layer({ commands: Command.coreutils })),
   Effect.runPromise,
 );
 

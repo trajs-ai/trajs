@@ -9,24 +9,61 @@ const Cursor = Context.Reference<Cursor | undefined>("@trajs/envirt/Stdin", {
   defaultValue: () => undefined,
 });
 
+export const prefix = <E>(
+  input: Stream.Stream<Uint8Array, E>,
+  count: number,
+  bytes: boolean,
+  skip = false,
+) =>
+  Effect.gen(function* () {
+    if (!count) return skip ? input : Stream.empty;
+
+    const cursor = yield* Cursor;
+
+    const chunks = input.pipe(
+      Stream.mapAccum(
+        () => count,
+        (remaining, chunk) => {
+          if (!remaining) return [0, [{ chunk, done: true }]];
+
+          let end = 0;
+
+          if (bytes) {
+            end = Math.min(remaining, chunk.length);
+            remaining -= end;
+          } else {
+            while (remaining) {
+              end = chunk.indexOf(10, end) + 1;
+
+              if (!end) break;
+
+              remaining--;
+            }
+          }
+
+          if (remaining) return [remaining, skip ? [] : [{ chunk, done: false }]];
+
+          if (!skip && cursor?.stdin === input && end < chunk.length)
+            cursor.pending = chunk.subarray(end);
+
+          return [0, [{ chunk: skip ? chunk.subarray(end) : chunk.subarray(0, end), done: true }]];
+        },
+      ),
+    );
+
+    return (skip ? chunks : chunks.pipe(Stream.takeUntil(({ done }) => done))).pipe(
+      Stream.map(({ chunk }) => chunk),
+    );
+  }).pipe(Stream.unwrap);
+
 export const readLine = Effect.gen(function* () {
   const { stdin } = yield* Stdio.Stdio;
-  const cursor = yield* Cursor;
   const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
 
-  const text = yield* stdin.pipe(
-    Stream.takeUntil((chunk) => chunk.includes(10)),
+  const text = yield* prefix(stdin, 1, false).pipe(
     Stream.runFold(
       () => "",
-      (line, chunk) => {
-        const end = chunk.indexOf(10) + 1;
-
-        if (!end) return line + decoder.decode(chunk, { stream: true });
-
-        if (cursor && end < chunk.length) cursor.pending = chunk.subarray(end);
-
-        return line + decoder.decode(chunk.subarray(0, end), { stream: true });
-      },
+      (line, chunk) => line + decoder.decode(chunk, { stream: true }),
     ),
   );
 
