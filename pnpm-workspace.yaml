@@ -42,6 +42,8 @@ catalog:
   "@opentui/core": ^0.9.12
   "@types/bun": ^1.4.5
   "@types/node": ^26.6.12
+  "@webpodjs/tool-busybox": 1.37.0-wp.2
+  "@webpodjs/tool-coreutils": 0.13.0-wp.1
   alchemy: ^2.0.0-beta.88
   chdb: ^3.6.0
   effect: ^4.2.2

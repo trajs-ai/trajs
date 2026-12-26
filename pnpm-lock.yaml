@@ -270,6 +270,12 @@ catalogs:
     '@types/node':
       specifier: ^26.6.12
       version: 26.6.12
+    '@webpodjs/tool-busybox':
+      specifier: 1.37.0-wp.2
+      version: 1.37.0-wp.2
+    '@webpodjs/tool-coreutils':
+      specifier: 0.13.0-wp.1
+      version: 0.13.0-wp.1
     alchemy:
       specifier: ^2.0.0-beta.88
       version: 2.0.0-beta.88
@@ -805,6 +811,12 @@ importers:
 
   envirt/packages/platform-node:
     dependencies:
+      '@effect/platform-node':
+        specifier: 'catalog:'
+        version: 4.2.2(effect@4.2.2)(redis@6.4.0)
+      '@trajs/env':
+        specifier: workspace:*
+        version: link:../../../env/packages/core
       '@trajs/envirt':
         specifier: workspace:*
         version: link:../core
@@ -815,6 +827,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
+      '@webpodjs/tool-busybox':
+        specifier: 'catalog:'
+        version: 1.37.0-wp.2
+      '@webpodjs/tool-coreutils':
+        specifier: 'catalog:'
+        version: 0.13.0-wp.1
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -4329,6 +4347,12 @@ packages:
     engines: {node: '>=20.0.0'}
     cpu: [x64]
     os: [win32]
+
+  '@webpodjs/tool-busybox@1.37.0-wp.2':
+    resolution: {integrity: sha512-hLX379SqDyXiR98KjLeeViRm61iu1QqE/K0AkKTJhfuND8l5132939IB7hQ/vh0R0vDaq/gcQnvXf4bWpW0tWQ==}
+
+  '@webpodjs/tool-coreutils@0.13.0-wp.1':
+    resolution: {integrity: sha512-Ja0mpblCou+Z/EhUm77DNcIYq1sJ7otrAUBwkz0tXOuWTqbWQT4ch5WhoP4ltQhNB+Jw6OsLU2DJXf9Ry8/mjA==}
 
   '@yuku-toolchain/darwin-arm64@0.30.1':
     resolution: {integrity: sha512-Z5HPRP/iE8PX60dhwCchXBrlX8uHEVKQoBGt9kpJhy0e0iuA00B4vvMabbiL3/DH17wVJoasEFnXGdH30T0/Qw==}
@@ -8678,6 +8702,10 @@ snapshots:
 
   '@voidzero-dev/vite-plus-win32-x64-msvc@1.11.1':
     optional: true
+
+  '@webpodjs/tool-busybox@1.37.0-wp.2': {}
+
+  '@webpodjs/tool-coreutils@0.13.0-wp.1': {}
 
   '@yuku-toolchain/darwin-arm64@0.30.1':
     optional: true

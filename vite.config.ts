@@ -52,12 +52,20 @@ const antiSlopRulesOffInTests = Object.fromEntries(
 const testFilePatterns = ["**/*.test.*", "**/*.spec.*"];
 
 export default defineConfig({
-  plugins: [cloudflareTest({})],
   staged: {
     "*": "effect-tsgo vp check --fix",
   },
   test: {
-    exclude: [...configDefaults.exclude, "references/**"],
+    projects: [
+      {
+        plugins: [cloudflareTest({})],
+        test: {
+          name: "workers",
+          exclude: [...configDefaults.exclude, "references/**", "envirt/packages/platform-node/**"],
+        },
+      },
+      "envirt/packages/platform-node/vite.config.ts",
+    ],
   },
   fmt: {
     ignorePatterns: [...ignoredByFmtAndLint],

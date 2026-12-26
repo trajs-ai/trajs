@@ -16,6 +16,21 @@
     "esModuleInterop": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "allowedUnstableApis": [
+          "@effect/platform-node-shared/NodeChildProcessSpawner",
+          "@effect/platform-node/NodeChildProcessSpawner",
+          "@effect/platform-node/NodeFileSystem",
+          "@effect/platform-node/NodePath",
+          "effect/FileSystem",
+          "effect/PlatformError",
+          "effect/Stdio",
+          "effect/process"
+        ]
+      }
+    ]
   }
 }
