@@ -119,7 +119,7 @@ const copyInto = async (
   }
 };
 
-export const make = (root: FileSystemDirectoryHandle): FileSystemEnv.FileSystem => {
+export const make = (root: FileSystemDirectoryHandle): FileSystemEnv.FileSystemEnv => {
   const directoryOf = (path: string, segments: ReadonlyArray<string>) =>
     Effect.tryPromise({
       try: () => directoryAt(root, segments),
@@ -332,8 +332,8 @@ export const make = (root: FileSystemDirectoryHandle): FileSystemEnv.FileSystem 
   };
 };
 
-export const layer: Layer.Layer<FileSystemEnv.FileSystem, FileSystemError> = Layer.effect(
-  FileSystemEnv.FileSystem,
+export const layer: Layer.Layer<FileSystemEnv.FileSystemEnv, FileSystemError> = Layer.effect(
+  FileSystemEnv.FileSystemEnv,
   Effect.tryPromise({
     try: () => navigator.storage.getDirectory(),
     catch: errorOf("/"),

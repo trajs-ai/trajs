@@ -28,9 +28,9 @@ const errorOf =
 
 export const layerObjectStorage = (
   bucket: R2.Bucket,
-): Layer.Layer<ObjectStorageEnv.ObjectStorage, never, R2.ReadWriteBucket | RuntimeContext> =>
+): Layer.Layer<ObjectStorageEnv.ObjectStorageEnv, never, R2.ReadWriteBucket | RuntimeContext> =>
   Layer.effect(
-    ObjectStorageEnv.ObjectStorage,
+    ObjectStorageEnv.ObjectStorageEnv,
     Effect.gen(function* () {
       const runtime = yield* RuntimeContext;
       const r2 = yield* R2.ReadWriteBucket(bucket);
@@ -112,6 +112,6 @@ export const layerObjectStorage = (
         write: (key, data) =>
           inR2(runtime, r2.put(key, data)).pipe(Effect.asVoid, Effect.mapError(errorOf(key))),
         remove: (key) => inR2(runtime, r2.delete(key)).pipe(Effect.mapError(errorOf(key))),
-      } satisfies ObjectStorageEnv.ObjectStorage;
+      } satisfies ObjectStorageEnv.ObjectStorageEnv;
     }),
   );

@@ -53,7 +53,7 @@ interface Opened {
 
 export const handlerLayer = fileHandleRpc.toLayer(
   Effect.gen(function* () {
-    const fileHandle = yield* FileHandleEnv.FileHandle;
+    const fileHandle = yield* FileHandleEnv.FileHandleEnv;
     const opened = new Map<string, Opened>();
     let next = 0;
 
@@ -107,8 +107,11 @@ export const handlerLayer = fileHandleRpc.toLayer(
   }),
 );
 
-export const serverLayer: Layer.Layer<never, never, FileHandleEnv.FileHandle | RpcServer.Protocol> =
-  RpcServer.layer(fileHandleRpc).pipe(Layer.provide(handlerLayer));
+export const serverLayer: Layer.Layer<
+  never,
+  never,
+  FileHandleEnv.FileHandleEnv | RpcServer.Protocol
+> = RpcServer.layer(fileHandleRpc).pipe(Layer.provide(handlerLayer));
 
 export type Client = RpcClient.FromGroup<typeof fileHandleRpc, RpcClientError>;
 
@@ -129,8 +132,8 @@ const errorOf =
       Match.orElse((error) => error),
     );
 
-export const layer: Layer.Layer<FileHandleEnv.FileHandle, never, Client> = Layer.effect(
-  FileHandleEnv.FileHandle,
+export const layer: Layer.Layer<FileHandleEnv.FileHandleEnv, never, Client> = Layer.effect(
+  FileHandleEnv.FileHandleEnv,
   Effect.gen(function* () {
     const client = yield* Client;
 

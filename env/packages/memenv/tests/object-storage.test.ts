@@ -7,7 +7,7 @@ import { bytes, inSandbox } from "./sandbox.ts";
 test("object metadata and listing reflect the latest complete write", () =>
   inSandbox(
     Effect.gen(function* () {
-      const storage = yield* ObjectStorageEnv.ObjectStorage;
+      const storage = yield* ObjectStorageEnv.ObjectStorageEnv;
       const key = "logs/工具";
 
       expect(yield* ObjectStorageEnv.exists(key)).toBe(false);
@@ -34,7 +34,7 @@ test("object metadata and listing reflect the latest complete write", () =>
 test("a zero-length object exists and every read returns EOF", () =>
   inSandbox(
     Effect.gen(function* () {
-      const storage = yield* ObjectStorageEnv.ObjectStorage;
+      const storage = yield* ObjectStorageEnv.ObjectStorageEnv;
 
       yield* storage.write("empty", new Uint8Array());
 
@@ -50,7 +50,7 @@ test("a zero-length object exists and every read returns EOF", () =>
 test("random reads cross blocks, respect byte offsets and stop at EOF", () =>
   inSandbox(
     Effect.gen(function* () {
-      const storage = yield* ObjectStorageEnv.ObjectStorage;
+      const storage = yield* ObjectStorageEnv.ObjectStorageEnv;
       const data = Uint8Array.from({ length: 256 * 1024 + 7 }, (_, i) => i % 251);
 
       yield* storage.write("blob", data);
@@ -94,7 +94,7 @@ test.each([
 ])("list matches literal prefix '$prefix' in UTF-8 byte order", ({ prefix, expected }) =>
   inSandbox(
     Effect.gen(function* () {
-      const storage = yield* ObjectStorageEnv.ObjectStorage;
+      const storage = yield* ObjectStorageEnv.ObjectStorageEnv;
 
       yield* Effect.forEach(keys, (key) => storage.write(key, bytes(key)), { discard: true });
 
@@ -111,8 +111,8 @@ test.each([
 test("files and objects with identical names have separate contents and lifetimes", () =>
   inSandbox(
     Effect.gen(function* () {
-      const storage = yield* ObjectStorageEnv.ObjectStorage;
-      const fs = yield* FileSystemEnv.FileSystem;
+      const storage = yield* ObjectStorageEnv.ObjectStorageEnv;
+      const fs = yield* FileSystemEnv.FileSystemEnv;
 
       yield* storage.write("/same", bytes("object"));
       expect(yield* FileSystemEnv.exists("/same")).toBe(false);
@@ -130,7 +130,7 @@ test("files and objects with identical names have separate contents and lifetime
 test("an old view cannot mix bytes from a replacement object into an earlier read", () =>
   inSandbox(
     Effect.gen(function* () {
-      const storage = yield* ObjectStorageEnv.ObjectStorage;
+      const storage = yield* ObjectStorageEnv.ObjectStorageEnv;
 
       yield* storage.write("key", bytes("first"));
 
@@ -156,7 +156,7 @@ test("an old view cannot mix bytes from a replacement object into an earlier rea
 test("invalid keys and missing objects report distinct typed errors", () =>
   inSandbox(
     Effect.gen(function* () {
-      const storage = yield* ObjectStorageEnv.ObjectStorage;
+      const storage = yield* ObjectStorageEnv.ObjectStorageEnv;
 
       expect((yield* storage.write("", bytes("x")).pipe(Effect.flip)).reason).toMatchObject({
         _tag: "ObjectStorageInvalidKey",
@@ -176,7 +176,7 @@ test("invalid keys and missing objects report distinct typed errors", () =>
 test("concurrent writes publish one complete object without mixing blocks", () =>
   inSandbox(
     Effect.gen(function* () {
-      const storage = yield* ObjectStorageEnv.ObjectStorage;
+      const storage = yield* ObjectStorageEnv.ObjectStorageEnv;
       const first = new Uint8Array(512 * 1024 + 1).fill(1);
       const second = new Uint8Array(256 * 1024 + 3).fill(2);
 

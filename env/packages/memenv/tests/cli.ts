@@ -87,8 +87,8 @@ const remove = (path: string) => rmSync(path, { recursive: true, force: true });
 const local = (path: string) =>
   Layer.effectContext(
     Effect.gen(function* () {
-      const fs = yield* FileSystemEnv.FileSystem;
-      const host = yield* ProcessEnv.Process;
+      const fs = yield* FileSystemEnv.FileSystemEnv;
+      const host = yield* ProcessEnv.ProcessEnv;
 
       const root = yield* Effect.acquireRelease(Effect.sync(temporary), (dir) =>
         Effect.sync(() => remove(dir)),
@@ -97,7 +97,7 @@ const local = (path: string) =>
       const file = (name: string) => join(root, resolve("/", name));
 
       return Context.make(Root, root).pipe(
-        Context.add(FileSystemEnv.FileSystem, {
+        Context.add(FileSystemEnv.FileSystemEnv, {
           stat: (name) => fs.stat(file(name)),
           readDirectory: (name) => fs.readDirectory(file(name)),
           makeDirectory: (name, options) => fs.makeDirectory(file(name), options),
@@ -106,7 +106,7 @@ const local = (path: string) =>
           read: (name) => fs.read(file(name)),
           write: (name, data) => fs.write(file(name), data),
         }),
-        Context.add(ProcessEnv.Process, {
+        Context.add(ProcessEnv.ProcessEnv, {
           spawn: ({ program, args = [], directory = "/", environment }) =>
             host.spawn({
               program: "/usr/bin/env",
@@ -130,7 +130,7 @@ const virtual = Layer.effectContext(Memenv.Memenv.use((env) => env.create())).pi
 );
 
 type Run = <A, E>(
-  program: Effect.Effect<A, E, FileSystemEnv.FileSystem | ProcessEnv.Process>,
+  program: Effect.Effect<A, E, FileSystemEnv.FileSystemEnv | ProcessEnv.ProcessEnv>,
 ) => Promise<A>;
 
 export const cli = (suite: (run: Run) => void) => {

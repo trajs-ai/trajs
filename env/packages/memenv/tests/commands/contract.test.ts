@@ -95,7 +95,7 @@ cli((run) => {
   test.each(examples)("documented usage of %s", (script, expected) =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.makeDirectory("/dir");
         yield* fs.write("/dir/log", bytes("ok\n"));

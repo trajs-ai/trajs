@@ -11,7 +11,7 @@ cli((run) => {
   test("cat inserts stdin between files without adding separators or decoding bytes", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.makeDirectory("/work");
         yield* fs.write("/work/a b", Uint8Array.of(255, 0));
@@ -30,7 +30,7 @@ cli((run) => {
   test("cat reports a missing operand but still copies files on both sides of it", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/a", bytes("first"));
         yield* fs.write("/b", bytes("last"));
@@ -46,7 +46,7 @@ cli((run) => {
   test("cat -n numbers empty lines and continues numbering across files", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/a", bytes("one\n\n"));
         yield* fs.write("/b", bytes("last"));
@@ -75,7 +75,7 @@ cli((run) => {
     ])(program + " reads the same lines from files and pipes for $args on '$input'", (example) =>
       run(
         Effect.gen(function* () {
-          const fs = yield* FileSystemEnv.FileSystem;
+          const fs = yield* FileSystemEnv.FileSystemEnv;
           const { input, args } = example;
 
           yield* fs.write("/lines", bytes(input));
@@ -93,7 +93,7 @@ cli((run) => {
   test.each(["head", "tail"])("%s keeps a long line intact across multiple reads", (program) =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
         const line = "中".repeat(100000);
         const input = "first\n" + line + "\nlast";
         const stdout = program === "head" ? "first\n" + line + "\n" : line + "\nlast";
@@ -117,7 +117,7 @@ cli((run) => {
   ])("$program supports the count syntax $args", ({ program, args, stdout }) =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/data", bytes("a\nb\nc\nd\n"));
         expectResult(yield* ProcessEnv.run({ program, args: [...args, "data"] }), stdout);
@@ -128,7 +128,7 @@ cli((run) => {
   test.each(["head", "tail"])("%s -c counts bytes even inside a multibyte character", (program) =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
         const data = bytes("中");
         const expected = program === "head" ? data.slice(0, 2) : data.slice(1);
 
@@ -154,7 +154,7 @@ cli((run) => {
     ({ args, stdout }) =>
       run(
         Effect.gen(function* () {
-          const fs = yield* FileSystemEnv.FileSystem;
+          const fs = yield* FileSystemEnv.FileSystemEnv;
 
           yield* fs.write("/a", bytes("one\n"));
           yield* fs.write("/b", bytes("two\n"));
@@ -176,7 +176,7 @@ cli((run) => {
   test("head -c rejects a fractional byte count even when a file is named -c", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/-c", bytes("literal"));
         yield* fs.write("/data", bytes("input"));
@@ -192,7 +192,7 @@ cli((run) => {
   test("head -c stops at the requested byte across multiple reads from a pipe", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
         const data = Uint8Array.from({ length: 1024 * 1024 + 256 }, (_, i) => i % 256);
         const count = 1024 * 1024 + 1;
 
@@ -209,7 +209,7 @@ cli((run) => {
   test.each(["head", "tail"])("%s labels each named input unless -q is supplied", (program) =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/a", bytes("one\n"));
         yield* fs.write("/b", bytes("two\n"));
@@ -225,7 +225,7 @@ cli((run) => {
   test("cat -n keeps one number for a long line continued in the next file", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
         const first = "x".repeat(130000);
 
         yield* fs.write("/a", bytes(first));
@@ -245,7 +245,7 @@ cli((run) => {
   ])("$args spans multiple blocks on disk and in a pipe", ({ args, start, end }) =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
         const data = Uint8Array.from({ length: 200000 }, (_, i) => i % 251);
 
         yield* fs.write("/data", data);

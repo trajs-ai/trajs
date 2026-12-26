@@ -28,7 +28,7 @@ cli((run) => {
     ({ input, expected }) =>
       run(
         Effect.gen(function* () {
-          const fs = yield* FileSystemEnv.FileSystem;
+          const fs = yield* FileSystemEnv.FileSystemEnv;
 
           yield* fs.write("/data", bytes(input));
           expect(counts(yield* ProcessEnv.run({ program: "wc", args: ["data"] }))).toEqual([
@@ -42,7 +42,7 @@ cli((run) => {
   test("wc orders columns independently of option order and counts appended bytes", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/data", bytes("a"));
         expect(counts(yield* Memenv.runShell("printf 'b\\n中' >> data && wc -c -l data"))).toEqual([
@@ -55,7 +55,7 @@ cli((run) => {
   test("wc handles a UTF-8 separator split across reads and a word spanning multiple reads", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
         const input = "x".repeat(65535) + "\u3000" + "y".repeat(150000);
 
         yield* fs.write("/long", bytes(input));
@@ -67,7 +67,7 @@ cli((run) => {
   test("wc -m counts characters separately from bytes, including an unterminated line", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/utf8", bytes("中\na"));
         expect(counts(yield* Memenv.runShell("wc -cm < utf8"))).toEqual(["3 5"]);
@@ -77,7 +77,7 @@ cli((run) => {
   test("wc prints a total after multiple input files", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/a", bytes("ab"));
         yield* fs.write("/b", bytes("中\n"));

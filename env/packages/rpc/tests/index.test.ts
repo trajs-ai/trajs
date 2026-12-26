@@ -10,7 +10,7 @@ import { Client, fileSystemRpc, handlerLayer, layer as rpcFileSystem } from "#/R
 const bytes = new Uint8Array([1, 2, 3]);
 
 const hostLayer = (written: Array<Uint8Array>) =>
-  Layer.succeed(FileSystemEnv.FileSystem, {
+  Layer.succeed(FileSystemEnv.FileSystemEnv, {
     stat: (path) =>
       path === "/file"
         ? Effect.succeed<Info>({ type: "file", size: bytes.length, modifiedAt: Option.none() })
@@ -40,7 +40,7 @@ const againstHandlers = <A, E>(
   );
 
 const againstClient = <A, E>(
-  program: Effect.Effect<A, E, FileSystemEnv.FileSystem>,
+  program: Effect.Effect<A, E, FileSystemEnv.FileSystemEnv>,
   client: Client,
 ): Promise<A> =>
   Effect.runPromise(
@@ -116,7 +116,7 @@ test("every call of the group answers over the boundary", async () => {
 
 test("the client layer reports a reason as the error the caller knows", async () => {
   const failure = await againstClient(
-    FileSystemEnv.FileSystem.use((fileSystem) => fileSystem.stat("/nope")).pipe(Effect.flip),
+    FileSystemEnv.FileSystemEnv.use((fileSystem) => fileSystem.stat("/nope")).pipe(Effect.flip),
     clientOf(() => Effect.fail(FileSystemError.notFound("/nope"))),
   );
 
@@ -133,7 +133,7 @@ test("a failure to reach the host stays apart from a file system failure", async
   });
 
   const error = await againstClient(
-    FileSystemEnv.FileSystem.use((fileSystem) => fileSystem.stat("/nope")).pipe(Effect.flip),
+    FileSystemEnv.FileSystemEnv.use((fileSystem) => fileSystem.stat("/nope")).pipe(Effect.flip),
     clientOf(() => Effect.fail(failure)),
   );
 
@@ -145,7 +145,7 @@ test("a write carries the whole file in one request", async () => {
   const sent: Array<Uint8Array> = [];
 
   await againstClient(
-    FileSystemEnv.FileSystem.use((fileSystem) => fileSystem.write("/file", bytes)),
+    FileSystemEnv.FileSystemEnv.use((fileSystem) => fileSystem.write("/file", bytes)),
     clientOf(
       () => Effect.fail(FileSystemError.notFound("/nope")),
       ({ data }) => Effect.sync(() => void sent.push(data)),

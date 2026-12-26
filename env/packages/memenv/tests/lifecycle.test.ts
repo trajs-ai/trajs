@@ -91,8 +91,8 @@ test("two live sandboxes have independent file and object data", async () => {
   await Effect.gen(function* () {
     const memenv = yield* Memenv.Memenv;
     const a = yield* memenv.create();
-    const files = Context.get(a, FileSystemEnv.FileSystem);
-    const objects = Context.get(a, ObjectStorageEnv.ObjectStorage);
+    const files = Context.get(a, FileSystemEnv.FileSystemEnv);
+    const objects = Context.get(a, ObjectStorageEnv.ObjectStorageEnv);
 
     yield* files.write("/x", bytes("one"));
     yield* objects.write("x", bytes("one"));
@@ -103,8 +103,8 @@ test("two live sandboxes have independent file and object data", async () => {
       expect(yield* FileSystemEnv.exists("/x").pipe(Effect.provideContext(b))).toBe(false);
       expect(yield* ObjectStorageEnv.exists("x").pipe(Effect.provideContext(b))).toBe(false);
 
-      yield* Context.get(b, FileSystemEnv.FileSystem).write("/x", bytes("two"));
-      yield* Context.get(b, ObjectStorageEnv.ObjectStorage).write("x", bytes("two"));
+      yield* Context.get(b, FileSystemEnv.FileSystemEnv).write("/x", bytes("two"));
+      yield* Context.get(b, ObjectStorageEnv.ObjectStorageEnv).write("x", bytes("two"));
     }).pipe(Effect.scoped);
 
     const body = yield* objects.get("x");
@@ -122,16 +122,16 @@ test("services and open byte views cannot be used after the sandbox scope ends",
 
     const { env, body } = yield* Effect.gen(function* () {
       const env = yield* memenv.create();
-      const storage = Context.get(env, ObjectStorageEnv.ObjectStorage);
+      const storage = Context.get(env, ObjectStorageEnv.ObjectStorageEnv);
 
       yield* storage.write("k", bytes("old"));
 
       return { env, body: yield* storage.get("k") };
     }).pipe(Effect.scoped);
 
-    const fs = Context.get(env, FileSystemEnv.FileSystem);
-    const storage = Context.get(env, ObjectStorageEnv.ObjectStorage);
-    const process = Context.get(env, ProcessEnv.Process);
+    const fs = Context.get(env, FileSystemEnv.FileSystemEnv);
+    const storage = Context.get(env, ObjectStorageEnv.ObjectStorageEnv);
+    const process = Context.get(env, ProcessEnv.ProcessEnv);
 
     expect((yield* fs.stat("/").pipe(Effect.flip))._tag).toBe("FileSystemError");
     expect((yield* storage.get("k").pipe(Effect.flip))._tag).toBe("ObjectStorageError");

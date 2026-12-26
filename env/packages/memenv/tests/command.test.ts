@@ -41,12 +41,17 @@ const live = Memenv.layer({ commands: [logs] }).pipe(Layer.provide(Layer.succeed
 
 test("dependencies determine the services required by a mixed registry", () => {
   const status = Command.make("status", {
-    dependencies: [Status, Logs, FileSystemEnv.FileSystem],
+    dependencies: [Status, Logs, FileSystemEnv.FileSystemEnv],
     run: () => Status.useSync(({ code }) => code),
   });
 
   const local = Command.make("local", {
-    dependencies: [ProcessEnv.Process, ObjectStorageEnv.ObjectStorage, Stdio.Stdio, Scope.Scope],
+    dependencies: [
+      ProcessEnv.ProcessEnv,
+      ObjectStorageEnv.ObjectStorageEnv,
+      Stdio.Stdio,
+      Scope.Scope,
+    ],
     run: () => Effect.succeed(0),
   });
 
@@ -130,11 +135,15 @@ test("an agent stores tool output and queries it in a later invocation", () =>
 
 test("commands receive the current sandbox's file, object and process services", async () => {
   const save = Command.make("save", {
-    dependencies: [FileSystemEnv.FileSystem, ObjectStorageEnv.ObjectStorage, ProcessEnv.Process],
+    dependencies: [
+      FileSystemEnv.FileSystemEnv,
+      ObjectStorageEnv.ObjectStorageEnv,
+      ProcessEnv.ProcessEnv,
+    ],
     run: () =>
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
-        const objects = yield* ObjectStorageEnv.ObjectStorage;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
+        const objects = yield* ObjectStorageEnv.ObjectStorageEnv;
         const result = yield* ProcessEnv.run({ program: "cat", args: ["/input"] });
 
         yield* objects.write("snapshot", result.stdout);
@@ -146,8 +155,8 @@ test("commands receive the current sandbox's file, object and process services",
 
   await inSandbox(
     Effect.gen(function* () {
-      const fs = yield* FileSystemEnv.FileSystem;
-      const objects = yield* ObjectStorageEnv.ObjectStorage;
+      const fs = yield* FileSystemEnv.FileSystemEnv;
+      const objects = yield* ObjectStorageEnv.ObjectStorageEnv;
 
       yield* fs.write("/input", bytes("shared"));
       expectResult(yield* Memenv.runShell("save"), "");
@@ -178,7 +187,7 @@ test("the same command definition uses each layer's dependencies independently",
 
 test("a command can map a typed file error to a diagnostic and its own exit code", async () => {
   const read = Command.make("read-note", {
-    dependencies: [FileSystemEnv.FileSystem],
+    dependencies: [FileSystemEnv.FileSystemEnv],
     run: ({ args }) =>
       FileSystemEnv.read(args[0]).pipe(
         Command.write,

@@ -13,7 +13,7 @@ cli((run) => {
   test("cd uses HOME with no operand and cd - returns to the previous directory", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         const root = yield* Root;
         yield* fs.makeDirectory("/home");
@@ -34,7 +34,7 @@ cli((run) => {
   test("a failed cd leaves the working directory intact", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.makeDirectory("/work");
 

@@ -5,7 +5,10 @@ import type * as Command from "#/Command.ts";
 import { type Dependencies, registry } from "#/internal/command.ts";
 import * as internal from "#/internal/memenv.ts";
 
-export type Env = FileSystemEnv.FileSystem | ObjectStorageEnv.ObjectStorage | ProcessEnv.Process;
+export type Env =
+  | FileSystemEnv.FileSystemEnv
+  | ObjectStorageEnv.ObjectStorageEnv
+  | ProcessEnv.ProcessEnv;
 
 export class SandboxError extends Data.TaggedError("SandboxError")<{
   readonly cause: unknown;
@@ -53,7 +56,7 @@ export const runShell = (
     readonly directory?: string | undefined;
     readonly environment?: Readonly<Record<string, string>> | undefined;
   },
-): Effect.Effect<ProcessEnv.Result, ProcessEnv.ProcessError, ProcessEnv.Process> =>
+): Effect.Effect<ProcessEnv.Result, ProcessEnv.ProcessError, ProcessEnv.ProcessEnv> =>
   ProcessEnv.run({
     program: options?.shell ?? "bash",
     args: ["-c", script],

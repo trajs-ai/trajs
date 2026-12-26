@@ -174,7 +174,7 @@ export const make = (
       }),
     );
 
-  const fs: FileSystemEnv.FileSystem = {
+  const fs: FileSystemEnv.FileSystemEnv = {
     stat: (path) =>
       normalize(path).pipe(
         Effect.flatMap((path) => requireEntry(path)),

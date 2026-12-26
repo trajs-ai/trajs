@@ -10,11 +10,11 @@ import { handlers, plugin } from "#/ToolPlugin.ts";
 
 // Mirrors the codex harness: relative paths in a patch resolve against a
 // temporary working directory instead of the test process working directory.
-const rootedFileSystem = (root: string): Layer.Layer<FileSystemEnv.FileSystem> =>
+const rootedFileSystem = (root: string): Layer.Layer<FileSystemEnv.FileSystemEnv> =>
   Layer.effect(
-    FileSystemEnv.FileSystem,
+    FileSystemEnv.FileSystemEnv,
     Effect.gen(function* () {
-      const base = yield* FileSystemEnv.FileSystem;
+      const base = yield* FileSystemEnv.FileSystemEnv;
       const resolve = (path: string): string => (path.startsWith("/") ? path : join(root, path));
 
       return {
@@ -25,7 +25,7 @@ const rootedFileSystem = (root: string): Layer.Layer<FileSystemEnv.FileSystem> =
         rename: (from, to) => base.rename(resolve(from), resolve(to)),
         read: (path) => base.read(resolve(path)),
         write: (path, data) => base.write(resolve(path), data),
-      } satisfies FileSystemEnv.FileSystem;
+      } satisfies FileSystemEnv.FileSystemEnv;
     }),
   ).pipe(Layer.provide(NodeFileSystemEnv.layerFileSystem));
 

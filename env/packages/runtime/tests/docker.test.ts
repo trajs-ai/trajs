@@ -116,7 +116,7 @@ describe.skipIf(!hasDocker())("a docker host", () => {
             const ran = yield* ProcessEnv.run({
               program: "sh",
               args: ["-c", "echo out; echo err >&2; echo $FOO; pwd"],
-            }).pipe(Effect.provideService(ProcessEnv.Process, instance.process));
+            }).pipe(Effect.provideService(ProcessEnv.ProcessEnv, instance.process));
 
             const stat = yield* instance.fileSystem.stat("/app/ready");
 

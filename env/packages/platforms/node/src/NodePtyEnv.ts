@@ -24,7 +24,7 @@ const exitStatus = ({ exitCode, signal }: { exitCode: number; signal?: number })
     : Exit.Signaled({ signal: name });
 };
 
-export const layer: Layer.Layer<PtyEnv.Pty> = Layer.succeed(PtyEnv.Pty, {
+export const layer: Layer.Layer<PtyEnv.PtyEnv> = Layer.succeed(PtyEnv.PtyEnv, {
   open: (command) =>
     Effect.gen(function* () {
       const program = command.program;

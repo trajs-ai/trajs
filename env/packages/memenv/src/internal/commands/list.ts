@@ -11,9 +11,9 @@ import { walk } from "#/internal/commands/input.ts";
 import { Storage } from "#/internal/storage.ts";
 
 export const ls = Command.make("ls", {
-  dependencies: [FileSystemEnv.FileSystem],
+  dependencies: [FileSystemEnv.FileSystemEnv],
   run: Effect.fnUntraced(function* ({ args, directory }) {
-    const fs = yield* FileSystemEnv.FileSystem;
+    const fs = yield* FileSystemEnv.FileSystemEnv;
     const { flags, operands } = options(args);
 
     if (/[^aA1dRl]/.test(flags)) return yield* diagnostic("ls", "invalid option", 2);

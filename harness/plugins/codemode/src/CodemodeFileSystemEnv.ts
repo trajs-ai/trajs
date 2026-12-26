@@ -1,8 +1,8 @@
-import type * as FileSystemEnv from "@trajs/env/FileSystemEnv";
+import type * as Env from "@trajs/env/FileSystemEnv";
 import { Context } from "effect";
 
-export type FileSystem = FileSystemEnv.FileSystem;
+export type CodemodeFileSystemEnv = Env.FileSystemEnv;
 
-export const FileSystem = Context.Service<FileSystem, FileSystem>(
-  "@trajs/harness-codemode/FileSystem",
+export const CodemodeFileSystemEnv = Context.Service<CodemodeFileSystemEnv, CodemodeFileSystemEnv>(
+  "@trajs/harness-codemode/CodemodeFileSystemEnv",
 );

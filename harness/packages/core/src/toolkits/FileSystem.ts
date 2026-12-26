@@ -162,14 +162,14 @@ export const fileSystemKit = ToolExtensionKit.make(
 const encoder = new TextEncoder();
 
 export const plugin = ToolPlugin.make(packageName, "file-system", fileSystemKit, {
-  dependencies: [FileSystemEnv.FileSystem],
+  dependencies: [FileSystemEnv.FileSystemEnv],
 });
 
 const buildHandlers = (toolkit: typeof plugin.toolkit) =>
   Effect.succeed(
     toolkit.of({
       "@trajs/harness/file-system/read_file": Effect.fn(function* ({ path, encoding }) {
-        const fileSystem = yield* FileSystemEnv.FileSystem;
+        const fileSystem = yield* FileSystemEnv.FileSystemEnv;
 
         return yield* fileSystem.read(path).pipe(
           Stream.decodeText({ encoding }),
@@ -182,14 +182,14 @@ const buildHandlers = (toolkit: typeof plugin.toolkit) =>
         );
       }),
       "@trajs/harness/file-system/write_file": Effect.fn(function* ({ path, content }) {
-        const fileSystem = yield* FileSystemEnv.FileSystem;
+        const fileSystem = yield* FileSystemEnv.FileSystemEnv;
 
         return yield* fileSystem
           .write(path, encoder.encode(content))
           .pipe(Effect.as({ _version: "1.0.0" as const }), Effect.mapError(failureOf));
       }),
       "@trajs/harness/file-system/list_directory": Effect.fn(function* ({ path }) {
-        const fileSystem = yield* FileSystemEnv.FileSystem;
+        const fileSystem = yield* FileSystemEnv.FileSystemEnv;
 
         return yield* fileSystem.readDirectory(path).pipe(
           Effect.map((entries) => ({
@@ -200,14 +200,14 @@ const buildHandlers = (toolkit: typeof plugin.toolkit) =>
         );
       }),
       "@trajs/harness/file-system/make_directory": Effect.fn(function* ({ path, recursive }) {
-        const fileSystem = yield* FileSystemEnv.FileSystem;
+        const fileSystem = yield* FileSystemEnv.FileSystemEnv;
 
         return yield* fileSystem
           .makeDirectory(path, { recursive })
           .pipe(Effect.as({ _version: "1.0.0" as const }), Effect.mapError(failureOf));
       }),
       "@trajs/harness/file-system/remove": Effect.fn(function* ({ path, recursive }) {
-        const fileSystem = yield* FileSystemEnv.FileSystem;
+        const fileSystem = yield* FileSystemEnv.FileSystemEnv;
 
         return yield* fileSystem
           .remove(path, { recursive })

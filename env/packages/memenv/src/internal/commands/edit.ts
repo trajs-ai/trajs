@@ -9,16 +9,16 @@ import { input, type Input } from "#/internal/commands/input.ts";
 import { readLine } from "#/internal/stdin.ts";
 import { Storage } from "#/internal/storage.ts";
 
-const stat = (fs: FileSystemEnv.FileSystem, path: string) =>
+const stat = (fs: FileSystemEnv.FileSystemEnv, path: string) =>
   fs
     .stat(path)
     .pipe(Effect.catchReason("FileSystemError", "FileSystemNotFound", () => Effect.undefined));
 
 const edit = (name: "mkdir" | "rm") =>
   Command.make(name, {
-    dependencies: [FileSystemEnv.FileSystem],
+    dependencies: [FileSystemEnv.FileSystemEnv],
     run: Effect.fnUntraced(function* ({ args, directory }) {
-      const fs = yield* FileSystemEnv.FileSystem;
+      const fs = yield* FileSystemEnv.FileSystemEnv;
       const { flags, operands } = options(args);
       const force = flags.lastIndexOf("f") > flags.lastIndexOf("i");
       const recursive = /[rR]/.test(flags);

@@ -9,7 +9,7 @@ cli((run) => {
   const directory = "/work";
 
   const setup = Effect.gen(function* () {
-    const fs = yield* FileSystemEnv.FileSystem;
+    const fs = yield* FileSystemEnv.FileSystemEnv;
 
     yield* fs.makeDirectory("/work/sub/empty", { recursive: true });
     yield* fs.write("/work/sub/b.log", bytes("中"));
@@ -48,7 +48,7 @@ cli((run) => {
     ({ args, stdout }) =>
       run(
         Effect.gen(function* () {
-          const fs = yield* FileSystemEnv.FileSystem;
+          const fs = yield* FileSystemEnv.FileSystemEnv;
 
           yield* setup;
           yield* fs.makeDirectory("/work/.cache");
@@ -79,7 +79,7 @@ cli((run) => {
   test("ls -l includes the file size in bytes alongside its name", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/log", bytes("中".repeat(137)));
 
@@ -146,7 +146,7 @@ cli((run) => {
   test("find emits every file once across a large directory", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
         const paths = Array.from({ length: 260 }, (_, i) => "./item-" + String(i).padStart(3, "0"));
 
         yield* Effect.forEach(paths.toReversed(), (path) => fs.write(path, bytes("")), {

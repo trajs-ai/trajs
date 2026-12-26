@@ -17,7 +17,7 @@ const quoted = (value: string): string => `'${value.replaceAll("'", "'\\''")}'`;
 const commandLine = (command: PtyEnv.Command): string =>
   [command.program, ...(command.args ?? [])].map(quoted).join(" ");
 
-const make = (sandbox: SandboxOperations, runtime: BaseRuntimeContext): PtyEnv.Pty => ({
+const make = (sandbox: SandboxOperations, runtime: BaseRuntimeContext): PtyEnv.PtyEnv => ({
   open: (command) =>
     Effect.gen(function* () {
       const failed = internal.errorOf(command.program);
@@ -57,8 +57,10 @@ const make = (sandbox: SandboxOperations, runtime: BaseRuntimeContext): PtyEnv.P
     }),
 });
 
-export const layer = (sandbox: SandboxOperations): Layer.Layer<PtyEnv.Pty, never, RuntimeContext> =>
+export const layer = (
+  sandbox: SandboxOperations,
+): Layer.Layer<PtyEnv.PtyEnv, never, RuntimeContext> =>
   Layer.effect(
-    PtyEnv.Pty,
+    PtyEnv.PtyEnv,
     Effect.map(RuntimeContext, (runtime) => make(sandbox, runtime)),
   );

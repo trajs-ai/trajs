@@ -232,9 +232,9 @@ export const DockerRuntime = Runtime.make(
 
       return {
         id: container,
-        process: Context.get(context, ProcessEnv.Process),
-        fileSystem: Context.get(context, FileSystemEnv.FileSystem),
-        fileHandle: Context.get(context, FileHandleEnv.FileHandle),
+        process: Context.get(context, ProcessEnv.ProcessEnv),
+        fileSystem: Context.get(context, FileSystemEnv.FileSystemEnv),
+        fileHandle: Context.get(context, FileHandleEnv.FileHandleEnv),
         wait: d.run(["wait", container]).pipe(
           Effect.flatMap((output) => {
             const code = Number(output.stdout.trim());

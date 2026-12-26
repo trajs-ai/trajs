@@ -31,7 +31,7 @@ cli((run) => {
   test("the current directory and shell variables are local to one invocation", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         const root = yield* Root;
         yield* fs.makeDirectory("/work");
@@ -54,7 +54,7 @@ cli((run) => {
   test("unquoted globs expand in order and do not include dotfiles", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* Effect.forEach(
           ["b.log", "a.log", ".hidden.log", "c.txt"],
@@ -72,7 +72,7 @@ cli((run) => {
   test("output redirection truncates, append preserves bytes, input reads the same file", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/a b", bytes("old content"));
         expectResult(yield* Memenv.runShell("printf new > 'a b'; echo tail >> 'a b'"), "");
@@ -84,7 +84,7 @@ cli((run) => {
   test("redirection opens the target before grep reads its input", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/log", bytes("ERROR\n"));
         expectResult(yield* Memenv.runShell("grep -q ERROR log > log"), "", 1);

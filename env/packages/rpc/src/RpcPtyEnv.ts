@@ -61,7 +61,7 @@ interface Opened {
 
 export const handlerLayer = ptyRpc.toLayer(
   Effect.gen(function* () {
-    const ptyHost = yield* PtyEnv.Pty;
+    const ptyHost = yield* PtyEnv.PtyEnv;
     const opened = new Map<string, Opened>();
     let next = 0;
 
@@ -123,7 +123,7 @@ export const handlerLayer = ptyRpc.toLayer(
   }),
 );
 
-export const serverLayer: Layer.Layer<never, never, RpcServer.Protocol | PtyEnv.Pty> =
+export const serverLayer: Layer.Layer<never, never, RpcServer.Protocol | PtyEnv.PtyEnv> =
   RpcServer.layer(ptyRpc).pipe(Layer.provide(handlerLayer));
 
 export type Client = RpcClient.FromGroup<typeof ptyRpc, RpcClientError>;
@@ -159,8 +159,8 @@ const toKillOptions = (
 ): Effect.Effect<typeof processWire.KillOptions.Type, PtyEnv.PtyError> =>
   processWire.toKillOptions(options, (reason) => PtyEnv.PtyError.failed(program, reason));
 
-export const layer: Layer.Layer<PtyEnv.Pty, never, Client> = Layer.effect(
-  PtyEnv.Pty,
+export const layer: Layer.Layer<PtyEnv.PtyEnv, never, Client> = Layer.effect(
+  PtyEnv.PtyEnv,
   Effect.gen(function* () {
     const client = yield* Client;
 

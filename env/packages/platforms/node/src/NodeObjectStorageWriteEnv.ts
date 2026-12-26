@@ -18,15 +18,15 @@ const failed =
 export const layerObjectStorageWrite = (
   root: string,
 ): Layer.Layer<
-  ObjectStorageWriteEnv.ObjectStorageWrite,
+  ObjectStorageWriteEnv.ObjectStorageWriteEnv,
   never,
-  FileHandleEnv.FileHandle | FileSystem.FileSystem
+  FileHandleEnv.FileHandleEnv | FileSystem.FileSystem
 > =>
   Layer.effect(
-    ObjectStorageWriteEnv.ObjectStorageWrite,
+    ObjectStorageWriteEnv.ObjectStorageWriteEnv,
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
-      const handle = yield* FileHandleEnv.FileHandle;
+      const handle = yield* FileHandleEnv.FileHandleEnv;
       const pathOfKey = pathOf(root);
 
       return {
@@ -49,7 +49,7 @@ export const layerObjectStorageWrite = (
     }),
   );
 
-export const layer = (root: string): Layer.Layer<ObjectStorageWriteEnv.ObjectStorageWrite> =>
+export const layer = (root: string): Layer.Layer<ObjectStorageWriteEnv.ObjectStorageWriteEnv> =>
   layerObjectStorageWrite(root).pipe(
     Layer.provide(FileHandleEnv.layer),
     Layer.provide(NodeFileSystem.layer),

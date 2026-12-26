@@ -13,11 +13,11 @@ test("keeps a started environment alive for its scope", async () => {
 
   let closed = false;
 
-  const process: ProcessEnv.Process = {
+  const process: ProcessEnv.ProcessEnv = {
     spawn: () => Effect.die("unused"),
   };
 
-  const fileSystem: FileSystemEnv.FileSystem = {
+  const fileSystem: FileSystemEnv.FileSystemEnv = {
     stat: () => Effect.die("unused"),
     readDirectory: () => Effect.die("unused"),
     makeDirectory: () => Effect.die("unused"),
@@ -27,7 +27,7 @@ test("keeps a started environment alive for its scope", async () => {
     write: () => Effect.die("unused"),
   };
 
-  const fileHandle: FileHandleEnv.FileHandle = {
+  const fileHandle: FileHandleEnv.FileHandleEnv = {
     open: () => Effect.die("unused"),
   };
 

@@ -1,8 +1,10 @@
-import type * as ProcessEnv from "@trajs/env/ProcessEnv";
+import type * as Env from "@trajs/env/ProcessEnv";
 import { Context } from "effect";
 
 export type { Command, Exit, ProcessHandle } from "@trajs/env/ProcessEnv";
 
-export type Process = ProcessEnv.Process;
+export type CodemodeProcessEnv = Env.ProcessEnv;
 
-export const Process = Context.Service<Process, Process>("@trajs/harness-codemode/Process");
+export const CodemodeProcessEnv = Context.Service<CodemodeProcessEnv, CodemodeProcessEnv>(
+  "@trajs/harness-codemode/CodemodeProcessEnv",
+);

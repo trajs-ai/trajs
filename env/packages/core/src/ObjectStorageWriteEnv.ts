@@ -9,15 +9,15 @@ export interface ObjectWriter {
   readonly close: Effect.Effect<void, ObjectStorageError>;
 }
 
-export interface ObjectStorageWrite {
+export interface ObjectStorageWriteEnv {
   readonly open: (key: string) => Effect.Effect<ObjectWriter, ObjectStorageError, Scope>;
 }
 
-export const ObjectStorageWrite = Context.Service<ObjectStorageWrite, ObjectStorageWrite>(
-  "@trajs/env/ObjectStorageWrite",
+export const ObjectStorageWriteEnv = Context.Service<ObjectStorageWriteEnv, ObjectStorageWriteEnv>(
+  "@trajs/env/ObjectStorageWriteEnv",
 );
 
-export const layer: Layer.Layer<ObjectStorageWrite> = Layer.effect(
-  ObjectStorageWrite,
+export const layer: Layer.Layer<ObjectStorageWriteEnv> = Layer.effect(
+  ObjectStorageWriteEnv,
   Effect.die("Not implemented"),
 );

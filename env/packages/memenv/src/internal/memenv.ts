@@ -15,12 +15,12 @@ export const open = <R>(
 
     const { files, objects } = yield* Storage.open;
 
-    const env = Context.make(FileSystemEnv.FileSystem, files.fs).pipe(
-      Context.add(ObjectStorageEnv.ObjectStorage, objects),
+    const env = Context.make(FileSystemEnv.FileSystemEnv, files.fs).pipe(
+      Context.add(ObjectStorageEnv.ObjectStorageEnv, objects),
     );
 
     const context = Context.add(services, Storage.Storage, files);
     const process = Process.make(commands, context, env, scope);
 
-    return Context.add(env, ProcessEnv.Process, process);
+    return Context.add(env, ProcessEnv.ProcessEnv, process);
   });

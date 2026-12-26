@@ -7,7 +7,7 @@ import { bytes, inSandbox } from "./sandbox.ts";
 test("a fresh root is an empty directory", () =>
   inSandbox(
     Effect.gen(function* () {
-      const fs = yield* FileSystemEnv.FileSystem;
+      const fs = yield* FileSystemEnv.FileSystemEnv;
 
       expect(yield* fs.stat("/")).toMatchObject({ type: "directory", size: 0 });
       expect(yield* fs.readDirectory("/")).toEqual([]);
@@ -17,7 +17,7 @@ test("a fresh root is an empty directory", () =>
 test("writing snapshots bytes, reports byte size and replaces the previous content", () =>
   inSandbox(
     Effect.gen(function* () {
-      const fs = yield* FileSystemEnv.FileSystem;
+      const fs = yield* FileSystemEnv.FileSystemEnv;
       const input = bytes("你好\0world");
 
       yield* fs.write("/note", input);
@@ -42,7 +42,7 @@ test("writing snapshots bytes, reports byte size and replaces the previous conte
 test("a large binary file streams in order and can be reopened after an early read", () =>
   inSandbox(
     Effect.gen(function* () {
-      const fs = yield* FileSystemEnv.FileSystem;
+      const fs = yield* FileSystemEnv.FileSystemEnv;
       const input = Uint8Array.from({ length: 1024 * 1024 + 13 }, (_, i) => i % 251);
 
       yield* fs.write("/data", input);
@@ -71,7 +71,7 @@ test("a large binary file streams in order and can be reopened after an early re
 test("recursive mkdir is idempotent and listings contain only immediate children", () =>
   inSandbox(
     Effect.gen(function* () {
-      const fs = yield* FileSystemEnv.FileSystem;
+      const fs = yield* FileSystemEnv.FileSystemEnv;
 
       yield* fs.makeDirectory("/work/a/b", { recursive: true });
       yield* fs.makeDirectory("/work/a/b", { recursive: true });
@@ -92,7 +92,7 @@ test("recursive mkdir is idempotent and listings contain only immediate children
 test("rename moves a subtree and recursive removal respects path boundaries", () =>
   inSandbox(
     Effect.gen(function* () {
-      const fs = yield* FileSystemEnv.FileSystem;
+      const fs = yield* FileSystemEnv.FileSystemEnv;
 
       yield* fs.makeDirectory("/logs/sub", { recursive: true });
       yield* fs.write("/logs/sub/a", bytes("moved"));
@@ -117,7 +117,7 @@ test("rename moves a subtree and recursive removal respects path boundaries", ()
 test("failed renames preserve both source and destination", () =>
   inSandbox(
     Effect.gen(function* () {
-      const fs = yield* FileSystemEnv.FileSystem;
+      const fs = yield* FileSystemEnv.FileSystemEnv;
 
       yield* fs.makeDirectory("/work");
       yield* fs.write("/work/a", bytes("A"));
@@ -135,19 +135,20 @@ test("failed renames preserve both source and destination", () =>
   ));
 
 const missing = {
-  stat: (fs: FileSystemEnv.FileSystem, path: string) => fs.stat(path).pipe(Effect.asVoid),
-  read: (fs: FileSystemEnv.FileSystem, path: string) => fs.read(path).pipe(Stream.runDrain),
-  list: (fs: FileSystemEnv.FileSystem, path: string) => fs.readDirectory(path).pipe(Effect.asVoid),
-  remove: (fs: FileSystemEnv.FileSystem, path: string) => fs.remove(path),
-  rename: (fs: FileSystemEnv.FileSystem, path: string) => fs.rename(path, "/target"),
-  write: (fs: FileSystemEnv.FileSystem, path: string) => fs.write(path, bytes("x")),
-  mkdir: (fs: FileSystemEnv.FileSystem, path: string) => fs.makeDirectory(path),
+  stat: (fs: FileSystemEnv.FileSystemEnv, path: string) => fs.stat(path).pipe(Effect.asVoid),
+  read: (fs: FileSystemEnv.FileSystemEnv, path: string) => fs.read(path).pipe(Stream.runDrain),
+  list: (fs: FileSystemEnv.FileSystemEnv, path: string) =>
+    fs.readDirectory(path).pipe(Effect.asVoid),
+  remove: (fs: FileSystemEnv.FileSystemEnv, path: string) => fs.remove(path),
+  rename: (fs: FileSystemEnv.FileSystemEnv, path: string) => fs.rename(path, "/target"),
+  write: (fs: FileSystemEnv.FileSystemEnv, path: string) => fs.write(path, bytes("x")),
+  mkdir: (fs: FileSystemEnv.FileSystemEnv, path: string) => fs.makeDirectory(path),
 };
 
 test.each(Object.entries(missing))("%s reports a missing path", (_, operation) =>
   inSandbox(
     Effect.gen(function* () {
-      const fs = yield* FileSystemEnv.FileSystem;
+      const fs = yield* FileSystemEnv.FileSystemEnv;
       const path = "/missing/path";
       const error = yield* operation(fs, path).pipe(Effect.flip);
 
@@ -162,7 +163,7 @@ test.each(Object.entries(missing))("%s reports a missing path", (_, operation) =
 test("files and directories cannot be used interchangeably", () =>
   inSandbox(
     Effect.gen(function* () {
-      const fs = yield* FileSystemEnv.FileSystem;
+      const fs = yield* FileSystemEnv.FileSystemEnv;
 
       yield* fs.write("/file", bytes("x"));
 
@@ -183,7 +184,7 @@ test("files and directories cannot be used interchangeably", () =>
 test("invalid paths and removal of the root fail without altering the tree", () =>
   inSandbox(
     Effect.gen(function* () {
-      const fs = yield* FileSystemEnv.FileSystem;
+      const fs = yield* FileSystemEnv.FileSystemEnv;
 
       yield* fs.write("/keep", bytes("x"));
 

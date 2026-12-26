@@ -53,7 +53,7 @@ interface Spawned {
 
 export const handlerLayer = processRpc.toLayer(
   Effect.gen(function* () {
-    const processHost = yield* ProcessEnv.Process;
+    const processHost = yield* ProcessEnv.ProcessEnv;
     const spawned = new Map<string, Spawned>();
     let next = 0;
 
@@ -120,7 +120,7 @@ export const handlerLayer = processRpc.toLayer(
   }),
 );
 
-export const serverLayer: Layer.Layer<never, never, RpcServer.Protocol | ProcessEnv.Process> =
+export const serverLayer: Layer.Layer<never, never, RpcServer.Protocol | ProcessEnv.ProcessEnv> =
   RpcServer.layer(processRpc).pipe(Layer.provide(handlerLayer));
 
 export type Client = RpcClient.FromGroup<typeof processRpc, RpcClientError>;
@@ -157,8 +157,8 @@ const toKillOptions = (
 ): Effect.Effect<typeof processWire.KillOptions.Type, ProcessEnv.ProcessError> =>
   processWire.toKillOptions(options, (reason) => ProcessEnv.ProcessError.failed(program, reason));
 
-export const layer: Layer.Layer<ProcessEnv.Process, never, Client> = Layer.effect(
-  ProcessEnv.Process,
+export const layer: Layer.Layer<ProcessEnv.ProcessEnv, never, Client> = Layer.effect(
+  ProcessEnv.ProcessEnv,
   Effect.gen(function* () {
     const client = yield* Client;
 

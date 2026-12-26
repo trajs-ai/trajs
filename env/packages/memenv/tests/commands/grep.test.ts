@@ -17,7 +17,7 @@ cli((run) => {
     ({ args, rows }) =>
       run(
         Effect.gen(function* () {
-          const fs = yield* FileSystemEnv.FileSystem;
+          const fs = yield* FileSystemEnv.FileSystemEnv;
 
           yield* fs.makeDirectory("/work/logs/sub", { recursive: true });
           yield* fs.write("/work/logs/a", bytes("ok\nERROR A\n"));
@@ -43,7 +43,7 @@ cli((run) => {
   ])("grep handles blank lines and an unterminated last line with $args", ({ args, stdout }) =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/data", bytes("A.B\n\naxb\na.b"));
         expectResult(yield* ProcessEnv.run({ program: "grep", args: [...args, "data"] }), stdout);
@@ -54,7 +54,7 @@ cli((run) => {
   test("grep -F finds a literal spanning an append and counts matching lines once", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/log", bytes("ok\nER"));
         expectResult(yield* Memenv.runShell("printf 'ROR\\nERROR ERROR\\nok\\n' >> log"), "");
@@ -83,7 +83,7 @@ cli((run) => {
   ])("grep interprets pattern and match selection options $args", ({ args, stdout }) =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/data", bytes("a+\naaa\n12 34\n"));
 
@@ -101,7 +101,7 @@ cli((run) => {
   ])("grep $args separates disjoint groups of context", ({ args, stdout }) =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/data", bytes("a\nhit\nc\nd\ne\nf\nhit\nh\n"));
         expectResult(
@@ -118,7 +118,7 @@ cli((run) => {
   ])("grep -q $pattern reports only the match status", ({ pattern, code }) =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/data", bytes("hit\n"));
         expectResult(
@@ -137,7 +137,7 @@ cli((run) => {
   test.each(["-q", "-ql"])("grep %s stops before a missing file after the first match", (flag) =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/data", bytes("hit\nhit\n"));
         expectResult(
@@ -151,7 +151,7 @@ cli((run) => {
   test("grep -lc prints the matching filename once and still reports later read errors", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/data", bytes("hit\nhit\n"));
 
@@ -182,7 +182,7 @@ cli((run) => {
     ({ flag, pattern, code, stdout }) =>
       run(
         Effect.gen(function* () {
-          const fs = yield* FileSystemEnv.FileSystem;
+          const fs = yield* FileSystemEnv.FileSystemEnv;
 
           yield* fs.write("/data", bytes("hit\n"));
 
@@ -206,7 +206,7 @@ cli((run) => {
     ({ pattern, stdout, code }) =>
       run(
         Effect.gen(function* () {
-          const fs = yield* FileSystemEnv.FileSystem;
+          const fs = yield* FileSystemEnv.FileSystemEnv;
 
           yield* fs.write("/z log", bytes("hit\nhit\n"));
           yield* fs.write("/b", bytes("ok\n"));

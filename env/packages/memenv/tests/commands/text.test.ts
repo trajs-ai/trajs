@@ -39,7 +39,7 @@ cli((run) => {
   ])("$script transforms stdin", ({ script, input, stdout }) =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/input", bytes(input));
         expectResult(yield* Memenv.runShell(script + " < input"), stdout);
@@ -50,7 +50,7 @@ cli((run) => {
   test("tr -s squeezes a run split across writes to a pipe", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/left", bytes("one\n\n"));
         yield* fs.write("/right", bytes("\n\ntwo\n"));
@@ -61,7 +61,7 @@ cli((run) => {
   test("uniq -c counts each consecutive run separately", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/input", bytes("a\na\nb\na\n"));
 
@@ -76,7 +76,7 @@ cli((run) => {
   test("sort orders lines across files with and without a final newline", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/left", bytes("z\nc"));
         yield* fs.write("/right", bytes("b\na\n"));
@@ -90,7 +90,7 @@ cli((run) => {
   test("sort -u can write back to the input file without truncating it first", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/manifest", bytes("z\na\nz"));
         expectResult(
@@ -104,7 +104,7 @@ cli((run) => {
   test("cut, sort and uniq compose as a pipeline without a final input newline", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/events", bytes("warn:a\ninfo:b\nwarn:c"));
         expectResult(yield* Memenv.runShell("cut -d: -f1 events | sort | uniq"), "info\nwarn\n");
@@ -114,7 +114,7 @@ cli((run) => {
   test("sort and uniq keep groups intact across multiple pages and concurrent sorts", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
         const values = Array.from({ length: 1000 }, (_, i) => String(i));
         const input = values.toReversed().join("\n") + "\n" + "500\n".repeat(1024);
 

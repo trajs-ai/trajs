@@ -13,9 +13,9 @@ interface Part {
 
 export const layerObjectStorageWrite = (
   bucket: string,
-): Layer.Layer<ObjectStorageWriteEnv.ObjectStorageWrite, never, S3Service> =>
+): Layer.Layer<ObjectStorageWriteEnv.ObjectStorageWriteEnv, never, S3Service> =>
   Layer.effect(
-    ObjectStorageWriteEnv.ObjectStorageWrite,
+    ObjectStorageWriteEnv.ObjectStorageWriteEnv,
     Effect.gen(function* () {
       const s3 = yield* S3Service;
 
@@ -132,5 +132,5 @@ export const layerObjectStorageWrite = (
     }),
   );
 
-export const layer = (bucket: string): Layer.Layer<ObjectStorageWriteEnv.ObjectStorageWrite> =>
+export const layer = (bucket: string): Layer.Layer<ObjectStorageWriteEnv.ObjectStorageWriteEnv> =>
   layerObjectStorageWrite(bucket).pipe(Layer.provide(S3Service.defaultLayer));

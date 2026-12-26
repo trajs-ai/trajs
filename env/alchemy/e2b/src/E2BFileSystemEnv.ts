@@ -29,7 +29,7 @@ const infoOf = (entry: EntryInfo): FileSystemTypes.Info => {
 const make = (
   sandbox: SandboxOperations,
   runtime: BaseRuntimeContext,
-): FileSystemEnv.FileSystem => ({
+): FileSystemEnv.FileSystemEnv => ({
   stat: (path) =>
     inSandbox(runtime, sandbox.files.stat(path)).pipe(
       Effect.mapError(internal.errorOf(path)),
@@ -68,8 +68,8 @@ const make = (
 
 export const layer = (
   sandbox: SandboxOperations,
-): Layer.Layer<FileSystemEnv.FileSystem, never, RuntimeContext> =>
+): Layer.Layer<FileSystemEnv.FileSystemEnv, never, RuntimeContext> =>
   Layer.effect(
-    FileSystemEnv.FileSystem,
+    FileSystemEnv.FileSystemEnv,
     Effect.map(RuntimeContext, (runtime) => make(sandbox, runtime)),
   );

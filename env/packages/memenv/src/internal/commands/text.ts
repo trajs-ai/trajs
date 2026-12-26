@@ -10,7 +10,7 @@ import { Storage } from "#/internal/storage.ts";
 
 const records = (
   io: Stdio.Stdio,
-  fs: FileSystemEnv.FileSystem,
+  fs: FileSystemEnv.FileSystemEnv,
   directory: string,
   names: ReadonlyArray<string>,
 ) =>
@@ -44,10 +44,10 @@ const ranges = (list: string) => {
 };
 
 export const cut = Command.make("cut", {
-  dependencies: [FileSystemEnv.FileSystem],
+  dependencies: [FileSystemEnv.FileSystemEnv],
   run: Effect.fnUntraced(function* ({ args, directory }) {
     const io = yield* Stdio.Stdio;
-    const fs = yield* FileSystemEnv.FileSystem;
+    const fs = yield* FileSystemEnv.FileSystemEnv;
     const { flags, values, operands, missing } = options(args, "dfc");
     const delimiter = values.get("d") ?? "\t";
     const fields = values.has("f");
@@ -132,9 +132,9 @@ export const sort = Command.make("sort", {
 });
 
 export const uniq = Command.make("uniq", {
-  dependencies: [FileSystemEnv.FileSystem],
+  dependencies: [FileSystemEnv.FileSystemEnv],
   run: Effect.fnUntraced(function* ({ args, directory }) {
-    const fs = yield* FileSystemEnv.FileSystem;
+    const fs = yield* FileSystemEnv.FileSystemEnv;
     const io = yield* Stdio.Stdio;
     const { flags, operands } = options(args);
 

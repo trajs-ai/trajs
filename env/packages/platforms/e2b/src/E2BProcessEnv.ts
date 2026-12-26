@@ -63,9 +63,9 @@ const exitOf = ({
     : Exit.Signaled({ signal });
 };
 
-export const layer: Layer.Layer<ProcessEnv.Process, never, SandboxProcess.EnvdOpContext> =
+export const layer: Layer.Layer<ProcessEnv.ProcessEnv, never, SandboxProcess.EnvdOpContext> =
   Layer.effect(
-    ProcessEnv.Process,
+    ProcessEnv.ProcessEnv,
     Effect.gen(function* () {
       const context = yield* Effect.context<SandboxProcess.EnvdOpContext>();
 

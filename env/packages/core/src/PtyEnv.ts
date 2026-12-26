@@ -28,11 +28,11 @@ export interface PtyHandle {
   readonly kill: (options?: ChildProcess.KillOptions) => Effect.Effect<void, PtyError>;
 }
 
-export interface Pty {
+export interface PtyEnv {
   readonly open: (command: Command) => Effect.Effect<PtyHandle, PtyError, Scope>;
 }
 
-export const Pty = Context.Service<Pty, Pty>("@trajs/env/Pty");
+export const PtyEnv = Context.Service<PtyEnv, PtyEnv>("@trajs/env/PtyEnv");
 
 export class PtyUnavailable extends Schema.TaggedError<
   PtyUnavailable,
@@ -79,4 +79,4 @@ export class PtyError extends Schema.TaggedError<PtyError, { readonly brand: uni
   }
 }
 
-export const layer: Layer.Layer<Pty> = Layer.effect(Pty, Effect.die("Not implemented"));
+export const layer: Layer.Layer<PtyEnv> = Layer.effect(PtyEnv, Effect.die("Not implemented"));

@@ -8,10 +8,10 @@ import { firstLines } from "#/internal/stdin.ts";
 import { Storage } from "#/internal/storage.ts";
 
 export const cat = Command.make("cat", {
-  dependencies: [FileSystemEnv.FileSystem],
+  dependencies: [FileSystemEnv.FileSystemEnv],
   run: Effect.fnUntraced(function* ({ args, directory }) {
     const io = yield* Stdio.Stdio;
-    const fs = yield* FileSystemEnv.FileSystem;
+    const fs = yield* FileSystemEnv.FileSystemEnv;
     const { flags, operands } = options(args);
 
     if (/[^n]/.test(flags)) return yield* diagnostic("cat", "invalid option");

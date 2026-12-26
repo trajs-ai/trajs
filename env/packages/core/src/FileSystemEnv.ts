@@ -15,7 +15,7 @@ import type { Entry, EntryType, Info } from "#/FileSystemTypes.ts";
 import { makeMemory } from "#/internal/file-system-env.ts";
 import * as internal from "#/internal/file-system-error.ts";
 
-export interface FileSystem {
+export interface FileSystemEnv {
   readonly stat: (path: string) => Effect.Effect<Info, FileSystemError>;
 
   readonly readDirectory: (path: string) => Effect.Effect<ReadonlyArray<Entry>, FileSystemError>;
@@ -41,7 +41,9 @@ export interface FileSystem {
   readonly write: (path: string, data: Uint8Array) => Effect.Effect<void, FileSystemError>;
 }
 
-export const FileSystem = Context.Service<FileSystem, FileSystem>()("@trajs/env/FileSystem");
+export const FileSystemEnv = Context.Service<FileSystemEnv, FileSystemEnv>()(
+  "@trajs/env/FileSystemEnv",
+);
 
 const entryTypeOf = (type: EffectFileSystem.File.Type): EntryType =>
   type === "Directory" ? "directory" : "file";
@@ -51,7 +53,7 @@ type ResolveMode = "existing" | "create" | "entry";
 const makeHost = (
   host: EffectFileSystem.FileSystem,
   resolve: (path: string, mode: ResolveMode) => Effect.Effect<string, FileSystemError>,
-): FileSystem => {
+): FileSystemEnv => {
   const run = <A>(
     path: string,
     mode: ResolveMode,
@@ -100,8 +102,8 @@ const makeHost = (
   };
 };
 
-export const layer: Layer.Layer<FileSystem, never, EffectFileSystem.FileSystem> = Layer.effect(
-  FileSystem,
+export const layer: Layer.Layer<FileSystemEnv, never, EffectFileSystem.FileSystem> = Layer.effect(
+  FileSystemEnv,
   EffectFileSystem.FileSystem.useSync((host) => makeHost(host, Effect.succeed)),
 );
 
@@ -144,9 +146,9 @@ const resolveIn = (host: EffectFileSystem.FileSystem, paths: Path.Path, root: st
 
 export const layerHostDir = (
   directory: string,
-): Layer.Layer<FileSystem, FileSystemError, EffectFileSystem.FileSystem | Path.Path> =>
+): Layer.Layer<FileSystemEnv, FileSystemError, EffectFileSystem.FileSystem | Path.Path> =>
   Layer.effect(
-    FileSystem,
+    FileSystemEnv,
     Effect.gen(function* () {
       const host = yield* EffectFileSystem.FileSystem;
       const paths = yield* Path.Path;
@@ -167,16 +169,16 @@ export const layerHostDir = (
     }),
   );
 
-export const layerMemory: Layer.Layer<FileSystem> = Layer.effect(FileSystem, makeMemory);
+export const layerMemory: Layer.Layer<FileSystemEnv> = Layer.effect(FileSystemEnv, makeMemory);
 
-export const exists = (path: string): Effect.Effect<boolean, FileSystemError, FileSystem> =>
-  FileSystem.use((fileSystem) => fileSystem.stat(path)).pipe(
+export const exists = (path: string): Effect.Effect<boolean, FileSystemError, FileSystemEnv> =>
+  FileSystemEnv.use((fileSystem) => fileSystem.stat(path)).pipe(
     Effect.as(true),
     Effect.catchReason("FileSystemError", "FileSystemNotFound", () => Effect.succeed(false)),
   );
 
-export const read = (path: string): Stream.Stream<Uint8Array, FileSystemError, FileSystem> =>
-  FileSystem.useSync((fileSystem) => fileSystem.read(path)).pipe(Stream.unwrap);
+export const read = (path: string): Stream.Stream<Uint8Array, FileSystemError, FileSystemEnv> =>
+  FileSystemEnv.useSync((fileSystem) => fileSystem.read(path)).pipe(Stream.unwrap);
 
-export const readFile = (path: string): Effect.Effect<Uint8Array, FileSystemError, FileSystem> =>
+export const readFile = (path: string): Effect.Effect<Uint8Array, FileSystemError, FileSystemEnv> =>
   read(path).pipe(Stream.mkUint8Array);

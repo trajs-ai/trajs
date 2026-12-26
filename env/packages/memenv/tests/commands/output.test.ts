@@ -35,7 +35,7 @@ cli((run) => {
   test("pwd reports the normalized working directory, including changes made by cd", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
         const root = yield* Root;
         const directory = "/work/sub/../.";
 

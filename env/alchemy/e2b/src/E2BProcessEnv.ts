@@ -14,7 +14,7 @@ const argvOf = (command: ProcessEnv.Command): readonly [string, ...ReadonlyArray
   ...(command.args ?? []),
 ];
 
-const make = (sandbox: SandboxOperations, runtime: BaseRuntimeContext): ProcessEnv.Process => ({
+const make = (sandbox: SandboxOperations, runtime: BaseRuntimeContext): ProcessEnv.ProcessEnv => ({
   spawn: (command) =>
     Effect.gen(function* () {
       const failed = internal.errorOf(command.program);
@@ -87,8 +87,8 @@ const make = (sandbox: SandboxOperations, runtime: BaseRuntimeContext): ProcessE
 
 export const layer = (
   sandbox: SandboxOperations,
-): Layer.Layer<ProcessEnv.Process, never, RuntimeContext> =>
+): Layer.Layer<ProcessEnv.ProcessEnv, never, RuntimeContext> =>
   Layer.effect(
-    ProcessEnv.Process,
+    ProcessEnv.ProcessEnv,
     Effect.map(RuntimeContext, (runtime) => make(sandbox, runtime)),
   );

@@ -39,7 +39,10 @@ const Codemode = ToolExtension.make({
 export const codemodeKit = ToolExtensionKit.make(Codemode);
 
 export const plugin = ToolPlugin.make(packageName, "codemode", codemodeKit, {
-  dependencies: [CodemodeProcessEnv.Process, CodemodeFileSystemEnv.FileSystem],
+  dependencies: [
+    CodemodeProcessEnv.CodemodeProcessEnv,
+    CodemodeFileSystemEnv.CodemodeFileSystemEnv,
+  ],
 });
 
 export const runtime = ToolRuntime.make(plugin, packageName, "codemode");

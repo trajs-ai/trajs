@@ -6,7 +6,7 @@ import { Command, Memenv } from "#/index.ts";
 
 test("create requires a scope and yields exactly the three sandbox services", async () => {
   expectTypeOf<Memenv.Env>().toEqualTypeOf<
-    FileSystemEnv.FileSystem | ObjectStorageEnv.ObjectStorage | ProcessEnv.Process
+    FileSystemEnv.FileSystemEnv | ObjectStorageEnv.ObjectStorageEnv | ProcessEnv.ProcessEnv
   >();
   expectTypeOf<ReturnType<Memenv.Memenv["create"]>>().toEqualTypeOf<
     Effect.Effect<Context.Context<Memenv.Env>, Memenv.SandboxError, Scope.Scope>
@@ -20,9 +20,9 @@ test("create requires a scope and yields exactly the three sandbox services", as
     const memenv = yield* Memenv.Memenv;
     const env = yield* memenv.create();
 
-    expect(Context.get(env, FileSystemEnv.FileSystem).read).toBeTypeOf("function");
-    expect(Context.get(env, ObjectStorageEnv.ObjectStorage).get).toBeTypeOf("function");
-    expect(Context.get(env, ProcessEnv.Process).spawn).toBeTypeOf("function");
+    expect(Context.get(env, FileSystemEnv.FileSystemEnv).read).toBeTypeOf("function");
+    expect(Context.get(env, ObjectStorageEnv.ObjectStorageEnv).get).toBeTypeOf("function");
+    expect(Context.get(env, ProcessEnv.ProcessEnv).spawn).toBeTypeOf("function");
   }).pipe(Effect.scoped, Effect.provide(layer), Effect.runPromise);
 });
 
@@ -34,13 +34,13 @@ test("each evaluation of create allocates independent services", async () => {
     const b = yield* create;
 
     expect(a).not.toBe(b);
-    expect(Context.get(a, FileSystemEnv.FileSystem)).not.toBe(
-      Context.get(b, FileSystemEnv.FileSystem),
+    expect(Context.get(a, FileSystemEnv.FileSystemEnv)).not.toBe(
+      Context.get(b, FileSystemEnv.FileSystemEnv),
     );
-    expect(Context.get(a, ObjectStorageEnv.ObjectStorage)).not.toBe(
-      Context.get(b, ObjectStorageEnv.ObjectStorage),
+    expect(Context.get(a, ObjectStorageEnv.ObjectStorageEnv)).not.toBe(
+      Context.get(b, ObjectStorageEnv.ObjectStorageEnv),
     );
-    expect(Context.get(a, ProcessEnv.Process)).not.toBe(Context.get(b, ProcessEnv.Process));
+    expect(Context.get(a, ProcessEnv.ProcessEnv)).not.toBe(Context.get(b, ProcessEnv.ProcessEnv));
   }).pipe(Effect.scoped, Effect.provide(Memenv.layer({ commands: [] })), Effect.runPromise);
 });
 
@@ -84,7 +84,7 @@ test.each([
   const environment = { BUILD: "a b" };
   const calls: Array<ProcessEnv.Command> = [];
 
-  const process: ProcessEnv.Process = {
+  const process: ProcessEnv.ProcessEnv = {
     spawn: (command) => {
       calls.push(command);
 
@@ -93,7 +93,7 @@ test.each([
   };
 
   const error = await Memenv.runShell(script, { shell, directory, environment }).pipe(
-    Effect.provideService(ProcessEnv.Process, process),
+    Effect.provideService(ProcessEnv.ProcessEnv, process),
     Effect.flip,
     Effect.runPromise,
   );

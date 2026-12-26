@@ -35,7 +35,7 @@ const infoOf = (info: FileInfo): FileSystemTypes.Info => {
   };
 };
 
-const make = (sandbox: Sandbox, runtime: BaseRuntimeContext): FileSystemEnv.FileSystem => ({
+const make = (sandbox: Sandbox, runtime: BaseRuntimeContext): FileSystemEnv.FileSystemEnv => ({
   stat: (path) =>
     inSandbox(runtime, sandbox.files.stat(path)).pipe(
       Effect.mapError(internal.errorOf(path)),
@@ -74,8 +74,8 @@ const make = (sandbox: Sandbox, runtime: BaseRuntimeContext): FileSystemEnv.File
 
 export const layer = (
   sandbox: Sandbox,
-): Layer.Layer<FileSystemEnv.FileSystem, never, RuntimeContext> =>
+): Layer.Layer<FileSystemEnv.FileSystemEnv, never, RuntimeContext> =>
   Layer.effect(
-    FileSystemEnv.FileSystem,
+    FileSystemEnv.FileSystemEnv,
     Effect.map(RuntimeContext, (runtime) => make(sandbox, runtime)),
   );

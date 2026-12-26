@@ -42,9 +42,9 @@ const entryOf = (
 
 export const layerObjectStorage = (
   bucket: string,
-): Layer.Layer<ObjectStorageEnv.ObjectStorage, never, S3Service> =>
+): Layer.Layer<ObjectStorageEnv.ObjectStorageEnv, never, S3Service> =>
   Layer.effect(
-    ObjectStorageEnv.ObjectStorage,
+    ObjectStorageEnv.ObjectStorageEnv,
     Effect.gen(function* () {
       const s3 = yield* S3Service;
 
@@ -126,9 +126,9 @@ export const layerObjectStorage = (
           s3
             .deleteObject({ Bucket: bucket, Key: key })
             .pipe(Effect.asVoid, Effect.mapError(errorOf(key))),
-      } satisfies ObjectStorageEnv.ObjectStorage;
+      } satisfies ObjectStorageEnv.ObjectStorageEnv;
     }),
   );
 
-export const layer = (bucket: string): Layer.Layer<ObjectStorageEnv.ObjectStorage> =>
+export const layer = (bucket: string): Layer.Layer<ObjectStorageEnv.ObjectStorageEnv> =>
   layerObjectStorage(bucket).pipe(Layer.provide(S3Service.defaultLayer));

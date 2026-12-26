@@ -20,7 +20,7 @@ cli((run) => {
   ])("$program works directly without a shell", ({ program, args, stdout }) =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/b", bytes("z\n"));
         yield* fs.write("/a", bytes("a\nb\nc\n"));
@@ -36,7 +36,7 @@ cli((run) => {
   test("mkdir, cp, mv and rm mutate the same tree seen by FileSystemEnv", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/source", bytes("content"));
 
@@ -57,7 +57,7 @@ cli((run) => {
   test("find walks only the requested subtree and respects literal path prefixes", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.makeDirectory("/a%_/sub", { recursive: true });
         yield* fs.makeDirectory("/abc");
@@ -87,7 +87,7 @@ cli((run) => {
   test("cat and redirection preserve binary data across a large same-sandbox pipeline", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
         const data = Uint8Array.from({ length: 2 * 1024 * 1024 + 1 }, (_, index) => index % 256);
 
         yield* fs.write("/input", data);
@@ -102,7 +102,7 @@ cli((run) => {
   test("wc counts bytes and newlines from a named file after it is overwritten", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/data", bytes("unused\n".repeat(4096)));
         yield* fs.write("/data", bytes("中\na\nz"));

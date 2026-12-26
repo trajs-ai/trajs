@@ -27,11 +27,11 @@ export interface ProcessHandle {
   readonly kill: (options?: ChildProcess.KillOptions) => Effect.Effect<void, ProcessError>;
 }
 
-export interface Process {
+export interface ProcessEnv {
   readonly spawn: (command: Command) => Effect.Effect<ProcessHandle, ProcessError, Scope>;
 }
 
-export const Process = Context.Service<Process, Process>("@trajs/env/Process");
+export const ProcessEnv = Context.Service<ProcessEnv, ProcessEnv>("@trajs/env/ProcessEnv");
 
 export class ProcessNotFound extends Schema.TaggedError<
   ProcessNotFound,
@@ -118,9 +118,9 @@ const errorOf = (program: string, error: PlatformError): ProcessError =>
     Match.orElse(() => ProcessError.failed(program, error)),
   );
 
-export const layer: Layer.Layer<Process, never, ChildProcessSpawner.ChildProcessSpawner> =
+export const layer: Layer.Layer<ProcessEnv, never, ChildProcessSpawner.ChildProcessSpawner> =
   Layer.effect(
-    Process,
+    ProcessEnv,
     Effect.gen(function* () {
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
 
@@ -161,8 +161,8 @@ export interface Result {
   readonly exit: Exit;
 }
 
-export const run = (command: Command): Effect.Effect<Result, ProcessError, Process> =>
-  Process.use((process) => process.spawn(command)).pipe(
+export const run = (command: Command): Effect.Effect<Result, ProcessError, ProcessEnv> =>
+  ProcessEnv.use((process) => process.spawn(command)).pipe(
     Effect.flatMap((process) =>
       Effect.all(
         {

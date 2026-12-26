@@ -24,7 +24,7 @@ const cd: Builtin = Effect.fnUntraced(function* (state, { args }) {
   if (target === undefined) return yield* failure("cd: OLDPWD not set");
 
   const path = resolve(state.directory, target);
-  const fs = yield* FileSystemEnv.FileSystem;
+  const fs = yield* FileSystemEnv.FileSystemEnv;
 
   if ((yield* fs.stat(path)).type !== "directory")
     return yield* FileSystemError.typeMismatch(path, "directory");

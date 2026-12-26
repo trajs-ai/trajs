@@ -18,7 +18,7 @@ export interface File {
   readonly truncate: (length?: number) => Effect.Effect<void, FileSystemError>;
 }
 
-export interface FileHandle {
+export interface FileHandleEnv {
   readonly open: (
     path: string,
     options?: {
@@ -27,7 +27,9 @@ export interface FileHandle {
   ) => Effect.Effect<File, FileSystemError, Scope>;
 }
 
-export const FileHandle = Context.Service<FileHandle, FileHandle>("@trajs/env/FileHandle");
+export const FileHandleEnv = Context.Service<FileHandleEnv, FileHandleEnv>(
+  "@trajs/env/FileHandleEnv",
+);
 
 const flagOf = (access: Access | undefined): EffectFileSystem.OpenFlag => {
   switch (access) {
@@ -50,8 +52,8 @@ const handleOf =
     truncate: (length) => file.truncate(length).pipe(Effect.mapError(internal.errorOf(path))),
   });
 
-export const layer: Layer.Layer<FileHandle, never, EffectFileSystem.FileSystem> = Layer.effect(
-  FileHandle,
+export const layer: Layer.Layer<FileHandleEnv, never, EffectFileSystem.FileSystem> = Layer.effect(
+  FileHandleEnv,
   Effect.gen(function* () {
     const host = yield* EffectFileSystem.FileSystem;
 

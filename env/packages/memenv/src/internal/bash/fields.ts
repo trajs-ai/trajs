@@ -13,7 +13,7 @@ export interface Piece {
 }
 
 const glob = Effect.fnUntraced(function* (directory: string, pattern: string) {
-  const fs = yield* FileSystemEnv.FileSystem;
+  const fs = yield* FileSystemEnv.FileSystemEnv;
   const parts = pattern.split("/");
   let paths = [pattern.startsWith("/") ? "/" : ""];
 

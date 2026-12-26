@@ -13,7 +13,7 @@ import { cut, sort, tr, uniq } from "#/internal/commands/text.ts";
 import { wc } from "#/internal/commands/wc.ts";
 import type { Storage } from "#/internal/storage.ts";
 
-const utilities: ReadonlyArray<Command.Command<FileSystemEnv.FileSystem | Storage>> = [
+const utilities: ReadonlyArray<Command.Command<FileSystemEnv.FileSystemEnv | Storage>> = [
   echo,
   printf,
   pwd,

@@ -38,7 +38,7 @@ const ApplyPatch = ToolExtension.make({
 export const applyPatchKit = ToolExtensionKit.make(ApplyPatch);
 
 export const plugin = ToolPlugin.make(packageName, "apply-patch", applyPatchKit, {
-  dependencies: [FileSystemEnv.FileSystem],
+  dependencies: [FileSystemEnv.FileSystemEnv],
 });
 
 const failureOf = (message: string) => ({

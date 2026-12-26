@@ -26,10 +26,10 @@ const Status = Data.taggedEnum<ProcessEnv.Exit>();
 export const make = <R>(
   commands: Registry<R>,
   services: Context.Context<Dependencies<R> | Storage>,
-  sandbox: Context.Context<FileSystemEnv.FileSystem | ObjectStorageEnv.ObjectStorage>,
+  sandbox: Context.Context<FileSystemEnv.FileSystemEnv | ObjectStorageEnv.ObjectStorageEnv>,
   scope: Scope.Scope,
-): ProcessEnv.Process => {
-  const process: ProcessEnv.Process = {
+): ProcessEnv.ProcessEnv => {
+  const process: ProcessEnv.ProcessEnv = {
     spawn: Effect.fnUntraced(function* ({ program, args = [], directory = "/", environment = {} }) {
       if (Predicate.isTagged(scope.state, "Closed")) {
         return yield* ProcessEnv.ProcessError.unavailable(program, "Sandbox closed");
@@ -53,7 +53,7 @@ export const make = <R>(
       let signal: ChildProcess.Signal | undefined;
 
       const task = Effect.gen(function* () {
-        const context = Context.add(sandbox, ProcessEnv.Process, process).pipe(
+        const context = Context.add(sandbox, ProcessEnv.ProcessEnv, process).pipe(
           Context.add(Stdio.Stdio, io),
           Context.add(Scope.Scope, yield* Effect.scope),
         );

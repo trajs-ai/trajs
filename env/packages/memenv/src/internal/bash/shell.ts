@@ -13,7 +13,7 @@ export type Lookup<R> = (
   persist: (name: string) => void,
 ) => ((invocation: Command.Invocation) => Evaluation<R>) | undefined;
 
-export type Services<R> = R | FileSystemEnv.FileSystem | Storage;
+export type Services<R> = R | FileSystemEnv.FileSystemEnv | Storage;
 
 type Run<R> = ReturnType<Command.Run<Services<R>>>;
 

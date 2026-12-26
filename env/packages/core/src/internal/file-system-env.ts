@@ -1,7 +1,7 @@
 import * as Bytes from "@trajs/bytes/Bytes";
 import { Clock, Effect, Option, Order, Stream } from "effect";
 
-import type { FileSystem } from "#/FileSystemEnv.ts";
+import type { FileSystemEnv } from "#/FileSystemEnv.ts";
 import { FileSystemError } from "#/FileSystemError.ts";
 
 type Entry =
@@ -48,7 +48,7 @@ const parsePath = (path: string) => {
   return { segments, name, directoryOnly };
 };
 
-export const makeMemory: Effect.Effect<FileSystem> = Effect.gen(function* () {
+export const makeMemory: Effect.Effect<FileSystemEnv> = Effect.gen(function* () {
   const root = new Directory(yield* Clock.currentTimeMillis);
 
   // Successful lookups stay synchronous so another fiber cannot interleave a mutation.
@@ -182,5 +182,5 @@ export const makeMemory: Effect.Effect<FileSystem> = Effect.gen(function* () {
 
       parent.set(name, { type: "file", data: new Uint8Array(data), modifiedAt: now });
     }),
-  } satisfies FileSystem;
+  } satisfies FileSystemEnv;
 });

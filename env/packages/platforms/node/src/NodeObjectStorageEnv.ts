@@ -28,9 +28,9 @@ const infoOf = (
 
 export const layerObjectStorage = (
   root: string,
-): Layer.Layer<ObjectStorageEnv.ObjectStorage, never, FileSystem.FileSystem> =>
+): Layer.Layer<ObjectStorageEnv.ObjectStorageEnv, never, FileSystem.FileSystem> =>
   Layer.effect(
-    ObjectStorageEnv.ObjectStorage,
+    ObjectStorageEnv.ObjectStorageEnv,
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const pathOfKey = pathOf(root);
@@ -109,9 +109,9 @@ export const layerObjectStorage = (
               Effect.mapError(errorOf(key)),
             );
           }),
-      } satisfies ObjectStorageEnv.ObjectStorage;
+      } satisfies ObjectStorageEnv.ObjectStorageEnv;
     }),
   );
 
-export const layer = (root: string): Layer.Layer<ObjectStorageEnv.ObjectStorage> =>
+export const layer = (root: string): Layer.Layer<ObjectStorageEnv.ObjectStorageEnv> =>
   layerObjectStorage(root).pipe(Layer.provide(NodeFileSystem.layer));

@@ -15,7 +15,7 @@ cli((run) => {
   test("mkdir -p creates multiple relative paths and accepts existing parents", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
         const directory = "/work";
 
         yield* fs.makeDirectory(directory);
@@ -34,7 +34,7 @@ cli((run) => {
   test("mkdir without -p refuses a missing parent and an existing directory", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         expectFailure(yield* ProcessEnv.run({ program: "mkdir", args: ["a/b"] }), "a/b");
         expect(yield* FileSystemEnv.exists("/a")).toBe(false);
@@ -62,7 +62,7 @@ cli((run) => {
   test("rm -f ignores absent paths and -- protects names starting with a dash", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/-r", bytes("literal"));
         yield* fs.write("/note", bytes("data"));
@@ -80,7 +80,7 @@ cli((run) => {
   ])("rm $flag must leave the file intact when $reason", ({ flag, code }) =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/note", bytes("keep"));
 
@@ -98,7 +98,7 @@ cli((run) => {
   test.each(["empty", "nonempty"])("rm -f protects a directory (%s) without -r", (name) =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.makeDirectory("/dir");
 
@@ -118,7 +118,7 @@ cli((run) => {
   test("rm -r removes only the requested tree", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.makeDirectory("/a/sub", { recursive: true });
         yield* fs.write("/a/sub/file", bytes("delete"));
@@ -132,7 +132,7 @@ cli((run) => {
   test("cp -r merges a tree into an existing directory and preserves empty directories", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.makeDirectory("/src/sub/empty", { recursive: true });
         yield* fs.write("/src/sub/.config", bytes("new"));
@@ -149,7 +149,7 @@ cli((run) => {
   test("cp -rn skips existing files but copies new siblings into the same subtree", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.makeDirectory("/src/sub", { recursive: true });
         yield* fs.write("/src/sub/old", bytes("conflict"));
@@ -166,7 +166,7 @@ cli((run) => {
   test("cp without a recursive flag refuses a directory without creating the target", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.makeDirectory("/src");
         expectFailure(yield* ProcessEnv.run({ program: "cp", args: ["src", "out"] }), "src");
@@ -178,7 +178,7 @@ cli((run) => {
     test(program + " -n skips a conflicting target and continues with the next source", () =>
       run(
         Effect.gen(function* () {
-          const fs = yield* FileSystemEnv.FileSystem;
+          const fs = yield* FileSystemEnv.FileSystemEnv;
 
           yield* fs.makeDirectory("/out");
           yield* fs.write("/out/a", bytes("old"));
@@ -196,7 +196,7 @@ cli((run) => {
     test(program + " -n transfers the file when the destination is absent", () =>
       run(
         Effect.gen(function* () {
-          const fs = yield* FileSystemEnv.FileSystem;
+          const fs = yield* FileSystemEnv.FileSystemEnv;
 
           yield* fs.write("/data", bytes("new"));
           expectResult(yield* ProcessEnv.run({ program, args: ["-n", "data", "dest"] }), "");
@@ -209,7 +209,7 @@ cli((run) => {
     test(program + " -n preserves both files when the target already exists", () =>
       run(
         Effect.gen(function* () {
-          const fs = yield* FileSystemEnv.FileSystem;
+          const fs = yield* FileSystemEnv.FileSystemEnv;
 
           yield* fs.makeDirectory("/out");
           yield* fs.write("/data", bytes("new"));
@@ -224,7 +224,7 @@ cli((run) => {
     test(program + " -f replaces the destination and treats -n after -- as a file", () =>
       run(
         Effect.gen(function* () {
-          const fs = yield* FileSystemEnv.FileSystem;
+          const fs = yield* FileSystemEnv.FileSystemEnv;
 
           yield* fs.write("/-n", bytes("new"));
           yield* fs.write("/dest", bytes("old"));
@@ -238,7 +238,7 @@ cli((run) => {
     test(program + " rejects an unknown option even when a file has the same name", () =>
       run(
         Effect.gen(function* () {
-          const fs = yield* FileSystemEnv.FileSystem;
+          const fs = yield* FileSystemEnv.FileSystemEnv;
 
           yield* fs.write("/--invalid", bytes("source"));
           yield* fs.write("/dest", bytes("keep"));
@@ -255,7 +255,7 @@ cli((run) => {
     test(program + " uses the source basename for a directory destination", () =>
       run(
         Effect.gen(function* () {
-          const fs = yield* FileSystemEnv.FileSystem;
+          const fs = yield* FileSystemEnv.FileSystemEnv;
           const data = Uint8Array.of(255, 0, 10, 128);
 
           yield* fs.makeDirectory("/work/out", { recursive: true });
@@ -273,7 +273,7 @@ cli((run) => {
     test(program + " rejects aliases of the same file without changing it", () =>
       run(
         Effect.gen(function* () {
-          const fs = yield* FileSystemEnv.FileSystem;
+          const fs = yield* FileSystemEnv.FileSystemEnv;
 
           yield* fs.write("/original", bytes("keep"));
           expectFailure(
@@ -288,7 +288,7 @@ cli((run) => {
     test(program + " leaves the destination intact if the source is missing", () =>
       run(
         Effect.gen(function* () {
-          const fs = yield* FileSystemEnv.FileSystem;
+          const fs = yield* FileSystemEnv.FileSystemEnv;
 
           yield* fs.write("/dest", bytes("keep"));
           expectFailure(yield* ProcessEnv.run({ program, args: ["missing", "dest"] }), "missing");
@@ -300,7 +300,7 @@ cli((run) => {
     test(program + " replaces an existing file and preserves the source only for a copy", () =>
       run(
         Effect.gen(function* () {
-          const fs = yield* FileSystemEnv.FileSystem;
+          const fs = yield* FileSystemEnv.FileSystemEnv;
 
           yield* fs.write("/src", bytes("new"));
           yield* fs.write("/dest", bytes("old long content"));
@@ -315,7 +315,7 @@ cli((run) => {
     test(program + " transfers a directory tree without touching similarly named siblings", () =>
       run(
         Effect.gen(function* () {
-          const fs = yield* FileSystemEnv.FileSystem;
+          const fs = yield* FileSystemEnv.FileSystemEnv;
           const args = program === "cp" ? ["-R", "a", "new"] : ["a", "new"];
 
           yield* fs.makeDirectory("/a/sub", { recursive: true });

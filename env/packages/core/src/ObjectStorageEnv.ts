@@ -10,7 +10,7 @@ export interface Entry extends Info {
   readonly key: string;
 }
 
-export interface ObjectStorage {
+export interface ObjectStorageEnv {
   readonly stat: (key: string) => Effect.Effect<Info, ObjectStorageError>;
 
   readonly list: (options?: {
@@ -24,12 +24,12 @@ export interface ObjectStorage {
   readonly remove: (key: string) => Effect.Effect<void, ObjectStorageError>;
 }
 
-export const ObjectStorage = Context.Service<ObjectStorage, ObjectStorage>()(
-  "@trajs/env/ObjectStorage",
+export const ObjectStorageEnv = Context.Service<ObjectStorageEnv, ObjectStorageEnv>()(
+  "@trajs/env/ObjectStorageEnv",
 );
 
-export const layer: Layer.Layer<ObjectStorage> = Layer.effect(
-  ObjectStorage,
+export const layer: Layer.Layer<ObjectStorageEnv> = Layer.effect(
+  ObjectStorageEnv,
   Effect.die("Not implemented"),
 );
 
@@ -94,8 +94,8 @@ export class ObjectStorageError extends Data.TaggedError("ObjectStorageError")<{
   }
 }
 
-export const exists = (key: string): Effect.Effect<boolean, ObjectStorageError, ObjectStorage> =>
-  ObjectStorage.use((storage) => storage.stat(key)).pipe(
+export const exists = (key: string): Effect.Effect<boolean, ObjectStorageError, ObjectStorageEnv> =>
+  ObjectStorageEnv.use((storage) => storage.stat(key)).pipe(
     Effect.as(true),
     Effect.catchReason("ObjectStorageError", "ObjectStorageNotFound", () => Effect.succeed(false)),
   );

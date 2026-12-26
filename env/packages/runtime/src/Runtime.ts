@@ -24,9 +24,9 @@ export interface StartOptions<C extends RuntimeCapability = RuntimeCapability> {
 
 export interface Instance {
   readonly id: string;
-  readonly process: ProcessEnv.Process;
-  readonly fileSystem: FileSystemEnv.FileSystem;
-  readonly fileHandle: FileHandleEnv.FileHandle;
+  readonly process: ProcessEnv.ProcessEnv;
+  readonly fileSystem: FileSystemEnv.FileSystemEnv;
+  readonly fileHandle: FileHandleEnv.FileHandleEnv;
   readonly wait: Effect.Effect<ProcessEnv.Exit, InstanceError>;
   readonly stop: Effect.Effect<void, InstanceError>;
 }
@@ -56,7 +56,7 @@ const requirements = (
   return required;
 };
 
-const probe = (processHost: ProcessEnv.Process, [program, ...args]: Snapshot["start"]["cmd"]) =>
+const probe = (processHost: ProcessEnv.ProcessEnv, [program, ...args]: Snapshot["start"]["cmd"]) =>
   Effect.gen(function* () {
     const process = yield* processHost.spawn({ program, args });
 

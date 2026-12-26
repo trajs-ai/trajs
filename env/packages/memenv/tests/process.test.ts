@@ -34,7 +34,7 @@ const live = Memenv.layer({ commands: [copy, inspect] });
 test("spawn passes literal arguments, cwd and environment without shell expansion", () =>
   inSandbox(
     Effect.gen(function* () {
-      const fs = yield* FileSystemEnv.FileSystem;
+      const fs = yield* FileSystemEnv.FileSystemEnv;
       const args = ["", "*.txt", "a b", "$BUILD", ">", "a;b"];
 
       yield* fs.makeDirectory("/work");
@@ -69,7 +69,7 @@ test("a direct invocation defaults to root, empty arguments and no previous call
 test("unknown executables fail spawn with ProcessNotFound", () =>
   inSandbox(
     Effect.gen(function* () {
-      const process = yield* ProcessEnv.Process;
+      const process = yield* ProcessEnv.ProcessEnv;
       const program = "no-such-command";
       const error = yield* process.spawn({ program }).pipe(Effect.flip);
 
@@ -85,7 +85,7 @@ test("ProcessEnv.run sends EOF when there is no input", async () => {
 test("spawn transports arbitrary bytes and closes each stream independently", () =>
   inSandbox(
     Effect.gen(function* () {
-      const process = yield* ProcessEnv.Process;
+      const process = yield* ProcessEnv.ProcessEnv;
       const handle = yield* process.spawn({ program: "copy" });
       const input = Uint8Array.from([0, 0xff, 0xe4, 0xb8, 0xad, 10, 0]);
 
@@ -122,7 +122,7 @@ test("stdout is readable before the producer exits", async () => {
 
   await inSandbox(
     Effect.gen(function* () {
-      const process = yield* ProcessEnv.Process;
+      const process = yield* ProcessEnv.ProcessEnv;
       const handle = yield* process.spawn({ program: wait.name });
 
       const result = yield* Effect.all(
@@ -167,7 +167,7 @@ test.each([undefined, "SIGKILL"] as const)(
 
     await inSandbox(
       Effect.gen(function* () {
-        const process = yield* ProcessEnv.Process;
+        const process = yield* ProcessEnv.ProcessEnv;
         const handle = yield* process.spawn({ program: "block" });
 
         yield* Deferred.await(started);
@@ -189,7 +189,7 @@ test("closing a spawn scope stops its command and leaves the sandbox alive", asy
 
   await inSandbox(
     Effect.gen(function* () {
-      const process = yield* ProcessEnv.Process;
+      const process = yield* ProcessEnv.ProcessEnv;
 
       yield* Effect.gen(function* () {
         yield* process.spawn({ program: "block" });
@@ -213,7 +213,7 @@ test("closing the sandbox also stops processes whose caller scope is still open"
     yield* Effect.gen(function* () {
       const env = yield* memenv.create();
 
-      yield* ProcessEnv.Process.use((process) => process.spawn({ program: "block" })).pipe(
+      yield* ProcessEnv.ProcessEnv.use((process) => process.spawn({ program: "block" })).pipe(
         Effect.provideContext(env),
         Effect.provideService(Scope.Scope, caller),
       );

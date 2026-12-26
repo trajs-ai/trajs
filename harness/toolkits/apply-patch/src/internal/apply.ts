@@ -30,7 +30,7 @@ const encoder = new TextEncoder();
 
 const failed = (reason: string) => new ApplyPatchFailed({ reason });
 
-type ApplyEnvironment = FileSystemEnv.FileSystem;
+type ApplyEnvironment = FileSystemEnv.FileSystemEnv;
 
 const readText = (path: string): Effect.Effect<string, ApplyPatchFailed, ApplyEnvironment> =>
   FileSystemEnv.read(path).pipe(
@@ -52,11 +52,11 @@ const writeText = (
   contents: string,
 ): Effect.Effect<void, ApplyPatchFailed, ApplyEnvironment> => {
   const bytes = encoder.encode(contents);
-  const write = FileSystemEnv.FileSystem.use((fs) => fs.write(path, bytes));
+  const write = FileSystemEnv.FileSystemEnv.use((fs) => fs.write(path, bytes));
 
   return write.pipe(
     Effect.catchReason("FileSystemError", "FileSystemNotFound", () =>
-      FileSystemEnv.FileSystem.use((fs) =>
+      FileSystemEnv.FileSystemEnv.use((fs) =>
         fs.makeDirectory(parentOf(path), { recursive: true }).pipe(Effect.andThen(write)),
       ),
     ),
@@ -68,12 +68,12 @@ const remove = (
   path: string,
   action: string,
 ): Effect.Effect<void, ApplyPatchFailed, ApplyEnvironment> =>
-  FileSystemEnv.FileSystem.use((fs) => fs.stat(path)).pipe(
+  FileSystemEnv.FileSystemEnv.use((fs) => fs.stat(path)).pipe(
     Effect.mapError((error) => failed(`${action} ${path}: ${error.message}`)),
     Effect.flatMap((info): Effect.Effect<void, ApplyPatchFailed, ApplyEnvironment> =>
       info.type === "directory"
         ? Effect.fail(failed(`${action} ${path}: path is a directory`))
-        : FileSystemEnv.FileSystem.use((fs) => fs.remove(path, { recursive: false })).pipe(
+        : FileSystemEnv.FileSystemEnv.use((fs) => fs.remove(path, { recursive: false })).pipe(
             Effect.mapError((error) => failed(`${action} ${path}: ${error.message}`)),
           ),
     ),

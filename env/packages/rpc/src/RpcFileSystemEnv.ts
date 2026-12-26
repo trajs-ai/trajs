@@ -39,22 +39,25 @@ export const fileSystemRpc = RpcGroup.make(
 );
 
 export const handlerLayer = fileSystemRpc.toLayer({
-  stat: ({ path }) => FileSystemEnv.FileSystem.use((fileSystem) => fileSystem.stat(path)),
+  stat: ({ path }) => FileSystemEnv.FileSystemEnv.use((fileSystem) => fileSystem.stat(path)),
   readDirectory: ({ path }) =>
-    FileSystemEnv.FileSystem.use((fileSystem) => fileSystem.readDirectory(path)),
+    FileSystemEnv.FileSystemEnv.use((fileSystem) => fileSystem.readDirectory(path)),
   makeDirectory: ({ path, recursive }) =>
-    FileSystemEnv.FileSystem.use((fileSystem) => fileSystem.makeDirectory(path, { recursive })),
+    FileSystemEnv.FileSystemEnv.use((fileSystem) => fileSystem.makeDirectory(path, { recursive })),
   remove: ({ path, recursive }) =>
-    FileSystemEnv.FileSystem.use((fileSystem) => fileSystem.remove(path, { recursive })),
+    FileSystemEnv.FileSystemEnv.use((fileSystem) => fileSystem.remove(path, { recursive })),
   rename: ({ from, to }) =>
-    FileSystemEnv.FileSystem.use((fileSystem) => fileSystem.rename(from, to)),
+    FileSystemEnv.FileSystemEnv.use((fileSystem) => fileSystem.rename(from, to)),
   read: ({ path }) => FileSystemEnv.read(path),
   write: ({ path, data }) =>
-    FileSystemEnv.FileSystem.use((fileSystem) => fileSystem.write(path, data)),
+    FileSystemEnv.FileSystemEnv.use((fileSystem) => fileSystem.write(path, data)),
 });
 
-export const serverLayer: Layer.Layer<never, never, FileSystemEnv.FileSystem | RpcServer.Protocol> =
-  RpcServer.layer(fileSystemRpc).pipe(Layer.provide(handlerLayer));
+export const serverLayer: Layer.Layer<
+  never,
+  never,
+  FileSystemEnv.FileSystemEnv | RpcServer.Protocol
+> = RpcServer.layer(fileSystemRpc).pipe(Layer.provide(handlerLayer));
 
 export type Client = RpcClient.FromGroup<typeof fileSystemRpc, RpcClientError>;
 
@@ -75,8 +78,8 @@ const errorOf =
       Match.orElse((error) => error),
     );
 
-export const layer: Layer.Layer<FileSystemEnv.FileSystem, never, Client> = Layer.effect(
-  FileSystemEnv.FileSystem,
+export const layer: Layer.Layer<FileSystemEnv.FileSystemEnv, never, Client> = Layer.effect(
+  FileSystemEnv.FileSystemEnv,
   Effect.gen(function* () {
     const client = yield* Client;
 

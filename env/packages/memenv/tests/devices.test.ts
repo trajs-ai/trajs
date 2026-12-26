@@ -131,7 +131,7 @@ echo "$?"
   test("device redirects stream binary data without creating files in the sandbox", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
         const data = Uint8Array.from({ length: 1024 * 1024 + 1 }, (_, index) => index % 256);
 
         yield* fs.write("/input", data);

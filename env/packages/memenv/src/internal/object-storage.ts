@@ -22,7 +22,7 @@ export const make = (
   objects: ReturnType<typeof Objects.make>,
   blocks: ReturnType<typeof Blocks.make>,
   transaction: SqlClient["withTransaction"],
-): ObjectStorageEnv.ObjectStorage => {
+): ObjectStorageEnv.ObjectStorageEnv => {
   const lookup = Effect.fnUntraced(function* (key: string) {
     if (!key) return yield* ObjectStorageError.invalidKey(key);
 

@@ -22,7 +22,7 @@ cli((run) => {
   ] as const)("grep %s agrees for a file, input redirection and a pipe", (flags, stdout, code) =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/build.log", bytes(log));
 
@@ -38,7 +38,7 @@ cli((run) => {
   test("grep matches literals spanning block boundaries once and keeps original line numbers", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
         const prefix = "x".repeat(1024 * 1024 - 2);
         const input = prefix + "ERROR here\n\nINFO\nERROR next ERROR\n";
         const expected = "1:" + prefix + "ERROR here\n4:ERROR next ERROR\n";
@@ -55,7 +55,7 @@ cli((run) => {
   test("grep scans late matches after many blocks with no candidates", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
         const input = "INFO ok\n".repeat(262144) + "命中\n";
 
         yield* fs.write("/large", bytes(input));
@@ -66,7 +66,7 @@ cli((run) => {
   test("multiple files keep argument order and restart line numbers", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/a", bytes("one\nhit a\n"));
         yield* fs.write("/b", bytes("hit b\n"));
@@ -77,7 +77,7 @@ cli((run) => {
   test("a missing file produces a diagnostic and status 2 even when another file matches", () =>
     run(
       Effect.gen(function* () {
-        const fs = yield* FileSystemEnv.FileSystem;
+        const fs = yield* FileSystemEnv.FileSystemEnv;
 
         yield* fs.write("/ok", bytes("hit\n"));
 

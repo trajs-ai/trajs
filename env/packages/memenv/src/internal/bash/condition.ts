@@ -33,7 +33,7 @@ const stat = <R>(state: State<R>, name: string) => {
   if (path === "/dev/null" || path === "/dev/stdin" || path === "/dev/stdout")
     return Effect.succeed({ type: "device", size: 0 });
 
-  return FileSystemEnv.FileSystem.use((fs) => fs.stat(path)).pipe(
+  return FileSystemEnv.FileSystemEnv.use((fs) => fs.stat(path)).pipe(
     Effect.catchTag("FileSystemError", () => Effect.undefined),
   );
 };
