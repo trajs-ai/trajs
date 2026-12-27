@@ -20,6 +20,7 @@ import { type ChildProcess, ChildProcessSpawner } from "effect/process";
 import type * as Command from "#/Command.ts";
 import type { Services } from "#/internal/bash/shell.ts";
 import * as Pipe from "#/internal/pipe.ts";
+import * as Temp from "#/internal/temp.ts";
 
 const Status = Data.taggedEnum<ProcessEnv.Exit>();
 
@@ -110,7 +111,12 @@ export const make = (
   });
 
   const process: ProcessEnv.ProcessEnv = {
-    spawn: Effect.fnUntraced(function* ({ program, args = [], directory = "/", environment = {} }) {
+    spawn: Effect.fnUntraced(function* ({
+      program,
+      args = [],
+      directory = "/",
+      environment = Temp.environment(),
+    }) {
       if (Predicate.isTagged(scope.state, "Closed")) {
         return yield* ProcessEnv.ProcessError.unavailable(program, "Process environment closed");
       }

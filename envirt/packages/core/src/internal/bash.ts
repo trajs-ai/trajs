@@ -1,4 +1,4 @@
-import { type FileHandleEnv, type FileSystemEnv, ProcessEnv } from "@trajs/env";
+import { type FileHandleEnv, FileSystemEnv, ProcessEnv } from "@trajs/env";
 import { Context, Effect, type Scope, type Stdio } from "effect";
 
 import type * as Bash from "#/Bash.ts";
@@ -35,6 +35,7 @@ export const make = <R>(
     runs.set("ls", (invocation) => Coreutils.ls(invocation).pipe(withWriter));
     runs.set("cat", (invocation) => Coreutils.cat(invocation).pipe(withWriter));
     runs.set("mkdir", (invocation) => Coreutils.mkdir(invocation).pipe(withWriter));
+    runs.set("mktemp", (invocation) => Coreutils.mktemp(invocation).pipe(withWriter));
     runs.set("rm", (invocation) => Coreutils.rm(invocation).pipe(withWriter));
     runs.set("mv", (invocation) => Coreutils.mv(invocation).pipe(withWriter));
     runs.set("cp", (invocation) => Coreutils.cp(invocation).pipe(withWriter));
@@ -67,6 +68,18 @@ export const make = <R>(
           );
         }).pipe(withWriter),
       );
+    }
+
+    const fs = yield* FileSystemEnv.FileSystemEnv;
+
+    for (const path of ["/tmp", "/var/tmp"]) {
+      yield* fs
+        .makeDirectory(path, { recursive: true })
+        .pipe(
+          Effect.mapError((cause) =>
+            EnvirtError.processFailed(ProcessEnv.ProcessError.failed("bash", cause)),
+          ),
+        );
     }
 
     return Context.make(ProcessEnv.ProcessEnv, process).pipe(Context.add(Sessions, sessions));

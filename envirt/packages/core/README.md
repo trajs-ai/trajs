@@ -97,7 +97,7 @@ When using `Bash.layer` directly, provide that service alongside the files.
 
 ## Bundled commands
 
-`Bash.layer()` already includes `ls`, `cat`, `mkdir`, `rm`, `mv` and `cp`.
+`Bash.layer()` already includes `ls`, `cat`, `mkdir`, `mktemp`, `rm`, `mv` and `cp`.
 Pass `Command.coreutils` to register the additional commands together.
 
 ```ts
@@ -134,13 +134,38 @@ the current directory and `rg pattern -` to search piped input.
 The [WASM modules](./wasm/README.md) ship with this package. Both
 `NodeBash.layer` and `BunBash.layer` can run them without downloading tools.
 
+### Temporary files
+
+`Bash.layer()` creates `/tmp` and `/var/tmp` in the supplied filesystem and
+keeps existing contents. Shells export `TMPDIR`, `TMP` and `TEMP`. Missing
+values default to the first nonempty value in that order, or `/tmp`.
+Create custom directories before using them. Direct `ProcessEnv.spawn` calls
+receive the defaults when the caller omits `environment`.
+
+```bash
+d=$(mktemp -d) && f=$(mktemp -p "$d" log.XXXXXX) && echo ok > "$f" && cat "$f" && rm -rf "$d"
+```
+
+`mktemp` creates an empty file and prints its path. With no template it uses
+`tmp.XXXXXXXXXX` in the temporary directory. An explicit template is relative
+to the working directory unless absolute or used with `-p DIR`, `--tmpdir[=DIR]`
+or `-t`. Use at least three consecutive `X` characters in the final component.
+Use `-d` for directories, `--suffix=.txt` to append a suffix, `-q` to silence
+creation errors and `-u` to print a name without reserving it.
+
+Files and directories created by scripts stay on the shared filesystem until
+removed. The memory and host directory layers support exclusive file creation.
+Custom filesystems must implement `createFile` with the same guarantee for
+`mktemp` and `fs.makeTempFile` to create files.
+
 ### TypeScript and QuickJS
 
 `ts main.ts` strictly type checks the entry and its imports before running
 the emitted JavaScript in QuickJS. It uses fixed compiler options independent
 of `tsconfig.json`. Use explicit relative imports such as `import "./lib.ts"`.
 If compilation fails, `ts` returns the compiler's status without running any
-code. Each invocation removes its temporary output directory on exit.
+code. Each invocation creates a private output directory under the selected
+temporary directory and removes it on exit.
 
 `tsc` runs the TypeScript Go compiler through `Command.Wasi`. It uses the
 virtual working directory to find `tsconfig.json` and preserves the compiler's
@@ -183,6 +208,7 @@ for string paths. Use `await` for file operations and `for await` for directory 
 | `readTextFile(path)`, `writeTextFile(path, text)` | Read or replace a UTF-8 text file.                                                                    |
 | `readFile(path)`, `writeFile(path, bytes)`        | Read or replace a file as a `Uint8Array`.                                                             |
 | `mkdir(path, options?)`, `remove(path, options?)` | Create a directory or remove an entry. Pass `{ recursive: true }` to create parents or remove a tree. |
+| `makeTempFile(options?)`, `makeTempDir(options?)` | Create a file or directory and return its absolute path. Options are `dir`, `prefix` and `suffix`.    |
 | `rename(oldPath, newPath)`                        | Move a file or directory.                                                                             |
 | `readDir(path)`                                   | Iterate over a directory snapshot with `name`, `isFile` and `isDirectory`.                            |
 | `stat(path)`                                      | Return `isFile`, `isDirectory`, `size` in bytes and `mtime` as a `Date` or `null`.                    |

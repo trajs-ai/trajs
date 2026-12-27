@@ -5,6 +5,7 @@ import { Data, type Effect } from "effect";
 
 import type * as Command from "#/Command.ts";
 import { diagnostic } from "#/internal/cli.ts";
+import * as Temp from "#/internal/temp.ts";
 
 export type Lookup = (
   name: string,
@@ -79,20 +80,24 @@ export const child = ({ shell, args, inFunction }: State): State => ({
 });
 
 export const make = (
-  { directory = "/", environment = {} }: Pick<ProcessEnv.Command, "directory" | "environment"> = {},
+  { directory = "/", environment }: Pick<ProcessEnv.Command, "directory" | "environment"> = {},
   name = "bash",
   args: ReadonlyArray<string> = [],
-): Shell => ({
-  directory: resolve("/", directory),
-  exported: new Set(Object.keys(environment)),
-  variables: new Map(Object.entries(environment)),
-  functions: new Map(),
-  arrays: new Map(),
-  name,
-  args,
-  status: 0,
-  exited: false,
-});
+): Shell => {
+  const variables = new Map(Object.entries(Temp.environment(environment)));
+
+  return {
+    directory: resolve("/", directory),
+    exported: new Set(variables.keys()),
+    variables,
+    functions: new Map(),
+    arrays: new Map(),
+    name,
+    args,
+    status: 0,
+    exited: false,
+  };
+};
 
 const lookup = ({ shell, args }: State, name: string) => {
   switch (name) {

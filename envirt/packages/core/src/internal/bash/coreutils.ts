@@ -1,10 +1,11 @@
 import { resolve } from "node:path/posix";
 
-import { FileHandleEnv, FileSystemEnv, FileSystemError } from "@trajs/env";
+import { FileHandleEnv, FileSystemEnv, FileSystemError, type FileSystemTypes } from "@trajs/env";
 import { Effect, Predicate, Stdio, Stream } from "effect";
 
 import * as Command from "#/Command.ts";
 import { diagnostic } from "#/internal/cli.ts";
+import * as Temp from "#/internal/temp.ts";
 
 export const ls: Command.Run<FileSystemEnv.FileSystemEnv> = Effect.fnUntraced(function* ({
   args,
@@ -86,6 +87,104 @@ export const mkdir: Command.Run<FileSystemEnv.FileSystemEnv> = Effect.fnUntraced
   }
 
   return status;
+});
+
+export const mktemp: Command.Run<FileSystemEnv.FileSystemEnv> = Effect.fnUntraced(function* ({
+  args,
+  directory,
+  environment,
+}) {
+  const fail = (message: string) => diagnostic("mktemp", message);
+  const temp = Temp.directory(environment);
+  let type: FileSystemTypes.EntryType = "file";
+  let quiet = false;
+  let dryRun = false;
+  let singleComponent = false;
+  let parent: string | undefined;
+  let suffix: string | undefined;
+  let template: string | undefined;
+  let operands = false;
+
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+
+    if (operands || arg === "-" || !arg.startsWith("-")) {
+      if (template !== undefined) return yield* fail("extra operand: " + arg);
+
+      template = arg;
+    } else if (arg === "--") operands = true;
+    else if (arg === "--directory") type = "directory";
+    else if (arg === "--dry-run") dryRun = true;
+    else if (arg === "--quiet") quiet = true;
+    else if (arg === "--tmpdir") parent = temp;
+    else if (arg.startsWith("--tmpdir=")) parent = arg.slice(9) || temp;
+    else if (arg.startsWith("--suffix=")) suffix = arg.slice(9);
+    else if (arg === "--suffix") {
+      if (++i === args.length) return yield* fail("missing argument for --suffix");
+
+      suffix = args[i];
+    } else {
+      for (let j = 1; j < arg.length; j++) {
+        const flag = arg[j];
+
+        if (flag === "d") type = "directory";
+        else if (flag === "u") dryRun = true;
+        else if (flag === "q") quiet = true;
+        else if (flag === "t") singleComponent = true;
+        else if (flag === "p") {
+          parent = arg.slice(j + 1) || args[++i];
+
+          if (parent === undefined) return yield* fail("missing argument for -p");
+
+          if (!parent) parent = temp;
+
+          break;
+        } else return yield* fail("invalid option: " + arg);
+      }
+    }
+  }
+
+  if (template === undefined) {
+    template = "tmp.XXXXXXXXXX";
+    parent ??= temp;
+  }
+
+  if (singleComponent) {
+    if (template.includes("/")) return yield* fail("template contains a directory separator");
+
+    parent = environment.TMPDIR || parent || temp;
+  }
+
+  if (parent !== undefined && template.startsWith("/"))
+    return yield* fail("template must be relative with --tmpdir");
+
+  const end = suffix === undefined ? template.lastIndexOf("X") + 1 : template.length;
+  let start = end;
+
+  while (template[start - 1] === "X") start--;
+
+  if (end - start < 3) return yield* fail("too few X's in template: " + template);
+
+  suffix ??= template.slice(end);
+
+  if (suffix.includes("/")) return yield* fail("suffix contains a directory separator");
+
+  const fs = yield* FileSystemEnv.FileSystemEnv;
+
+  return yield* Temp.create(fs, directory, {
+    type,
+    parent,
+    prefix: template.slice(0, start),
+    length: end - start,
+    suffix,
+    dryRun,
+  }).pipe(
+    Effect.flatMap((name) => Command.write(name + "\n")),
+    Effect.as(0),
+    Effect.catchTag("FileSystemError", (error) =>
+      quiet ? Effect.succeed(1) : fail(error.message),
+    ),
+  );
 });
 
 export const rm: Command.Run<FileSystemEnv.FileSystemEnv> = Effect.fnUntraced(function* ({

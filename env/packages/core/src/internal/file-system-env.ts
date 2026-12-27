@@ -33,6 +33,14 @@ class Directory {
     this.children.set(name, entry);
   }
 
+  addFile(name: string, now: number, data = new Uint8Array()): MemoryFile {
+    const file: MemoryFile = { type: "file", data, modifiedAt: now };
+
+    this.set(name, file);
+
+    return file;
+  }
+
   remove(name: string, now: number): void {
     this.children.delete(name);
     this.modifiedAt = now;
@@ -123,18 +131,12 @@ export const makeMemory: Effect.Effect<FileSystemEnv> = Effect.gen(function* () 
 
     const content = data ? new Uint8Array(data) : new Uint8Array();
 
-    if (entry) {
-      entry.data = content;
-      entry.modifiedAt = now;
+    if (!entry) return parent.addFile(name, now, content);
 
-      return entry;
-    }
+    entry.data = content;
+    entry.modifiedAt = now;
 
-    const file: MemoryFile = { type: "file", data: content, modifiedAt: now };
-
-    parent.set(name, file);
-
-    return file;
+    return entry;
   });
 
   const fs: FileSystemEnv = {
@@ -155,6 +157,16 @@ export const makeMemory: Effect.Effect<FileSystemEnv> = Effect.gen(function* () 
       return Array.from(entry.children, ([name, child]) => ({ name, type: child.type })).sort(
         (left, right) => Order.String(left.name, right.name),
       );
+    }),
+    createFile: Effect.fnUntraced(function* (path) {
+      const now = yield* Clock.currentTimeMillis;
+      const { parent, name, entry, directoryOnly } = yield* lookup(path);
+
+      if (name === undefined || entry) return yield* FileSystemError.alreadyExists(path);
+
+      if (directoryOnly) return yield* FileSystemError.typeMismatch(path, "file");
+
+      parent.addFile(name, now);
     }),
     makeDirectory: Effect.fnUntraced(function* (path, options) {
       const now = yield* Clock.currentTimeMillis;

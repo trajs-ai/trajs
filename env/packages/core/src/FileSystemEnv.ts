@@ -20,10 +20,16 @@ export interface FileSystemEnv {
 
   readonly readDirectory: (path: string) => Effect.Effect<ReadonlyArray<Entry>, FileSystemError>;
 
+  readonly createFile?: (
+    path: string,
+    options?: { readonly mode?: number | undefined },
+  ) => Effect.Effect<void, FileSystemError>;
+
   readonly makeDirectory: (
     path: string,
     options?: {
       readonly recursive?: boolean | undefined;
+      readonly mode?: number | undefined;
     },
   ) => Effect.Effect<void, FileSystemError>;
 
@@ -79,6 +85,10 @@ const makeHost = (
         Effect.map((entries) =>
           entries.map((entry) => ({ name: entry.name, type: entryTypeOf(entry.type) })),
         ),
+      ),
+    createFile: (path, options) =>
+      run(path, "create", (file) =>
+        host.writeFile(file, new Uint8Array(), { flag: "wx", mode: options?.mode }),
       ),
     makeDirectory: (path, options) =>
       run(path, "create", (file) => host.makeDirectory(file, options)),

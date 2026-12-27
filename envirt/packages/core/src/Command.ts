@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { resolve } from "node:path/posix";
 import { fileURLToPath } from "node:url";
 
@@ -10,6 +9,7 @@ import type { EnvirtError } from "#/EnvirtError.ts";
 import * as Cli from "#/internal/cli.ts";
 import * as internal from "#/internal/command.ts";
 import * as Javascript from "#/internal/js.ts";
+import * as Temp from "#/internal/temp.ts";
 
 export interface Invocation {
   readonly args: ReadonlyArray<string>;
@@ -105,6 +105,8 @@ declare var fs: {
   writeFile(path: string, data: Uint8Array): Promise<void>;
   writeTextFile(path: string, data: string): Promise<void>;
   mkdir(path: string, options?: { recursive?: boolean }): Promise<void>;
+  makeTempFile(options?: { dir?: string; prefix?: string; suffix?: string }): Promise<string>;
+  makeTempDir(options?: { dir?: string; prefix?: string; suffix?: string }): Promise<string>;
   remove(path: string, options?: { recursive?: boolean }): Promise<void>;
   rename(oldPath: string, newPath: string): Promise<void>;
   readDir(path: string): AsyncIterable<{ name: string; isFile: boolean; isDirectory: boolean }>;
@@ -114,50 +116,57 @@ declare var fs: {
 
 const ts = make("ts", {
   dependencies: [Wasi, FileSystemEnv.FileSystemEnv],
-  run: Effect.fnUntraced(function* (invocation) {
-    const [entry] = invocation.args;
+  run: Effect.fnUntraced(
+    function* (invocation) {
+      const [entry] = invocation.args;
 
-    if (invocation.args.length !== 1 || !entry.endsWith(".ts") || entry.endsWith(".d.ts"))
-      return yield* Cli.diagnostic("ts", "usage: ts <file.ts>", 2);
+      if (invocation.args.length !== 1 || !entry.endsWith(".ts") || entry.endsWith(".d.ts"))
+        return yield* Cli.diagnostic("ts", "usage: ts <file.ts>", 2);
 
-    const fs = yield* FileSystemEnv.FileSystemEnv;
-    const path = resolve(invocation.directory, entry);
-    const outDir = "/.ts-" + randomUUID();
+      const fs = yield* FileSystemEnv.FileSystemEnv;
+      const path = resolve(invocation.directory, entry);
 
-    yield* Effect.acquireRelease(fs.makeDirectory(outDir), () =>
-      fs.remove(outDir, { recursive: true }).pipe(Effect.orDie),
-    );
+      const outDir = yield* Effect.acquireRelease(
+        Temp.create(fs, invocation.directory, {
+          type: "directory",
+          parent: resolve(invocation.directory, Temp.directory(invocation.environment)),
+          prefix: ".ts-",
+        }),
+        (dir) => fs.remove(dir, { recursive: true }).pipe(Effect.orDie),
+      );
 
-    const declarations = outDir + "/globals.d.ts";
+      const declarations = outDir + "/globals.d.ts";
 
-    yield* fs.write(declarations, globals);
+      yield* fs.write(declarations, globals);
 
-    const status = yield* tsc.run({
-      ...invocation,
-      args: [
-        "--ignoreConfig",
-        "--strict",
-        "--noEmitOnError",
-        "--target",
-        "es2023",
-        "--module",
-        "esnext",
-        "--moduleDetection",
-        "force",
-        "--rewriteRelativeImportExtensions",
-        "--rootDir",
-        "/",
-        "--outDir",
-        outDir,
-        declarations,
-        path,
-      ],
-    });
+      const status = yield* tsc.run({
+        ...invocation,
+        args: [
+          "--ignoreConfig",
+          "--strict",
+          "--noEmitOnError",
+          "--target",
+          "es2023",
+          "--module",
+          "esnext",
+          "--moduleDetection",
+          "force",
+          "--rewriteRelativeImportExtensions",
+          "--rootDir",
+          "/",
+          "--outDir",
+          outDir,
+          declarations,
+          path,
+        ],
+      });
 
-    if (status !== 0) return status;
+      if (status !== 0) return status;
 
-    return yield* Javascript.js({ ...invocation, args: [path.slice(0, -3) + ".js"], outDir });
-  }),
+      return yield* Javascript.js({ ...invocation, args: [path.slice(0, -3) + ".js"], outDir });
+    },
+    Effect.catchTag("FileSystemError", (error) => Cli.diagnostic("ts", error.message)),
+  ),
 });
 
 export const coreutils: ReadonlyArray<Command<Wasi | FileSystemEnv.FileSystemEnv>> = [

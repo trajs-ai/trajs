@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path/posix";
+import { basename, dirname, resolve } from "node:path/posix";
 
 import { FileSystemEnv, FileSystemError } from "@trajs/env";
 import { Effect, MutableList, Option, Result, Stream } from "effect";
@@ -14,6 +14,7 @@ import {
 
 import type * as Command from "#/Command.ts";
 import { diagnostic, write } from "#/internal/cli.ts";
+import * as Temp from "#/internal/temp.ts";
 
 let wasm: Uint8Array | undefined;
 
@@ -87,10 +88,34 @@ const read = Effect.fnUntraced(function* (fs: FileSystemEnv.FileSystemEnv, path:
   return yield* fs.read(path).pipe(Stream.decodeText(), Stream.mkString);
 });
 
+const tempOptions = (arg?: JSValueHandle) => {
+  if (arg && !arg.isUndefined && !arg.isObject) throw new TypeError("Expected options");
+
+  const option = (key: string) => {
+    if (!arg || arg.isUndefined) return undefined;
+
+    return arg.getProp(key).consume((value) => {
+      if (value.isUndefined) return undefined;
+
+      if (!value.isString) throw new TypeError("Expected a string");
+
+      const text = value.toString();
+
+      if (text.includes("\0") || (key !== "dir" && text.includes("/")))
+        throw new TypeError("Invalid " + key);
+
+      return text;
+    });
+  };
+
+  return { dir: option("dir"), prefix: option("prefix") ?? "", suffix: option("suffix") ?? "" };
+};
+
 const installFileSystem = (
   vm: QuickJS,
   fs: FileSystemEnv.FileSystemEnv,
   directory: string,
+  temp: string,
   outDir: string,
 ) => {
   const pending = MutableList.make<{
@@ -99,16 +124,24 @@ const installFileSystem = (
   }>();
 
   const encoder = new TextEncoder();
+  const outParent = dirname(outDir);
+  const hidden = basename(outDir);
 
-  const pathOf = (value: JSValueHandle) => {
-    const name = value?.isString ? value.toString() : "";
-
+  const resolvePath = (name: string) => {
     if (!name || name.includes("\0")) throw new TypeError("Invalid path");
 
     const path = resolve(directory, name);
 
     if (outDir && (path === outDir || path.startsWith(outDir + "/")))
       throw new Error("Invalid path");
+
+    return path;
+  };
+
+  const pathOf = (value: JSValueHandle) => resolvePath(value?.isString ? value.toString() : "");
+
+  const mutable = (path: string) => {
+    if (outDir.startsWith(path + "/")) throw new Error("Invalid path");
 
     return path;
   };
@@ -133,13 +166,13 @@ const installFileSystem = (
       return fs.write(path, encoder.encode(data.toString()));
     },
     mkdir: (path, arg) => fs.makeDirectory(path, options(arg)),
-    remove: (path, arg) => fs.remove(path, options(arg)),
-    rename: (path, to) => fs.rename(path, pathOf(to)),
+    remove: (path, arg) => fs.remove(mutable(path), options(arg)),
+    rename: (path, to) => fs.rename(mutable(path), mutable(pathOf(to))),
     readDir: (path) =>
       fs.readDirectory(path).pipe(
         Effect.map((entries) =>
           entries
-            .filter(({ name }) => path !== "/" || "/" + name !== outDir)
+            .filter(({ name }) => path !== outParent || name !== hidden)
             .map(({ name, type }) => ({
               name,
               isFile: type === "file",
@@ -161,18 +194,36 @@ const installFileSystem = (
     (path: string, arg: JSValueHandle) => Effect.Effect<unknown, FileSystemError>
   >;
 
+  const enqueue = (operation: Effect.Effect<unknown, FileSystemError>) => {
+    const deferred = vm.newPromise();
+
+    MutableList.append(pending, { operation, deferred });
+
+    return deferred.handle;
+  };
+
   vm.withScope(() => {
     const object = vm.newObject();
 
     for (const [name, run] of Object.entries(methods)) {
       const fn = vm.newFunction(name, (path, arg) => {
-        // Copy borrowed guest arguments now and run I/O in the command's fiber.
         const operation = run(pathOf(path), arg);
-        const deferred = vm.newPromise();
 
-        MutableList.append(pending, { operation, deferred });
+        return enqueue(operation);
+      });
 
-        return deferred.handle;
+      vm.setProp(object, name, fn);
+    }
+
+    for (const [name, type] of [
+      ["makeTempFile", "file"],
+      ["makeTempDir", "directory"],
+    ] as const) {
+      const fn = vm.newFunction(name, (arg) => {
+        const { dir, prefix, suffix } = tempOptions(arg);
+        const parent = resolvePath(dir ?? temp);
+
+        return enqueue(Temp.create(fs, directory, { type, parent, prefix, suffix }));
       });
 
       vm.setProp(object, name, fn);
@@ -195,7 +246,12 @@ const installFileSystem = (
 };
 
 export const js = Effect.fnUntraced(
-  function* ({ args, directory, outDir = "" }: Command.Invocation & { readonly outDir?: string }) {
+  function* ({
+    args,
+    directory,
+    environment,
+    outDir = "",
+  }: Command.Invocation & { readonly outDir?: string }) {
     const [entry] = args;
 
     if (entry === undefined) return yield* diagnostic("js", "missing script");
@@ -232,7 +288,7 @@ export const js = Effect.fnUntraced(
 
     const vm = created.success;
     const output = installConsole(vm);
-    const pending = installFileSystem(vm, fs, directory, outDir);
+    const pending = installFileSystem(vm, fs, directory, Temp.directory(environment), outDir);
     let promise: JSValueHandle;
 
     // Only retry static linking. Once evaluation starts, never replay the entry.
