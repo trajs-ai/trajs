@@ -8,6 +8,7 @@ import * as Coreutils from "#/internal/bash/coreutils.ts";
 import * as Interpreter from "#/internal/bash/interpreter.ts";
 import * as Session from "#/internal/bash/session.ts";
 import { failure, make as makeShell, type Services } from "#/internal/bash/shell.ts";
+import * as Git from "#/internal/git.ts";
 import { withWriter } from "#/internal/pipe.ts";
 import * as Process from "#/internal/process.ts";
 
@@ -39,6 +40,7 @@ export const make = <R>(
     runs.set("rm", (invocation) => Coreutils.rm(invocation).pipe(withWriter));
     runs.set("mv", (invocation) => Coreutils.mv(invocation).pipe(withWriter));
     runs.set("cp", (invocation) => Coreutils.cp(invocation).pipe(withWriter));
+    runs.set("git", (invocation) => Git.run(invocation).pipe(withWriter));
 
     const dependencies = yield* Effect.context<
       | Exclude<R, Provided | Bash.Sessions>

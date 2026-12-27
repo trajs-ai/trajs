@@ -95,6 +95,43 @@ For WASI Preview 1 programs, add `Command.wasm("sed", path)` to the same
 `NodeBash.layer` and `BunBash.layer` supply the `Command.Wasi` service.
 When using `Bash.layer` directly, provide that service alongside the files.
 
+## Git repositories
+
+`Bash.layer()` includes a `git` command backed by `isomorphic-git` and the
+provided virtual filesystem.
+
+```bash
+git clone --depth 1 https://github.com/octocat/Hello-World.git /hello
+cd /hello
+git status
+git log --oneline
+ls
+```
+
+The command supports `init`, `clone [--depth N] <url> [directory]`,
+`add <path>`, `commit -m <message>`, `status` and `log [--oneline]`. Commit
+author values come from `GIT_AUTHOR_NAME` and `GIT_AUTHOR_EMAIL`, then `USER`,
+then `envirt` defaults. `clone` uses the virtual filesystem for the checkout
+and the platform fetch implementation for HTTP.
+
+For direct Effect use, `Git.client` binds `FileSystemEnv` once and lifts
+operations into Effect.
+
+```ts
+import { FileSystemEnv } from "@trajs/env";
+import { Git } from "@trajs/envirt";
+import { Effect } from "effect";
+
+const result = await Effect.gen(function* () {
+  const git = yield* Git.client;
+  return yield* git.listBranches({ dir: "/repo" });
+}).pipe(Effect.provide(FileSystemEnv.layerMemory), Effect.runPromise);
+```
+
+The client maps `FileSystemError` values to Node compatible error codes and
+wraps git failures in `Git.GitError`. Symlink operations are currently
+unavailable because `FileSystemEnv` has no symlink primitives.
+
 ## Bundled commands
 
 `Bash.layer()` already includes `ls`, `cat`, `mkdir`, `mktemp`, `rm`, `mv` and `cp`.
