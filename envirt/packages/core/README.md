@@ -55,7 +55,7 @@ For WASI Preview 1 programs, add `Command.wasm("sed", path)` to the same
 `NodeBash.layer` and `BunBash.layer` supply the `Command.Wasi` service.
 When using `Bash.layer` directly, provide that service alongside the files.
 
-## File commands
+## Bundled commands
 
 `Bash.layer()` already includes `ls`, `cat`, `mkdir`, `rm`, `mv` and `cp`.
 Pass `Command.coreutils` to register the additional commands together.
@@ -82,6 +82,9 @@ console.log(new TextDecoder().decode(result.stdout)); // "./notes:1:new\n"
 | `cut`, `sort`, `tr`, `uniq` | Official uutils coreutils WASI Preview 1 release    |
 | `diff`, `grep`, `sed`       | Built from uutils release sources                   |
 | `rg`                        | Built from ripgrep with PCRE2                       |
+| `tsc`                       | Official TypeScript WASI Preview 1 compiler         |
+| `ts`                        | TypeScript checking and execution in QuickJS        |
+| `js`                        | QuickJS over the virtual files                      |
 
 `head` and `tail` support line and byte counts (`-n`, `-c`), `-q` and `-v`.
 `tail` reads to EOF without following files. `wc` counts newlines, words
@@ -90,6 +93,62 @@ the current directory and `rg pattern -` to search piped input.
 
 The [WASM modules](./wasm/README.md) ship with this package. Both
 `NodeBash.layer` and `BunBash.layer` can run them without downloading tools.
+
+### TypeScript and QuickJS
+
+`ts main.ts` strictly type checks the entry and its imports before running
+the emitted JavaScript in QuickJS. It uses fixed compiler options independent
+of `tsconfig.json`. Use explicit relative imports such as `import "./lib.ts"`.
+If compilation fails, `ts` returns the compiler's status without running any
+code. Each invocation removes its temporary output directory on exit.
+
+`tsc` runs the TypeScript Go compiler through `Command.Wasi`. It uses the
+virtual working directory to find `tsconfig.json` and preserves the compiler's
+exit status and output streams. Type errors appear on stdout.
+
+`js dist/main.js` runs a small ES module in a fresh QuickJS context in the
+interpreter process. Use explicit relative paths like `import "./lib.js"` for
+static imports from the virtual filesystem. Dynamic imports, package resolution,
+Node APIs and timers are outside the supported scope. Top-level `await` can
+use guest microtasks and the file operations below. If the entry fails or stays
+pending after both queues drain, the command exits 1 with a diagnostic on stderr.
+
+Each invocation has a 64 MiB QuickJS memory limit and a 10-second execution
+budget checked cooperatively. Synchronous code can block the interpreter until
+QuickJS checks the budget. `console.log` and `console.error` join arguments with
+spaces and buffer up to 64 KiB in call order before writing to stdout and stderr.
+
+#### Script files
+
+`js` and `ts` provide a global `fs` backed by the shell's `FileSystemEnv`.
+Relative paths start at the shell's current directory, even when the script
+lives in a subdirectory. Absolute paths start at the filesystem root provided
+by the layer. `ts` includes the types for `fs` automatically. Standalone `tsc`
+uses the project's own declarations.
+
+```ts
+const text = await fs.readTextFile("input.txt");
+await fs.writeTextFile("output.txt", text.toUpperCase());
+
+for await (const entry of fs.readDir(".")) {
+  if (entry.isFile && entry.name === "output.txt") console.log(entry.name);
+}
+```
+
+The API follows [Deno's file system conventions](https://docs.deno.com/api/deno/file-system/)
+for string paths. Use `await` for file operations and `for await` for directory entries.
+
+| Method                                            | Behavior                                                                                              |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `readTextFile(path)`, `writeTextFile(path, text)` | Read or replace a UTF-8 text file.                                                                    |
+| `readFile(path)`, `writeFile(path, bytes)`        | Read or replace a file as a `Uint8Array`.                                                             |
+| `mkdir(path, options?)`, `remove(path, options?)` | Create a directory or remove an entry. Pass `{ recursive: true }` to create parents or remove a tree. |
+| `rename(oldPath, newPath)`                        | Move a file or directory.                                                                             |
+| `readDir(path)`                                   | Iterate over a directory snapshot with `name`, `isFile` and `isDirectory`.                            |
+| `stat(path)`                                      | Return `isFile`, `isDirectory`, `size` in bytes and `mtime` as a `Date` or `null`.                    |
+
+Writes create missing files and require an existing parent directory.
+Operations run in order. Use `try`/`catch` to handle filesystem errors.
 
 ## Errors
 

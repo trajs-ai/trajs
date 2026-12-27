@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { resolve } from "node:path/posix";
 import { fileURLToPath } from "node:url";
 
 import { FileSystemEnv, FileSystemError, type ProcessEnv } from "@trajs/env";
@@ -7,6 +9,7 @@ import type { PlatformError } from "effect/PlatformError";
 import type { EnvirtError } from "#/EnvirtError.ts";
 import * as Cli from "#/internal/cli.ts";
 import * as internal from "#/internal/command.ts";
+import * as Javascript from "#/internal/js.ts";
 
 export interface Invocation {
   readonly args: ReadonlyArray<string>;
@@ -51,7 +54,10 @@ export class Wasi extends Context.Service<
   }
 >()("@trajs/envirt/Command/Wasi") {}
 
-export const wasm = (name: string, path: string): Command<Wasi | FileSystemEnv.FileSystemEnv> =>
+const executable = (
+  name: string,
+  path: () => string,
+): Command<Wasi | FileSystemEnv.FileSystemEnv> =>
   make(name, {
     dependencies: [Wasi, FileSystemEnv.FileSystemEnv],
     run: Effect.fnUntraced(function* (invocation) {
@@ -62,9 +68,11 @@ export const wasm = (name: string, path: string): Command<Wasi | FileSystemEnv.F
 
       const wasi = yield* Wasi;
 
-      return yield* wasi.run(name, path, invocation);
+      return yield* wasi.run(name, path(), invocation);
     }),
   });
+
+export const wasm = (name: string, path: string) => executable(name, () => path);
 
 export const write: <E = never, R = never>(
   data: string | Uint8Array | Stream.Stream<string | Uint8Array, E, R>,
@@ -74,7 +82,10 @@ export const write: <E = never, R = never>(
 ) => Effect.Effect<void, PlatformError | E, Stdio.Stdio | R> = Cli.write;
 
 const bundled = (name: string, module = name) =>
-  wasm(name, fileURLToPath(new URL(`../wasm/${module}.wasm`, import.meta.url)));
+  executable(name, () => fileURLToPath(new URL(`../wasm/${module}.wasm`, import.meta.url)));
+
+const dependency = (name: string, specifier: string) =>
+  executable(name, () => fileURLToPath(import.meta.resolve(specifier)));
 
 const uutils = (name: "cut" | "sort" | "uniq") => {
   const command = bundled(name, "coreutils");
@@ -84,6 +95,70 @@ const uutils = (name: "cut" | "sort" | "uniq") => {
     run: (invocation) => command.run(internal.operands(name, invocation)),
   });
 };
+
+const tsc = dependency("tsc", "@typescript/typescript-wasip1-wasm/lib/tsc.wasm");
+
+const globals = new TextEncoder().encode(`
+declare var fs: {
+  readFile(path: string): Promise<Uint8Array>;
+  readTextFile(path: string): Promise<string>;
+  writeFile(path: string, data: Uint8Array): Promise<void>;
+  writeTextFile(path: string, data: string): Promise<void>;
+  mkdir(path: string, options?: { recursive?: boolean }): Promise<void>;
+  remove(path: string, options?: { recursive?: boolean }): Promise<void>;
+  rename(oldPath: string, newPath: string): Promise<void>;
+  readDir(path: string): AsyncIterable<{ name: string; isFile: boolean; isDirectory: boolean }>;
+  stat(path: string): Promise<{ isFile: boolean; isDirectory: boolean; size: number; mtime: Date | null }>;
+};
+`);
+
+const ts = make("ts", {
+  dependencies: [Wasi, FileSystemEnv.FileSystemEnv],
+  run: Effect.fnUntraced(function* (invocation) {
+    const [entry] = invocation.args;
+
+    if (invocation.args.length !== 1 || !entry.endsWith(".ts") || entry.endsWith(".d.ts"))
+      return yield* Cli.diagnostic("ts", "usage: ts <file.ts>", 2);
+
+    const fs = yield* FileSystemEnv.FileSystemEnv;
+    const path = resolve(invocation.directory, entry);
+    const outDir = "/.ts-" + randomUUID();
+
+    yield* Effect.acquireRelease(fs.makeDirectory(outDir), () =>
+      fs.remove(outDir, { recursive: true }).pipe(Effect.orDie),
+    );
+
+    const declarations = outDir + "/globals.d.ts";
+
+    yield* fs.write(declarations, globals);
+
+    const status = yield* tsc.run({
+      ...invocation,
+      args: [
+        "--ignoreConfig",
+        "--strict",
+        "--noEmitOnError",
+        "--target",
+        "es2023",
+        "--module",
+        "esnext",
+        "--moduleDetection",
+        "force",
+        "--rewriteRelativeImportExtensions",
+        "--rootDir",
+        "/",
+        "--outDir",
+        outDir,
+        declarations,
+        path,
+      ],
+    });
+
+    if (status !== 0) return status;
+
+    return yield* Javascript.js({ ...invocation, args: [path.slice(0, -3) + ".js"], outDir });
+  }),
+});
 
 export const coreutils: ReadonlyArray<Command<Wasi | FileSystemEnv.FileSystemEnv>> = [
   make("head", { dependencies: [FileSystemEnv.FileSystemEnv], run: internal.slice("head") }),
@@ -97,4 +172,7 @@ export const coreutils: ReadonlyArray<Command<Wasi | FileSystemEnv.FileSystemEnv
   bundled("grep"),
   bundled("rg"),
   bundled("sed"),
+  tsc,
+  ts,
+  make("js", { dependencies: [FileSystemEnv.FileSystemEnv], run: Javascript.js }),
 ];

@@ -1,89 +1,25 @@
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { posix } from "node:path";
-
 import { FileSystemEnv } from "@trajs/env";
 import { Bash, Command } from "@trajs/envirt";
 import { Effect } from "effect";
-import { EvalFlags, QuickJS } from "quickjs-wasi";
 import { expect, test } from "vite-plus/test";
 
 import { NodeBash } from "#/index.ts";
 
 import { bytes, expectResult, inSandbox, text } from "./sandbox.ts";
 
-const { resolve } = createRequire(import.meta.url);
-const tsc = resolve("@typescript/typescript-wasip1-wasm/lib/tsc.wasm");
-const quickjs = resolve("quickjs-wasi/quickjs.wasm");
+const layer = NodeBash.layer({ commands: Command.coreutils });
 
-const layer = NodeBash.layer({ commands: [Command.wasm("tsc", tsc)] });
-
-const tsconfig = JSON.stringify(
-  {
-    compilerOptions: {
-      strict: true,
-      target: "es2023",
-      module: "esnext",
-      moduleResolution: "bundler",
-      allowImportingTsExtensions: true,
-      rewriteRelativeImportExtensions: true,
-      outDir: "dist",
-      noEmitOnError: true,
-    },
-    include: ["*.ts"],
+const tsconfig = JSON.stringify({
+  compilerOptions: {
+    target: "es2023",
+    module: "esnext",
+    rewriteRelativeImportExtensions: true,
+    outDir: "dist",
+    noEmitOnError: true,
   },
-  null,
-  2,
-);
+});
 
-const runJs = (sources: ReadonlyMap<string, string>, entry: string): Effect.Effect<string> =>
-  Effect.promise(async () => {
-    const output: Array<string> = [];
-
-    const vm = await QuickJS.create({
-      wasm: readFileSync(quickjs),
-      moduleLoader: {
-        normalize: (base: string, specifier: string) =>
-          specifier.startsWith(".") ? posix.join(posix.dirname(base), specifier) : specifier,
-        load: (name: string) => {
-          const source = sources.get(name);
-
-          if (source === undefined) throw new Error(`Unknown module ${name}`);
-
-          return source;
-        },
-      },
-    });
-
-    try {
-      const consoleObject = vm.newObject();
-
-      vm.setProp(
-        consoleObject,
-        "log",
-        vm.newFunction("log", (...args) => {
-          output.push(args.map((arg) => String(vm.dump(arg))).join(" ") + "\n");
-
-          return vm.undefined;
-        }),
-      );
-      vm.setProp(vm.global, "console", consoleObject);
-
-      const promise = vm.evalCode(sources.get(entry) ?? "", entry, EvalFlags.TYPE_MODULE);
-
-      vm.executePendingJobs();
-
-      const result = await vm.resolvePromise(promise);
-
-      if ("error" in result) throw new Error(String(vm.dump(result.error)));
-
-      return output.join("");
-    } finally {
-      vm.dispose();
-    }
-  });
-
-test("tsc rejects a type error and emits nothing", () =>
+test("tsc honors the noEmitOnError in the project config", () =>
   inSandbox(
     Effect.gen(function* () {
       const fs = yield* FileSystemEnv.FileSystemEnv;
@@ -114,28 +50,81 @@ test("tsc emits JavaScript that runs in QuickJS", () =>
       yield* fs.write("/work/tsconfig.json", bytes(tsconfig));
       yield* fs.write(
         "/work/format.ts",
-        bytes(
-          "export type Row = { id: number; name: string };\n" +
-            "export const label = (row: Row): string => `${row.id}:${row.name}`;\n",
-        ),
+        bytes('export const label = (id: number) => "row-" + id;'),
       );
       yield* fs.write(
         "/work/main.ts",
-        bytes(
-          'import { label } from "./format.ts";\n' +
-            'const rows: Array<{ id: number; name: string }> = [{ id: 1, name: "alpha" }];\n' +
-            'console.log(rows.map(label).join(","));\n',
-        ),
+        bytes('import { label } from "./format.ts"; console.log(label(42));'),
       );
 
-      expectResult(yield* Bash.runShell("cd /work && tsc"), "");
+      expectResult(yield* Bash.runShell("cd /work && tsc && js dist/main.js"), "row-42\n");
+    }),
+    layer,
+  ));
 
-      const sources = new Map([
-        ["/work/dist/main.js", text(yield* FileSystemEnv.readFile("/work/dist/main.js"))],
-        ["/work/dist/format.js", text(yield* FileSystemEnv.readFile("/work/dist/format.js"))],
-      ]);
+test("ts loads helpers beside the script and processes files in the caller's directory", () =>
+  inSandbox(
+    Effect.gen(function* () {
+      const fs = yield* FileSystemEnv.FileSystemEnv;
 
-      expect(yield* runJs(sources, "/work/dist/main.js")).toBe("1:alpha\n");
+      yield* fs.makeDirectory("/tools");
+      yield* fs.write(
+        "/tools/format.ts",
+        bytes(`
+          export async function describe(path: string) {
+            const { size } = await fs.stat(path);
+            const text = await fs.readTextFile(path);
+            return text.toUpperCase() + " (" + size + " bytes)";
+          }
+        `),
+      );
+      yield* fs.write(
+        "/tools/report.ts",
+        bytes(`
+          import { describe } from "./format.ts";
+
+          const lines: string[] = [];
+          for await (const entry of fs.readDir("inbox")) {
+            if (entry.isFile) lines.push(await describe("inbox/" + entry.name));
+          }
+          await fs.writeTextFile("report.txt", lines.sort().join("\\n"));
+        `),
+      );
+
+      const result = yield* Bash.runShell(`
+        mkdir -p /work/inbox/archive && cd /work
+        printf 'café' > 'inbox/first note'
+        printf 'beta' > inbox/second
+        ts /tools/report.ts && cat report.txt
+      `);
+
+      expectResult(result, "BETA (4 bytes)\nCAFÉ (5 bytes)");
+    }),
+    layer,
+  ));
+
+test("ts checks imported code before any write, even in a project that skips checking", () =>
+  inSandbox(
+    Effect.gen(function* () {
+      const fs = yield* FileSystemEnv.FileSystemEnv;
+
+      yield* fs.write("/tsconfig.json", bytes('{"compilerOptions":{"noCheck":true}}'));
+      yield* fs.write("/main.ts", bytes('import "./publish.ts";'));
+      yield* fs.write(
+        "/publish.ts",
+        bytes(`
+          await fs.writeTextFile("release.txt", "new");
+          const contents: string = await fs.readFile("release.txt");
+          console.log(contents);
+        `),
+      );
+
+      const result = yield* Bash.runShell("printf stable > release.txt && ts main.ts");
+
+      expect(result.exit).toMatchObject({ _tag: "Exited", code: 1 });
+      expect(text(result.stdout)).toContain("publish.ts");
+      expect(text(result.stdout)).toContain("Uint8Array");
+      expectResult(yield* Bash.runShell("cat release.txt"), "stable");
     }),
     layer,
   ));

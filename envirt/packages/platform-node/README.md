@@ -35,33 +35,28 @@ the host working directory at layer build time.
 
 ## TypeScript and QuickJS
 
-Register `tsc` from `@typescript/typescript-wasip1-wasm` with `Command.wasm`.
-The module includes its library files. The virtual directory becomes `PWD`,
-which `tsc` uses to find `tsconfig.json` and resolve relative paths.
+Use `ts` from `Command.coreutils` to run a TypeScript file after it passes
+strict type checking.
 
 ```ts
-import { createRequire } from "node:module";
+import { Bash, Command } from "@trajs/envirt";
+import { NodeBash } from "@trajs/envirt-platform-node";
+import { Effect } from "effect";
 
-const { resolve } = createRequire(import.meta.url);
-const tsc = resolve("@typescript/typescript-wasip1-wasm/lib/tsc.wasm");
-const layer = NodeBash.layer({ commands: [Command.wasm("tsc", tsc)] });
+const shell = NodeBash.layer({ commands: Command.coreutils });
+const result = await Bash.runShell(`
+  mkdir work && cd work
+  echo 'export const n: number = 41' > value.ts
+  echo 'import { n } from "./value.ts"; console.log(n + 1)' > main.ts
+  ts main.ts
+`).pipe(Effect.provide(shell), Effect.runPromise);
 
-await Bash.runShell("cd /work && tsc").pipe(Effect.provide(layer), Effect.runPromise);
+console.log(new TextDecoder().decode(result.stdout)); // "42\n"
 ```
 
-`quickjs-wasi` runs the emitted JavaScript on the host. `QuickJS.create` is
-host-side, so it reads the module from disk and evaluates the source `tsc`
-wrote into the layer's directory.
-
-```ts
-const vm = await QuickJS.create({
-  wasm: readFileSync(resolve("quickjs-wasi/quickjs.wasm")),
-  moduleLoader: { load: (name) => sources.get(name) ?? "" },
-});
-const promise = vm.evalCode(source, "main.js", EvalFlags.TYPE_MODULE);
-vm.executePendingJobs();
-const result = await vm.resolvePromise(promise);
-```
+To use a project's `tsconfig.json`, run `tsc && js dist/main.js` with the
+appropriate output path. `tsc` runs in a WASI child process. `js` runs QuickJS
+in the interpreter process with [limited guest capabilities](../core/README.md#typescript-and-quickjs).
 
 ## One directory per layer build
 
@@ -117,6 +112,8 @@ It needs no host utilities or network access during the tests.
 - `tests/node-bash.test.ts` runs scripts across builtins, Effect commands,
   uutils and BusyBox sed. It checks file contents, pipelines, diagnostics,
   independent layer builds and cleanup after failed registration.
-- `tests/typescript.test.ts` compiles TypeScript with WASI `tsc` inside the
-  layer and runs the emitted modules in QuickJS. It checks the type error
-  diagnostic, the empty output on failure and the program's printed result.
+- `tests/typescript.test.ts` exercises `tsc && js` and `ts` through the shell.
+  It checks project builds, relative imports, file paths and whether a type
+  error in an imported module prevents writes.
+- `tests/javascript.test.ts` checks binary file slices, recovery from a cache
+  miss and preservation of a non-empty directory after a failed removal.

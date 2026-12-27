@@ -748,9 +748,15 @@ importers:
       '@trajs/env':
         specifier: workspace:*
         version: link:../../../env/packages/core
+      '@typescript/typescript-wasip1-wasm':
+        specifier: 'catalog:'
+        version: 7.1.2
       effect:
         specifier: 'catalog:'
         version: 4.2.2
+      quickjs-wasi:
+        specifier: 'catalog:'
+        version: 3.10.0
       unbash:
         specifier: 'catalog:'
         version: 6.0.6
@@ -839,18 +845,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
-      '@typescript/typescript-wasip1-wasm':
-        specifier: 'catalog:'
-        version: 7.1.2
       '@webpodjs/tool-busybox':
         specifier: 'catalog:'
         version: 1.37.0-wp.2
       '@webpodjs/tool-coreutils':
         specifier: 'catalog:'
         version: 0.13.0-wp.1
-      quickjs-wasi:
-        specifier: 'catalog:'
-        version: 3.10.0
       typescript:
         specifier: 'catalog:'
         version: 7.1.2

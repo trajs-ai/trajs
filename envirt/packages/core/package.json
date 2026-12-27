@@ -43,7 +43,9 @@
   },
   "dependencies": {
     "@trajs/env": "workspace:*",
+    "@typescript/typescript-wasip1-wasm": "catalog:",
     "effect": "catalog:",
+    "quickjs-wasi": "catalog:",
     "unbash": "catalog:"
   },
   "devDependencies": {
