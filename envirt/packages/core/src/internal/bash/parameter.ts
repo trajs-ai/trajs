@@ -43,8 +43,8 @@ export const subscript = (
 
 const elements = (state: State, name: string) => {
   const result: Array<string> = [];
-  const first = state.variables.get(name);
-  const array = state.arrays.get(name);
+  const first = state.shell.variables.get(name);
+  const array = state.shell.arrays.get(name);
 
   if (first !== undefined) result.push(first);
 
@@ -60,8 +60,7 @@ const select = (
   index: Word | undefined,
   compile: (word: Word) => Execution,
 ): Execution<string | ReadonlyArray<string> | undefined> => {
-  if (!index)
-    return (state) => Effect.sync(() => (name === "@" ? state.frame.args : value(state, name)));
+  if (!index) return (state) => Effect.sync(() => (name === "@" ? state.args : value(state, name)));
 
   if (index.text === "@" || index.text === "*")
     return (state) => Effect.sync(() => elements(state, name));
@@ -71,7 +70,7 @@ const select = (
   return (state) =>
     evaluate(state).pipe(
       Effect.map((i) =>
-        i === 0 ? state.variables.get(name) : state.arrays.get(name)?.entries.get(i),
+        i === 0 ? state.shell.variables.get(name) : state.shell.arrays.get(name)?.entries.get(i),
       ),
     );
 };
@@ -101,7 +100,7 @@ export const parameter = (
 
       const length =
         name === "@" || name === "*"
-          ? state.frame.args.length
+          ? state.args.length
           : Predicate.isString(selected)
             ? Array.from(selected).length
             : selected.length;
@@ -119,7 +118,7 @@ export const parameter = (
     if (Predicate.isString(selected)) return [{ text: selected, kind }];
 
     if (join)
-      return [{ text: selected.join(state.variables.get("IFS")?.slice(0, 1) ?? " "), kind }];
+      return [{ text: selected.join(state.shell.variables.get("IFS")?.slice(0, 1) ?? " "), kind }];
 
     return selected.map((text, i) => ({ text, kind, boundary: i > 0 }));
   };

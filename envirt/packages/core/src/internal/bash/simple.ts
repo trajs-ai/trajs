@@ -8,6 +8,7 @@ import {
   type Execution,
   failure,
   type Lookup,
+  type Shell,
   type State,
   value,
 } from "#/internal/bash/shell.ts";
@@ -18,14 +19,15 @@ interface Binding {
   readonly exported: boolean;
 }
 
-const restore = (state: State, bindings: ReadonlyMap<string, Binding>) => {
-  for (const [name, { previous, exported }] of bindings) {
-    if (previous === undefined) state.variables.delete(name);
-    else state.variables.set(name, previous);
+const restore = (shell: Shell, bindings: ReadonlyMap<string, Binding>) =>
+  Effect.sync(() => {
+    for (const [name, { previous, exported }] of bindings) {
+      if (previous === undefined) shell.variables.delete(name);
+      else shell.variables.set(name, previous);
 
-    if (!exported) state.exported.delete(name);
-  }
-};
+      if (!exported) shell.exported.delete(name);
+    }
+  });
 
 type Assign = (state: State, temporary?: Map<string, Binding>) => Evaluation<void>;
 
@@ -48,25 +50,26 @@ const assignment = (
     });
 
     return Effect.fnUntraced(function* (state) {
+      const { shell } = state;
       const values = yield* Effect.forEach(elements, (element) => element(state));
-      const entries = (append && state.arrays.get(name)?.entries) || new Map<number, string>();
+      const entries = (append && shell.arrays.get(name)?.entries) || new Map<number, string>();
 
       let next = append
-        ? Math.max(state.arrays.get(name)?.next ?? 0, Number(state.variables.has(name)))
+        ? Math.max(shell.arrays.get(name)?.next ?? 0, Number(shell.variables.has(name)))
         : 0;
 
-      if (!append) state.variables.delete(name);
+      if (!append) shell.variables.delete(name);
 
       for (const fields of values) {
         for (const text of fields) {
-          if (next === 0) state.variables.set(name, text);
+          if (next === 0) shell.variables.set(name, text);
           else entries.set(next, text);
 
           next++;
         }
       }
 
-      state.arrays.set(name, { next, entries });
+      shell.arrays.set(name, { next, entries });
     });
   }
 
@@ -76,21 +79,23 @@ const assignment = (
     const evaluate = expand.index(index);
 
     return Effect.fnUntraced(function* (state) {
+      const { shell } = state;
       const i = yield* evaluate(state);
       const text = yield* scalar(state);
-      const array = state.arrays.get(name) ?? { next: 0, entries: new Map<number, string>() };
-      const previous = i === 0 ? state.variables.get(name) : array.entries.get(i);
+      const array = shell.arrays.get(name) ?? { next: 0, entries: new Map<number, string>() };
+      const previous = i === 0 ? shell.variables.get(name) : array.entries.get(i);
       const assigned = append ? (previous ?? "") + text : text;
 
-      if (i === 0) state.variables.set(name, assigned);
+      if (i === 0) shell.variables.set(name, assigned);
       else array.entries.set(i, assigned);
 
       array.next = Math.max(array.next, i + 1);
-      state.arrays.set(name, array);
+      shell.arrays.set(name, array);
     });
   }
 
   return Effect.fnUntraced(function* (state, bindings) {
+    const { shell } = state;
     const text = yield* scalar(state);
     const assigned = (append ? value(state, name) : "") + text;
 
@@ -101,12 +106,12 @@ const assignment = (
       else
         bindings.set(name, {
           text: assigned,
-          previous: state.variables.get(name),
-          exported: state.exported.has(name),
+          previous: shell.variables.get(name),
+          exported: shell.exported.has(name),
         });
     }
 
-    state.variables.set(name, assigned);
+    shell.variables.set(name, assigned);
   });
 };
 
@@ -155,22 +160,27 @@ export const simple = (
     }
 
     const [program, ...args] = fields;
-    const temporary = new Map<string, Binding>();
 
-    // Earlier assignments are visible to later ones, but temporary bindings are hidden from redirects.
-    try {
-      for (const assign of prefix)
-        yield* assign(state, program === undefined ? undefined : temporary);
-    } finally {
-      restore(state, temporary);
+    if (program === undefined) {
+      for (const assign of prefix) yield* assign(state);
+
+      const status = state.substitution ?? 0;
+
+      return yield* open(state, () => Effect.succeed(status));
     }
 
-    const status = state.substitution ?? 0;
+    if (!prefix.length) return yield* open(state, () => invoke(lookup, state, program, args));
+
+    // Earlier assignments are visible to later ones, but temporary bindings are hidden from redirects.
+    const temporary = new Map<string, Binding>();
+    const reset = restore(state.shell, temporary);
+
+    yield* Effect.forEach(prefix, (assign) => assign(state, temporary), { discard: true }).pipe(
+      Effect.ensuring(reset),
+    );
 
     return yield* open(state, () =>
-      program === undefined
-        ? Effect.succeed(status)
-        : invoke(lookup, state, program, args, temporary),
+      invoke(lookup, state, program, args, temporary).pipe(Effect.ensuring(reset)),
     );
   });
 };
@@ -180,35 +190,32 @@ const invoke = Effect.fnUntraced(function* (
   state: State,
   program: string,
   args: ReadonlyArray<string>,
-  temporary: Map<string, Binding>,
+  temporary?: Map<string, Binding>,
 ) {
-  for (const [name, binding] of temporary) {
-    binding.previous = state.variables.get(name);
-    state.variables.set(name, binding.text);
-    state.exported.add(name);
-  }
+  const { shell } = state;
 
-  try {
-    const run = lookup(program, state, (name) => temporary.delete(name));
-
-    if (!run) return yield* failure(`${program}: command not found`, 127);
-
-    const io = yield* Stdio.Stdio;
-    const environment = new Map<string, string>();
-
-    for (const key of state.exported) {
-      if (state.variables.has(key) || key === "PWD") environment.set(key, value(state, key));
+  if (temporary) {
+    for (const [name, binding] of temporary) {
+      binding.previous = shell.variables.get(name);
+      shell.variables.set(name, binding.text);
+      shell.exported.add(name);
     }
-
-    return yield* run({
-      args,
-      directory: state.directory,
-      environment: Object.fromEntries(environment),
-    }).pipe(
-      Effect.provideService(Stdio.Stdio, { ...io, args: Effect.succeed(args) }),
-      Effect.scoped,
-    );
-  } finally {
-    restore(state, temporary);
   }
+
+  const run = lookup(program, state, (name) => temporary?.delete(name));
+
+  if (!run) return yield* failure(`${program}: command not found`, 127);
+
+  const io = yield* Stdio.Stdio;
+  const environment = new Map<string, string>();
+
+  for (const key of shell.exported) {
+    if (shell.variables.has(key) || key === "PWD") environment.set(key, value(state, key));
+  }
+
+  return yield* run({
+    args,
+    directory: shell.directory,
+    environment: Object.fromEntries(environment),
+  }).pipe(Effect.provideService(Stdio.Stdio, { ...io, args: Effect.succeed(args) }), Effect.scoped);
 });

@@ -1,11 +1,12 @@
 import { Effect, Option } from "effect";
-import type {
-  CaseTerminator,
-  CommandNode,
-  CompoundList,
-  ParsedScript,
-  PipelineNode,
-  Statement,
+import {
+  type CaseTerminator,
+  type CommandNode,
+  type CompoundList,
+  parse,
+  type ParsedScript,
+  type PipelineNode,
+  type Statement,
 } from "unbash";
 
 import type * as Command from "#/Command.ts";
@@ -20,8 +21,9 @@ import {
   type Execution,
   failure,
   type Lookup,
-  make as makeState,
   type Services,
+  type Shell,
+  type State,
 } from "#/internal/bash/shell.ts";
 import { simple } from "#/internal/bash/simple.ts";
 import { withInput } from "#/internal/stdin.ts";
@@ -48,7 +50,7 @@ export const make = (lookup: (name: string) => Command.Run<Services> | undefined
   const loop = Loop.make(expand, (body) => list(body));
 
   const resolve: Lookup = (name, state, persist) => {
-    const fn = state.functions.get(name);
+    const fn = state.shell.functions.get(name);
 
     if (!fn) {
       const builtin = builtins.get(name);
@@ -57,18 +59,12 @@ export const make = (lookup: (name: string) => Command.Run<Services> | undefined
     }
 
     return Effect.fnUntraced(function* ({ args }) {
-      const previous = state.frame;
-      state.frame = { args, loops: 0, inFunction: true };
+      const frame: State = { shell: state.shell, args, inFunction: true, loops: 0 };
+      const status = yield* fn(frame);
 
-      try {
-        const status = yield* fn(state);
+      if (frame.control?.kind !== "return") state.control = frame.control;
 
-        if (state.control?.kind === "return") state.control = undefined;
-
-        return status;
-      } finally {
-        state.frame = previous;
-      }
+      return status;
     });
   };
 
@@ -107,7 +103,7 @@ export const make = (lookup: (name: string) => Command.Run<Services> | undefined
 
         return (state) =>
           Effect.sync(() => {
-            state.functions.set(key, run);
+            state.shell.functions.set(key, run);
 
             return 0;
           });
@@ -195,7 +191,7 @@ export const make = (lookup: (name: string) => Command.Run<Services> | undefined
       run(state).pipe(
         Effect.catchTags({
           EvaluationError: (error) => {
-            if (error.status === 2) state.control = { kind: "exit", status: error.status };
+            if (error.status === 2) state.control = { kind: "abort", status: error.status };
 
             return failure(error.message, error.status);
           },
@@ -230,34 +226,42 @@ export const make = (lookup: (name: string) => Command.Run<Services> | undefined
     });
   };
 
-  const list = (script: ParsedScript | CompoundList): Program => {
+  const list = (script: ParsedScript | CompoundList, topLevel = false): Program => {
     if (script.type === "Script" && script.errors?.length)
       throw new SyntaxError(script.errors[0].message);
 
     const steps = script.commands.flatMap(statement);
 
+    if (!steps.length) return (state) => Effect.succeed(topLevel ? state.shell.status : 0);
+
     return Effect.fnUntraced(function* (state) {
-      if (!steps.length) return 0;
+      const { shell } = state;
 
       for (const { run, success } of steps) {
-        if (success !== undefined && (state.status === 0) !== success) continue;
+        if (success !== undefined && (shell.status === 0) !== success) continue;
 
-        state.status = yield* run(state);
+        shell.status = yield* run(state);
 
-        if (state.control) return "status" in state.control ? state.control.status : state.status;
+        if (state.control) return "status" in state.control ? state.control.status : shell.status;
       }
 
-      return state.status;
+      return shell.status;
     });
   };
 
-  return {
-    isBuiltin: (name: string) => builtins.has(name),
-    compile: (script: ParsedScript) => {
-      const run = list(script);
+  const evaluate = Effect.fnUntraced(function* (shell: Shell, source: string) {
+    const state: State = { shell, args: shell.args, loops: 0, inFunction: false };
 
-      return (invocation: Command.Invocation) =>
-        Effect.suspend(() => run(makeState(invocation))).pipe(withInput);
-    },
-  };
+    shell.status = yield* Effect.try(() => list(parse(source), true)).pipe(
+      Effect.matchEffect({
+        onFailure: (error) => failure(String(error.cause), 2),
+        onSuccess: (run) => run(state).pipe(withInput),
+      }),
+    );
+    shell.exited = state.control?.kind === "exit";
+
+    return shell.status;
+  });
+
+  return { isBuiltin: (name: string) => builtins.has(name), evaluate };
 };

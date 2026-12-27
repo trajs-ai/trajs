@@ -11,7 +11,7 @@ import * as Wasi from "#/internal/wasi.ts";
 
 type Files = FileSystemEnv.FileSystemEnv | FileHandleEnv.FileHandleEnv;
 
-type Provided = ProcessEnv.ProcessEnv | Stdio.Stdio | Scope.Scope;
+type Provided = ProcessEnv.ProcessEnv | Bash.Sessions | Stdio.Stdio | Scope.Scope;
 
 const host = Layer.merge(NodeFileSystem.layer, NodePath.layer);
 
@@ -19,7 +19,7 @@ export const layer = <const R extends ReadonlyArray<unknown> = readonly []>(opti
   readonly commands?: { readonly [K in keyof R]: Command.Command<R[K]> } | undefined;
   readonly tempDirectory?: string | undefined;
 }): Layer.Layer<
-  Files | ProcessEnv.ProcessEnv,
+  Files | ProcessEnv.ProcessEnv | Bash.Sessions,
   PlatformError | FileSystemError | EnvirtError,
   Exclude<Exclude<Exclude<R[number], Provided>, Command.Wasi>, Files>
 > =>

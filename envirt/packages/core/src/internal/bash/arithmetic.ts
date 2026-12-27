@@ -67,7 +67,7 @@ const assignment = (node: ArithmeticExpression) => {
   const name = node.value;
 
   return (state: State, n: bigint) => {
-    state.variables.set(name, String(n));
+    state.shell.variables.set(name, String(n));
 
     return n;
   };

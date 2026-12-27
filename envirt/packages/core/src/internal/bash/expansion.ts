@@ -132,7 +132,7 @@ export const make = (compile: (script: ParsedScript) => Execution) => {
           evaluate(state).pipe(
             Effect.tapErrorTag("EvaluationError", ({ status }) =>
               Effect.sync(() => {
-                state.control = { kind: "exit", status };
+                state.control = { kind: "abort", status };
               }),
             ),
             Effect.map((n) => [{ text: String(n), kind: "literal" }]),

@@ -28,7 +28,7 @@ const invert = (status: number) => (status === 2 ? 2 : Number(status === 0));
 const stat = (state: State, name: string) => {
   if (!name) return Effect.undefined;
 
-  const path = resolve(state.directory, name);
+  const path = resolve(state.shell.directory, name);
 
   if (path === "/dev/null" || path === "/dev/stdin" || path === "/dev/stdout")
     return Effect.succeed({ type: "device", size: 0 });

@@ -2,7 +2,8 @@
 
 `NodeBash.layer` runs the virtual Bash interpreter from `@trajs/envirt` with
 a temporary filesystem and registered WASI Preview 1 commands. It provides
-`ProcessEnv`, `FileSystemEnv` and `FileHandleEnv` together.
+`ProcessEnv`, `Bash.Sessions`, `FileSystemEnv` and `FileHandleEnv` together.
+Use `Bash.openSession()` inside an Effect scope to preserve shell state across scripts.
 
 ## Run a script
 

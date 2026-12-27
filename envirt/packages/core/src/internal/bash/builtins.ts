@@ -15,30 +15,30 @@ type Builtin = (
   persist: (name: string) => void,
 ) => Evaluation;
 
-const cd: Builtin = Effect.fnUntraced(function* (state, { args }) {
+const cd: Builtin = Effect.fnUntraced(function* ({ shell }, { args }) {
   const previous = args[0] === "-";
 
   const target = previous
-    ? state.variables.get("OLDPWD")
-    : (args[0] ?? state.variables.get("HOME") ?? "/");
+    ? shell.variables.get("OLDPWD")
+    : (args[0] ?? shell.variables.get("HOME") ?? "/");
 
   if (target === undefined) return yield* failure("cd: OLDPWD not set");
 
-  const path = resolve(state.directory, target);
+  const path = resolve(shell.directory, target);
   const fs = yield* FileSystemEnv.FileSystemEnv;
 
   if ((yield* fs.stat(path)).type !== "directory")
     return yield* FileSystemError.typeMismatch(path, "directory");
 
-  state.variables.set("OLDPWD", state.directory);
-  state.directory = path;
+  shell.variables.set("OLDPWD", shell.directory);
+  shell.directory = path;
 
   if (previous) yield* Command.write(path + "\n");
 
   return 0;
 });
 
-const exportVariables: Builtin = Effect.fnUntraced(function* (state, { args }, persist) {
+const exportVariables: Builtin = Effect.fnUntraced(function* ({ shell }, { args }, persist) {
   let status = 0;
 
   for (const arg of args) {
@@ -52,12 +52,12 @@ const exportVariables: Builtin = Effect.fnUntraced(function* (state, { args }, p
     const [, name, operator, text] = match;
 
     if (operator) {
-      const prefix = operator === "+=" ? (state.variables.get(name) ?? "") : "";
+      const prefix = operator === "+=" ? (shell.variables.get(name) ?? "") : "";
 
-      state.variables.set(name, prefix + text);
+      shell.variables.set(name, prefix + text);
     }
 
-    state.exported.add(name);
+    shell.exported.add(name);
     persist(name);
   }
 
@@ -67,7 +67,7 @@ const exportVariables: Builtin = Effect.fnUntraced(function* (state, { args }, p
 const jump =
   (kind: "break" | "continue"): Builtin =>
   (state, { args }) => {
-    if (!state.frame.loops) return failure(`${kind}: only meaningful in a loop`, 0);
+    if (!state.loops) return failure(`${kind}: only meaningful in a loop`, 0);
 
     const count = args[0]?.trim() ?? "1";
 
@@ -75,7 +75,7 @@ const jump =
       const status = args.length > 1 ? 1 : 2;
       const message = args.length > 1 ? "too many arguments" : "numeric argument required";
 
-      state.control = { kind: "exit", status };
+      state.control = { kind: "abort", status };
 
       return failure(`${kind}: ${message}`, status);
     }
@@ -83,12 +83,12 @@ const jump =
     const levels = Number(count);
 
     if (levels < 1) {
-      state.control = { kind: "break", levels: state.frame.loops };
+      state.control = { kind: "break", levels: state.loops };
 
       return failure(`${kind}: invalid loop count`, 1);
     }
 
-    state.control = { kind, levels: Math.min(levels, state.frame.loops) };
+    state.control = { kind, levels: Math.min(levels, state.loops) };
 
     return Effect.succeed(0);
   };
@@ -96,8 +96,7 @@ const jump =
 const finish =
   (kind: "return" | "exit"): Builtin =>
   (state, { args }) => {
-    if (kind === "return" && !state.frame.inFunction)
-      return failure("return: not in a function", 2);
+    if (kind === "return" && !state.inFunction) return failure("return: not in a function", 2);
 
     if (args.length > 1) return failure(`${kind}: too many arguments`, 1);
 
@@ -107,17 +106,17 @@ const finish =
       return failure(`${kind}: numeric argument required`, 2);
     }
 
-    const status = args.length ? Number(BigInt.asUintN(8, BigInt(args[0]))) : state.status;
+    const status = args.length ? Number(BigInt.asUintN(8, BigInt(args[0]))) : state.shell.status;
 
     state.control = { kind, status };
 
     return Effect.succeed(status);
   };
 
-const read: Builtin = Effect.fnUntraced(function* (state, { args }) {
+const read: Builtin = Effect.fnUntraced(function* ({ shell }, { args }) {
   const raw = args[0] === "-r";
   const names = raw ? args.slice(1) : args;
-  const ifs = state.variables.get("IFS") ?? " \t\n";
+  const ifs = shell.variables.get("IFS") ?? " \t\n";
 
   if (ifs && ifs !== " \t\n") return yield* unsupported("custom IFS");
 
@@ -148,11 +147,11 @@ const read: Builtin = Effect.fnUntraced(function* (state, { args }) {
 
   const decode = (s: string) => (raw ? s : s.replace(/\\(.)/gs, "$1"));
 
-  if (!names.length) state.variables.set("REPLY", decode(text));
+  if (!names.length) shell.variables.set("REPLY", decode(text));
   else if (!ifs) {
-    state.variables.set(names[0], decode(text));
+    shell.variables.set(names[0], decode(text));
 
-    for (const name of names.slice(1)) state.variables.set(name, "");
+    for (const name of names.slice(1)) shell.variables.set(name, "");
   } else {
     const words = raw ? /[^ \t]+/g : /(?:\\.|[^ \t\\]|\\$)+/g;
     let index = 0;
@@ -160,15 +159,15 @@ const read: Builtin = Effect.fnUntraced(function* (state, { args }) {
     let end = 0;
 
     for (const part of text.matchAll(words)) {
-      if (index < names.length - 1) state.variables.set(names[index++], decode(part[0]));
+      if (index < names.length - 1) shell.variables.set(names[index++], decode(part[0]));
       else {
         start ??= part.index;
         end = part.index + part[0].length;
       }
     }
 
-    while (index < names.length - 1) state.variables.set(names[index++], "");
-    state.variables.set(names[index], decode(text.slice(start, end)));
+    while (index < names.length - 1) shell.variables.set(names[index++], "");
+    shell.variables.set(names[index], decode(text.slice(start, end)));
   }
 
   return Number(!complete);

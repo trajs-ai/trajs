@@ -28,8 +28,47 @@ console.log(new TextDecoder().decode(result.stdout)); // ready
 Provide the same backing store for both services. `FileSystemEnv` supplies
 metadata, directory listings and input streams. `FileHandleEnv` opens output
 files in write or append mode for the lifetime of a redirection. Providing
-the layer once around several calls shares their files. Each shell invocation
-gets fresh variables and a working directory, which defaults to `/`.
+the layer once around several calls shares their files. Each `Bash.runShell`
+call gets fresh variables and a working directory, which defaults to `/`.
+
+## Bash sessions
+
+`Bash.layer` provides both `ProcessEnv` and `Bash.Sessions`. Open a session
+inside an Effect scope to run several complete scripts in the same shell.
+Use the `shell` layer from the example above.
+
+```ts
+const result = await Effect.gen(function* () {
+  const session = yield* Bash.openSession();
+
+  yield* session.run("mkdir work && cd work; x=ok; export BUILD=42; false");
+
+  return yield* session.run('echo "$? $PWD $x $BUILD"');
+}).pipe(Effect.scoped, Effect.provide(shell), Effect.runPromise);
+
+console.log(new TextDecoder().decode(result.stdout)); // "1 /work ok 42\n"
+```
+
+`Bash.openSession({ directory, environment })` sets the initial directory and
+exported variables. Each session owns its directory, variables, export flags,
+arrays, functions and last status. Sessions on the same layer share files and
+registered commands. A nested `bash -c` starts a fresh shell with the current
+directory and exported variables.
+
+- `session.run(script)` sends EOF to stdin and returns a `ProcessEnv.Result`.
+- `session.spawn(script)` returns a scoped `ProcessEnv.ProcessHandle`. Use it
+  for streaming input or output. Drain stdout and stderr concurrently with
+  waiting for exit. Each script has its own streams and redirections.
+- Scripts execute one at a time within a session. A script waiting on input
+  or a full output pipe holds up later scripts. Killing its handle stops that
+  script and leaves the session available.
+
+Each script compiles before it runs. Syntax errors set `$?` to 2. Runtime
+errors can leave earlier changes in place. A nonzero status keeps the session
+open. An explicit `exit` in the session shell ends it, including `exit 0`.
+Closing the session's scope or the layer stops running and queued scripts.
+Further calls fail with `EnvirtProcessFailed` wrapping `ProcessUnavailable`.
+Session state lives in memory for the lifetime of the session.
 
 ## Registering commands
 
@@ -47,8 +86,9 @@ const shell = Bash.layer({ commands: [copy] });
 A registered command receives expanded arguments, the working directory
 and exported variables. Declare any extra services in `dependencies` and
 provide them to the layer. The runtime supplies the current `Stdio`, command
-scope and virtual `ProcessEnv`. Commands run as trusted code with their own
-access to the host. The interpreter does not isolate arbitrary JavaScript.
+scope, virtual `ProcessEnv` and `Bash.Sessions`. Commands run as trusted code
+with their own access to the host. The interpreter does not isolate arbitrary
+JavaScript.
 
 For WASI Preview 1 programs, add `Command.wasm("sed", path)` to the same
 `commands` array as `copy`. The path points to a module on the host.

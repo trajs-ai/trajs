@@ -50,7 +50,7 @@ const glob = Effect.fnUntraced(function* (directory: string, pattern: string) {
 
 export const fields = Effect.fnUntraced(function* (state: State, pieces: ReadonlyArray<Piece>) {
   const result: Array<string> = [];
-  const ifs = state.variables.get("IFS") ?? " \t\n";
+  const ifs = state.shell.variables.get("IFS") ?? " \t\n";
   let field: string | undefined;
   let pattern = "";
   let wildcard = false;
@@ -58,7 +58,7 @@ export const fields = Effect.fnUntraced(function* (state: State, pieces: Readonl
   const finish = Effect.fnUntraced(function* () {
     if (field === undefined) return;
 
-    const paths = wildcard ? yield* glob(state.directory, pattern) : [];
+    const paths = wildcard ? yield* glob(state.shell.directory, pattern) : [];
 
     if (paths.length) {
       for (const path of paths) result.push(path);

@@ -1,35 +1,34 @@
-import type { FileHandleEnv, FileSystemEnv, ProcessEnv } from "@trajs/env";
-import { Effect, type Scope, type Stdio } from "effect";
-import { parse } from "unbash";
+import { type FileHandleEnv, type FileSystemEnv, ProcessEnv } from "@trajs/env";
+import { Context, Effect, type Scope, type Stdio } from "effect";
 
+import type * as Bash from "#/Bash.ts";
 import type * as Command from "#/Command.ts";
 import { EnvirtError } from "#/EnvirtError.ts";
 import * as Coreutils from "#/internal/bash/coreutils.ts";
 import * as Interpreter from "#/internal/bash/interpreter.ts";
-import { failure, type Services } from "#/internal/bash/shell.ts";
+import * as Session from "#/internal/bash/session.ts";
+import { failure, make as makeShell, type Services } from "#/internal/bash/shell.ts";
 import { withWriter } from "#/internal/pipe.ts";
 import * as Process from "#/internal/process.ts";
 
 type Provided = ProcessEnv.ProcessEnv | Stdio.Stdio | Scope.Scope;
 
-export const make = <R>(commands: ReadonlyArray<Command.Command<R>>) =>
+export const make = <R>(
+  Sessions: typeof Bash.Sessions,
+  commands: ReadonlyArray<Command.Command<R>>,
+) =>
   Effect.gen(function* () {
     const runs = new Map<string, Command.Run<Services>>();
-    const { compile, isBuiltin } = Interpreter.make((name) => runs.get(name));
+    const { evaluate, isBuiltin } = Interpreter.make((name) => runs.get(name));
 
-    const shell: Command.Run<Services> = (invocation) =>
-      Effect.try(() => {
-        const [option, source] = invocation.args;
+    const shell: Command.Run<Services> = Effect.fnUntraced(function* (invocation) {
+      const [option, source, name, ...args] = invocation.args;
 
-        if (option !== "-c" || source === undefined) throw new SyntaxError("expected -c SCRIPT");
+      if (option !== "-c" || source === undefined)
+        return yield* failure("SyntaxError: expected -c SCRIPT", 2);
 
-        return compile(parse(source));
-      }).pipe(
-        Effect.matchEffect({
-          onFailure: (error) => failure(String(error.cause), 2),
-          onSuccess: (run) => run(invocation),
-        }),
-      );
+      return yield* evaluate(makeShell(invocation, name, args), source);
+    });
 
     runs.set("bash", shell);
     runs.set("sh", shell);
@@ -40,9 +39,15 @@ export const make = <R>(commands: ReadonlyArray<Command.Command<R>>) =>
     runs.set("mv", (invocation) => Coreutils.mv(invocation).pipe(withWriter));
     runs.set("cp", (invocation) => Coreutils.cp(invocation).pipe(withWriter));
 
-    const services = yield* Effect.context<
-      Exclude<R, Provided> | FileSystemEnv.FileSystemEnv | FileHandleEnv.FileHandleEnv
+    const dependencies = yield* Effect.context<
+      | Exclude<R, Provided | Bash.Sessions>
+      | FileSystemEnv.FileSystemEnv
+      | FileHandleEnv.FileHandleEnv
     >();
+
+    const scope = yield* Effect.scope;
+    const { process, start } = Process.make(runs, dependencies, scope);
+    const sessions = Session.make(scope, start, evaluate);
 
     for (const { name, run } of commands) {
       if (!name || name.includes("\0")) return yield* EnvirtError.invalidCommand(name);
@@ -57,12 +62,12 @@ export const make = <R>(commands: ReadonlyArray<Command.Command<R>>) =>
           const context = yield* Effect.context<Provided>();
 
           return yield* run(invocation).pipe(
-            Effect.provideContext(context),
-            Effect.setContext(services),
+            Effect.provideContext(Context.add(context, Sessions, sessions)),
+            Effect.setContext(dependencies),
           );
         }).pipe(withWriter),
       );
     }
 
-    return Process.make(runs, services, yield* Effect.scope);
+    return Context.make(ProcessEnv.ProcessEnv, process).pipe(Context.add(Sessions, sessions));
   });

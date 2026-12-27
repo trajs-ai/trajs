@@ -37,74 +37,86 @@ export type Execution<A = number, E = EvaluationError> = (state: State) => Evalu
 
 type Control =
   | { readonly kind: "break" | "continue"; levels: number }
-  | { readonly kind: "return" | "exit"; readonly status: number };
+  | { readonly kind: "return" | "exit" | "abort"; readonly status: number };
 
-export interface State {
+export interface Shell {
   directory: string;
   readonly exported: Set<string>;
   readonly arrays: Map<string, { next: number; entries: Map<number, string> }>;
   readonly variables: Map<string, string>;
   readonly functions: Map<string, Execution<number, never>>;
   readonly name: string;
-  frame: {
-    readonly args: ReadonlyArray<string>;
-    readonly inFunction: boolean;
-    loops: number;
-  };
-  control?: Control;
+  readonly args: ReadonlyArray<string>;
   status: number;
+  exited: boolean;
+}
+
+export interface State {
+  readonly shell: Shell;
+  readonly args: ReadonlyArray<string>;
+  readonly inFunction: boolean;
+  loops: number;
+  control?: Control;
   substitution?: number;
 }
 
-export const child = (state: State): State => ({
-  ...state,
-  exported: new Set(state.exported),
-  variables: new Map(state.variables),
-  arrays: new Map(
-    Array.from(state.arrays, ([name, { next, entries }]) => [
-      name,
-      { next, entries: new Map(entries) },
-    ]),
-  ),
-  functions: new Map(state.functions),
-  frame: { ...state.frame, loops: 0 },
-  control: undefined,
+export const child = ({ shell, args, inFunction }: State): State => ({
+  shell: {
+    ...shell,
+    exported: new Set(shell.exported),
+    variables: new Map(shell.variables),
+    arrays: new Map(
+      Array.from(shell.arrays, ([name, { next, entries }]) => [
+        name,
+        { next, entries: new Map(entries) },
+      ]),
+    ),
+    functions: new Map(shell.functions),
+  },
+  args,
+  inFunction,
+  loops: 0,
 });
 
-export const make = (invocation: Command.Invocation): State => ({
-  directory: resolve("/", invocation.directory),
-  exported: new Set(Object.keys(invocation.environment)),
-  variables: new Map(Object.entries(invocation.environment)),
+export const make = (
+  { directory = "/", environment = {} }: Pick<ProcessEnv.Command, "directory" | "environment"> = {},
+  name = "bash",
+  args: ReadonlyArray<string> = [],
+): Shell => ({
+  directory: resolve("/", directory),
+  exported: new Set(Object.keys(environment)),
+  variables: new Map(Object.entries(environment)),
   functions: new Map(),
   arrays: new Map(),
-  name: invocation.args[2] ?? "bash",
-  frame: { args: invocation.args.slice(3), loops: 0, inFunction: false },
+  name,
+  args,
   status: 0,
+  exited: false,
 });
 
-const lookup = (state: State, name: string) => {
+const lookup = ({ shell, args }: State, name: string) => {
   switch (name) {
     case "?":
-      return String(state.status);
+      return String(shell.status);
     case "PWD":
-      return state.directory;
+      return shell.directory;
     case "0":
-      return state.name;
+      return shell.name;
     case "#":
-      return String(state.frame.args.length);
+      return String(args.length);
     case "*":
-      return state.frame.args.join(state.variables.get("IFS")?.slice(0, 1) ?? " ");
+      return args.join(shell.variables.get("IFS")?.slice(0, 1) ?? " ");
     case "@":
-      return state.frame.args.join(" ");
+      return args.join(" ");
   }
 
-  if (/^[1-9]\d*$/.test(name)) return state.frame.args[Number(name) - 1];
+  if (/^[1-9]\d*$/.test(name)) return args[Number(name) - 1];
 
-  return state.variables.get(name);
+  return shell.variables.get(name);
 };
 
 export const defined = (state: State, name: string) =>
-  name === "@" || name === "*" ? state.frame.args.length > 0 : lookup(state, name) !== undefined;
+  name === "@" || name === "*" ? state.args.length > 0 : lookup(state, name) !== undefined;
 
 export const value = (state: State, name: string) => lookup(state, name) ?? "";
 

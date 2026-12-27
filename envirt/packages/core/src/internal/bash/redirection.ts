@@ -37,7 +37,7 @@ type Open = (state: State, io: IO) => Evaluation<void | number>;
 type OpenFile = (state: State, io: IO, target: string) => Evaluation<void>;
 
 const input = Effect.fnUntraced(function* (state: State, io: IO, target: string) {
-  const path = resolve(state.directory, target);
+  const path = resolve(state.shell.directory, target);
 
   if (path === "/dev/stdin") return;
 
@@ -100,7 +100,7 @@ const file = (op: RedirectOperator, fd: number, target?: string): OpenFile => {
   const { append, both } = modes[op];
 
   return Effect.fnUntraced(function* (state, io, name) {
-    const path = resolve(state.directory, name);
+    const path = resolve(state.shell.directory, name);
     let sink: ReturnType<Stdio.Stdio["stdout"]>;
 
     if (path === "/dev/null") sink = Sink.drain;

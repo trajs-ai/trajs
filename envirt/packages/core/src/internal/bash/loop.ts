@@ -12,13 +12,13 @@ const loop = Effect.fnUntraced(function* (
   next: Evaluation<boolean>,
   update?: Evaluation<bigint>,
 ) {
-  let status = 0;
+  state.loops++;
 
-  state.frame.loops++;
+  const run = Effect.gen(function* () {
+    let status = 0;
 
-  try {
     while (yield* next) {
-      status = state.control ? state.status : yield* body;
+      status = state.control ? state.shell.status : yield* body;
 
       const control = state.control;
 
@@ -36,9 +36,15 @@ const loop = Effect.fnUntraced(function* (
     }
 
     return status;
-  } finally {
-    state.frame.loops--;
-  }
+  });
+
+  return yield* run.pipe(
+    Effect.ensuring(
+      Effect.sync(() => {
+        state.loops--;
+      }),
+    ),
+  );
 });
 
 export const make = ({ fields, arithmetic }: Expand, list: (body: CompoundList) => Execution) => {
@@ -90,7 +96,7 @@ export const make = ({ fields, arithmetic }: Expand, list: (body: CompoundList) 
         return Effect.fnUntraced(function* (state) {
           const values = words
             ? Iterable.flatten(yield* Effect.forEach(words, (word) => word(state)))
-            : state.frame.args;
+            : state.args;
 
           const iterator = values[Symbol.iterator]();
 
@@ -99,7 +105,7 @@ export const make = ({ fields, arithmetic }: Expand, list: (body: CompoundList) 
 
             if (next.done) return false;
 
-            state.variables.set(name, next.value);
+            state.shell.variables.set(name, next.value);
 
             return true;
           });
