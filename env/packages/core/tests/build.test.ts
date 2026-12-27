@@ -1,10 +1,10 @@
 import { Effect } from "effect";
 import { expect, test } from "vite-plus/test";
 
-import * as Builder from "#/Builder.ts";
-import * as Mount from "#/Mount.ts";
-import { Snapshot } from "#/Snapshot.ts";
-import * as Template from "#/Template.ts";
+import * as Builder from "#/build/Builder.ts";
+import * as Mount from "#/build/Mount.ts";
+import { Snapshot } from "#/build/Snapshot.ts";
+import * as Template from "#/build/Template.ts";
 
 test("renders every instruction in order, then the start command", () => {
   const containerfile = Template.fromImage("ubuntu:24.04").pipe(

@@ -16,9 +16,6 @@ catalogMode: prefer
 
 catalog:
   "@agentclientprotocol/sdk": ^2.15.0
-  "@alchemy.run/cloudflare": ^2.0.0-beta.88
-  "@alchemy.run/daytona": ^2.0.0-beta.88
-  "@alchemy.run/e2b": ^2.0.0-beta.88
   "@aws-sdk/client-s3": ^3.1189.0
   "@changesets/changelog-github": ^2.0.1
   "@changesets/cli": ^3.1.0
@@ -45,7 +42,6 @@ catalog:
   "@typescript/typescript-wasip1-wasm": 7.1.2
   "@webpodjs/tool-busybox": 1.37.0-wp.2
   "@webpodjs/tool-coreutils": 0.13.0-wp.1
-  alchemy: ^2.0.0-beta.88
   chdb: ^3.6.0
   effect: ^4.2.2
   esbuild: 0.28.2

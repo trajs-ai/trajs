@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 
-import { Capability } from "#/Capability.ts";
-import { Mount } from "#/Mount.ts";
+import { Capability } from "#/build/Capability.ts";
+import { Mount } from "#/build/Mount.ts";
 
 export const Instruction = Schema.TaggedUnion({
   Run: {

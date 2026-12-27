@@ -1,10 +1,10 @@
 import { Array, Effect, SchemaIssue } from "effect";
 
-import { BuildError } from "#/BuildError.ts";
-import type { Capability } from "#/Capability.ts";
-import * as Resources from "#/Resources.ts";
-import { Snapshot } from "#/Snapshot.ts";
-import * as Template from "#/Template.ts";
+import { BuildError } from "#/build/BuildError.ts";
+import type { Capability } from "#/build/Capability.ts";
+import * as Resources from "#/build/Resources.ts";
+import { Snapshot } from "#/build/Snapshot.ts";
+import * as Template from "#/build/Template.ts";
 
 export interface BuildOptions<C extends Capability = Capability> {
   readonly tag?: string | undefined;

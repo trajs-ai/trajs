@@ -44,7 +44,7 @@
   },
   "dependencies": {
     "@trajs/core": "workspace:*",
-    "@trajs/env-build": "workspace:*",
+    "@trajs/env": "workspace:*",
     "@trajs/harness": "workspace:*",
     "@trajs/utils": "workspace:*",
     "effect": "catalog:"

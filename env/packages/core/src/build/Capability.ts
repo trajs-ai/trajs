@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 
-import * as Network from "#/Network.ts";
-import * as Resources from "#/Resources.ts";
+import * as Network from "#/build/Network.ts";
+import * as Resources from "#/build/Resources.ts";
 
 export const Capability = Schema.Literals([
   "add",

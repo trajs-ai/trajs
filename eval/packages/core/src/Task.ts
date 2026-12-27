@@ -4,7 +4,7 @@ import type {
   TrajectoryFile,
   TrajectoryError,
 } from "@trajs/core";
-import type * as Build from "@trajs/env-build";
+import type * as Build from "@trajs/env/build";
 import type * as Harness from "@trajs/harness/Harness";
 import type * as MetricPlugin from "@trajs/harness/MetricPlugin";
 import { VersionedSchema } from "@trajs/utils";

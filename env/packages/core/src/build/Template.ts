@@ -1,9 +1,9 @@
 import { Array, Predicate, Schema } from "effect";
 
-import { Capability } from "#/Capability.ts";
-import { Instruction, requirements as requirementsOf } from "#/Instruction.ts";
-import { Mount } from "#/Mount.ts";
-import { Snapshot } from "#/Snapshot.ts";
+import { Capability } from "#/build/Capability.ts";
+import { Instruction, requirements as requirementsOf } from "#/build/Instruction.ts";
+import { Mount } from "#/build/Mount.ts";
+import { Snapshot } from "#/build/Snapshot.ts";
 
 const idling: Array.NonEmptyReadonlyArray<string> = ["sleep", "infinity"];
 

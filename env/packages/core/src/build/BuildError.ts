@@ -1,6 +1,6 @@
 import { Array, Schema } from "effect";
 
-import { Capability } from "#/Capability.ts";
+import { Capability } from "#/build/Capability.ts";
 
 export class BuildFailed extends Schema.TaggedError<
   BuildFailed,
