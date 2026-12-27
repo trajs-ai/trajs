@@ -39,11 +39,16 @@ export type Resources<C extends Capability = Capability> = ResourcesClass & {
 
 type Values = typeof ResourcesClass.Encoded;
 
-export const make = (): Resources<never> => new ResourcesClass();
+type Update<N extends Capability> = <C extends Capability>(self: Resources<C>) => Resources<C | N>;
+
+export const make = <N extends Capability = never>(
+  ...updates: ReadonlyArray<Update<N>>
+): Resources<N> =>
+  updates.reduce<Resources<N>>((self, update) => update(self), new ResourcesClass());
 
 const set =
-  <K extends keyof Values>(fields: Pick<Required<Values>, K>) =>
-  <C extends Capability>(self: Resources<C>): Resources<C | `resources.${K}`> =>
+  <K extends keyof Values>(fields: Pick<Required<Values>, K>): Update<`resources.${K}`> =>
+  (self) =>
     new ResourcesClass(self.pipe(Struct.assign(fields)));
 
 export const cpuCount = (count: number) => set({ cpuCount: count });
@@ -68,8 +73,8 @@ const combine = (select: typeof Combiner.max) => {
     { omitKeyWhen: Predicate.isUndefined },
   );
 
-  return <R extends Capability>(that: Resources<R>) =>
-    <L extends Capability>(self: Resources<L>): Resources<L | R> =>
+  return <R extends Capability>(that: Resources<R>): Update<R> =>
+    (self) =>
       new ResourcesClass(values.combine(self, that));
 };
 

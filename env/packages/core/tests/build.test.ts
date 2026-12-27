@@ -7,7 +7,7 @@ import { Snapshot } from "#/build/Snapshot.ts";
 import * as Template from "#/build/Template.ts";
 
 test("renders every instruction in order, then the start command", () => {
-  const containerfile = Template.fromImage("ubuntu:24.04").pipe(
+  const containerfile = Template.make("ubuntu:24.04").pipe(
     Template.run("echo hello"),
     Template.env({ B: "2", A: "1" }),
     Template.copy(["./src"], "/app"),
@@ -31,21 +31,19 @@ test("renders every instruction in order, then the start command", () => {
 });
 
 test("keeps a sandbox alive when the template names no start command", () => {
-  expect(Template.toContainerfile(Template.fromImage("alpine:latest"))).toBe(
+  expect(Template.toContainerfile(Template.make("alpine:latest"))).toBe(
     'FROM alpine:latest\nCMD ["sleep","infinity"]\n',
   );
 });
 
 test("copies several sources to one destination", () => {
-  const containerfile = Template.fromImage("alpine:latest").pipe(
-    Template.copy(["./a", "./b"], "/app"),
-  );
+  const containerfile = Template.make("alpine:latest").pipe(Template.copy(["./a", "./b"], "/app"));
 
   expect(Template.toContainerfile(containerfile)).toContain('COPY ["./a","./b","/app"]');
 });
 
 test("renders the parameters a backend has to be capable of", () => {
-  const containerfile = Template.fromImage("ubuntu:24.04").pipe(
+  const containerfile = Template.make("ubuntu:24.04").pipe(
     Template.run("npm ci", {
       mounts: [
         Mount.cache("/root/.npm", { id: "npm", sharing: "locked" }),
@@ -68,7 +66,7 @@ test("renders the parameters a backend has to be capable of", () => {
 });
 
 test("requires a capability for every parameter a template names", () => {
-  const template = Template.fromImage("ubuntu:24.04").pipe(
+  const template = Template.make("ubuntu:24.04").pipe(
     Template.copy(["./a"], "/a", { chmod: "0755" }),
     Template.copy(["./b"], "/b", { chmod: "0644", link: true }),
     Template.run("npm ci", {
@@ -87,7 +85,7 @@ test("requires a capability for every parameter a template names", () => {
 });
 
 test("requires nothing for a statement without parameters", () => {
-  const template = Template.fromImage("alpine:latest").pipe(
+  const template = Template.make("alpine:latest").pipe(
     Template.run("echo hello"),
     Template.copy(["./a"], "/a", { link: false }),
     Template.workdir("/a"),
@@ -98,13 +96,13 @@ test("requires nothing for a statement without parameters", () => {
 });
 
 test("requires persistence for a variable of the image", () => {
-  const template = Template.fromImage("alpine:latest").pipe(Template.env({ A: "1" }));
+  const template = Template.make("alpine:latest").pipe(Template.env({ A: "1" }));
 
   expect(Template.requirements(template)).toEqual(["env.persist"]);
 });
 
 test("keeps readiness in the snapshot without requiring it from the builder", async () => {
-  const plain = Template.fromImage("alpine:latest").pipe(Template.start(["nginx"]));
+  const plain = Template.make("alpine:latest").pipe(Template.start(["nginx"]));
 
   const ready = plain.pipe(
     Template.start(["nginx"], { ready: { cmd: ["curl", "-sf", "http://localhost:80"] } }),
@@ -154,7 +152,7 @@ test("builds ready probes for common readiness checks", async () => {
 
   const snapshot = await Effect.runPromise(
     builder.build(
-      Template.fromImage("alpine:latest").pipe(
+      Template.make("alpine:latest").pipe(
         Template.start(["nginx"], { ready: Template.waitForPort(80) }),
       ),
     ),
@@ -164,7 +162,7 @@ test("builds ready probes for common readiness checks", async () => {
 });
 
 test("lowers recipes to base instructions", () => {
-  const containerfile = Template.fromImage("ubuntu:24.04").pipe(
+  const containerfile = Template.make("ubuntu:24.04").pipe(
     Template.aptInstall("git", "ripgrep"),
     Template.gitClone("https://example.com/repo.git", { branch: "main", dest: "/src" }),
     Template.available("git", "rg"),
@@ -183,7 +181,7 @@ test("lowers recipes to base instructions", () => {
 });
 
 test("quotes an interpolated value that carries a quote", () => {
-  const containerfile = Template.fromImage("alpine:latest").pipe(Template.available("a'b"));
+  const containerfile = Template.make("alpine:latest").pipe(Template.available("a'b"));
 
   expect(Template.toContainerfile(containerfile)).toContain("RUN command -v 'a'\\''b'");
 });
@@ -193,7 +191,7 @@ test("refuses a template the backend lacks capabilities for", async () => {
     capabilities: [],
   });
 
-  const built = Template.fromImage("alpine:latest").pipe(
+  const built = Template.make("alpine:latest").pipe(
     Template.copy(["./a"], "/a", { chmod: "0755" }),
   );
 
@@ -211,7 +209,7 @@ test("builds a template the backend is capable of", async () => {
     { capabilities: ["copy.chmod"] },
   );
 
-  const template = Template.fromImage("alpine:latest").pipe(
+  const template = Template.make("alpine:latest").pipe(
     Template.copy(["./a"], "/a", { chmod: "0755" }),
   );
 

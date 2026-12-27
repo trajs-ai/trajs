@@ -1,4 +1,4 @@
-import { Array, Predicate, Schema } from "effect";
+import { Array, type Pipeable, Predicate, Schema } from "effect";
 
 import { Capability } from "#/build/Capability.ts";
 import { Instruction, requirements as requirementsOf } from "#/build/Instruction.ts";
@@ -9,131 +9,15 @@ const idling: Array.NonEmptyReadonlyArray<string> = ["sleep", "infinity"];
 
 declare const Requirements: unique symbol;
 
-class TemplateClass extends Schema.Class<TemplateClass, { readonly brand: unique symbol }>(
-  "Template",
-)({
+class TemplateClass extends Schema.Class<
+  TemplateClass,
+  Pipeable.Pipeable & { readonly brand: unique symbol }
+>("Template")({
   image: Schema.String,
   name: Schema.optional(Schema.String),
   instructions: Schema.Array(Instruction),
   start: Snapshot.fields.start,
-}) {
-  pipe<C extends Capability>(this: Template<C>): Template<C>;
-
-  pipe<C extends Capability, C1 extends Capability>(
-    this: Template<C>,
-    transform1: (template: Template<C>) => Template<C1>,
-  ): Template<C1>;
-
-  pipe<C extends Capability, C1 extends Capability, C2 extends Capability>(
-    this: Template<C>,
-    transform1: (template: Template<C>) => Template<C1>,
-    transform2: (template: Template<C1>) => Template<C2>,
-  ): Template<C2>;
-
-  pipe<C extends Capability, C1 extends Capability, C2 extends Capability, C3 extends Capability>(
-    this: Template<C>,
-    transform1: (template: Template<C>) => Template<C1>,
-    transform2: (template: Template<C1>) => Template<C2>,
-    transform3: (template: Template<C2>) => Template<C3>,
-  ): Template<C3>;
-
-  pipe<
-    C extends Capability,
-    C1 extends Capability,
-    C2 extends Capability,
-    C3 extends Capability,
-    C4 extends Capability,
-  >(
-    this: Template<C>,
-    transform1: (template: Template<C>) => Template<C1>,
-    transform2: (template: Template<C1>) => Template<C2>,
-    transform3: (template: Template<C2>) => Template<C3>,
-    transform4: (template: Template<C3>) => Template<C4>,
-  ): Template<C4>;
-
-  pipe<
-    C extends Capability,
-    C1 extends Capability,
-    C2 extends Capability,
-    C3 extends Capability,
-    C4 extends Capability,
-    C5 extends Capability,
-  >(
-    this: Template<C>,
-    transform1: (template: Template<C>) => Template<C1>,
-    transform2: (template: Template<C1>) => Template<C2>,
-    transform3: (template: Template<C2>) => Template<C3>,
-    transform4: (template: Template<C3>) => Template<C4>,
-    transform5: (template: Template<C4>) => Template<C5>,
-  ): Template<C5>;
-
-  pipe<
-    C extends Capability,
-    C1 extends Capability,
-    C2 extends Capability,
-    C3 extends Capability,
-    C4 extends Capability,
-    C5 extends Capability,
-    C6 extends Capability,
-  >(
-    this: Template<C>,
-    transform1: (template: Template<C>) => Template<C1>,
-    transform2: (template: Template<C1>) => Template<C2>,
-    transform3: (template: Template<C2>) => Template<C3>,
-    transform4: (template: Template<C3>) => Template<C4>,
-    transform5: (template: Template<C4>) => Template<C5>,
-    transform6: (template: Template<C5>) => Template<C6>,
-  ): Template<C6>;
-
-  pipe<
-    C extends Capability,
-    C1 extends Capability,
-    C2 extends Capability,
-    C3 extends Capability,
-    C4 extends Capability,
-    C5 extends Capability,
-    C6 extends Capability,
-    C7 extends Capability,
-  >(
-    this: Template<C>,
-    transform1: (template: Template<C>) => Template<C1>,
-    transform2: (template: Template<C1>) => Template<C2>,
-    transform3: (template: Template<C2>) => Template<C3>,
-    transform4: (template: Template<C3>) => Template<C4>,
-    transform5: (template: Template<C4>) => Template<C5>,
-    transform6: (template: Template<C5>) => Template<C6>,
-    transform7: (template: Template<C6>) => Template<C7>,
-  ): Template<C7>;
-
-  pipe<
-    C extends Capability,
-    C1 extends Capability,
-    C2 extends Capability,
-    C3 extends Capability,
-    C4 extends Capability,
-    C5 extends Capability,
-    C6 extends Capability,
-    C7 extends Capability,
-    C8 extends Capability,
-  >(
-    this: Template<C>,
-    transform1: (template: Template<C>) => Template<C1>,
-    transform2: (template: Template<C1>) => Template<C2>,
-    transform3: (template: Template<C2>) => Template<C3>,
-    transform4: (template: Template<C3>) => Template<C4>,
-    transform5: (template: Template<C4>) => Template<C5>,
-    transform6: (template: Template<C5>) => Template<C6>,
-    transform7: (template: Template<C6>) => Template<C7>,
-    transform8: (template: Template<C7>) => Template<C8>,
-  ): Template<C8>;
-
-  pipe(
-    this: Template<Capability>,
-    ...transforms: ReadonlyArray<(template: Template<Capability>) => Template<Capability>>
-  ): Template<Capability> {
-    return transforms.reduce((template, transform) => transform(template), this);
-  }
-}
+}) {}
 
 export type Template<C extends Capability = never> = TemplateClass & {
   readonly [Requirements]?: C;
@@ -141,9 +25,11 @@ export type Template<C extends Capability = never> = TemplateClass & {
 
 export { TemplateClass as schema };
 
+type Update<N extends Capability> = <C extends Capability>(self: Template<C>) => Template<C | N>;
+
 const append =
-  <N extends Capability>(instruction: Instruction) =>
-  <T extends Capability>(template: Template<T>): Template<T | N> =>
+  <N extends Capability>(instruction: Instruction): Update<N> =>
+  (template) =>
     new TemplateClass({
       image: template.image,
       name: template.name,
@@ -171,11 +57,25 @@ type CopyNeeds<O> =
   | (O extends { readonly chmod: string } ? "copy.chmod" : never)
   | (O extends { readonly link: true } ? "copy.link" : never);
 
-export const fromImage = (
+export const make = <N extends Capability = never>(
   image: string,
-  options?: { readonly name?: string | undefined },
-): Template =>
-  new TemplateClass({ image, name: options?.name, instructions: [], start: { cmd: idling } });
+  options?: { readonly name?: string | undefined } | Update<N>,
+  ...updates: ReadonlyArray<Update<N>>
+): Template<N> => {
+  const hasUpdate = Predicate.isFunction(options);
+
+  const template: Template = new TemplateClass({
+    image,
+    name: hasUpdate ? undefined : options?.name,
+    instructions: [],
+    start: { cmd: idling },
+  });
+
+  return updates.reduce<Template<N>>(
+    (self, update) => update(self),
+    hasUpdate ? options(template) : template,
+  );
+};
 
 export const stage = (image: string, options?: { readonly name?: string | undefined }) =>
   append<"build.stage.multiple">(Instruction.cases.Stage.make({ image, name: options?.name }));
@@ -304,8 +204,8 @@ export const volume = (...paths: Array.NonEmptyReadonlyArray<string>) =>
   append<"volume">(Instruction.cases.Volume.make({ paths }));
 
 export const start =
-  (cmd: Snapshot["start"]["cmd"], options?: Pick<Snapshot["start"], "ready">) =>
-  <T extends Capability>(template: Template<T>): Template<T> =>
+  (cmd: Snapshot["start"]["cmd"], options?: Pick<Snapshot["start"], "ready">): Update<never> =>
+  (template) =>
     new TemplateClass({
       image: template.image,
       name: template.name,

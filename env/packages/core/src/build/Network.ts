@@ -82,16 +82,20 @@ export type Network<C extends Capability = Capability> = NetworkClass & {
   readonly [Requirements]?: C;
 };
 
-export const make = (): Network<never> => new NetworkClass();
+type Update<N extends Capability> = <C extends Capability>(self: Network<C>) => Network<C | N>;
+
+export const make = <N extends Capability = never>(
+  ...updates: ReadonlyArray<Update<N>>
+): Network<N> => updates.reduce<Network<N>>((self, update) => update(self), new NetworkClass());
 
 const setEgress =
-  <N extends Capability>(update: (egress: Egress) => Egress) =>
-  <C extends Capability>(self: Network<C>): Network<C | N> =>
+  <N extends Capability>(update: (egress: Egress) => Egress): Update<N> =>
+  (self) =>
     new NetworkClass(self.pipe(Struct.assign({ egress: update(self.egress ?? {}) })));
 
 const setIngress =
-  <N extends Capability>(update: (ingress: Ingress) => Ingress) =>
-  <C extends Capability>(self: Network<C>): Network<C | N> =>
+  <N extends Capability>(update: (ingress: Ingress) => Ingress): Update<N> =>
+  (self) =>
     new NetworkClass(self.pipe(Struct.assign({ ingress: update(self.ingress ?? {}) })));
 
 const append =
@@ -158,10 +162,8 @@ type ProxyCapabilities<P extends EgressProxy> =
         ? "network.egress.proxy.auth"
         : never);
 
-export const egressProxy =
-  <const P extends EgressProxy>(proxy: P) =>
-  <C extends Capability>(self: Network<C>): Network<C | ProxyCapabilities<P>> =>
-    setEgress<ProxyCapabilities<P>>((egress) => ({ ...egress, proxy }))(self);
+export const egressProxy = <const P extends EgressProxy>(proxy: P) =>
+  setEgress<ProxyCapabilities<P>>((egress) => ({ ...egress, proxy }));
 
 export const allowPublicIngress = () =>
   setIngress<"network.ingress.public">((ingress) => ({ ...ingress, public: true }));
