@@ -1,6 +1,5 @@
 import { Effect, Option } from "effect";
 import {
-  type CaseTerminator,
   type CommandNode,
   type CompoundList,
   parse,
@@ -9,8 +8,6 @@ import {
   type Statement,
 } from "unbash";
 
-import type * as Command from "#/Command.ts";
-import { builtins } from "#/internal/bash/builtins.ts";
 import * as Condition from "#/internal/bash/condition.ts";
 import * as Expansion from "#/internal/bash/expansion.ts";
 import * as Loop from "#/internal/bash/loop.ts";
@@ -20,56 +17,21 @@ import {
   child,
   type Execution,
   failure,
-  type Lookup,
-  type Services,
+  type Program,
   type Shell,
   type State,
 } from "#/internal/bash/shell.ts";
 import { simple } from "#/internal/bash/simple.ts";
+import type { Commands } from "#/internal/process.ts";
 import { withInput } from "#/internal/stdin.ts";
 
-type Program = Execution<number, never>;
-
-const continuation = (terminator: CaseTerminator | undefined) => {
-  switch (terminator) {
-    case undefined:
-    case ";;":
-      return "stop";
-    case ";&":
-      return "fallthrough";
-    case ";;&":
-      return "match";
-  }
-
-  throw new SyntaxError("unsupported case terminator: " + (terminator satisfies never));
-};
-
-export const make = (lookup: (name: string) => Command.Run<Services> | undefined) => {
+export const make = (commands: Commands) => {
   const expand = Expansion.make((script) => list(script));
   const condition = Condition.make(expand);
   const loop = Loop.make(expand, (body) => list(body));
 
-  const resolve: Lookup = (name, state, persist) => {
-    const fn = state.shell.functions.get(name);
-
-    if (!fn) {
-      const builtin = builtins.get(name);
-
-      return builtin ? (invocation) => builtin(state, invocation, persist) : lookup(name);
-    }
-
-    return Effect.fnUntraced(function* ({ args }) {
-      const frame: State = { shell: state.shell, args, inFunction: true, loops: 0 };
-      const status = yield* fn(frame);
-
-      if (frame.control?.kind !== "return") state.control = frame.control;
-
-      return status;
-    });
-  };
-
   const compile = (node: CommandNode, pipeStderr: boolean): Execution => {
-    if (node.type === "Command") return simple(resolve, expand, node, pipeStderr);
+    if (node.type === "Command") return simple(commands, expand, node, pipeStderr);
 
     if (node.type === "Redirected" || pipeStderr) {
       const { command: inner, redirects } =
@@ -148,7 +110,7 @@ export const make = (lookup: (name: string) => Command.Run<Services> | undefined
         const items = node.items.map(({ pattern, body, terminator }) => ({
           patterns: pattern.map(expand.matches),
           run: list(body),
-          next: continuation(terminator),
+          terminator: terminator ?? ";;",
         }));
 
         return Effect.fnUntraced(function* (state) {
@@ -167,9 +129,9 @@ export const make = (lookup: (name: string) => Command.Run<Services> | undefined
 
             status = yield* item.run(state);
 
-            if (state.control || item.next === "stop") break;
+            if (state.control || item.terminator === ";;") break;
 
-            fallthrough = item.next === "fallthrough";
+            fallthrough = item.terminator === ";&";
           }
 
           return status;
@@ -206,24 +168,15 @@ export const make = (lookup: (name: string) => Command.Run<Services> | undefined
   const statement = ({ background, command }: Statement) => {
     if (background) throw new SyntaxError("unsupported background command");
 
-    if (command.type !== "AndOr") return [{ run: step(command), success: undefined }];
+    if (command.type !== "AndOr") return [{ run: step(command), operator: undefined }];
 
     if (command.commands.length !== command.operators.length + 1)
       throw new SyntaxError("expected a command on both sides of && or ||");
 
-    return command.commands.map((node, i) => {
-      const run = step(node);
-
-      if (i === 0) return { run, success: undefined };
-
-      const op = command.operators[i - 1];
-
-      if (op === "&&") return { run, success: true };
-
-      if (op === "||") return { run, success: false };
-
-      throw new SyntaxError("unsupported logical operator: " + (op satisfies never));
-    });
+    return command.commands.map((node, i) => ({
+      run: step(node),
+      operator: i === 0 ? undefined : command.operators[i - 1],
+    }));
   };
 
   const list = (script: ParsedScript | CompoundList, topLevel = false): Program => {
@@ -237,8 +190,10 @@ export const make = (lookup: (name: string) => Command.Run<Services> | undefined
     return Effect.fnUntraced(function* (state) {
       const { shell } = state;
 
-      for (const { run, success } of steps) {
-        if (success !== undefined && (shell.status === 0) !== success) continue;
+      for (const { run, operator } of steps) {
+        if (operator === "&&" && shell.status !== 0) continue;
+
+        if (operator === "||" && shell.status === 0) continue;
 
         shell.status = yield* run(state);
 
@@ -249,7 +204,7 @@ export const make = (lookup: (name: string) => Command.Run<Services> | undefined
     });
   };
 
-  const evaluate = Effect.fnUntraced(function* (shell: Shell, source: string) {
+  return Effect.fnUntraced(function* (shell: Shell, source: string) {
     const state: State = { shell, args: shell.args, loops: 0, inFunction: false };
 
     shell.status = yield* Effect.try(() => list(parse(source), true)).pipe(
@@ -262,6 +217,4 @@ export const make = (lookup: (name: string) => Command.Run<Services> | undefined
 
     return shell.status;
   });
-
-  return { isBuiltin: (name: string) => builtins.has(name), evaluate };
 };

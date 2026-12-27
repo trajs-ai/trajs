@@ -1,7 +1,6 @@
 import { Effect } from "effect";
 
-import * as Command from "#/Command.ts";
-import { diagnostic } from "#/internal/cli.ts";
+import { diagnostic, write } from "#/internal/cli.ts";
 
 const escapes = new Map([
   ["n", "\n"],
@@ -20,7 +19,7 @@ const unescapeText = (text: string) =>
       ),
   );
 
-export const echo: Command.Run = ({ args }) => {
+export const echo = (args: ReadonlyArray<string>) => {
   let index = 0;
   let flags = "";
 
@@ -28,17 +27,17 @@ export const echo: Command.Run = ({ args }) => {
 
   const text = args.slice(index).join(" ") + (flags.includes("n") ? "" : "\n");
 
-  return Command.write(
-    flags.lastIndexOf("e") > flags.lastIndexOf("E") ? unescapeText(text) : text,
-  ).pipe(Effect.as(0));
+  return write(flags.lastIndexOf("e") > flags.lastIndexOf("E") ? unescapeText(text) : text).pipe(
+    Effect.as(0),
+  );
 };
 
-export const pwd: Command.Run = ({ directory, args }) =>
+export const pwd = (directory: string, args: ReadonlyArray<string>) =>
   args.length
     ? diagnostic("pwd", "unexpected argument")
-    : Command.write(directory + "\n").pipe(Effect.as(0));
+    : write(directory + "\n").pipe(Effect.as(0));
 
-export const printf: Command.Run = Effect.fnUntraced(function* ({ args: [format, ...args] }) {
+export const printf = Effect.fnUntraced(function* ([format, ...args]: ReadonlyArray<string>) {
   if (format === undefined) return yield* diagnostic("printf", "missing format");
 
   const template = unescapeText(format);
@@ -81,7 +80,7 @@ export const printf: Command.Run = Effect.fnUntraced(function* ({ args: [format,
 
     for (const error of errors) status = yield* diagnostic("printf", error);
 
-    yield* Command.write(text);
+    yield* write(text);
 
     if (index === start) break;
   } while (index < args.length);

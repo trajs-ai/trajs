@@ -6,7 +6,7 @@ import type { TestExpression } from "unbash";
 
 import type { Expand } from "#/internal/bash/expansion.ts";
 import {
-  defined,
+  lookup,
   type Evaluation,
   type Execution,
   failure,
@@ -59,7 +59,7 @@ const unary = new Map<string, Unary>([
     (state, operand) =>
       indexed.test(operand)
         ? Effect.fail(unsupported("array subscript: " + operand))
-        : Effect.succeed(Number(!defined(state, operand))),
+        : Effect.succeed(Number(lookup(state, operand) === undefined)),
   ],
   ["-e", exists],
   ["-a", exists],

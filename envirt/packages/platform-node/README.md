@@ -7,7 +7,7 @@ Use `Bash.openSession()` inside an Effect scope to preserve shell state across s
 
 ## Run a script
 
-`NodeBash.layer()` already provides the core commands `ls`, `cat`, `mkdir`,
+`NodeBash.layer()` already provides the core commands `ls`, `cat`, `mkdir`, `mktemp`,
 `rm`, `mv` and `cp`. They run in the interpreter process. This example adds
 `Command.coreutils`, which includes the packaged uutils `sed` command.
 The layer has no host PATH lookup.

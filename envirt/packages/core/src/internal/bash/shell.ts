@@ -1,22 +1,12 @@
 import { resolve } from "node:path/posix";
 
-import type { FileHandleEnv, FileSystemEnv, ProcessEnv } from "@trajs/env";
+import type { ProcessEnv } from "@trajs/env";
 import { Data, type Effect } from "effect";
 
 import type * as Command from "#/Command.ts";
 import { diagnostic } from "#/internal/cli.ts";
+import type { Services } from "#/internal/process.ts";
 import * as Temp from "#/internal/temp.ts";
-
-export type Lookup = (
-  name: string,
-  state: State,
-  persist: (name: string) => void,
-) => ((invocation: Command.Invocation) => Evaluation) | undefined;
-
-export type Services =
-  | FileSystemEnv.FileSystemEnv
-  | FileHandleEnv.FileHandleEnv
-  | ProcessEnv.ProcessEnv;
 
 type Run = ReturnType<Command.Run<Services>>;
 
@@ -36,6 +26,8 @@ export const unsupported = (feature: string) =>
 
 export type Execution<A = number, E = EvaluationError> = (state: State) => Evaluation<A, E>;
 
+export type Program = Execution<number, never>;
+
 type Control =
   | { readonly kind: "break" | "continue"; levels: number }
   | { readonly kind: "return" | "exit" | "abort"; readonly status: number };
@@ -45,7 +37,7 @@ export interface Shell {
   readonly exported: Set<string>;
   readonly arrays: Map<string, { next: number; entries: Map<number, string> }>;
   readonly variables: Map<string, string>;
-  readonly functions: Map<string, Execution<number, never>>;
+  readonly functions: Map<string, Program>;
   readonly name: string;
   readonly args: ReadonlyArray<string>;
   status: number;
@@ -99,7 +91,58 @@ export const make = (
   };
 };
 
-const lookup = ({ shell, args }: State, name: string) => {
+export const element = (shell: Shell, name: string, index: number) =>
+  index === 0 ? shell.variables.get(name) : shell.arrays.get(name)?.entries.get(index);
+
+export const setElement = (shell: Shell, name: string, index: number, text: string) => {
+  if (index === 0) {
+    shell.variables.set(name, text);
+
+    return;
+  }
+
+  let array = shell.arrays.get(name);
+
+  if (!array) {
+    array = { next: 0, entries: new Map() };
+    shell.arrays.set(name, array);
+  }
+
+  array.entries.set(index, text);
+  array.next = Math.max(array.next, index + 1);
+};
+
+export const assignArray = (
+  shell: Shell,
+  name: string,
+  values: Iterable<string>,
+  append: boolean,
+) => {
+  if (!append) {
+    shell.arrays.delete(name);
+    shell.variables.delete(name);
+  }
+
+  let next = shell.arrays.get(name)?.next ?? Number(shell.variables.has(name));
+
+  for (const text of values) setElement(shell, name, next++, text);
+};
+
+export const elements = (shell: Shell, name: string) => {
+  const result: Array<string> = [];
+  const first = shell.variables.get(name);
+  const array = shell.arrays.get(name);
+
+  if (first !== undefined) result.push(first);
+
+  if (array) {
+    for (const [, text] of Array.from(array.entries).sort(([a], [b]) => a - b)) result.push(text);
+  }
+
+  return result;
+};
+
+export const lookup = ({ shell, args }: State, name: string) => {
   switch (name) {
     case "?":
       return String(shell.status);
@@ -110,18 +153,15 @@ const lookup = ({ shell, args }: State, name: string) => {
     case "#":
       return String(args.length);
     case "*":
-      return args.join(shell.variables.get("IFS")?.slice(0, 1) ?? " ");
+      return args.length ? args.join(shell.variables.get("IFS")?.slice(0, 1) ?? " ") : undefined;
     case "@":
-      return args.join(" ");
+      return args.length ? args.join(" ") : undefined;
   }
 
   if (/^[1-9]\d*$/.test(name)) return args[Number(name) - 1];
 
   return shell.variables.get(name);
 };
-
-export const defined = (state: State, name: string) =>
-  name === "@" || name === "*" ? state.args.length > 0 : lookup(state, name) !== undefined;
 
 export const value = (state: State, name: string) => lookup(state, name) ?? "";
 

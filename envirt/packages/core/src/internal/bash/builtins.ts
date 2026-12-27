@@ -3,19 +3,19 @@ import { resolve } from "node:path/posix";
 import { FileSystemEnv, FileSystemError } from "@trajs/env";
 import { Effect } from "effect";
 
-import * as Command from "#/Command.ts";
 import { test } from "#/internal/bash/condition.ts";
 import { echo, printf, pwd } from "#/internal/bash/output.ts";
 import { type Evaluation, failure, type State, unsupported } from "#/internal/bash/shell.ts";
+import { write } from "#/internal/cli.ts";
 import { readLine } from "#/internal/stdin.ts";
 
 type Builtin = (
   state: State,
-  invocation: Command.Invocation,
+  args: ReadonlyArray<string>,
   persist: (name: string) => void,
 ) => Evaluation;
 
-const cd: Builtin = Effect.fnUntraced(function* ({ shell }, { args }) {
+const cd: Builtin = Effect.fnUntraced(function* ({ shell }, args) {
   const previous = args[0] === "-";
 
   const target = previous
@@ -33,12 +33,12 @@ const cd: Builtin = Effect.fnUntraced(function* ({ shell }, { args }) {
   shell.variables.set("OLDPWD", shell.directory);
   shell.directory = path;
 
-  if (previous) yield* Command.write(path + "\n");
+  if (previous) yield* write(path + "\n");
 
   return 0;
 });
 
-const exportVariables: Builtin = Effect.fnUntraced(function* ({ shell }, { args }, persist) {
+const exportVariables: Builtin = Effect.fnUntraced(function* ({ shell }, args, persist) {
   let status = 0;
 
   for (const arg of args) {
@@ -66,7 +66,7 @@ const exportVariables: Builtin = Effect.fnUntraced(function* ({ shell }, { args 
 
 const jump =
   (kind: "break" | "continue"): Builtin =>
-  (state, { args }) => {
+  (state, args) => {
     if (!state.loops) return failure(`${kind}: only meaningful in a loop`, 0);
 
     const count = args[0]?.trim() ?? "1";
@@ -95,7 +95,7 @@ const jump =
 
 const finish =
   (kind: "return" | "exit"): Builtin =>
-  (state, { args }) => {
+  (state, args) => {
     if (kind === "return" && !state.inFunction) return failure("return: not in a function", 2);
 
     if (args.length > 1) return failure(`${kind}: too many arguments`, 1);
@@ -113,7 +113,7 @@ const finish =
     return Effect.succeed(status);
   };
 
-const read: Builtin = Effect.fnUntraced(function* ({ shell }, { args }) {
+const read: Builtin = Effect.fnUntraced(function* ({ shell }, args) {
   const raw = args[0] === "-r";
   const names = raw ? args.slice(1) : args;
   const ifs = shell.variables.get("IFS") ?? " \t\n";
@@ -175,9 +175,9 @@ const read: Builtin = Effect.fnUntraced(function* ({ shell }, { args }) {
 
 export const builtins = new Map<string, Builtin>([
   ["cd", cd],
-  ["echo", (_, invocation) => echo(invocation)],
-  ["printf", (_, invocation) => printf(invocation)],
-  ["pwd", (_, invocation) => pwd(invocation)],
+  ["echo", (_, args) => echo(args)],
+  ["printf", (_, args) => printf(args)],
+  ["pwd", ({ shell }, args) => pwd(shell.directory, args)],
   ["export", exportVariables],
   [":", () => Effect.succeed(0)],
   ["true", () => Effect.succeed(0)],
@@ -187,10 +187,10 @@ export const builtins = new Map<string, Builtin>([
   ["exit", finish("exit")],
   ["return", finish("return")],
   ["read", read],
-  ["test", (state, { args }) => test(state, args)],
+  ["test", test],
   [
     "[",
-    (state, { args }) =>
+    (state, args) =>
       args.at(-1) === "]" ? test(state, args.slice(0, -1)) : failure("[: missing ]", 2),
   ],
 ]);

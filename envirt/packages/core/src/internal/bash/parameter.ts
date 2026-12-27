@@ -9,7 +9,14 @@ import {
 } from "unbash";
 
 import type { Piece } from "#/internal/bash/fields.ts";
-import { defined, type Execution, type State, unsupported, value } from "#/internal/bash/shell.ts";
+import {
+  element,
+  elements,
+  type Execution,
+  lookup,
+  type State,
+  unsupported,
+} from "#/internal/bash/shell.ts";
 
 type Parameter = Execution<ReadonlyArray<Piece>>;
 
@@ -41,38 +48,20 @@ export const subscript = (
   });
 };
 
-const elements = (state: State, name: string) => {
-  const result: Array<string> = [];
-  const first = state.shell.variables.get(name);
-  const array = state.shell.arrays.get(name);
-
-  if (first !== undefined) result.push(first);
-
-  if (array) {
-    for (const [, text] of Array.from(array.entries).sort(([a], [b]) => a - b)) result.push(text);
-  }
-
-  return result;
-};
-
 const select = (
   name: string,
   index: Word | undefined,
   compile: (word: Word) => Execution,
 ): Execution<string | ReadonlyArray<string> | undefined> => {
-  if (!index) return (state) => Effect.sync(() => (name === "@" ? state.args : value(state, name)));
+  if (!index)
+    return (state) => Effect.sync(() => (name === "@" ? state.args : lookup(state, name)));
 
   if (index.text === "@" || index.text === "*")
-    return (state) => Effect.sync(() => elements(state, name));
+    return (state) => Effect.sync(() => elements(state.shell, name));
 
   const evaluate = compile(index);
 
-  return (state) =>
-    evaluate(state).pipe(
-      Effect.map((i) =>
-        i === 0 ? state.shell.variables.get(name) : state.shell.arrays.get(name)?.entries.get(i),
-      ),
-    );
+  return (state) => evaluate(state).pipe(Effect.map((i) => element(state.shell, name, i)));
 };
 
 export const parameter = (
@@ -112,7 +101,6 @@ export const parameter = (
     throw new SyntaxError("unsupported parameter prefix: " + (prefix satisfies never));
 
   const join = key?.text === "*";
-  const indexed = key !== undefined;
 
   const expand = (state: State, selected: string | ReadonlyArray<string>): ReadonlyArray<Piece> => {
     if (Predicate.isString(selected)) return [{ text: selected, kind }];
@@ -149,11 +137,7 @@ export const parameter = (
   return Effect.fnUntraced(function* (state) {
     const selected = yield* read(state);
 
-    const present = nonempty
-      ? !!selected?.length
-      : indexed
-        ? selected !== undefined
-        : defined(state, name);
+    const present = (!nonempty && Predicate.isString(selected)) || !!selected?.length;
 
     if (alternate) return present ? yield* operand(state) : [{ text: "", kind }];
 

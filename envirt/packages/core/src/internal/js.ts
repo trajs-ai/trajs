@@ -1,10 +1,9 @@
 import { readFile } from "node:fs/promises";
-import { basename, dirname, resolve } from "node:path/posix";
+import { dirname, resolve } from "node:path/posix";
 
-import { FileSystemEnv, FileSystemError } from "@trajs/env";
-import { Effect, MutableList, Option, Result, Stream } from "effect";
+import { FileSystemEnv } from "@trajs/env";
+import { Effect, MutableList, Result } from "effect";
 import {
-  type Deferred,
   EvalFlags,
   JSException,
   type JSValueHandle,
@@ -14,9 +13,29 @@ import {
 
 import type * as Command from "#/Command.ts";
 import { diagnostic, write } from "#/internal/cli.ts";
+import * as Guest from "#/internal/guest.ts";
 import * as Temp from "#/internal/temp.ts";
 
-let wasm: Uint8Array | undefined;
+declare const WebAssembly: {
+  readonly compile: (bytes: Uint8Array) => Promise<WebAssembly.Module>;
+};
+
+let wasm: Promise<WebAssembly.Module> | undefined;
+
+const load = () => {
+  if (wasm) return wasm;
+
+  const url = new URL(import.meta.resolve("quickjs-wasi/quickjs.wasm"));
+
+  wasm = readFile(url)
+    .then((bytes) => WebAssembly.compile(bytes))
+    .catch((error) => {
+      wasm = undefined;
+      throw error;
+    });
+
+  return wasm;
+};
 
 const message = (cause: unknown) => {
   if (cause instanceof JSException) cause.dispose();
@@ -27,20 +46,13 @@ const message = (cause: unknown) => {
 const create = (moduleLoader: QuickJSOptions["moduleLoader"], interruptHandler: () => boolean) =>
   Effect.acquireRelease(
     Effect.tryPromise({
-      try: async () => {
-        if (!wasm) {
-          const url = new URL(import.meta.resolve("quickjs-wasi/quickjs.wasm"));
-
-          wasm = await readFile(url);
-        }
-
-        return QuickJS.create({
-          wasm,
+      try: async () =>
+        QuickJS.create({
+          wasm: await load(),
           memoryLimit: 64 * 1024 * 1024,
           interruptHandler,
           moduleLoader,
-        });
-      },
+        }),
       catch: message,
     }),
     (vm) => Effect.sync(() => vm.dispose()),
@@ -81,169 +93,48 @@ const installConsole = (vm: QuickJS) => {
   return output;
 };
 
-const read = Effect.fnUntraced(function* (fs: FileSystemEnv.FileSystemEnv, path: string) {
-  if ((yield* fs.stat(path)).type !== "file")
-    return yield* FileSystemError.typeMismatch(path, "file");
-
-  return yield* fs.read(path).pipe(Stream.decodeText(), Stream.mkString);
-});
-
-const tempOptions = (arg?: JSValueHandle) => {
-  if (arg && !arg.isUndefined && !arg.isObject) throw new TypeError("Expected options");
-
-  const option = (key: string) => {
-    if (!arg || arg.isUndefined) return undefined;
-
-    return arg.getProp(key).consume((value) => {
-      if (value.isUndefined) return undefined;
-
-      if (!value.isString) throw new TypeError("Expected a string");
-
-      const text = value.toString();
-
-      if (text.includes("\0") || (key !== "dir" && text.includes("/")))
-        throw new TypeError("Invalid " + key);
-
-      return text;
-    });
-  };
-
-  return { dir: option("dir"), prefix: option("prefix") ?? "", suffix: option("suffix") ?? "" };
-};
-
-const installFileSystem = (
+const settle = Effect.fnUntraced(function* (
   vm: QuickJS,
-  fs: FileSystemEnv.FileSystemEnv,
-  directory: string,
-  temp: string,
-  outDir: string,
-) => {
-  const pending = MutableList.make<{
-    readonly operation: Effect.Effect<unknown, FileSystemError>;
-    readonly deferred: Deferred;
-  }>();
+  promise: JSValueHandle,
+  pending: ReturnType<typeof Guest.install>,
+  expired: () => boolean,
+) {
+  while (vm.hasPendingJob() || pending.length) {
+    if (expired()) return yield* Effect.fail("execution limit exceeded");
 
-  const encoder = new TextEncoder();
-  const outParent = dirname(outDir);
-  const hidden = basename(outDir);
+    if (vm.hasPendingJob())
+      yield* Effect.try({ try: () => vm.executePendingJobs(1024), catch: message });
 
-  const resolvePath = (name: string) => {
-    if (!name || name.includes("\0")) throw new TypeError("Invalid path");
+    const next = MutableList.take(pending);
 
-    const path = resolve(directory, name);
+    if (next === MutableList.Empty) continue;
 
-    if (outDir && (path === outDir || path.startsWith(outDir + "/")))
-      throw new Error("Invalid path");
+    const { operation, deferred } = next;
+    const value = yield* operation.pipe(Effect.result);
 
-    return path;
-  };
+    deferred.handle.dispose();
 
-  const pathOf = (value: JSValueHandle) => resolvePath(value?.isString ? value.toString() : "");
+    yield* Effect.try({
+      try: () =>
+        vm.withScope(() => {
+          if (Result.isFailure(value)) deferred.reject(vm.newError(value.failure.message));
+          else deferred.resolve(vm.hostToHandle(value.success));
+        }),
+      catch: message,
+    });
+  }
 
-  const mutable = (path: string) => {
-    if (outDir.startsWith(path + "/")) throw new Error("Invalid path");
+  if (promise.promiseState === 0) return yield* Effect.fail("top-level await is still pending");
 
-    return path;
-  };
-
-  const options = (value?: JSValueHandle) => ({
-    recursive:
-      value?.isObject &&
-      value.getProp("recursive").consume((flag) => flag.isBool && flag.toBoolean()),
+  const settled = yield* Effect.tryPromise({
+    try: () => vm.resolvePromise(promise),
+    catch: message,
   });
 
-  const methods = {
-    readFile: (path) => fs.read(path).pipe(Stream.mkUint8Array),
-    readTextFile: (path) => read(fs, path),
-    writeFile: (path, data) => {
-      if (data?.className !== "Uint8Array") throw new TypeError("Expected a Uint8Array");
+  if ("error" in settled) return yield* Effect.fail(settled.error.consume(String));
 
-      return fs.write(path, data.toUint8Array());
-    },
-    writeTextFile: (path, data) => {
-      if (!data?.isString) throw new TypeError("Expected a string");
-
-      return fs.write(path, encoder.encode(data.toString()));
-    },
-    mkdir: (path, arg) => fs.makeDirectory(path, options(arg)),
-    remove: (path, arg) => fs.remove(mutable(path), options(arg)),
-    rename: (path, to) => fs.rename(mutable(path), mutable(pathOf(to))),
-    readDir: (path) =>
-      fs.readDirectory(path).pipe(
-        Effect.map((entries) =>
-          entries
-            .filter(({ name }) => path !== outParent || name !== hidden)
-            .map(({ name, type }) => ({
-              name,
-              isFile: type === "file",
-              isDirectory: type === "directory",
-            })),
-        ),
-      ),
-    stat: (path) =>
-      fs.stat(path).pipe(
-        Effect.map(({ type, size, modifiedAt }) => ({
-          isFile: type === "file",
-          isDirectory: type === "directory",
-          size,
-          mtime: Option.getOrNull(modifiedAt)?.getTime() ?? null,
-        })),
-      ),
-  } satisfies Record<
-    string,
-    (path: string, arg: JSValueHandle) => Effect.Effect<unknown, FileSystemError>
-  >;
-
-  const enqueue = (operation: Effect.Effect<unknown, FileSystemError>) => {
-    const deferred = vm.newPromise();
-
-    MutableList.append(pending, { operation, deferred });
-
-    return deferred.handle;
-  };
-
-  vm.withScope(() => {
-    const object = vm.newObject();
-
-    for (const [name, run] of Object.entries(methods)) {
-      const fn = vm.newFunction(name, (path, arg) => {
-        const operation = run(pathOf(path), arg);
-
-        return enqueue(operation);
-      });
-
-      vm.setProp(object, name, fn);
-    }
-
-    for (const [name, type] of [
-      ["makeTempFile", "file"],
-      ["makeTempDir", "directory"],
-    ] as const) {
-      const fn = vm.newFunction(name, (arg) => {
-        const { dir, prefix, suffix } = tempOptions(arg);
-        const parent = resolvePath(dir ?? temp);
-
-        return enqueue(Temp.create(fs, directory, { type, parent, prefix, suffix }));
-      });
-
-      vm.setProp(object, name, fn);
-    }
-
-    vm.setProp(vm.global, "fs", object);
-    vm.evalCode(`
-      (({ readDir, stat }) => {
-        fs.readDir = async function* (path) { yield* await readDir(path); };
-        fs.stat = async (path) => {
-          const info = await stat(path);
-          if (info.mtime !== null) info.mtime = new Date(info.mtime);
-          return info;
-        };
-      })(fs);
-    `);
-  });
-
-  return pending;
-};
+  settled.value.dispose();
+});
 
 export const js = Effect.fnUntraced(
   function* ({
@@ -258,7 +149,7 @@ export const js = Effect.fnUntraced(
 
     const fs = yield* FileSystemEnv.FileSystemEnv;
     const path = resolve(directory, entry);
-    const source = yield* read(fs, outDir + path);
+    const source = yield* Guest.read(fs, outDir + path);
     const sources = new Map([[path, source]]);
     let missing: string | undefined;
     const deadline = performance.now() + 10_000;
@@ -288,7 +179,7 @@ export const js = Effect.fnUntraced(
 
     const vm = created.success;
     const output = installConsole(vm);
-    const pending = installFileSystem(vm, fs, directory, Temp.directory(environment), outDir);
+    const pending = Guest.install(vm, fs, directory, Temp.directory(environment), outDir);
     let promise: JSValueHandle;
 
     // Only retry static linking. Once evaluation starts, never replay the entry.
@@ -309,48 +200,13 @@ export const js = Effect.fnUntraced(
 
       if (missing === undefined) return yield* diagnostic("js", evaluated.failure);
 
-      sources.set(missing, yield* read(fs, outDir + missing));
+      sources.set(missing, yield* Guest.read(fs, outDir + missing));
     }
 
-    const result = yield* Effect.gen(function* () {
-      while (vm.hasPendingJob() || pending.length) {
-        if (expired()) return yield* Effect.fail("execution limit exceeded");
-
-        if (vm.hasPendingJob())
-          yield* Effect.try({ try: () => vm.executePendingJobs(1024), catch: message });
-
-        const next = MutableList.take(pending);
-
-        if (next === MutableList.Empty) continue;
-
-        const { operation, deferred } = next;
-        const value = yield* operation.pipe(Effect.result);
-
-        deferred.handle.dispose();
-
-        yield* Effect.try({
-          try: () =>
-            vm.withScope(() => {
-              if (Result.isFailure(value)) deferred.reject(vm.newError(value.failure.message));
-              else deferred.resolve(vm.hostToHandle(value.success));
-            }),
-          catch: message,
-        });
-      }
-
-      if (promise.promiseState === 0) return yield* Effect.fail("top-level await is still pending");
-
-      const settled = yield* Effect.tryPromise({
-        try: () => vm.resolvePromise(promise),
-        catch: message,
-      });
-
-      if ("error" in settled) return yield* Effect.fail(settled.error.consume(String));
-
-      settled.value.dispose();
-    }).pipe(Effect.result);
-
-    promise.dispose();
+    const result = yield* settle(vm, promise, pending, expired).pipe(
+      Effect.ensuring(Effect.sync(() => promise.dispose())),
+      Effect.result,
+    );
 
     for (const { stream, text } of output) yield* write(text, { stream });
 

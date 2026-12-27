@@ -5,10 +5,18 @@ import { Effect, MutableList, Stdio, Stream } from "effect";
 import type { PlatformError } from "effect/PlatformError";
 
 import type * as Command from "#/Command.ts";
-import { diagnostic, write } from "#/internal/cli.ts";
-import { prefix } from "#/internal/stdin.ts";
+import { diagnostic, forEachPath, write } from "#/internal/cli.ts";
+import { boundary, prefix } from "#/internal/stdin.ts";
 
 type Input = Stream.Stream<Uint8Array, FileSystemError | PlatformError>;
+
+const newlines = (chunk: Uint8Array) => {
+  let count = 0;
+
+  for (let i = chunk.indexOf(10); i !== -1; i = chunk.indexOf(10, i + 1)) count++;
+
+  return count;
+};
 
 const suffix = (input: Input, count: number, bytes: boolean, exclude: boolean) =>
   input.pipe(
@@ -24,13 +32,10 @@ const suffix = (input: Input, count: number, bytes: boolean, exclude: boolean) =
         if (bytes) state.size += chunk.length;
         else {
           // A line spanning chunks counts once, even without a final newline.
-          if (state.partial) state.size--;
+          const partial = chunk.at(-1) !== 10;
 
-          for (let i = chunk.indexOf(10); i !== -1; i = chunk.indexOf(10, i + 1)) state.size++;
-
-          state.partial = chunk.at(-1) !== 10;
-
-          if (state.partial) state.size++;
+          state.size += newlines(chunk) + Number(partial) - Number(state.partial);
+          state.partial = partial;
         }
 
         while (state.size > count) {
@@ -38,24 +43,9 @@ const suffix = (input: Input, count: number, bytes: boolean, exclude: boolean) =
 
           if (first === MutableList.Empty) break;
 
-          let end = 0;
+          const { end, remaining } = boundary(first, state.size - count, bytes);
 
-          if (bytes) {
-            end = Math.min(state.size - count, first.length);
-            state.size -= end;
-          } else {
-            while (state.size > count) {
-              const newline = first.indexOf(10, end);
-
-              if (newline < 0) {
-                end = first.length;
-                break;
-              }
-
-              end = newline + 1;
-              state.size--;
-            }
-          }
+          state.size = count + remaining;
 
           if (exclude) output.push(first.subarray(0, end));
 
@@ -112,7 +102,6 @@ export const slice = (name: "head" | "tail"): Command.Run<FileSystemEnv.FileSyst
     const headers = verbose ?? paths.length > 1;
     const fromStart = name === "tail" && value.startsWith("+");
     const exclude = name === "head" && value.startsWith("-");
-    let status = 0;
     let separator = "";
 
     const select = (input: Input) => {
@@ -125,8 +114,10 @@ export const slice = (name: "head" | "tail"): Command.Run<FileSystemEnv.FileSyst
       return suffix(input, count, bytes, exclude);
     };
 
-    for (const path of paths) {
-      status = yield* Effect.gen(function* () {
+    return yield* forEachPath(
+      name,
+      paths,
+      Effect.fnUntraced(function* (path) {
         const file = resolve(directory, path);
 
         if (path !== "-" && (headers || !count)) yield* fs.stat(file);
@@ -137,12 +128,8 @@ export const slice = (name: "head" | "tail"): Command.Run<FileSystemEnv.FileSyst
         }
 
         yield* write(select(path === "-" ? stdin : fs.read(file)));
-
-        return status;
-      }).pipe(Effect.catchTag("FileSystemError", (error) => diagnostic(name, error.message)));
-    }
-
-    return status;
+      }),
+    );
   });
 
 export const wc: Command.Run<FileSystemEnv.FileSystemEnv> = Effect.fnUntraced(function* ({
@@ -178,47 +165,39 @@ export const wc: Command.Run<FileSystemEnv.FileSystemEnv> = Effect.fnUntraced(fu
       fields.map((key) => counts[key]).join(" ") + (path === undefined ? "" : " " + path) + "\n",
     );
 
-  let status = 0;
+  const status = yield* forEachPath(
+    "wc",
+    paths,
+    Effect.fnUntraced(function* (path) {
+      const input: Input = path === "-" ? stdin : fs.read(resolve(directory, path));
 
-  for (const path of paths) {
-    const input: Input = path === "-" ? stdin : fs.read(resolve(directory, path));
+      const result = yield* input.pipe(
+        Stream.runFold(
+          () => ({ l: 0, w: 0, c: 0, word: false }),
+          (state, chunk) => {
+            state.c += chunk.length;
 
-    const result = yield* input.pipe(
-      Stream.runFold(
-        () => ({ l: 0, w: 0, c: 0, word: false }),
-        (state, chunk) => {
-          state.c += chunk.length;
+            if (!flags || flags.includes("w")) {
+              for (const byte of chunk) {
+                if (byte === 10) state.l++;
 
-          if (!flags || flags.includes("w")) {
-            for (const byte of chunk) {
-              if (byte === 10) state.l++;
+                const word = byte !== 32 && (byte < 9 || byte > 13);
 
-              const word = byte !== 32 && (byte < 9 || byte > 13);
+                if (word && !state.word) state.w++;
+                state.word = word;
+              }
+            } else if (flags.includes("l")) state.l += newlines(chunk);
 
-              if (word && !state.word) state.w++;
-              state.word = word;
-            }
-          } else if (flags.includes("l")) {
-            for (let i = chunk.indexOf(10); i !== -1; i = chunk.indexOf(10, i + 1)) state.l++;
-          }
+            return state;
+          },
+        ),
+      );
 
-          return state;
-        },
-      ),
-      Effect.catchTag("FileSystemError", (error) =>
-        diagnostic("wc", error.message).pipe(Effect.asVoid),
-      ),
-    );
+      for (const key of fields) total[key] += result[key];
 
-    if (!result) {
-      status = 1;
-      continue;
-    }
-
-    for (const key of fields) total[key] += result[key];
-
-    yield* print(result, args[i] === undefined ? undefined : path);
-  }
+      yield* print(result, args[i] === undefined ? undefined : path);
+    }),
+  );
 
   if (paths.length > 1) yield* print(total, "total");
 

@@ -9,6 +9,27 @@ const Cursor = Context.Reference<Cursor | undefined>("@trajs/envirt/Stdin", {
   defaultValue: () => undefined,
 });
 
+export const boundary = (chunk: Uint8Array, count: number, bytes: boolean) => {
+  if (bytes) {
+    const end = Math.min(count, chunk.length);
+
+    return { end, remaining: count - end };
+  }
+
+  let end = 0;
+
+  while (count) {
+    const newline = chunk.indexOf(10, end);
+
+    if (newline < 0) return { end: chunk.length, remaining: count };
+
+    end = newline + 1;
+    count--;
+  }
+
+  return { end, remaining: 0 };
+};
+
 export const prefix = <E>(
   input: Stream.Stream<Uint8Array, E>,
   count: number,
@@ -23,27 +44,12 @@ export const prefix = <E>(
     const chunks = input.pipe(
       Stream.mapAccum(
         () => count,
-        (remaining, chunk) => {
-          if (!remaining) return [0, [{ chunk, done: true }]];
-
-          let end = 0;
-
-          if (bytes) {
-            end = Math.min(remaining, chunk.length);
-            remaining -= end;
-          } else {
-            while (remaining) {
-              end = chunk.indexOf(10, end) + 1;
-
-              if (!end) break;
-
-              remaining--;
-            }
-          }
+        (count, chunk) => {
+          const { end, remaining } = boundary(chunk, count, bytes);
 
           if (remaining) return [remaining, skip ? [] : [{ chunk, done: false }]];
 
-          if (!skip && cursor?.stdin === input && end < chunk.length)
+          if (!skip && count && cursor?.stdin === input && end < chunk.length)
             cursor.pending = chunk.subarray(end);
 
           return [0, [{ chunk: skip ? chunk.subarray(end) : chunk.subarray(0, end), done: true }]];

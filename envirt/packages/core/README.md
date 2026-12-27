@@ -59,6 +59,8 @@ directory and exported variables.
 - `session.spawn(script)` returns a scoped `ProcessEnv.ProcessHandle`. Use it
   for streaming input or output. Drain stdout and stderr concurrently with
   waiting for exit. Each script has its own streams and redirections.
+- `yield* session.isClosed` reports whether the shell exited or its scope closed.
+  It leaves the last status and pending scripts untouched.
 - Scripts execute one at a time within a session. A script waiting on input
   or a full output pipe holds up later scripts. Killing its handle stops that
   script and leaves the session available.
@@ -94,6 +96,15 @@ For WASI Preview 1 programs, add `Command.wasm("sed", path)` to the same
 `commands` array as `copy`. The path points to a module on the host.
 `NodeBash.layer` and `BunBash.layer` supply the `Command.Wasi` service.
 When using `Bash.layer` directly, provide that service alongside the files.
+
+### Host platforms
+
+`Bash.makeHostLayer(host, wasi)` builds the layer factory used by
+`NodeBash.layer` and `BunBash.layer`. The host layer supplies Effect's
+`FileSystem` and `Path`. Each build creates a private temporary directory
+and passes its absolute path to `wasi` to build a `Command.Wasi` layer.
+The virtual filesystem, open handles and WASI programs share that directory
+until the layer closes.
 
 ## Bundled commands
 

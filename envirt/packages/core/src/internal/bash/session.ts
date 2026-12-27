@@ -26,7 +26,7 @@ const result = Effect.fnUntraced(function* (handle: ProcessEnv.ProcessHandle) {
 export const make = (
   scope: Scope.Scope,
   start: ReturnType<typeof Process.make>["start"],
-  evaluate: ReturnType<typeof Interpreter.make>["evaluate"],
+  evaluate: ReturnType<typeof Interpreter.make>,
 ): Bash.Sessions["Service"] => ({
   open: Effect.fnUntraced(function* (options) {
     const owner = yield* Effect.acquireRelease(Scope.fork(scope), Scope.close);
@@ -37,10 +37,10 @@ export const make = (
     const shell = makeShell(options);
     const lock = yield* Semaphore.make(1);
 
-    const available = Effect.suspend(() =>
-      shell.exited || Predicate.isTagged(owner.state, "Closed")
-        ? Effect.fail(closed())
-        : Effect.void,
+    const isClosed = Effect.sync(() => shell.exited || Predicate.isTagged(owner.state, "Closed"));
+
+    const available = isClosed.pipe(
+      Effect.flatMap((done) => (done ? Effect.fail(closed()) : Effect.void)),
     );
 
     // An earlier script can exit the shell while this one waits.
@@ -53,6 +53,7 @@ export const make = (
     });
 
     return {
+      isClosed,
       spawn: (script) => spawn(script).pipe(Effect.mapError(EnvirtError.processFailed)),
       run: (script) =>
         spawn(script).pipe(

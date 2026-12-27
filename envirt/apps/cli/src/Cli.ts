@@ -70,19 +70,17 @@ const repl = Effect.gen(function* () {
         : task;
       interrupt = undefined;
 
-      // Check for a closed shell before waiting for more input, preserving $?.
-      if (!process.stdin.readableEnded) yield* session.run("");
+      if (yield* session.isClosed) return false;
     }
 
     if (interactive) terminal.prompt(true);
+
+    return true;
   });
 
   yield* Stream.fromAsyncIterable(terminal, String).pipe(
-    Stream.runForEach(submit),
+    Stream.runForEachWhile(submit),
     Effect.andThen(interactive ? EnvirtCommand.write("\n") : Effect.void),
-    Effect.catchReason("EnvirtError", "EnvirtProcessFailed", ({ cause }) =>
-      Predicate.isTagged(cause.reason, "ProcessUnavailable") ? Effect.void : Effect.fail(cause),
-    ),
   );
 });
 

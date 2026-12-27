@@ -1,99 +1,63 @@
 import { resolve } from "node:path/posix";
 
 import { FileHandleEnv, FileSystemEnv, FileSystemError, type FileSystemTypes } from "@trajs/env";
-import { Effect, Predicate, Stdio, Stream } from "effect";
+import { Effect, Stdio, Stream } from "effect";
 
-import * as Command from "#/Command.ts";
-import { diagnostic } from "#/internal/cli.ts";
+import type * as Command from "#/Command.ts";
+import { diagnostic, forEachPath, write } from "#/internal/cli.ts";
 import * as Temp from "#/internal/temp.ts";
 
-export const ls: Command.Run<FileSystemEnv.FileSystemEnv> = Effect.fnUntraced(function* ({
-  args,
-  directory,
-}) {
+type Run = Command.Run<FileSystemEnv.FileSystemEnv | FileHandleEnv.FileHandleEnv>;
+
+const ls: Run = Effect.fnUntraced(function* ({ args, directory }) {
   const all = args[0] === "-a";
   const paths = all ? args.slice(1) : args;
-  const targets = paths.length ? paths : ["."];
   const fs = yield* FileSystemEnv.FileSystemEnv;
-  let status = 0;
 
-  for (const target of targets) {
-    const path = resolve(directory, target);
-
-    status = yield* Effect.gen(function* () {
+  return yield* forEachPath(
+    "ls",
+    paths.length ? paths : ["."],
+    Effect.fnUntraced(function* (target) {
+      const path = resolve(directory, target);
       const info = yield* fs.stat(path);
 
-      if (info.type === "directory") {
-        const entries = yield* fs.readDirectory(path);
+      if (info.type !== "directory") return yield* write(target + "\n");
 
-        const names = entries
-          .filter(({ name }) => all || !name.startsWith("."))
-          .toSorted((left, right) => left.name.localeCompare(right.name))
-          .map(({ name, type }) => name + (type === "directory" ? "/" : ""));
+      const entries = yield* fs.readDirectory(path);
 
-        if (names.length) yield* Command.write(names.join("\n") + "\n");
-      } else {
-        yield* Command.write(target + "\n");
-      }
+      const names = entries
+        .filter(({ name }) => all || !name.startsWith("."))
+        .toSorted((left, right) => left.name.localeCompare(right.name))
+        .map(({ name, type }) => name + (type === "directory" ? "/" : ""));
 
-      return 0;
-    }).pipe(Effect.catchTag("FileSystemError", (error) => diagnostic("ls", error.message)));
-  }
-
-  return status;
+      if (names.length) yield* write(names.join("\n") + "\n");
+    }),
+  );
 });
 
-export const cat: Command.Run<FileSystemEnv.FileSystemEnv> = Effect.fnUntraced(function* ({
-  args,
-  directory,
-}) {
+const cat: Run = Effect.fnUntraced(function* ({ args, directory }) {
   const fs = yield* FileSystemEnv.FileSystemEnv;
-  const paths = args.length ? args : ["-"];
-  let status = 0;
+  const { stdin } = yield* Stdio.Stdio;
 
-  for (const path of paths) {
-    if (path === "-") {
-      yield* Stdio.Stdio.use((io) => Stream.run(io.stdin, io.stdout({ endOnDone: false })));
-      continue;
-    }
-
-    status = yield* fs.read(resolve(directory, path)).pipe(
-      Command.write,
-      Effect.as(0),
-      Effect.catchTag("FileSystemError", (error) => diagnostic("cat", error.message)),
-    );
-  }
-
-  return status;
+  return yield* forEachPath("cat", args.length ? args : ["-"], (path) =>
+    path === "-" ? write(stdin) : fs.read(resolve(directory, path)).pipe(write),
+  );
 });
 
-export const mkdir: Command.Run<FileSystemEnv.FileSystemEnv> = Effect.fnUntraced(function* ({
-  args,
-  directory,
-}) {
+const mkdir: Run = Effect.fnUntraced(function* ({ args, directory }) {
   const recursive = args[0] === "-p";
   const paths = recursive ? args.slice(1) : args;
 
   if (!paths.length) return yield* diagnostic("mkdir", "missing operand");
 
   const fs = yield* FileSystemEnv.FileSystemEnv;
-  let status = 0;
 
-  for (const target of paths) {
-    status = yield* fs.makeDirectory(resolve(directory, target), { recursive }).pipe(
-      Effect.as(0),
-      Effect.catchTag("FileSystemError", (error) => diagnostic("mkdir", error.message)),
-    );
-  }
-
-  return status;
+  return yield* forEachPath("mkdir", paths, (path) =>
+    fs.makeDirectory(resolve(directory, path), { recursive }),
+  );
 });
 
-export const mktemp: Command.Run<FileSystemEnv.FileSystemEnv> = Effect.fnUntraced(function* ({
-  args,
-  directory,
-  environment,
-}) {
+const mktemp: Run = Effect.fnUntraced(function* ({ args, directory, environment }) {
   const fail = (message: string) => diagnostic("mktemp", message);
   const temp = Temp.directory(environment);
   let type: FileSystemTypes.EntryType = "file";
@@ -179,7 +143,7 @@ export const mktemp: Command.Run<FileSystemEnv.FileSystemEnv> = Effect.fnUntrace
     suffix,
     dryRun,
   }).pipe(
-    Effect.flatMap((name) => Command.write(name + "\n")),
+    Effect.flatMap((name) => write(name + "\n")),
     Effect.as(0),
     Effect.catchTag("FileSystemError", (error) =>
       quiet ? Effect.succeed(1) : fail(error.message),
@@ -187,73 +151,59 @@ export const mktemp: Command.Run<FileSystemEnv.FileSystemEnv> = Effect.fnUntrace
   );
 });
 
-export const rm: Command.Run<FileSystemEnv.FileSystemEnv> = Effect.fnUntraced(function* ({
-  args,
-  directory,
-}) {
-  const recursive =
-    args.includes("-r") || args.includes("-R") || args.includes("-rf") || args.includes("-fr");
+const rm: Run = Effect.fnUntraced(function* ({ args, directory }) {
+  const paths: Array<string> = [];
+  let recursive = false;
+  let force = false;
+  let operands = false;
 
-  const force = args.includes("-f") || args.includes("-rf") || args.includes("-fr");
-  const paths = args.filter((arg) => !["-r", "-R", "-f", "-rf", "-fr"].includes(arg));
-
-  if (!paths.length) return yield* diagnostic("rm", "missing operand");
-
-  const fs = yield* FileSystemEnv.FileSystemEnv;
-  let status = 0;
-
-  for (const target of paths) {
-    const path = resolve(directory, target);
-
-    status = yield* fs.remove(path, { recursive }).pipe(
-      Effect.as(0),
-      Effect.catchTag("FileSystemError", (error) =>
-        force && Predicate.isTagged(error.reason, "FileSystemNotFound")
-          ? Effect.succeed(0)
-          : diagnostic("rm", error.message),
-      ),
-    );
+  for (const arg of args) {
+    if (operands || arg === "-" || !arg.startsWith("-")) paths.push(arg);
+    else if (arg === "--") operands = true;
+    else if (/^-[frR]+$/.test(arg)) {
+      recursive ||= /[rR]/.test(arg);
+      force ||= arg.includes("f");
+    } else return yield* diagnostic("rm", "invalid option: " + arg);
   }
 
-  return status;
-});
-
-export const mv: Command.Run<FileSystemEnv.FileSystemEnv> = Effect.fnUntraced(function* ({
-  args: [source, target, ...extra],
-  directory,
-}) {
-  if (source === undefined || target === undefined || extra.length)
-    return yield* diagnostic("mv", "expected SOURCE DESTINATION");
+  if (!paths.length) return force ? 0 : yield* diagnostic("rm", "missing operand");
 
   const fs = yield* FileSystemEnv.FileSystemEnv;
 
-  return yield* fs.rename(resolve(directory, source), resolve(directory, target)).pipe(
-    Effect.as(0),
-    Effect.catchTag("FileSystemError", (error) => diagnostic("mv", error.message)),
-  );
+  return yield* forEachPath("rm", paths, (path) => {
+    const remove = fs.remove(resolve(directory, path), { recursive });
+
+    return force
+      ? remove.pipe(Effect.catchReason("FileSystemError", "FileSystemNotFound", () => Effect.void))
+      : remove;
+  });
 });
 
-export const cp: Command.Run<FileSystemEnv.FileSystemEnv | FileHandleEnv.FileHandleEnv> =
-  Effect.fnUntraced(function* ({ args: [source, target, ...extra], directory }) {
-    if (source === undefined || target === undefined || extra.length)
-      return yield* diagnostic("cp", "expected SOURCE DESTINATION");
+const transfer = (name: "cp" | "mv"): Run =>
+  Effect.fnUntraced(
+    function* ({ args, directory }) {
+      if (args.length !== 2) return yield* diagnostic(name, "expected SOURCE DESTINATION");
 
-    const from = resolve(directory, source);
-    const to = resolve(directory, target);
+      const [source, target] = args;
+      const from = resolve(directory, source);
+      const to = resolve(directory, target);
+      const fs = yield* FileSystemEnv.FileSystemEnv;
 
-    if (from === to) return yield* diagnostic("cp", `${source} and ${target} are the same file`);
+      if (name === "mv") return yield* fs.rename(from, to).pipe(Effect.as(0));
 
-    const fs = yield* FileSystemEnv.FileSystemEnv;
-    const handles = yield* FileHandleEnv.FileHandleEnv;
+      if (from === to) return yield* diagnostic(name, `${source} and ${target} are the same file`);
 
-    return yield* Effect.gen(function* () {
       if ((yield* fs.stat(from)).type !== "file")
         return yield* FileSystemError.typeMismatch(from, "file");
 
+      const handles = yield* FileHandleEnv.FileHandleEnv;
       const output = yield* handles.open(to, { access: "write" });
 
       yield* fs.read(from).pipe(Stream.runForEach((chunk) => output.write(chunk)));
 
       return 0;
-    }).pipe(Effect.catchTag("FileSystemError", (error) => diagnostic("cp", error.message)));
-  });
+    },
+    Effect.catchTag("FileSystemError", (error) => diagnostic(name, error.message)),
+  );
+
+export const coreutils = { ls, cat, mkdir, mktemp, rm, mv: transfer("mv"), cp: transfer("cp") };

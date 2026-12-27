@@ -1,48 +1,88 @@
-import { type FileHandleEnv, type FileSystemEnv, ProcessEnv } from "@trajs/env";
-import { Context, Effect, Layer, type Scope, type Stdio } from "effect";
+import { FileHandleEnv, FileSystemEnv, type FileSystemError, ProcessEnv } from "@trajs/env";
+import { Context, Effect, FileSystem, Layer, Path, type Scope, type Stdio } from "effect";
+import type { PlatformError } from "effect/PlatformError";
 
 import type * as Command from "#/Command.ts";
 import { EnvirtError } from "#/EnvirtError.ts";
 import * as internal from "#/internal/bash.ts";
 
 export interface Session {
+  readonly isClosed: Effect.Effect<boolean>;
   readonly spawn: (
     script: string,
   ) => Effect.Effect<ProcessEnv.ProcessHandle, EnvirtError, Scope.Scope>;
   readonly run: (script: string) => Effect.Effect<ProcessEnv.Result, EnvirtError>;
 }
 
-type Options = Pick<ProcessEnv.Command, "directory" | "environment">;
+type SessionOptions = Pick<ProcessEnv.Command, "directory" | "environment">;
 
 export class Sessions extends Context.Service<
   Sessions,
   {
-    readonly open: (options?: Options) => Effect.Effect<Session, EnvirtError, Scope.Scope>;
+    readonly open: (options?: SessionOptions) => Effect.Effect<Session, EnvirtError, Scope.Scope>;
   }
 >()("@trajs/envirt/Bash/Sessions") {}
 
 export const openSession = (
-  options?: Options,
+  options?: SessionOptions,
 ): Effect.Effect<Session, EnvirtError, Sessions | Scope.Scope> =>
   Sessions.use((sessions) => sessions.open(options));
 
-export const layer = <const R extends ReadonlyArray<unknown> = readonly []>(options?: {
+type Files = FileSystemEnv.FileSystemEnv | FileHandleEnv.FileHandleEnv;
+
+type Provided = ProcessEnv.ProcessEnv | Sessions | Stdio.Stdio | Scope.Scope;
+
+interface Options<R extends ReadonlyArray<unknown>> {
   readonly commands?: { readonly [K in keyof R]: Command.Command<R[K]> } | undefined;
-}): Layer.Layer<
+}
+
+export const layer = <const R extends ReadonlyArray<unknown> = readonly []>(
+  options?: Options<R>,
+): Layer.Layer<
   ProcessEnv.ProcessEnv | Sessions,
   EnvirtError,
-  | FileSystemEnv.FileSystemEnv
-  | FileHandleEnv.FileHandleEnv
-  | Exclude<R[number], ProcessEnv.ProcessEnv | Sessions | Stdio.Stdio | Scope.Scope>
+  Files | Exclude<R[number], Provided>
 > => Layer.effectContext(internal.make<R[number]>(Sessions, options?.commands ?? []));
+
+type Host = FileSystem.FileSystem | Path.Path;
+
+export type HostLayer = <const R extends ReadonlyArray<unknown> = readonly []>(
+  options?: Options<R> & { readonly tempDirectory?: string | undefined },
+) => Layer.Layer<
+  Files | ProcessEnv.ProcessEnv | Sessions,
+  PlatformError | FileSystemError | EnvirtError,
+  Exclude<Exclude<Exclude<R[number], Provided>, Command.Wasi>, Files>
+>;
+
+export const makeHostLayer =
+  (
+    host: Layer.Layer<Host>,
+    wasi: (root: string) => Layer.Layer<Command.Wasi, never, Host>,
+  ): HostLayer =>
+  (options) =>
+    Effect.gen(function* () {
+      const platform = yield* host.pipe(Layer.build);
+      const fs = Context.get(platform, FileSystem.FileSystem);
+      const paths = Context.get(platform, Path.Path);
+      const directory = options?.tempDirectory;
+
+      const root = yield* fs.makeTempDirectoryScoped({
+        directory: directory === undefined ? undefined : paths.resolve(directory),
+        prefix: "envirt-",
+      });
+
+      const services = Layer.succeedContext(platform);
+      const files = Layer.merge(FileSystemEnv.layerHostDir(root), FileHandleEnv.layerHostDir(root));
+
+      return layer(options).pipe(
+        Layer.provide(wasi(root).pipe(Layer.provide(services))),
+        Layer.provideMerge(files.pipe(Layer.provide(services))),
+      );
+    }).pipe(Layer.unwrap);
 
 export const runShell = (
   script: string,
-  options?: {
-    readonly shell?: string | undefined;
-    readonly directory?: string | undefined;
-    readonly environment?: Readonly<Record<string, string>> | undefined;
-  },
+  options?: SessionOptions & { readonly shell?: string | undefined },
 ): Effect.Effect<ProcessEnv.Result, EnvirtError, ProcessEnv.ProcessEnv> =>
   ProcessEnv.run({
     program: options?.shell ?? "bash",

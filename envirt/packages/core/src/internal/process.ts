@@ -1,6 +1,6 @@
 import { resolve } from "node:path/posix";
 
-import { ProcessEnv } from "@trajs/env";
+import { type FileHandleEnv, type FileSystemEnv, ProcessEnv } from "@trajs/env";
 import {
   Cause,
   Context,
@@ -18,14 +18,20 @@ import {
 import { type ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import type * as Command from "#/Command.ts";
-import type { Services } from "#/internal/bash/shell.ts";
 import * as Pipe from "#/internal/pipe.ts";
 import * as Temp from "#/internal/temp.ts";
+
+export type Commands = ReadonlyMap<string, Command.Run<Services>>;
+
+export type Services =
+  | FileSystemEnv.FileSystemEnv
+  | FileHandleEnv.FileHandleEnv
+  | ProcessEnv.ProcessEnv;
 
 const Status = Data.taggedEnum<ProcessEnv.Exit>();
 
 export const make = (
-  commands: ReadonlyMap<string, Command.Run<Services>>,
+  commands: Commands,
   services: Context.Context<Exclude<Services, ProcessEnv.ProcessEnv>>,
   scope: Scope.Scope,
 ) => {
