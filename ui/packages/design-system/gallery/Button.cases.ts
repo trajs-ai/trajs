@@ -5,7 +5,10 @@ import { Case } from "effect/ui/testing";
 
 const ButtonGallery = Html.component({
   name: "Button",
-  props: Schema.Struct({ disabled: Schema.optional(Schema.Boolean) }),
+  props: Schema.Struct({
+    disabled: Schema.optional(Schema.Boolean),
+    focusableWhenDisabled: Schema.optional(Schema.Boolean),
+  }),
   model: Schema.Struct({}),
   message: Schema.Never,
 }).make({
@@ -17,4 +20,5 @@ const ButtonGallery = Html.component({
 export const ButtonCases = Case.make(ButtonGallery, {
   default: { props: {} },
   disabled: { props: { disabled: true } },
+  disabledFocusable: { props: { disabled: true, focusableWhenDisabled: true } },
 });
