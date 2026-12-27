@@ -1,7 +1,5 @@
 export * from "#/build/BuildError.ts";
 
-export * as Builder from "#/build/Builder.ts";
-
 export * from "#/build/Capability.ts";
 
 export * from "#/build/Instruction.ts";

@@ -19,7 +19,6 @@
   "exports": {
     ".": "./src/index.ts",
     "./build": "./src/build.ts",
-    "./build/Builder": "./src/build/Builder.ts",
     "./build/BuildError": "./src/build/BuildError.ts",
     "./build/Capability": "./src/build/Capability.ts",
     "./build/Instruction": "./src/build/Instruction.ts",
@@ -36,19 +35,19 @@
     "./ObjectStorageEnv": "./src/ObjectStorageEnv.ts",
     "./ObjectStorageWriteEnv": "./src/ObjectStorageWriteEnv.ts",
     "./platform/SandboxPlatform": "./src/platform/SandboxPlatform.ts",
+    "./platform/ImagePlatform": "./src/platform/ImagePlatform.ts",
     "./ProcessEnv": "./src/ProcessEnv.ts",
     "./PtyEnv": "./src/PtyEnv.ts",
     "./package.json": "./package.json",
     "./*": "./src/*.ts",
     "./internal/*": null,
     "./*/index": null,
-    "./platform": "./src/platform/SandboxPlatform.ts"
+    "./platform": "./src/platform/index.ts"
   },
   "publishConfig": {
     "exports": {
       ".": "./dist/index.mjs",
       "./build": "./dist/build.mjs",
-      "./build/Builder": "./dist/build/Builder.mjs",
       "./build/BuildError": "./dist/build/BuildError.mjs",
       "./build/Capability": "./dist/build/Capability.mjs",
       "./build/Instruction": "./dist/build/Instruction.mjs",
@@ -65,13 +64,14 @@
       "./ObjectStorageEnv": "./dist/ObjectStorageEnv.mjs",
       "./ObjectStorageWriteEnv": "./dist/ObjectStorageWriteEnv.mjs",
       "./platform/SandboxPlatform": "./dist/platform/SandboxPlatform.mjs",
+      "./platform/ImagePlatform": "./dist/platform/ImagePlatform.mjs",
       "./ProcessEnv": "./dist/ProcessEnv.mjs",
       "./PtyEnv": "./dist/PtyEnv.mjs",
       "./package.json": "./package.json",
       "./*": "./dist/*.mjs",
       "./internal/*": null,
       "./*/index": null,
-      "./platform": "./dist/platform/SandboxPlatform.mjs"
+      "./platform": "./dist/platform/index.mjs"
     },
     "access": "public"
   },
