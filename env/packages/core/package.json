@@ -34,15 +34,15 @@
     "./FileSystemWatchEnv": "./src/FileSystemWatchEnv.ts",
     "./ObjectStorageEnv": "./src/ObjectStorageEnv.ts",
     "./ObjectStorageWriteEnv": "./src/ObjectStorageWriteEnv.ts",
-    "./platform/SandboxPlatform": "./src/platform/SandboxPlatform.ts",
+    "./platform": "./src/platform/index.ts",
     "./platform/ImagePlatform": "./src/platform/ImagePlatform.ts",
+    "./platform/SandboxPlatform": "./src/platform/SandboxPlatform.ts",
     "./ProcessEnv": "./src/ProcessEnv.ts",
     "./PtyEnv": "./src/PtyEnv.ts",
     "./package.json": "./package.json",
     "./*": "./src/*.ts",
     "./internal/*": null,
-    "./*/index": null,
-    "./platform": "./src/platform/index.ts"
+    "./*/index": null
   },
   "publishConfig": {
     "exports": {
@@ -63,15 +63,15 @@
       "./FileSystemWatchEnv": "./dist/FileSystemWatchEnv.mjs",
       "./ObjectStorageEnv": "./dist/ObjectStorageEnv.mjs",
       "./ObjectStorageWriteEnv": "./dist/ObjectStorageWriteEnv.mjs",
-      "./platform/SandboxPlatform": "./dist/platform/SandboxPlatform.mjs",
+      "./platform": "./dist/platform/index.mjs",
       "./platform/ImagePlatform": "./dist/platform/ImagePlatform.mjs",
+      "./platform/SandboxPlatform": "./dist/platform/SandboxPlatform.mjs",
       "./ProcessEnv": "./dist/ProcessEnv.mjs",
       "./PtyEnv": "./dist/PtyEnv.mjs",
       "./package.json": "./package.json",
       "./*": "./dist/*.mjs",
       "./internal/*": null,
-      "./*/index": null,
-      "./platform": "./dist/platform/index.mjs"
+      "./*/index": null
     },
     "access": "public"
   },
