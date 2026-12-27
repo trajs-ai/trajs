@@ -16,9 +16,12 @@ const MessageGallery = Html.component({
     Message(h, {
       props: h.props,
       view: (message) =>
-        message
-          .root(h.div.class("kit-message"))
-          .children(message.align === "end" ? "user" : "assistant"),
+        message.root(h.div.class("kit-message")).children(
+          h.div
+            .class("kit-message-body")
+            .attrs({ "data-align": message.align })
+            .children(message.align === "end" ? "Hello" : "Hi there, how can I help?"),
+        ),
     }),
 });
 

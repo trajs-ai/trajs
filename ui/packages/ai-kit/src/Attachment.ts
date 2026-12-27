@@ -32,7 +32,13 @@ export const Attachment = Html.component({
     return {
       fileName: part?.fileName,
       mediaType: part?.mediaType,
-      root: p.part("div", (b) => b.attrs({ "data-state": p.props.state ?? "done" })),
+      root: p.part("div", (b) =>
+        b.attrs({
+          "data-state": p.props.state ?? "done",
+          "data-size": p.props.size ?? "default",
+          "data-orientation": p.props.orientation ?? "horizontal",
+        }),
+      ),
     };
   },
 });
