@@ -1,10 +1,10 @@
 import { Effect } from "effect";
 import { expect, test } from "vite-plus/test";
 
-import * as Builder from "#/build/Builder.ts";
 import * as Mount from "#/build/Mount.ts";
 import { Snapshot } from "#/build/Snapshot.ts";
 import * as Template from "#/build/Template.ts";
+import * as ImagePlatform from "#/platform/ImagePlatform.ts";
 
 test("renders every instruction in order, then the start command", () => {
   const containerfile = Template.make("ubuntu:24.04").pipe(
@@ -101,7 +101,7 @@ test("requires persistence for a variable of the image", () => {
   expect(Template.requirements(template)).toEqual(["env.persist"]);
 });
 
-test("keeps readiness in the snapshot without requiring it from the builder", async () => {
+test("keeps readiness on the template without requiring it from the image platform", async () => {
   const plain = Template.make("alpine:latest").pipe(Template.start(["nginx"]));
 
   const ready = plain.pipe(
@@ -112,16 +112,29 @@ test("keeps readiness in the snapshot without requiring it from the builder", as
   expect(Template.requirements(ready)).toEqual([]);
   expect(Template.toContainerfile(ready)).toBe(Template.toContainerfile(plain));
 
-  const builder = Builder.make(() => Effect.succeed({ reference: "example", digest: "v1" }), {
+  let start: typeof ready.start | undefined;
+
+  const platform = ImagePlatform.Platform({
     capabilities: [],
+    build: (template) => {
+      start = template.start;
+
+      return Effect.succeed(Snapshot.make("example:v1"));
+    },
   });
 
-  const snapshot = await Effect.runPromise(builder.build(ready));
+  const snapshot = await Effect.runPromise(
+    ImagePlatform.Service().pipe(
+      Effect.flatMap((image) => image.build(ready)),
+      Effect.provide(ImagePlatform.layer(platform)),
+    ),
+  );
 
-  expect(snapshot.start).toEqual({
+  expect(start).toEqual({
     cmd: ["nginx"],
     ready: { cmd: ["curl", "-sf", "http://localhost:80"] },
   });
+  expect(snapshot).toBe("example:v1");
 });
 
 test("builds ready probes for common readiness checks", async () => {
@@ -146,19 +159,25 @@ test("builds ready probes for common readiness checks", async () => {
   });
   expect(Template.waitForTimeout(10)).toEqual({ cmd: ["sleep", "10"] });
 
-  const builder = Builder.make(() => Effect.succeed({ reference: "example", digest: "v1" }), {
+  const platform = ImagePlatform.Platform({
     capabilities: [],
+    build: () => Effect.succeed(Snapshot.make("example:v1")),
   });
 
   const snapshot = await Effect.runPromise(
-    builder.build(
-      Template.make("alpine:latest").pipe(
-        Template.start(["nginx"], { ready: Template.waitForPort(80) }),
+    ImagePlatform.Service().pipe(
+      Effect.flatMap((image) =>
+        image.build(
+          Template.make("alpine:latest").pipe(
+            Template.start(["nginx"], { ready: Template.waitForPort(80) }),
+          ),
+        ),
       ),
+      Effect.provide(ImagePlatform.layer(platform)),
     ),
   );
 
-  expect(snapshot.start.ready).toEqual(Template.waitForPort(80));
+  expect(snapshot).toBe("example:v1");
 });
 
 test("lowers recipes to base instructions", () => {
@@ -186,39 +205,48 @@ test("quotes an interpolated value that carries a quote", () => {
   expect(Template.toContainerfile(containerfile)).toContain("RUN command -v 'a'\\''b'");
 });
 
-test("refuses a template the backend lacks capabilities for", async () => {
-  const builder = Builder.make(() => Effect.die(new Error("the backend ran")), {
+test("refuses a template the image platform lacks capabilities for", async () => {
+  const platform = ImagePlatform.Platform({
     capabilities: [],
+    build: () => Effect.die(new Error("the backend ran")),
   });
 
   const built = Template.make("alpine:latest").pipe(
     Template.copy(["./a"], "/a", { chmod: "0755" }),
   );
 
+  // SAFETY: Runtime capability validation is under test using a template erased to no requirements.
   const decoded = built as Template.Template;
 
-  const error = await Effect.runPromise(Effect.flip(builder.build(decoded)));
+  const error = await Effect.runPromise(
+    Effect.flip(
+      ImagePlatform.Service().pipe(
+        Effect.flatMap((image) => image.build(decoded)),
+        Effect.provide(ImagePlatform.layer(platform)),
+      ),
+    ),
+  );
 
   expect(error.reason._tag).toBe("BuildUnsupported");
   expect(error.reason).toMatchObject({ missing: ["copy.chmod"] });
 });
 
-test("builds a template the backend is capable of", async () => {
-  const builder = Builder.make(
-    (template) => Effect.succeed({ reference: template.image, digest: "v1" }),
-    { capabilities: ["copy.chmod"] },
-  );
+test("builds a template the image platform is capable of", async () => {
+  const platform = ImagePlatform.Platform({
+    capabilities: ["copy.chmod"],
+    build: (template) => Effect.succeed(Snapshot.make(`${template.image}:v1`)),
+  });
 
   const template = Template.make("alpine:latest").pipe(
     Template.copy(["./a"], "/a", { chmod: "0755" }),
   );
 
-  const snapshot = await Effect.runPromise(builder.build(template));
-
-  expect(snapshot).toEqual(
-    Snapshot.make({
-      artifact: { reference: "alpine:latest", digest: "v1" },
-      start: { cmd: ["sleep", "infinity"] },
-    }),
+  const snapshot = await Effect.runPromise(
+    ImagePlatform.Service(ImagePlatform.DefaultRole, "copy.chmod").pipe(
+      Effect.flatMap((image) => image.build(template)),
+      Effect.provide(ImagePlatform.layer(platform)),
+    ),
   );
+
+  expect(snapshot).toBe("alpine:latest:v1");
 });

@@ -26,6 +26,11 @@ export const Bubble = Html.component({
   init: () => ({}),
   update: ($) => $.model,
   parts: (p) => ({
-    root: p.part("div", (b) => b),
+    root: p.part("div", (b) =>
+      b.attrs({
+        "data-variant": p.props.variant ?? "default",
+        "data-align": p.props.align ?? "start",
+      }),
+    ),
   }),
 });

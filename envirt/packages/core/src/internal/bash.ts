@@ -9,6 +9,7 @@ import { coreutils } from "#/internal/bash/coreutils.ts";
 import * as Interpreter from "#/internal/bash/interpreter.ts";
 import * as Session from "#/internal/bash/session.ts";
 import { failure, make as makeShell } from "#/internal/bash/shell.ts";
+import * as Git from "#/internal/git.ts";
 import { withWriter } from "#/internal/pipe.ts";
 import * as Process from "#/internal/process.ts";
 
@@ -48,6 +49,8 @@ export const make = <R>(
       runs.set(name, (invocation) => run(invocation).pipe(withWriter));
 
     for (const [name, run] of Object.entries(coreutils)) register(name, run);
+
+    register("git", Git.run);
 
     for (const { name, run } of commands) {
       if (!name || name.includes("\0")) return yield* EnvirtError.invalidCommand(name);

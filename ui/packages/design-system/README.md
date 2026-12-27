@@ -16,4 +16,4 @@ export default defineConfig({
 });
 ```
 
-Run `vp dev` and open `/__workbench/` to see each component's `gallery/<Component>.cases.ts` cases. The views there put the `kit-*` semantic classes on the kits' parts; `gallery/setup.ts` loads `uno.css` before the cases, and `uno.config.ts` points the preset at the gallery. The kits themselves stay headless.
+Run `vp dev` and open `/__workbench/` to see each case. `EffectKit/all` previews the base component parts from `effect/ui/kit`, and the other cases preview `@trajs/ai-kit` components. The views put the `kit-*` semantic classes on headless parts; `gallery/setup.ts` loads `uno.css` before the cases, and `uno.config.ts` points the preset at the gallery.

@@ -4,6 +4,7 @@ import { expect, test } from "vite-plus/test";
 
 import * as Network from "#/build/Network.ts";
 import * as Resources from "#/build/Resources.ts";
+import { Snapshot } from "#/build/Snapshot.ts";
 
 test("provides a platform with a capability superset to a sandbox role", async () => {
   const Run = SandboxPlatform.role("Run");
@@ -15,8 +16,10 @@ test("provides a platform with a capability superset to a sandbox role", async (
       "network.egress.block",
       "network.ingress.public",
     ],
-    create: ({ resources, network }) =>
-      Effect.succeed(`${resources?.cpuCount}:${network?.egress?.default}`),
+    create:
+      (snapshot) =>
+      ({ resources, network }) =>
+        Effect.succeed(`${snapshot}:${resources?.cpuCount}:${network?.egress?.default}`),
   });
 
   const program = Effect.gen(function* () {
@@ -26,7 +29,7 @@ test("provides a platform with a capability superset to a sandbox role", async (
       "network.egress.block",
     );
 
-    return yield* sandbox.create({
+    return yield* sandbox.create(Snapshot.make("ubuntu:latest"))({
       resources: Resources.make().pipe(Resources.cpuCount(2)),
       network: Network.make().pipe(Network.blockEgress()),
     });
@@ -42,12 +45,12 @@ test("provides a platform with a capability superset to a sandbox role", async (
     Run,
     SandboxPlatform.Platform({
       capabilities: ["resources.cpuCount"],
-      create: () => Effect.succeed("cpu"),
+      create: () => () => Effect.succeed("cpu"),
     }),
   );
 
   const unresolved: Effect.Effect<string, Error, typeof gpuService.Identifier> = gpuService.pipe(
-    Effect.flatMap((sandbox) => sandbox.create({})),
+    Effect.flatMap((sandbox) => sandbox.create(Snapshot.make("gpu"))({})),
     Effect.provide(cpuLayer),
   );
 
@@ -55,7 +58,7 @@ test("provides a platform with a capability superset to a sandbox role", async (
 
   const unsupportedOptions = cpuOnly.pipe(
     Effect.flatMap((sandbox) =>
-      sandbox.create({
+      sandbox.create(Snapshot.make("cpu"))({
         // @ts-expect-error CPU-only requirements do not admit GPU resources
         resources: Resources.make().pipe(Resources.gpuCount(1)),
       }),
@@ -64,7 +67,7 @@ test("provides a platform with a capability superset to a sandbox role", async (
 
   expect(unresolved).toBeDefined();
   expect(unsupportedOptions).toBeDefined();
-  expect(result).toBe("2:deny");
+  expect(result).toBe("ubuntu:latest:2:deny");
 });
 
 test("keeps sandbox roles distinct while reusing a role name", async () => {
@@ -73,12 +76,12 @@ test("keeps sandbox roles distinct while reusing a role name", async () => {
 
   const runPlatform = SandboxPlatform.Platform({
     capabilities: ["resources.cpuCount"],
-    create: () => Effect.succeed("run"),
+    create: () => () => Effect.succeed("run"),
   });
 
   const gradePlatform = SandboxPlatform.Platform({
     capabilities: ["resources.cpuCount"],
-    create: () => Effect.succeed("grade"),
+    create: () => () => Effect.succeed("grade"),
   });
 
   const program = Effect.gen(function* () {
@@ -86,8 +89,12 @@ test("keeps sandbox roles distinct while reusing a role name", async () => {
     const grade = yield* SandboxPlatform.Service(Grade, "resources.cpuCount");
 
     return [
-      yield* run.create({ resources: Resources.make().pipe(Resources.cpuCount(1)) }),
-      yield* grade.create({ resources: Resources.make().pipe(Resources.cpuCount(1)) }),
+      yield* run.create(Snapshot.make("run"))({
+        resources: Resources.make().pipe(Resources.cpuCount(1)),
+      }),
+      yield* grade.create(Snapshot.make("grade"))({
+        resources: Resources.make().pipe(Resources.cpuCount(1)),
+      }),
     ];
   });
 
@@ -113,7 +120,7 @@ test("checks capability requirements at runtime", async () => {
 
   const platform = SandboxPlatform.Platform({
     capabilities: ["resources.cpuCount"],
-    create: () => Effect.succeed("run"),
+    create: () => () => Effect.succeed("run"),
   });
 
   const context = await Effect.runPromise(
@@ -127,7 +134,7 @@ test("checks capability requirements at runtime", async () => {
   if (sandbox === undefined) return;
 
   const result = await Effect.runPromiseExit(
-    sandbox.create({
+    sandbox.create(Snapshot.make("run"))({
       resources: Resources.make().pipe(Resources.gpuCount(1)),
     }),
   );

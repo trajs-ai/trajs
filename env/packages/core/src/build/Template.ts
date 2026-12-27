@@ -3,7 +3,13 @@ import { Array, type Pipeable, Predicate, Schema } from "effect";
 import { Capability } from "#/build/Capability.ts";
 import { Instruction, requirements as requirementsOf } from "#/build/Instruction.ts";
 import { Mount } from "#/build/Mount.ts";
-import { Snapshot } from "#/build/Snapshot.ts";
+
+const Command = Schema.TupleWithRest(Schema.Tuple([Schema.NonEmptyString]), [Schema.String]);
+
+const Start = Schema.Struct({
+  cmd: Command,
+  ready: Schema.optional(Schema.Struct({ cmd: Command })),
+});
 
 const idling: Array.NonEmptyReadonlyArray<string> = ["sleep", "infinity"];
 
@@ -16,7 +22,7 @@ class TemplateClass extends Schema.Class<
   image: Schema.String,
   name: Schema.optional(Schema.String),
   instructions: Schema.Array(Instruction),
-  start: Snapshot.fields.start,
+  start: Start,
 }) {}
 
 export type Template<C extends Capability = never> = TemplateClass & {
@@ -204,7 +210,7 @@ export const volume = (...paths: Array.NonEmptyReadonlyArray<string>) =>
   append<"volume">(Instruction.cases.Volume.make({ paths }));
 
 export const start =
-  (cmd: Snapshot["start"]["cmd"], options?: Pick<Snapshot["start"], "ready">): Update<never> =>
+  (cmd: (typeof Start.Type)["cmd"], options?: Pick<typeof Start.Type, "ready">): Update<never> =>
   (template) =>
     new TemplateClass({
       image: template.image,
@@ -215,7 +221,7 @@ export const start =
 
 const quoted = (value: string): string => `'${value.replaceAll("'", "'\\''")}'`;
 
-type Ready = NonNullable<Snapshot["start"]["ready"]>;
+type Ready = NonNullable<(typeof Start.Type)["ready"]>;
 
 export const waitForFile = (path: string): Ready => ({
   cmd: ["test", "-f", path],
