@@ -15,7 +15,18 @@ const QuestionnaireGallery = Html.component({
     Questionnaire(h, {
       props: h.props,
       view: (questionnaire) =>
-        questionnaire.root(h.div.class("kit-questionnaire")).children("Question"),
+        questionnaire
+          .root(h.div.class("kit-questionnaire"))
+          .children(
+            h.div.class("kit-questionnaire-title").children("Choose a framework"),
+            h.p.class("text-sm text-muted-foreground").children("Select one option to continue."),
+            h.label
+              .class("kit-questionnaire-choice")
+              .children(h.input.attr("type", "radio"), "Effect"),
+            h.label
+              .class("kit-questionnaire-choice")
+              .children(h.input.attr("type", "radio"), "Other"),
+          ),
     }),
 });
 

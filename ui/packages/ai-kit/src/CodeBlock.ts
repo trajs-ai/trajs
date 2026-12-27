@@ -37,6 +37,11 @@ export const CodeBlock = Html.component({
   init: () => ({}),
   update: ($) => $.model,
   parts: (p) => ({
-    root: p.part("div", (b) => b),
+    root: p.part("div", (b) =>
+      b.attrs({
+        "data-variant": p.props.variant ?? "default",
+        "data-size": p.props.size ?? "default",
+      }),
+    ),
   }),
 });

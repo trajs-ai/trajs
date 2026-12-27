@@ -14,7 +14,23 @@ const TraceGallery = Html.component({
   view: (h) =>
     Trace(h, {
       props: h.props,
-      view: (trace) => trace.root(h.div.class("kit-trace")).children("Trace"),
+      view: (trace) =>
+        trace
+          .root(h.div.class("kit-trace"))
+          .children(
+            h.span
+              .class("kit-trace-line")
+              .attrs({ "data-status": "running" })
+              .children("Generating response"),
+            h.span
+              .class("kit-trace-line")
+              .attrs({ "data-status": "pending" })
+              .children("Waiting for tool result"),
+            h.span
+              .class("kit-trace-line")
+              .attrs({ "data-status": "error" })
+              .children("Tool call failed"),
+          ),
     }),
 });
 
