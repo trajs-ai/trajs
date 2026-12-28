@@ -53,3 +53,6 @@ supply a `files({ src, dest, context, ignore })` callback that returns an Effect
 of in-memory files with absolute destination paths and contents. Alchemy handles
 archiving and uploads. Both paths support CPU count, memory, private registries,
 a tag, and startup and readiness commands.
+
+Pass `strict: false` to `template` or `layer` to skip the official E2B CPU and
+memory validation for compatible non-official servers. It defaults to `true`.

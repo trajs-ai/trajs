@@ -20,6 +20,7 @@ interface Options<R> {
   readonly files?:
     | ((source: Source) => Effect.Effect<ReadonlyArray<TemplateFile>, Error, R>)
     | undefined;
+  readonly strict?: boolean | undefined;
 }
 
 const steps = <R>(
@@ -93,7 +94,7 @@ export const template = <const Id extends string, R = never>(
 
       if (Array.isArrayNonEmpty(missing)) return yield* BuildError.unsupported(missing);
 
-      const settings = yield* buildOptions(source.start, options);
+      const settings = yield* buildOptions(source.start, options, { strict: options.strict });
 
       const input = source.instructions.some(Predicate.isTagged("Copy"))
         ? yield* steps(source, options.files, options)
@@ -120,7 +121,7 @@ export function layer<R>(options: LayerOptions<string, R>) {
       capabilities,
       build: (source, settings = {}) =>
         Effect.gen(function* () {
-          const config = yield* buildOptions(source.start, settings);
+          const config = yield* buildOptions(source.start, settings, { strict: options.strict });
           const input = yield* steps(source, options.files, settings);
 
           const { templateId, buildId } = yield* client.build({

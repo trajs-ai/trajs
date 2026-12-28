@@ -32,6 +32,7 @@ interface Options<Name extends string, R> {
   readonly name: string;
   readonly role?: BuildImage.Role<Name> | undefined;
   readonly files?: PrepareFiles<R> | undefined;
+  readonly strict?: boolean | undefined;
 }
 
 const upload = <R>(templateID: string, source: Source, files: PrepareFiles<R>) =>
@@ -158,13 +159,17 @@ const waitForBuild = Effect.fnUntraced(function* (templateID: string, buildID: s
 });
 
 const build = <R>(
-  { name, files }: Options<string, R>,
+  { name, files, strict }: Options<string, R>,
   { instructions, image, start }: Template.Template<Capability>,
   options: BuildImage.BuildOptions<Capability> = {},
 ) =>
   Effect.gen(function* () {
     const prepared = yield* prepareSteps(instructions, files, options);
-    const { registry, startCmd, readyCmd, ...resources } = yield* buildOptions(start, options);
+
+    const { registry, startCmd, readyCmd, ...resources } = yield* buildOptions(start, options, {
+      strict,
+    });
+
     const { templateID, buildID } = yield* Templates.createTemplate({ name, ...resources });
 
     const steps = yield* Effect.forEach(prepared, (step) =>
