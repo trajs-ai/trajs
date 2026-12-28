@@ -1,7 +1,7 @@
 import * as Templates from "@distilled.cloud/e2b/templates";
 import { BuildError, Instruction, Snapshot, type Template } from "@trajs/env/build";
 import { BuildImage } from "@trajs/env/platform";
-import { Effect, Layer, Path, Predicate, Schedule, type Scope } from "effect";
+import { Effect, Path, Predicate, Schedule, type Scope, type Types } from "effect";
 import {
   Headers,
   type HttpBody,
@@ -10,7 +10,7 @@ import {
   HttpClientResponse,
 } from "effect/http";
 
-import { buildOptions, capabilities } from "#/internal/build-image.ts";
+import { buildOptions, capabilities, checkSource, errorOf } from "#/internal/build-image.ts";
 
 const capabilitiesWithFiles = [...capabilities, "copy.chmod", "copy.chown"] as const;
 
@@ -28,9 +28,8 @@ interface Files<R> {
 
 type PrepareFiles<R> = (source: Source) => Effect.Effect<Files<R>, Error, R | Scope.Scope>;
 
-interface Options<Name extends string, R> {
+interface Options<R> {
   readonly name: string;
-  readonly role?: BuildImage.Role<Name> | undefined;
   readonly files?: PrepareFiles<R> | undefined;
   readonly strict?: boolean | undefined;
 }
@@ -115,13 +114,7 @@ const prepareSteps = <R>(
       const mode = chmod?.padStart(4, "0") ?? "";
 
       for (const src of instruction.src) {
-        const relative = path.normalize(src);
-
-        if (path.isAbsolute(src) || relative === ".." || relative.startsWith("../")) {
-          return yield* BuildError.failed(
-            `E2B COPY source must be inside the build context: ${src}`,
-          );
-        }
+        yield* checkSource(path, src);
 
         const args = [src, dest, chown ?? "", mode];
         const source = { src, dest, context, ignore };
@@ -159,16 +152,18 @@ const waitForBuild = Effect.fnUntraced(function* (templateID: string, buildID: s
 });
 
 const build = <R>(
-  { name, files, strict }: Options<string, R>,
+  { name, files, strict }: Options<R>,
   { instructions, image, start }: Template.Template<Capability>,
   options: BuildImage.BuildOptions<Capability> = {},
 ) =>
   Effect.gen(function* () {
     const prepared = yield* prepareSteps(instructions, files, options);
 
-    const { registry, startCmd, readyCmd, ...resources } = yield* buildOptions(start, options, {
+    const { registry, startCmd, readyCmd, ...resources } = yield* buildOptions(
+      start,
+      options,
       strict,
-    });
+    );
 
     const { templateID, buildID } = yield* Templates.createTemplate({ name, ...resources });
 
@@ -187,35 +182,31 @@ const build = <R>(
     });
 
     return yield* waitForBuild(templateID, buildID);
-  }).pipe(
-    Effect.mapError((error) =>
-      error instanceof BuildError ? error : BuildError.failed(error.message),
-    ),
-  );
+  }).pipe(Effect.mapError(errorOf));
 
-type ImageLayer<Name extends string, C extends Capability, R> = Layer.Layer<
-  BuildImage.Identifier<Name, C>,
+export function platform<R = never>(
+  options: Options<R> & { readonly files: PrepareFiles<R> },
+): Effect.Effect<
+  BuildImage.Platform<typeof capabilitiesWithFiles>,
   never,
-  Templates.E2BOpContext | R
+  Templates.E2BOpContext | Types.NoInfer<R>
 >;
+export function platform<R = never>(
+  options: Options<R>,
+): Effect.Effect<
+  BuildImage.Platform<typeof capabilities>,
+  never,
+  Templates.E2BOpContext | Types.NoInfer<R>
+>;
+export function platform<R>(options: Options<R>) {
+  return Effect.gen(function* () {
+    const context = yield* Effect.context<Templates.E2BOpContext | R>();
 
-export function layer<const Name extends string = typeof BuildImage.DefaultRole.name, R = never>(
-  options: Options<Name, R> & { readonly files: PrepareFiles<R> },
-): ImageLayer<Name, Capability, R>;
-export function layer<const Name extends string = typeof BuildImage.DefaultRole.name, R = never>(
-  options: Options<Name, R>,
-): ImageLayer<Name, (typeof capabilities)[number], R>;
-export function layer<R>(options: Options<string, R>) {
-  return Effect.context<Templates.E2BOpContext | R>().pipe(
-    Effect.map((context) => {
-      const platform = BuildImage.Platform({
-        capabilities: options.files === undefined ? capabilities : capabilitiesWithFiles,
-        build: (template, settings) =>
-          build(options, template, settings).pipe(Effect.provideContext(context)),
-      });
+    const buildImage: BuildImage.Image<Capability>["build"] = (template, settings) =>
+      build(options, template, settings).pipe(Effect.provideContext(context));
 
-      return BuildImage.layer(options.role ?? BuildImage.DefaultRole, platform);
-    }),
-    Layer.unwrap,
-  );
+    return options.files === undefined
+      ? BuildImage.Platform({ capabilities, build: buildImage })
+      : BuildImage.Platform({ capabilities: capabilitiesWithFiles, build: buildImage });
+  });
 }

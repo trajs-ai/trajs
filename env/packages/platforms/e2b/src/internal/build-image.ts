@@ -1,20 +1,27 @@
 import { BuildError, type Template } from "@trajs/env/build";
 import type { BuildImage } from "@trajs/env/platform";
-import { ByteSize, Effect, Redacted } from "effect";
+import { ByteSize, Effect, type Path, Redacted } from "effect";
 
 export const capabilities = ["resources.cpuCount", "resources.memory"] as const;
 
 const command = (args: ReadonlyArray<string>): string =>
   args.map((arg) => `'${arg.replaceAll("'", "'\\''")}'`).join(" ");
 
-export interface BuildOptions {
-  readonly strict?: boolean | undefined;
-}
+export const errorOf = (error: Error): BuildError =>
+  error instanceof BuildError ? error : BuildError.failed(error.message);
+
+export const checkSource = (path: Path.Path, src: string) => {
+  const relative = path.normalize(src);
+
+  return path.isAbsolute(src) || relative === ".." || relative.startsWith("../")
+    ? Effect.fail(BuildError.failed(`E2B COPY source must be inside the build context: ${src}`))
+    : Effect.void;
+};
 
 export const buildOptions = Effect.fnUntraced(function* (
   start: Template.Template["start"],
   { tag, resources, registry }: BuildImage.BuildOptions,
-  { strict = true }: BuildOptions = {},
+  strict = true,
 ) {
   const { cpuCount, memory } = resources ?? {};
   const memoryMB = memory === undefined ? undefined : ByteSize.toUnit(memory, "MiB");
