@@ -260,6 +260,62 @@ export const CompactionSummaryChunk = extension(
   },
 );
 
+export const TerminalUpdate = extension(
+  "terminal_update",
+  "An Agent-owned terminal has been created or updated.",
+  {
+    terminalId: Schema.String,
+    command: Schema.String.pipe(Schema.NullOr, Schema.optional),
+    cwd: Schema.String.pipe(Schema.NullOr, Schema.optional),
+    output: Schema.Struct({
+      data: Schema.String,
+      _meta: Meta,
+    }).pipe(Schema.NullOr, Schema.optional),
+    exitStatus: Schema.Struct({
+      exitCode: Schema.Finite.pipe(Schema.NullOr, Schema.optional),
+      signal: Schema.String.pipe(Schema.NullOr, Schema.optional),
+      _meta: Meta,
+    }).pipe(Schema.NullOr, Schema.optional),
+    size: Schema.Struct({
+      cols: Schema.Finite,
+      rows: Schema.Finite,
+      _meta: Meta,
+    }).pipe(Schema.NullOr, Schema.optional),
+    capabilities: Schema.Struct({
+      cancel: Schema.optional(Schema.Unknown),
+      _meta: Meta,
+    }).pipe(Schema.NullOr, Schema.optional),
+    _meta: Meta,
+  },
+);
+
+export const TerminalOutputChunk = extension(
+  "terminal_output_chunk",
+  "A chunk of bytes appended to an Agent-owned terminal's output.",
+  {
+    terminalId: Schema.String,
+    data: Schema.String,
+    _meta: Meta,
+  },
+);
+
+export const SessionRewound = extension(
+  "session_rewound",
+  "The Agent rewound the session to a session cursor.",
+  {
+    cursorId: Schema.String,
+    _meta: Meta,
+  },
+);
+
+export const ReplayComplete = extension(
+  "replay_complete",
+  "Marks the end of the history replay requested by a session resume.",
+  {
+    _meta: Meta,
+  },
+);
+
 export const SubagentUpdate = extension(
   "subagent_update",
   "Announcement and metadata of a child session.",
@@ -290,5 +346,9 @@ export const kit = EventExtensionKit.make(
   Notice,
   CompactionUpdate,
   CompactionSummaryChunk,
+  TerminalUpdate,
+  TerminalOutputChunk,
+  SessionRewound,
+  ReplayComplete,
   SubagentUpdate,
 );
