@@ -21,6 +21,7 @@ export interface TrajectoryProduceStream<
     sessionId?: number,
   ) => Effect.Effect<SessionQueue.SessionEnqueue<Extkits>, ProduceError>;
   forkFromPart: (uuid: string) => Effect.Effect<SessionQueue.SessionEnqueue<Extkits>, ProduceError>;
+  readonly end: Effect.Effect<void>;
 }
 
 const trackContent = <Extkits extends ExtensionKits.Any>(content: Set<string>) => {
@@ -67,6 +68,7 @@ export const make = <Extkits extends ExtensionKits.Any>(
     >();
 
     const lock = yield* Semaphore.make(1);
+    const withPermit = Semaphore.withPermit(lock);
     const makeQueue = SessionQueue.make(extkits);
     const sessionPart = Trajectory.SessionPart<Extkits["session"]>(extkits);
 
@@ -81,18 +83,23 @@ export const make = <Extkits extends ExtensionKits.Any>(
     let nextSessionId = SessionExtension.mainSessionId + 1;
     let ended = false;
 
-    const close = Effect.gen(function* () {
+    const end = Effect.gen(function* () {
       if (ended) return;
 
       ended = true;
+      yield* Queue.end(registry);
+      yield* Effect.forEach(queues, Queue.end, { discard: true });
+    }).pipe(Effect.uninterruptible, withPermit);
+
+    const close = Effect.gen(function* () {
+      ended = true;
       yield* Queue.shutdown(registry);
       yield* Effect.forEach(queues, Queue.shutdown, { discard: true });
-    }).pipe(Semaphore.withPermit(lock));
+      queues.clear();
+    }).pipe(withPermit);
 
     const register = (session: SessionExtension.Session<Extkits["session"]>) =>
       Effect.gen(function* () {
-        if (ended) return yield* ProduceError.ended();
-
         const queue = yield* makeQueue(session.id);
         const meta = sessionPart.make({ session });
 
@@ -117,20 +124,24 @@ export const make = <Extkits extends ExtensionKits.Any>(
       id = SessionExtension.mainSessionId,
     ) =>
       Effect.gen(function* () {
+        if (ended) return yield* ProduceError.ended();
+
         if (declared.has(id)) return yield* register(resume.make({ id }));
 
         if (id !== SessionExtension.mainSessionId)
           return yield* ProduceError.notFound(`session:${id}`);
 
         return yield* register(main.make({ id, extensions: {} }));
-      }).pipe(Semaphore.withPermit(lock));
+      }).pipe(withPermit);
 
     const forkFromPart: TrajectoryProduceStream<Extkits>["forkFromPart"] = (fork) =>
       Effect.gen(function* () {
+        if (ended) return yield* ProduceError.ended();
+
         if (!content.has(fork)) return yield* ProduceError.notFound(fork);
 
         return yield* register(sub.make({ id: nextSessionId++, fork, extensions: {} }));
-      }).pipe(Semaphore.withPermit(lock));
+      }).pipe(withPermit);
 
     const stream = Stream.fromQueue(registry).pipe(
       Stream.flatten({ concurrency: "unbounded" }),
@@ -138,7 +149,7 @@ export const make = <Extkits extends ExtensionKits.Any>(
       Stream.ensuring(close),
     );
 
-    return Object.assign(stream, { forkSession, forkFromPart });
+    return Object.assign(stream, { forkSession, forkFromPart, end });
   });
 
 export const produceMetrics =
@@ -169,5 +180,6 @@ export const produceMetrics =
     return Object.assign(output, {
       forkSession: stream.forkSession,
       forkFromPart: stream.forkFromPart,
+      end: stream.end,
     });
   };
