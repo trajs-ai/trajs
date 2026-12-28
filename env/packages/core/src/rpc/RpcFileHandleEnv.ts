@@ -1,8 +1,9 @@
-import { FileHandleEnv } from "@trajs/env";
-import { FileSystemError } from "@trajs/env/FileSystemError";
 import { Context, Effect, Exit, Layer, Match, Schema, Scope } from "effect";
 import { Rpc, RpcClient, RpcGroup, RpcServer } from "effect/rpc";
 import type { RpcClientError } from "effect/rpc/RpcClientError";
+
+import * as FileHandleEnv from "#/FileHandleEnv.ts";
+import { FileSystemError } from "#/FileSystemError.ts";
 
 const Access = Schema.Literals(["read", "write", "append", "readWrite"]);
 
@@ -116,7 +117,7 @@ export const serverLayer: Layer.Layer<
 export type Client = RpcClient.FromGroup<typeof fileHandleRpc, RpcClientError>;
 
 export const Client: Context.Service<Client, Client> = Context.Service<Client, Client>()(
-  "@trajs/env-rpc/FileHandleRpcClient",
+  "@trajs/env/rpc/RpcFileHandleEnv",
 );
 
 export const clientLayer: Layer.Layer<Client, never, RpcClient.Protocol> = Layer.effect(

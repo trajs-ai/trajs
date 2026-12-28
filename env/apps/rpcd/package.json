@@ -52,7 +52,6 @@
     "@effect/platform-node": "catalog:",
     "@trajs/env": "workspace:*",
     "@trajs/env-platform-node": "workspace:*",
-    "@trajs/env-rpc": "workspace:*",
     "effect": "catalog:",
     "smol-toml": "catalog:"
   },

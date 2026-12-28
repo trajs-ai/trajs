@@ -1,10 +1,10 @@
-import { ProcessEnv } from "@trajs/env";
 import { Bytes, Context, Effect, Exit, Layer, Match, Schema, Scope, Sink, Stream } from "effect";
 import type { ChildProcess } from "effect/process";
 import { Rpc, RpcClient, RpcGroup, RpcServer } from "effect/rpc";
 import type { RpcClientError } from "effect/rpc/RpcClientError";
 
-import * as processWire from "#/internal/process-wire.ts";
+import * as ProcessEnv from "#/ProcessEnv.ts";
+import * as processWire from "#/rpc/internal/process-wire.ts";
 
 export const processRpc = RpcGroup.make(
   Rpc.make("spawn", {
@@ -126,7 +126,7 @@ export const serverLayer: Layer.Layer<never, never, RpcServer.Protocol | Process
 export type Client = RpcClient.FromGroup<typeof processRpc, RpcClientError>;
 
 export const Client: Context.Service<Client, Client> = Context.Service<Client, Client>()(
-  "@trajs/env-rpc/ProcessRpcClient",
+  "@trajs/env/rpc/RpcProcessEnv",
 );
 
 export const clientLayer: Layer.Layer<Client, never, RpcClient.Protocol> = Layer.effect(

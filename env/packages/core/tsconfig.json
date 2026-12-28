@@ -29,7 +29,8 @@
           "effect/FileSystem",
           "effect/Path",
           "effect/PlatformError",
-          "effect/process"
+          "effect/process",
+          "effect/rpc"
         ]
       }
     ]

@@ -1,11 +1,16 @@
-import { FileSystemEnv } from "@trajs/env";
-import { FileSystemError, FileSystemUnavailable } from "@trajs/env/FileSystemError";
-import type { Entry, Info } from "@trajs/env/FileSystemTypes";
 import { Effect, Layer, Option, Schema, Stream } from "effect";
 import { RpcClientError as RpcClientErrorModule, RpcTest } from "effect/rpc";
 import { expect, test } from "vite-plus/test";
 
-import { Client, fileSystemRpc, handlerLayer, layer as rpcFileSystem } from "#/RpcFileSystemEnv.ts";
+import * as FileSystemEnv from "#/FileSystemEnv.ts";
+import { FileSystemError, FileSystemUnavailable } from "#/FileSystemError.ts";
+import type { Entry, Info } from "#/FileSystemTypes.ts";
+import {
+  Client,
+  fileSystemRpc,
+  handlerLayer,
+  layer as rpcFileSystem,
+} from "#/rpc/RpcFileSystemEnv.ts";
 
 const bytes = new Uint8Array([1, 2, 3]);
 

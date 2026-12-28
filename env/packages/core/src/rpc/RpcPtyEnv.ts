@@ -1,10 +1,10 @@
-import { PtyEnv } from "@trajs/env";
 import { Bytes, Context, Effect, Exit, Layer, Match, Schema, Scope, Sink, Stream } from "effect";
 import type { ChildProcess } from "effect/process";
 import { Rpc, RpcClient, RpcGroup, RpcServer } from "effect/rpc";
 import type { RpcClientError } from "effect/rpc/RpcClientError";
 
-import * as processWire from "#/internal/process-wire.ts";
+import * as PtyEnv from "#/PtyEnv.ts";
+import * as processWire from "#/rpc/internal/process-wire.ts";
 
 const Size = Schema.Struct({
   columns: Schema.Finite,
@@ -129,7 +129,7 @@ export const serverLayer: Layer.Layer<never, never, RpcServer.Protocol | PtyEnv.
 export type Client = RpcClient.FromGroup<typeof ptyRpc, RpcClientError>;
 
 export const Client: Context.Service<Client, Client> = Context.Service<Client, Client>()(
-  "@trajs/env-rpc/PtyRpcClient",
+  "@trajs/env/rpc/RpcPtyEnv",
 );
 
 export const clientLayer: Layer.Layer<Client, never, RpcClient.Protocol> = Layer.effect(

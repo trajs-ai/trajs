@@ -1,9 +1,10 @@
-import { FileSystemEnv } from "@trajs/env";
-import { FileSystemError } from "@trajs/env/FileSystemError";
-import { Entry, Info } from "@trajs/env/FileSystemTypes";
 import { Context, Effect, Layer, Match, Schema, Stream } from "effect";
 import { Rpc, RpcClient, RpcGroup, RpcServer } from "effect/rpc";
 import type { RpcClientError } from "effect/rpc/RpcClientError";
+
+import * as FileSystemEnv from "#/FileSystemEnv.ts";
+import { FileSystemError } from "#/FileSystemError.ts";
+import { Entry, Info } from "#/FileSystemTypes.ts";
 
 const pathPayload = Schema.Struct({ path: Schema.String });
 
@@ -62,7 +63,7 @@ export const serverLayer: Layer.Layer<
 export type Client = RpcClient.FromGroup<typeof fileSystemRpc, RpcClientError>;
 
 export const Client: Context.Service<Client, Client> = Context.Service<Client, Client>()(
-  "@trajs/env-rpc/FileSystemRpcClient",
+  "@trajs/env/rpc/RpcFileSystemEnv",
 );
 
 export const clientLayer: Layer.Layer<Client, never, RpcClient.Protocol> = Layer.effect(
