@@ -187,6 +187,7 @@ const messageChunk = { messageId: Schema.String, ...chunk };
 const responseMessage = Schema.Struct({
   ...message,
   chunks: Schema.Struct(chunk).pipe(Schema.Array, Schema.optional),
+  continuation: Schema.optional(Schema.Boolean),
   _version,
 }).pipe(VersionedSchema.make);
 
@@ -204,6 +205,22 @@ export const responseKit = ResponseExtensionKit.make(
 );
 
 export const UserMessage = extension("user_message", "A user message in the session.", message);
+
+const AgentMessage = extension("agent_message", "Revision of an agent message.", message);
+
+const AgentMessageChunk = extension(
+  "agent_message_chunk",
+  "Append to an earlier agent message.",
+  messageChunk,
+);
+
+const AgentThought = extension("agent_thought", "Revision of an agent thought.", message);
+
+const AgentThoughtChunk = extension(
+  "agent_thought_chunk",
+  "Append to an earlier agent thought.",
+  messageChunk,
+);
 
 const UserMessageChunk = extension(
   "user_message_chunk",
@@ -359,6 +376,24 @@ export const SessionInfoUpdate = extension("session_info_update", "Update to ses
   _meta: Meta,
 });
 
+const UsageUpdate = extension("usage_update", "Context window and cost update.", {
+  used: Schema.Natural.pipe(Schema.NullOr, Schema.optional),
+  size: Schema.Natural.pipe(Schema.NullOr, Schema.optional),
+  cost: Schema.Struct({
+    amount: Schema.Finite,
+    currency: Schema.String,
+    _meta: Meta,
+  }).pipe(Schema.NullOr, Schema.optional),
+  _meta: Meta,
+});
+
+const CursorUpdate = extension("cursor_update", "A position in the session history.", {
+  cursorId: Schema.String,
+  anchor: variant.pipe(Schema.NullOr, Schema.optional),
+  capabilities: Schema.Record(Schema.String, Schema.Unknown).pipe(Schema.NullOr, Schema.optional),
+  _meta: Meta,
+});
+
 export const Notice = extension("notice", "Fire-and-forget information for the user.", {
   severity: Schema.String,
   title: Schema.String,
@@ -461,6 +496,10 @@ export const SubagentUpdate = extension(
 export const kit = EventExtensionKit.make(
   UserMessage,
   UserMessageChunk,
+  AgentMessage,
+  AgentMessageChunk,
+  AgentThought,
+  AgentThoughtChunk,
   SessionMessage,
   SessionMessageChunk,
   PromptSuggestionsUpdate,
@@ -470,6 +509,8 @@ export const kit = EventExtensionKit.make(
   AvailableCommandsUpdate,
   ConfigOptionUpdate,
   SessionInfoUpdate,
+  UsageUpdate,
+  CursorUpdate,
   Notice,
   CompactionUpdate,
   CompactionSummaryChunk,

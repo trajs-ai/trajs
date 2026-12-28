@@ -5,36 +5,36 @@ import type * as Arr from "effect/Array";
 import type * as Channel from "effect/Channel";
 
 import type { AcpError } from "#/AcpError.ts";
-import type * as Session from "#/Session.ts";
+import * as internal from "#/internal/channel.ts";
 
-type AcpKits = ExtensionKits.ExtensionKits<
-  ExtensionKits.Empty["tool"],
-  typeof Session.kit,
-  ExtensionKits.Empty["metric"],
-  ExtensionKits.Empty["session"],
-  typeof Session.responseKit
->;
+export const kits = internal.kits;
+
+type AcpKits = typeof kits;
 
 export type EncodeChannel<
-  Extkits extends ExtensionKits.Any & AcpKits = AcpKits,
-  E = AcpError,
+  Extkits extends ExtensionKits.Any = ExtensionKits.Empty,
+  E = never,
 > = Channel.Channel<
-  Arr.NonEmptyReadonlyArray<StreamingTrajectory.StreamingTrajectoryParts<Extkits>>,
-  E,
+  Arr.NonEmptyReadonlyArray<StreamingTrajectory.StreamingTrajectoryParts<Extkits & AcpKits>>,
+  E | AcpError,
   unknown,
   Arr.NonEmptyReadonlyArray<SessionUpdate>,
-  E,
+  E | AcpError,
   unknown
 >;
 
 export type DecodeChannel<
-  Extkits extends ExtensionKits.Any & AcpKits = AcpKits,
-  E = AcpError,
+  Extkits extends ExtensionKits.Any = ExtensionKits.Empty,
+  E = never,
 > = Channel.Channel<
   Arr.NonEmptyReadonlyArray<SessionUpdate>,
-  E,
+  E | AcpError,
   unknown,
-  Arr.NonEmptyReadonlyArray<StreamingTrajectory.StreamingTrajectoryParts<Extkits>>,
-  E,
+  Arr.NonEmptyReadonlyArray<StreamingTrajectory.StreamingTrajectoryParts<Extkits & AcpKits>>,
+  E | AcpError,
   unknown
 >;
+
+export const encode: (sessionId: number) => EncodeChannel = internal.encode;
+
+export const decode: DecodeChannel = internal.decode;
