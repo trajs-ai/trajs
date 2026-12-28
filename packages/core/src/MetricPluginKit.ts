@@ -1,4 +1,4 @@
-import { Context, Effect, Effectable, Stream } from "effect";
+import { Effect, Effectable, Stream } from "effect";
 
 import * as MetricExtensionKit from "#/MetricExtensionKit.ts";
 import type * as MetricPlugin from "#/MetricPlugin.ts";
@@ -37,22 +37,9 @@ export class MetricPluginKit<Plugins extends MetricPlugin.Any> extends Effectabl
   }
 
   asEffect(): Effect.Effect<ProducerOf<Plugins>, never, MetricPlugin.RequirementOf<Plugins>> {
-    const { plugins } = this;
-
-    return Effect.gen(function* () {
-      const context = yield* Effect.context<MetricPlugin.RequirementOf<Plugins>>();
-
-      const producers = yield* Effect.forEach(plugins, (plugin) =>
-        // SAFETY: every registered plugin's handler is part of this kit's `R`.
-        (plugin as MetricPlugin.Any).asEffect().pipe(
-          // SAFETY: the kit context contains every registered plugin's handler.
-          Effect.provideContext(context as Context.Context<MetricPlugin.Handler<any, any, any>>),
-        ),
-      );
-
-      // SAFETY: every producer's metrics belong to the merged plugin produce.
-      return mergeProducers(producers) as ProducerOf<Plugins>;
-    });
+    return Effect.forEach(this.plugins, (plugin) => plugin.asEffect()).pipe(
+      Effect.map(mergeProducers),
+    );
   }
 }
 

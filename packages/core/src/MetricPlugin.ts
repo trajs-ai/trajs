@@ -181,7 +181,12 @@ export class MetricPlugin<
   }
 }
 
-export type Any = MetricPlugin<string, string, MetricExtensionKit.Any, Dependencies>;
+export interface Any extends MetricPlugin<any, any, any, any> {
+  readonly packageName: string;
+  readonly id: string;
+  readonly produce: MetricExtensionKit.Any;
+  readonly dependencies: Dependencies;
+}
 
 export type ProduceOf<Plugin extends Any> = Plugin["produce"];
 

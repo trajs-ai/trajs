@@ -29,8 +29,10 @@ type ExtensionsOf<Kit extends Any> = Kit["exts"][keyof Kit["exts"]];
 
 export type Tags<Kit extends Any> = keyof Kit["exts"];
 
-export type ExtensionOfTag<Kit extends Any, Tag extends Tags<Kit>> = Kit["exts"][Tag] &
-  MetricExtension.Any;
+export type ExtensionOfTag<Kit extends Any, Tag extends Tags<Kit>> = Extract<
+  Kit["exts"][Tag],
+  MetricExtension.Any
+>;
 
 export type DecodingServices<Kit extends Any> =
   | ExtensionsOf<Kit>["success"]["DecodingServices"]
