@@ -3,13 +3,55 @@
 ## Summary
 
 | Provider | Has snapshot | Can create warm snapshot (includes memory) | Can fork |
-| --- | --- | --- | --- |
-| Boat | Yes | No | Yes |
-| E2B | Yes | Yes | Yes |
-| Daytona | Yes | Yes (full snapshot / hot snapshot) | Yes |
-| Modal | Yes | Yes (Alpha) | Yes |
-| Archil | Yes | Yes (pause) | Yes |
-| AgentENV | Yes | Yes | Yes |
+| -------- | ------------ | ------------------------------------------ | -------- |
+| Boat     | Yes          | No                                         | Yes      |
+| E2B      | Yes          | Yes                                        | Yes      |
+| Daytona  | Yes          | Yes (full snapshot / hot snapshot)         | Yes      |
+| Modal    | Yes          | Yes (Alpha)                                | Yes      |
+| Archil   | Yes          | Yes (pause)                                | Yes      |
+| AgentENV | Yes          | Yes                                        | Yes      |
+
+Archil's pause captures memory but is a one-to-one resume, not a reusable snapshot.
+
+## Snapshot creation
+
+Snapshot creation from a sandbox is not a uniform action across providers.
+
+| Provider | Snapshot content                                                                                             | Kinds / creation                                                                                                           | Source sandbox impact                                                                            | Config kept                                                                          | Limits                                                                                                             |
+| -------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| Boat     | Disk only, no memory or processes                                                                            | Automatic snapshots every minute while running and once at stop, newest only; named `boat snapshot <id> <name>`, no expiry | Not documented                                                                                   | Saved snapshot keeps network policy; `ufw` / `iptables` rules are not kept           | No warm snapshot                                                                                                   |
+| E2B      | Filesystem + memory by default; `mode: 'filesystem'` disk only                                               | Snapshot; `fork` snapshots the source in place                                                                             | Briefly pauses and resumes automatically, dropping active connections                            | Not documented                                                                       | No GPU; fork `count` up to 20                                                                                      |
+| Daytona  | image capture (filesystem only); full snapshot (memory + disk); checkpoint (GPU)                             | Three kinds; container cold snapshot / VM hot snapshot                                                                     | Not documented                                                                                   | `cpu`, `mem` and `disk` recorded and inherited                                       | Full snapshot Linux only; Windows / macOS image capture only; GPU sandboxes not persistent                         |
+| Modal    | filesystem, directory, memory (memory + filesystem)                                                          | Three kinds; no separate fork API, multiple sandboxes can be created from one snapshot                                     | Memory snapshot terminates the source; cannot run while an exec is in progress                   | Not documented                                                                       | Memory snapshot Alpha and expires after 7 days; no GPU                                                             |
+| Archil   | Checkpoint: disk only, named, immutable; pause records CPU + memory but is one-to-one                        | checkpoint (~13 ms), branch (~33 ms), pause, fork                                                                          | Checkpoint not documented; fork from running / paused source inherits CPU, memory and disk state | Checkpoint is disk only; fork inherits the source's shape                            | No reusable memory snapshot; additional disk mounts must be stopped before forking; only the root disk is branched |
+| AgentENV | VM state + memory, rootfs, attached drives / volumes, CPU / memory / disk settings and environment variables | `aenv snapshot create <sandbox-id>` from a running sandbox; local or distributed, local can be promoted                    | Incremental, documented within 100 ms; source impact not documented                              | CPU, memory, disk and environment variables; warm start inherits and cannot override | Pause is single-use and node-bound; fork `count` 1–100 and children run on the same node                           |
+
+### Key differences
+
+- **Content depth**: disk-only (Boat; E2B `filesystem`; Daytona image capture; Modal filesystem / directory; Archil checkpoint), disk + memory reusable warm snapshot (E2B default; Daytona full snapshot; Modal memory snapshot; AgentENV), and no reusable memory snapshot (Boat; Archil, whose pause is a one-to-one continuation).
+- **Kinds and entry points**: Daytona separates image capture, full snapshot and GPU checkpoint; Modal separates filesystem, directory and memory snapshots; E2B uses `mode`; Boat separates automatic and named snapshots; Archil separates checkpoint, branch, pause and fork; AgentENV separates local and distributed snapshots.
+- **Source impact**: E2B pauses the source during snapshot and fork and drops active connections; Modal memory snapshots terminate the source and cannot run during an exec; AgentENV documents incremental snapshots within 100 ms; Boat, Daytona and Archil checkpoint do not document source impact.
+- **Config kept**: Daytona records CPU / memory / disk; AgentENV also saves environment variables; Boat saved snapshots keep network policy but not in-sandbox `ufw` / `iptables` rules; E2B derives resources from templates; Modal and Archil do not document resource capture.
+- **Lifecycle and reuse**: Modal memory snapshots expire after 7 days; Boat auto snapshots keep only the newest and named snapshots have no expiry; Archil checkpoints are named and immutable with CoW branches; AgentENV has local snapshots that can be promoted to distributed; Daytona can keep a warm pool built from a snapshot; Modal creates multiple sandboxes from one snapshot.
+- **Hard constraints**: Daytona full snapshots are Linux only, Windows / macOS support image capture only, container sandboxes only save the filesystem (cold snapshot) and VM sandboxes save files and memory (hot snapshot); Daytona GPU only uses checkpoint and GPU sandboxes are not persistent; Modal memory snapshots are Alpha and unavailable for GPUs; E2B has no GPU; Archil requires additional mounts to be stopped before forking and branches only the root disk.
+
+### Related actions that are not snapshots
+
+- **Pause**: Archil pauses CPU and memory for a one-to-one `/resume`, not a reusable snapshot; AgentENV pause stores a single-use continuation on its node, not guaranteed to survive host power loss or a kernel crash.
+- **Fork**: E2B `fork` snapshots the source in place and creates new sandboxes with files, processes and memory (`count` up to 20); AgentENV `fork` briefly pauses the source and creates children with filesystem, memory, network policy, security mode and CPU / memory / disk configuration on the same node (`count` 1–100); Archil forks from running or paused sources inherit CPU, memory and disk state while forks from stopped sources cold-boot from disk; Daytona fork copies disk and memory with OS-dependent memory behavior and requires a persistent sandbox; Boat forks from the newest disk snapshot.
+- **Branch**: Archil `branch` is a writable CoW disk copy from a checkpoint, not a snapshot.
+
+### Abstraction implications
+
+Cross-provider snapshot APIs need capability flags for:
+
+- `preserves_memory`: whether memory and running processes are included.
+- `snapshot_kind`: disk, memory, directory, GPU checkpoint and provider-specific distinctions.
+- `source_impact`: pause, termination, or exclusion of concurrent exec.
+- `captured_resources`: whether CPU, memory, disk, environment variables and network policy are captured.
+- `expiry` / `reusability`: whether a snapshot expires, is immutable, or can restore multiple sandboxes.
+- `sharing_scope`: local vs distributed, same-node requirement and promotion.
+- `constraints`: OS, GPU, container vs VM, additional mounts, fork count and plan limits.
 
 ## Resource configuration
 
@@ -212,14 +254,14 @@ Constraints:
 
 ## Remote-operation daemon
 
-| Provider | In-sandbox daemon | Covers filesystem | Covers processes | Reachable from outside |
-| --- | --- | --- | --- | --- |
-| Boat | Yes ("boat agent") | Yes | Yes | Not documented |
-| E2B | Yes (envd) | Yes | Yes | Yes (port 49983) |
-| Daytona | Yes (Toolbox) | Yes | Yes | Yes (toolbox proxy URL) |
-| Modal | Not documented | Yes (SDK / API) | Yes (SDK / API) | Yes (SDK / API) |
-| Archil | Yes (unnamed "agent") | Yes | Yes | Yes (process API over WebSocket) |
-| AgentENV | Yes (envd) | Yes | Yes | Yes (port 49983) |
+| Provider | In-sandbox daemon     | Covers filesystem | Covers processes | Reachable from outside           |
+| -------- | --------------------- | ----------------- | ---------------- | -------------------------------- |
+| Boat     | Yes ("boat agent")    | Yes               | Yes              | Not documented                   |
+| E2B      | Yes (envd)            | Yes               | Yes              | Yes (port 49983)                 |
+| Daytona  | Yes (Toolbox)         | Yes               | Yes              | Yes (toolbox proxy URL)          |
+| Modal    | Not documented        | Yes (SDK / API)   | Yes (SDK / API)  | Yes (SDK / API)                  |
+| Archil   | Yes (unnamed "agent") | Yes               | Yes              | Yes (process API over WebSocket) |
+| AgentENV | Yes (envd)            | Yes               | Yes              | Yes (port 49983)                 |
 
 ### Boat
 
