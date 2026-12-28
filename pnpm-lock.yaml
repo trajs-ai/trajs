@@ -913,20 +913,20 @@ importers:
         specifier: 'catalog:'
         version: 1.11.1(@astrojs/compiler-rs@0.6.0)(@types/node@26.6.12)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.1.2)(yaml@2.9.1)
 
-  harness/plugins/codemode:
+  harness/packages/plugins/codemode:
     dependencies:
       '@trajs/core':
         specifier: workspace:*
-        version: link:../../../packages/core
+        version: link:../../../../packages/core
       '@trajs/env':
         specifier: workspace:*
-        version: link:../../../env/packages/core
+        version: link:../../../../env/packages/core
       '@trajs/harness':
         specifier: workspace:*
-        version: link:../../packages/core
+        version: link:../../core
       '@trajs/utils':
         specifier: workspace:*
-        version: link:../../../packages/utils
+        version: link:../../../../packages/utils
       effect:
         specifier: 'catalog:'
         version: 4.2.2
@@ -947,27 +947,27 @@ importers:
         specifier: 'catalog:'
         version: 1.11.1(@astrojs/compiler-rs@0.6.0)(@types/node@26.6.12)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.1.2)(yaml@2.9.1)
 
-  harness/toolkits/apply-patch:
+  harness/packages/toolkits/apply-patch:
     dependencies:
       '@hyperlark/hyperlark':
         specifier: 'catalog:'
         version: 0.1.0-beta.5
       '@trajs/core':
         specifier: workspace:*
-        version: link:../../../packages/core
+        version: link:../../../../packages/core
       '@trajs/env':
         specifier: workspace:*
-        version: link:../../../env/packages/core
+        version: link:../../../../env/packages/core
       '@trajs/utils':
         specifier: workspace:*
-        version: link:../../../packages/utils
+        version: link:../../../../packages/utils
       effect:
         specifier: 'catalog:'
         version: 4.2.2
     devDependencies:
       '@trajs/env-platform-node':
         specifier: workspace:*
-        version: link:../../../env/packages/platforms/node
+        version: link:../../../../env/packages/platforms/node
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
