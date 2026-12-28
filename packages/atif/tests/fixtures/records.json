@@ -1,0 +1,373 @@
+{
+  "valid": [
+    {
+      "id": "v2/events/valid/blobs-and-truncation",
+      "rules": [],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\",\"create_time\":\"2026-10-30T15:00:00Z\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-blob\",\"event\":{\"event_id\":\"ev-0\",\"timestamp\":\"2026-10-30T15:00:00Z\",\"trajectory\":{\"agent\":{\"name\":\"blob-agent\",\"system_instructions\":\"You are a helpful agent... [truncated]\",\"modified_fields\":{\"system_instructions\":{\"truncation\":{\"original_bytes\":65536,\"strategy\":\"head\",\"blob\":{\"digest\":\"urn:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"uri\":\"blobs/sha256/aa/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"media_type\":\"text/plain\",\"size_bytes\":65536,\"filename\":\"system_prompt.txt\"}}}}}}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-blob\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T15:00:01Z\",\"step\":{\"source\":\"user\",\"content\":[{\"text\":\"Preview of huge log...\",\"modified_fields\":{\"text\":{\"truncation\":{\"original_bytes\":1048576,\"strategy\":\"head_tail\",\"blob\":{\"digest\":\"urn:sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"uri\":\"blobs/sha256/bb/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"media_type\":\"text/plain\",\"size_bytes\":1048576}}}}},{\"source\":{\"media_type\":\"image/png\",\"uri\":\"blobs/sha256/cc/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"digest\":\"urn:sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size_bytes\":24500}},{\"source\":{\"media_type\":\"audio/mpeg\",\"uri\":\"blobs/sha256/dd/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"digest\":\"urn:sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"size_bytes\":48000,\"duration_sec\":3.5}}]}}}\n"
+    },
+    {
+      "id": "v2/events/valid/branch-rewind-open-step-action-update",
+      "rules": [],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-1\",\"seq\":1,\"timestamp\":\"2026-10-30T10:00:01Z\",\"step\":{\"source\":\"user\",\"content\":[{\"text\":\"run tests\"}]}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-2\",\"seq\":2,\"timestamp\":\"2026-10-30T10:00:02Z\",\"step\":{\"source\":\"agent\",\"content\":[{\"action_id\":\"a1\"}],\"actions\":[{\"action_id\":\"a1\",\"type\":\"tool\",\"name\":\"Bash\"}]}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-3\",\"seq\":3,\"timestamp\":\"2026-10-30T10:00:03Z\",\"step\":{\"source\":\"agent\",\"content\":[{\"text\":\"aborted chunk\"}],\"stop_reason\":\"cancelled\"}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-4\",\"seq\":4,\"timestamp\":\"2026-10-30T10:00:04Z\",\"branch\":{\"after_event_id\":\"ev-2\",\"reason\":\"retry\"},\"step\":{\"source\":\"agent\",\"actions\":[{\"action_id\":\"a1\",\"arguments\":{\"command\":\"pytest\"},\"canonical\":{\"shell_command\":{\"command\":\"pytest\"}}}],\"stop_reason\":\"tools\"}}}\n"
+    },
+    {
+      "id": "v2/events/valid/branching-rollback-and-root",
+      "rules": [],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\",\"create_time\":\"2026-10-30T10:10:00Z\"}}\n{\"type\":\"event\",\"session_id\":\"sess-br\",\"event\":{\"event_id\":\"sev-0\",\"timestamp\":\"2026-10-30T10:10:00Z\",\"session\":{\"title\":\"Branching Session\",\"tags\":[\"rewind\",\"root-branch\"]}}}\n{\"type\":\"event\",\"session_id\":\"sess-br\",\"trajectory_id\":\"traj-br\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T10:10:01Z\",\"step\":{\"source\":\"user\",\"content\":[{\"text\":\"Draft 1\"}]}}}\n{\"type\":\"event\",\"session_id\":\"sess-br\",\"trajectory_id\":\"traj-br\",\"event\":{\"event_id\":\"ev-2\",\"timestamp\":\"2026-10-30T10:10:02Z\",\"step\":{\"source\":\"agent\",\"content\":[{\"text\":\"Response 1\"}],\"stop_reason\":\"completed\"}}}\n{\"type\":\"event\",\"session_id\":\"sess-br\",\"trajectory_id\":\"traj-br\",\"event\":{\"event_id\":\"ev-3\",\"branch\":{\"after_event_id\":\"ev-1\",\"reason\":\"rewind\"},\"timestamp\":\"2026-10-30T10:10:03Z\"}}\n{\"type\":\"event\",\"session_id\":\"sess-br\",\"trajectory_id\":\"traj-br\",\"event\":{\"event_id\":\"ev-4\",\"timestamp\":\"2026-10-30T10:10:04Z\",\"step\":{\"source\":\"agent\",\"content\":[{\"text\":\"Response 2\"}],\"stop_reason\":\"completed\"}}}\n{\"type\":\"event\",\"session_id\":\"sess-br\",\"trajectory_id\":\"traj-br\",\"event\":{\"event_id\":\"ev-5\",\"branch\":{\"reason\":\"rewind\"},\"timestamp\":\"2026-10-30T10:10:05Z\",\"step\":{\"source\":\"user\",\"content\":[{\"text\":\"Start over from root\"}]}}}\n"
+    },
+    {
+      "id": "v2/events/valid/canonical-files-and-messaging",
+      "rules": [],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\",\"create_time\":\"2026-10-30T14:00:00Z\"}}\n{\"type\":\"event\",\"session_id\":\"sess-swarm\",\"trajectory_id\":\"sess-swarm#worker\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T14:00:01Z\",\"action\":{\"action_id\":\"c-read\",\"type\":\"tool\",\"name\":\"Read\",\"canonical\":{\"mcp\":{\"server_name\":\"filesystem\",\"tool_name\":\"read_file\"},\"file_read\":{\"scope\":\"workspace\",\"path\":\"/workspace/src/auth.py\",\"line_start\":1,\"line_end\":50,\"digest\":\"urn:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}}}}\n{\"type\":\"event\",\"session_id\":\"sess-swarm\",\"trajectory_id\":\"sess-swarm#worker\",\"event\":{\"event_id\":\"ev-2\",\"timestamp\":\"2026-10-30T14:00:02Z\",\"action\":{\"action_id\":\"c-create\",\"type\":\"tool\",\"name\":\"Write\",\"canonical\":{\"file_write\":{\"scope\":\"workspace\",\"path\":\"/workspace/src/new.py\",\"operation\":\"create\",\"after_digest\":\"urn:sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}}}}}\n{\"type\":\"event\",\"session_id\":\"sess-swarm\",\"trajectory_id\":\"sess-swarm#worker\",\"event\":{\"event_id\":\"ev-3\",\"timestamp\":\"2026-10-30T14:00:03Z\",\"action\":{\"action_id\":\"c-edit\",\"type\":\"tool\",\"name\":\"Edit\",\"canonical\":{\"file_write\":{\"scope\":\"workspace\",\"path\":\"/workspace/src/auth.py\",\"operation\":\"edit\",\"diff\":\"@@ -1 +1 @@\\n-old\\n+new\",\"before_digest\":\"urn:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"after_digest\":\"urn:sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}}}}}\n{\"type\":\"event\",\"session_id\":\"sess-swarm\",\"trajectory_id\":\"sess-swarm#worker\",\"event\":{\"event_id\":\"ev-4\",\"timestamp\":\"2026-10-30T14:00:04Z\",\"action\":{\"action_id\":\"c-del\",\"type\":\"tool\",\"name\":\"delete_file\",\"canonical\":{\"file_delete\":{\"scope\":\"scratch\",\"path\":\"/tmp/draft.txt\",\"recurse\":false,\"before_digest\":\"urn:sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"}}}}}\n{\"type\":\"event\",\"session_id\":\"sess-swarm\",\"trajectory_id\":\"sess-swarm#worker\",\"event\":{\"event_id\":\"ev-5\",\"timestamp\":\"2026-10-30T14:00:05Z\",\"action\":{\"action_id\":\"c-send\",\"type\":\"tool\",\"name\":\"post_message\",\"executor\":\"client\",\"canonical\":{\"message_send\":{\"sender\":{\"name\":\"worker\",\"trajectory_id\":\"sess-swarm#worker\"},\"recipients\":[{\"name\":\"verifier\",\"trajectory_id\":\"sess-swarm#verifier\"}],\"channel_id\":\"main\",\"message_id\":\"42\",\"message\":\"@verifier ready\"}}}}}\n{\"type\":\"event\",\"session_id\":\"sess-swarm\",\"trajectory_id\":\"sess-swarm#worker\",\"event\":{\"event_id\":\"ev-6\",\"timestamp\":\"2026-10-30T14:00:06Z\",\"action\":{\"action_id\":\"c-mread\",\"type\":\"tool\",\"name\":\"swarm_wait\",\"executor\":\"client\",\"canonical\":{\"message_read\":{\"channel_id\":\"main\",\"message_ids\":[\"43\"],\"senders\":[{\"name\":\"verifier\",\"trajectory_id\":\"sess-swarm#verifier\"}],\"wait\":true}}}}}\n"
+    },
+    {
+      "id": "v2/events/valid/compaction-event",
+      "rules": [],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\",\"create_time\":\"2026-10-30T16:00:00Z\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-cmp\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T16:00:01Z\",\"step\":{\"source\":\"user\",\"content\":[{\"text\":\"Start large refactor.\"}]}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-cmp\",\"event\":{\"event_id\":\"ev-2\",\"timestamp\":\"2026-10-30T16:00:02Z\",\"step\":{\"source\":\"agent\",\"content\":[{\"text\":\"Analyzed 40 files.\"}],\"stop_reason\":\"completed\"}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-cmp\",\"event\":{\"event_id\":\"ev-3\",\"timestamp\":\"2026-10-30T16:00:03Z\",\"step\":{\"source\":\"system\",\"compaction\":{\"trigger\":\"limit\",\"boundary\":\"replace\",\"event_id_start\":\"ev-1\",\"event_id_end\":\"ev-2\",\"summary\":\"Agent analyzed 40 files and identified 3 modules to refactor.\",\"tokens_before\":180000,\"tokens_after\":4200,\"compaction_trajectory_id\":\"traj-cmp#compaction-1\"}}}}\n{\"type\":\"extension\",\"trajectory_id\":\"traj-cmp\",\"extension\":{\"namespace\":\"com.example.telemetry\",\"data\":{\"collector\":\"otel-v2\"}}}\n"
+    },
+    {
+      "id": "v2/events/valid/duplicate-event-id-warning",
+      "rules": ["duplicate-event-id"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-dup\",\"timestamp\":\"2026-10-30T10:00:01Z\",\"step\":{\"source\":\"user\",\"content\":[{\"text\":\"hello\"}]}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-dup\",\"timestamp\":\"2026-10-30T10:00:01Z\",\"step\":{\"source\":\"user\",\"content\":[{\"text\":\"hello\"}]}}}\n"
+    },
+    {
+      "id": "v2/events/valid/field-modifications-and-redaction",
+      "rules": [],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\",\"create_time\":\"2026-10-30T15:10:00Z\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-mod\",\"event\":{\"event_id\":\"ev-0\",\"timestamp\":\"2026-10-30T15:10:00Z\",\"trajectory\":{\"agent\":{\"name\":\"privacy-agent\",\"system_instructions\":\"Use [REDACTED] workspace\",\"modified_fields\":{\"system_instructions\":{\"redactions\":[{}],\"extensions\":{\"com.example.pipeline\":{\"stage\":\"pre-sync\"}}}}}}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-mod\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T15:10:01Z\",\"step\":{\"source\":\"user\",\"content\":[{\"text\":\"Log preview with [REDACTED] and <hmac:9f2a>...\",\"modified_fields\":{\"text\":{\"redactions\":[{\"strategy\":\"masked\",\"reason\":\"secret\",\"code\":\"aws_secret_access_key\",\"count\":2,\"extensions\":{\"com.example.dlp\":{\"rule_id\":\"r-42\"}}},{\"strategy\":\"hashed\",\"reason\":\"pii\",\"code\":\"email_address\",\"count\":3},{\"strategy\":\"token_replaced\",\"reason\":\"copyright\",\"code\":\"license_header\"}],\"truncation\":{\"original_bytes\":1048576,\"strategy\":\"head_tail\",\"blob\":{\"digest\":\"urn:sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"media_type\":\"text/plain\",\"size_bytes\":1048576},\"extensions\":{\"com.example.trunc\":{\"threshold_bytes\":16384}}}}}}],\"modified_fields\":{\"content\":{\"redactions\":[{\"strategy\":\"omitted\",\"reason\":\"pii\",\"code\":\"screenshot\",\"count\":2}]}}}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-mod\",\"event\":{\"event_id\":\"ev-2\",\"timestamp\":\"2026-10-30T15:10:02Z\",\"step\":{\"source\":\"agent\",\"content\":[{\"action_id\":\"act-1\"}],\"actions\":[{\"action_id\":\"act-1\",\"type\":\"tool\",\"name\":\"HttpPost\",\"arguments\":{\"endpoint\":\"https://api.example.com\"},\"modified_fields\":{\"arguments.api_key\":{\"redactions\":[{\"strategy\":\"omitted\",\"reason\":\"secret\",\"code\":\"bearer_token\"}]}}}]}}}\n"
+    },
+    {
+      "id": "v2/events/valid/forward-compat-v2.1",
+      "rules": [
+        "invalid-record-type",
+        "unknown-field",
+        "schema-violation",
+        "unknown-enum-value",
+        "invalid-content-part",
+        "invalid-canonical-action"
+      ],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.1\",\"document_type\":\"events\",\"future_meta\":true}}\n{\"type\":\"future_checkpoint\",\"checkpoint_id\":\"cp-1\"}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T10:00:01Z\",\"checkpoint\":{\"id\":\"cp-1\"}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-2\",\"timestamp\":\"2026-10-30T10:00:02Z\",\"step\":{\"source\":\"agent\",\"content\":[{\"type\":\"model3d\",\"mesh\":{\"uri\":\"model.glb\"}}]}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-3\",\"timestamp\":\"2026-10-30T10:00:03Z\",\"action\":{\"action_id\":\"a1\",\"name\":\"Click\",\"executor\":\"sandbox\",\"canonical\":{\"type\":\"browser_click\",\"browser_click\":{\"selector\":\"#submit\"}}}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-4\",\"timestamp\":\"2026-10-30T10:00:04Z\",\"step\":{\"source\":\"agent\",\"content\":[{\"type\":\"text\",\"future_text\":\"hi\"}]}}}\n"
+    },
+    {
+      "id": "v2/events/valid/minimal-turn",
+      "rules": [],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\",\"create_time\":\"2026-10-30T10:00:00Z\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-min\",\"event\":{\"event_id\":\"ev-0\",\"seq\":1,\"timestamp\":\"2026-10-30T10:00:00Z\",\"trajectory\":{\"agent\":{\"name\":\"minimal-agent\",\"version\":\"1.0.0\"}}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-min\",\"event\":{\"event_id\":\"ev-1\",\"seq\":2,\"timestamp\":\"2026-10-30T10:00:01Z\",\"step\":{\"source\":\"user\",\"content\":[{\"text\":\"Say hi.\"}]}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-min\",\"event\":{\"event_id\":\"ev-2\",\"seq\":3,\"timestamp\":\"2026-10-30T10:00:02Z\",\"step\":{\"source\":\"agent\",\"content\":[{\"text\":\"Hi!\"}],\"stop_reason\":\"completed\",\"metrics\":{\"input_tokens\":12,\"output_tokens\":2}}}}\n"
+    },
+    {
+      "id": "v2/events/valid/multi-env-and-executors",
+      "rules": [],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\",\"create_time\":\"2026-10-30T13:00:00Z\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-env\",\"event\":{\"event_id\":\"ev-0\",\"timestamp\":\"2026-10-30T13:00:00Z\",\"trajectory\":{\"agent\":{\"name\":\"multi-env-agent\",\"tools\":[{\"name\":\"Bash\",\"executor\":\"environment\"},{\"name\":\"WebSearch\",\"executor\":\"provider\"},{\"name\":\"SpawnWorker\",\"executor\":\"client\"},{\"name\":\"mcp__github__get_issue\",\"executor\":\"external\",\"mcp_server\":\"github\"}],\"mcp_servers\":[{\"name\":\"github\",\"transport\":\"streamable_http\",\"uri\":\"https://mcp.github.example\"}]},\"environments\":[{\"name\":\"dev-container\",\"os\":\"linux\",\"arch\":\"x86_64\",\"cwd\":\"/workspace\",\"sandbox\":{\"type\":\"docker\",\"network_restricted\":true},\"vcs\":{\"system\":\"git\",\"branch\":\"main\",\"commit\":\"abc1234\",\"dirty\":false}},{\"name\":\"staging-vm\",\"os\":\"linux\",\"arch\":\"arm64\",\"cwd\":\"/srv/app\",\"sandbox\":{\"type\":\"modal\",\"network_restricted\":false}}]}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-env\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T13:00:01Z\",\"action\":{\"action_id\":\"act-1\",\"type\":\"tool\",\"name\":\"Bash\",\"executor\":\"environment\",\"environment_name\":\"staging-vm\",\"canonical\":{\"shell_command\":{\"cwd\":\"/srv/app\",\"command\":\"uptime\"}}}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-env\",\"event\":{\"event_id\":\"ev-2\",\"timestamp\":\"2026-10-30T13:00:02Z\",\"action\":{\"action_id\":\"act-2\",\"type\":\"tool\",\"name\":\"WebSearch\",\"executor\":\"provider\",\"canonical\":{\"search\":{\"query\":\"ATIF v2.0\",\"source\":\"web\"}}}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-env\",\"event\":{\"event_id\":\"ev-3\",\"timestamp\":\"2026-10-30T13:00:03Z\",\"action\":{\"action_id\":\"act-3\",\"type\":\"tool\",\"name\":\"SpawnWorker\",\"executor\":\"client\",\"canonical\":{\"subagent\":{\"agent_name\":\"verifier\",\"prompt\":\"Check logs\"}}}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-env\",\"event\":{\"event_id\":\"ev-4\",\"timestamp\":\"2026-10-30T13:00:04Z\",\"action\":{\"action_id\":\"act-4\",\"type\":\"tool\",\"name\":\"mcp__github__get_issue\",\"executor\":\"external\",\"environment_name\":\"dev-container\",\"canonical\":{\"mcp\":{\"server_name\":\"github\",\"tool_name\":\"get_issue\"}}}}}\n"
+    },
+    {
+      "id": "v2/events/valid/opaque-null-values",
+      "rules": [],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T10:00:01Z\",\"action\":{\"action_id\":\"a1\",\"name\":\"Custom\",\"arguments\":{\"optional_arg\":null,\"nested\":{\"flag\":null}},\"extensions\":{\"com.example.meta\":{\"note\":null}}}}}\n"
+    },
+    {
+      "id": "v2/events/valid/parallel-tools-out-of-order",
+      "rules": [],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\",\"create_time\":\"2026-10-30T12:00:00Z\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-p\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T12:00:01Z\",\"response_id\":\"resp-1\",\"step\":{\"source\":\"agent\",\"content\":[{\"action_id\":\"a1\"},{\"action_id\":\"a2\"}],\"actions\":[{\"action_id\":\"a1\",\"type\":\"tool\",\"name\":\"Bash\",\"arguments\":{\"command\":\"sleep 1 && echo first\"},\"canonical\":{\"shell_command\":{\"command\":\"sleep 1 && echo first\"}}},{\"action_id\":\"a2\",\"type\":\"tool\",\"name\":\"Bash\",\"arguments\":{\"command\":\"echo second\"},\"canonical\":{\"shell_command\":{\"command\":\"echo second\"}}}],\"stop_reason\":\"tools\"}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-p\",\"event\":{\"event_id\":\"ev-2\",\"timestamp\":\"2026-10-30T12:00:02Z\",\"action\":{\"action_id\":\"a2\",\"errored\":false,\"output\":[{\"text\":\"second\"}],\"canonical\":{\"shell_command\":{\"exit_code\":0}},\"end_time\":\"2026-10-30T12:00:02Z\"}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-p\",\"event\":{\"event_id\":\"ev-3\",\"timestamp\":\"2026-10-30T12:00:03Z\",\"action\":{\"action_id\":\"a1\",\"errored\":false,\"output\":[{\"text\":\"first\"}],\"canonical\":{\"shell_command\":{\"exit_code\":0}},\"end_time\":\"2026-10-30T12:00:03Z\"}}}\n"
+    },
+    {
+      "id": "v2/events/valid/r7-coalesced-action-upsert",
+      "rules": [],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T10:00:01Z\",\"response_id\":\"resp-1\",\"step\":{\"source\":\"agent\",\"content\":[{\"action_id\":\"c1\"}],\"actions\":[{\"action_id\":\"c1\",\"type\":\"tool\",\"name\":\"Bash\"}]}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-2\",\"timestamp\":\"2026-10-30T10:00:02Z\",\"response_id\":\"resp-1\",\"step\":{\"source\":\"agent\",\"actions\":[{\"action_id\":\"c1\",\"arguments\":{\"command\":\"echo hi\"},\"canonical\":{\"shell_command\":{\"command\":\"echo hi\"}}}],\"stop_reason\":\"tools\"}}}\n"
+    },
+    {
+      "id": "v2/events/valid/r9-late-response-id-action-ref",
+      "rules": [],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-1\",\"seq\":1,\"timestamp\":\"2026-10-30T10:00:01Z\",\"response_id\":\"resp-A\",\"step\":{\"source\":\"agent\",\"actions\":[{\"action_id\":\"a1\",\"type\":\"tool\",\"name\":\"Bash\"}],\"stop_reason\":\"tools\"}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-2\",\"seq\":2,\"timestamp\":\"2026-10-30T10:00:02Z\",\"step\":{\"source\":\"user\",\"content\":[{\"text\":\"continue\"}]}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-3\",\"seq\":3,\"timestamp\":\"2026-10-30T10:00:03Z\",\"response_id\":\"late\",\"step\":{\"source\":\"agent\",\"metrics\":{\"input_tokens\":10,\"output_tokens\":5}}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-4\",\"seq\":4,\"timestamp\":\"2026-10-30T10:00:04Z\",\"response_id\":\"late\",\"step\":{\"source\":\"agent\",\"content\":[{\"type\":\"action\",\"action_id\":\"a1\"}]}}}\n"
+    },
+    {
+      "id": "v2/events/valid/rewind-to-late-displaced-action-result",
+      "rules": [],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\",\"create_time\":\"2026-10-30T10:00:00Z\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"e0\",\"seq\":1,\"timestamp\":\"2026-10-30T10:00:00Z\",\"trajectory\":{\"agent\":{\"name\":\"demo\"}}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"e1\",\"seq\":2,\"timestamp\":\"2026-10-30T10:00:01Z\",\"step\":{\"source\":\"user\",\"content\":[{\"text\":\"run check\"}]}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"e2\",\"seq\":3,\"timestamp\":\"2026-10-30T10:00:02Z\",\"response_id\":\"A\",\"step\":{\"source\":\"agent\",\"actions\":[{\"action_id\":\"a\",\"type\":\"tool\",\"name\":\"Bash\"}],\"stop_reason\":\"tools\"}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"e3\",\"seq\":4,\"branch\":{\"after_event_id\":\"e1\",\"reason\":\"retry\"},\"timestamp\":\"2026-10-30T10:00:03Z\",\"response_id\":\"B\",\"step\":{\"source\":\"agent\",\"content\":[{\"text\":\"retrying\"}],\"stop_reason\":\"completed\"}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"e4\",\"seq\":5,\"timestamp\":\"2026-10-30T10:00:04Z\",\"action\":{\"action_id\":\"a\",\"output\":[{\"type\":\"text\",\"text\":\"ok\"}]}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"e5\",\"seq\":6,\"branch\":{\"after_event_id\":\"e4\",\"reason\":\"rewind\"},\"timestamp\":\"2026-10-30T10:00:05Z\",\"response_id\":\"A\",\"step\":{\"source\":\"agent\",\"content\":[{\"type\":\"action\",\"action_id\":\"a\"}]}}}\n"
+    },
+    {
+      "id": "v2/trajectories/valid/agent-name-citations-duration-compaction",
+      "rules": [],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\",\"create_time\":\"2026-10-30T15:30:00Z\"}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"traj-rich\",\"trajectory\":{\"ancestor_trajectory_ids\":[],\"trajectory_depth\":0,\"status\":\"completed\",\"step_count\":3,\"first_step_id\":1,\"agent\":{\"name\":\"orchestrator\",\"subagents\":[{\"name\":\"researcher\",\"description\":\"Web grounding specialist\"}]}}}\n{\"type\":\"step\",\"trajectory_id\":\"traj-rich\",\"step\":{\"step_id\":1,\"source\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Cite RFC 3339 and patch config.\"}]}}\n{\"type\":\"step\",\"trajectory_id\":\"traj-rich\",\"step\":{\"step_id\":2,\"source\":\"agent\",\"agent_name\":\"researcher\",\"content\":[{\"type\":\"text\",\"text\":\"RFC 3339 defines UTC timestamps.\"},{\"type\":\"action\",\"action_id\":\"batch_1\"}],\"citations\":[{\"uri\":\"https://datatracker.ietf.org/doc/html/rfc3339\",\"title\":\"RFC 3339\",\"cited_text\":\"Date and Time on the Internet: Timestamps\"}],\"actions\":[{\"action_id\":\"batch_1\",\"type\":\"tool\",\"name\":\"apply_patch\",\"executor\":\"environment\",\"approval\":{\"decision\":\"approved\",\"authority\":\"user\",\"reviewer\":\"alice\",\"decision_time\":\"2026-10-30T15:29:00Z\"},\"canonical\":{\"type\":\"multi\",\"multi\":{\"actions\":[{\"type\":\"file_write\",\"file_write\":{\"scope\":\"workspace\",\"path\":\"config.yaml\",\"operation\":\"edit\",\"after_digest\":\"urn:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}},{\"type\":\"file_delete\",\"file_delete\":{\"scope\":\"workspace\",\"path\":\"old.yaml\",\"before_digest\":\"urn:sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}}]}}}],\"stop_reason\":\"tools\",\"metrics\":{\"input_tokens\":1500,\"output_tokens\":120,\"cache_read_tokens\":1000,\"cache_write_tokens\":200,\"reasoning_tokens\":40,\"time_to_first_token_ms\":185.5,\"duration_ms\":1420.0,\"retry_count\":1,\"granular\":[{\"model_name\":\"gemini-2.5-pro\",\"modality\":\"text\",\"input_tokens\":1500,\"output_tokens\":120,\"cost_usd\":0.003}]}}}\n{\"type\":\"step\",\"trajectory_id\":\"traj-rich\",\"step\":{\"step_id\":3,\"source\":\"system\",\"compaction\":{\"trigger\":\"manual\",\"boundary\":\"replace\",\"step_id_start\":1,\"step_id_end\":2,\"summary\":\"Patched config.yaml and deleted old.yaml.\",\"tokens_before\":1620,\"tokens_after\":120}}}\n"
+    },
+    {
+      "id": "v2/trajectories/valid/chronology-inversion-warning",
+      "rules": ["chronology-inversion"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"traj-1\",\"trajectory\":{\"agent\":{\"name\":\"demo\"},\"start_time\":\"2026-10-30T10:00:10Z\",\"end_time\":\"2026-10-30T10:00:05Z\",\"step_count\":0}}\n"
+    },
+    {
+      "id": "v2/trajectories/valid/extensions-harbor",
+      "rules": [],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\",\"create_time\":\"2026-10-30T17:00:00Z\"}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"traj-ext\",\"trajectory\":{\"ancestor_trajectory_ids\":[],\"trajectory_depth\":0,\"status\":\"completed\",\"step_count\":2,\"first_step_id\":1,\"agent\":{\"name\":\"harbor-runner\",\"version\":\"2.0.0\"},\"extensions\":{\"com.harborframework.evaluation\":{\"reward\":1.0,\"correct\":true,\"verdict\":\"pass\",\"benchmark\":\"terminal-bench-2.0\",\"task_id\":\"auth-fix\"},\"com.harborframework.rl\":{\"prompt_id\":\"p-101\",\"group_index\":0,\"total_reward\":1.0,\"gamma\":0.99},\"com.harborframework.v1\":{\"schema_version\":\"ATIF-v1.8\",\"omitted_session_id\":true}}}}\n{\"type\":\"step\",\"trajectory_id\":\"traj-ext\",\"step\":{\"step_id\":1,\"source\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Fix bug.\"}]}}\n{\"type\":\"step\",\"trajectory_id\":\"traj-ext\",\"step\":{\"step_id\":2,\"source\":\"agent\",\"content\":[{\"type\":\"text\",\"text\":\"Fixed.\"}],\"stop_reason\":\"completed\",\"metrics\":{\"prompt_token_ids\":[1,2,3],\"completion_token_ids\":[4,5],\"logprobs\":[-0.1,-0.2]},\"extensions\":{\"com.harborframework.rl\":{\"reward\":1.0,\"done\":true,\"policy_version\":\"ckpt-42\",\"assistant_masks\":[1,1]}}}}\n{\"type\":\"extension\",\"trajectory_id\":\"traj-ext\",\"extension\":{\"namespace\":\"com.harborframework.evaluation\",\"data\":{\"verifier_version\":\"2.1.0\",\"breakdown\":{\"pytest\":1.0}}}}\n"
+    },
+    {
+      "id": "v2/trajectories/valid/multi-trajectory-manifest",
+      "rules": [],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\",\"create_time\":\"2026-10-30T12:30:00Z\",\"manifest\":{\"sessions\":[{\"type\":\"session\",\"session_id\":\"sess-multi\",\"session\":{\"title\":\"Coordinator + Subagent\"}}],\"trajectories\":[{\"type\":\"trajectory\",\"session_id\":\"sess-multi\",\"trajectory_id\":\"root-1\",\"trajectory\":{\"agent\":{\"name\":\"coordinator\"},\"status\":\"completed\",\"step_count\":2,\"first_step_id\":1}},{\"type\":\"trajectory\",\"session_id\":\"sess-multi\",\"trajectory_id\":\"sub-1\",\"trajectory\":{\"parent_trajectory_id\":\"root-1\",\"parent_reason\":\"subagent\",\"parent_step_id\":2,\"agent\":{\"name\":\"reviewer\"},\"status\":\"completed\",\"step_count\":2,\"first_step_id\":1}}]}}}\n{\"type\":\"session\",\"session_id\":\"sess-multi\",\"session\":{\"title\":\"Coordinator + Subagent\",\"start_time\":\"2026-10-30T12:00:00Z\",\"end_time\":\"2026-10-30T12:00:10Z\"}}\n{\"type\":\"trajectory\",\"session_id\":\"sess-multi\",\"trajectory_id\":\"root-1\",\"trajectory\":{\"ancestor_trajectory_ids\":[],\"child_trajectory_ids\":[\"sub-1\"],\"trajectory_depth\":0,\"status\":\"completed\",\"step_count\":2,\"first_step_id\":1,\"agent\":{\"name\":\"coordinator\",\"role\":\"coordinator\",\"subagents\":[{\"name\":\"reviewer\",\"description\":\"Code reviewer\",\"model_name\":\"claude-sonnet-4-5\"}]}}}\n{\"type\":\"step\",\"session_id\":\"sess-multi\",\"trajectory_id\":\"root-1\",\"step\":{\"step_id\":1,\"source\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Review PR #42.\"}]}}\n{\"type\":\"step\",\"session_id\":\"sess-multi\",\"trajectory_id\":\"root-1\",\"step\":{\"step_id\":2,\"source\":\"agent\",\"content\":[{\"type\":\"text\",\"text\":\"Delegating review.\"},{\"type\":\"action\",\"action_id\":\"spawn_1\"}],\"actions\":[{\"action_id\":\"spawn_1\",\"type\":\"tool\",\"name\":\"invoke_subagent\",\"executor\":\"client\",\"arguments\":{\"name\":\"reviewer\",\"prompt\":\"Review PR #42\"},\"output\":[{\"type\":\"text\",\"text\":\"LGTM, no issues.\"}],\"canonical\":{\"type\":\"subagent\",\"subagent\":{\"trajectory_id\":\"sub-1\",\"agent_name\":\"reviewer\",\"prompt\":\"Review PR #42\",\"usage\":{\"total_input_tokens\":400,\"total_output_tokens\":50}}}}],\"stop_reason\":\"completed\"}}\n{\"type\":\"trajectory\",\"session_id\":\"sess-multi\",\"trajectory_id\":\"sub-1\",\"trajectory\":{\"parent_trajectory_id\":\"root-1\",\"parent_reason\":\"subagent\",\"parent_action_id\":\"spawn_1\",\"parent_step_id\":2,\"ancestor_trajectory_ids\":[\"root-1\"],\"trajectory_depth\":1,\"status\":\"completed\",\"step_count\":2,\"first_step_id\":1,\"agent\":{\"name\":\"reviewer\",\"role\":\"reviewer\"}}}\n{\"type\":\"step\",\"session_id\":\"sess-multi\",\"trajectory_id\":\"sub-1\",\"step\":{\"step_id\":1,\"source\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Review PR #42\"}]}}\n{\"type\":\"step\",\"session_id\":\"sess-multi\",\"trajectory_id\":\"sub-1\",\"step\":{\"step_id\":2,\"source\":\"agent\",\"content\":[{\"type\":\"text\",\"text\":\"LGTM, no issues.\"}],\"stop_reason\":\"completed\",\"metrics\":{\"input_tokens\":400,\"output_tokens\":50}}}\n"
+    },
+    {
+      "id": "v2/trajectories/valid/reference-session",
+      "rules": [],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\",\"create_time\":\"2026-10-30T18:00:07Z\",\"manifest\":{\"sessions\":[{\"type\":\"session\",\"session_id\":\"sess-1\",\"session\":{\"start_time\":\"2026-10-30T18:00:01Z\",\"end_time\":\"2026-10-30T18:00:06Z\",\"final_metrics\":{\"total_input_tokens\":3800,\"total_output_tokens\":75,\"total_cache_read_tokens\":3400,\"total_steps\":4,\"total_llm_calls\":3,\"total_duration_ms\":5000.0}}}],\"trajectories\":[{\"type\":\"trajectory\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1\",\"trajectory\":{\"agent\":{\"name\":\"claude-code\",\"model\":{\"name\":\"claude-sonnet-4-5\"}},\"status\":\"completed\",\"step_count\":3,\"first_step_id\":1,\"start_time\":\"2026-10-30T18:00:01Z\",\"end_time\":\"2026-10-30T18:00:06Z\"}},{\"type\":\"trajectory\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1#retry-1\",\"trajectory\":{\"parent_trajectory_id\":\"traj-1\",\"parent_reason\":\"retry\",\"parent_step_id\":2,\"parent_steps_excluded\":true,\"agent\":{\"name\":\"claude-code\",\"model\":{\"name\":\"claude-sonnet-4-5\"}},\"status\":\"cancelled\",\"step_count\":1,\"first_step_id\":3,\"start_time\":\"2026-10-30T18:00:05Z\",\"end_time\":\"2026-10-30T18:00:05Z\"}}]}}}\n{\"type\":\"session\",\"session_id\":\"sess-1\",\"session\":{\"start_time\":\"2026-10-30T18:00:01Z\",\"end_time\":\"2026-10-30T18:00:06Z\",\"final_metrics\":{\"total_input_tokens\":3800,\"total_output_tokens\":75,\"total_cache_read_tokens\":3400,\"total_steps\":4,\"total_llm_calls\":3,\"total_duration_ms\":5000.0}}}\n{\"type\":\"trajectory\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1\",\"trajectory\":{\"child_trajectory_ids\":[\"traj-1#retry-1\"],\"trajectory_depth\":0,\"status\":\"completed\",\"start_time\":\"2026-10-30T18:00:01Z\",\"end_time\":\"2026-10-30T18:00:06Z\",\"step_count\":3,\"first_step_id\":1,\"agent\":{\"name\":\"claude-code\",\"version\":\"2.0.15\",\"model\":{\"name\":\"claude-sonnet-4-5\",\"provider\":\"anthropic\"}},\"environments\":[{\"os\":\"linux\",\"cwd\":\"/workspace\"}],\"final_metrics\":{\"total_input_tokens\":2500,\"total_output_tokens\":65,\"total_cache_read_tokens\":2200,\"total_cost_usd\":0.0023,\"cost_source\":\"reported\",\"total_steps\":3,\"total_llm_calls\":2,\"total_duration_ms\":5000.0}}}\n{\"type\":\"step\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1\",\"step\":{\"step_id\":1,\"event_ids\":[\"ev-1\"],\"source\":\"user\",\"start_time\":\"2026-10-30T18:00:01Z\",\"end_time\":\"2026-10-30T18:00:01Z\",\"content\":[{\"type\":\"text\",\"text\":\"Run pytest on auth.\"}]}}\n{\"type\":\"step\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1\",\"step\":{\"step_id\":2,\"event_ids\":[\"ev-2\",\"ev-3\"],\"source\":\"agent\",\"start_time\":\"2026-10-30T18:00:02Z\",\"end_time\":\"2026-10-30T18:00:04Z\",\"content\":[{\"type\":\"reasoning\",\"reasoning\":{\"text\":\"I'll run pytest on test_auth.py.\"}},{\"type\":\"text\",\"text\":\"Running pytest now.\"},{\"type\":\"action\",\"action_id\":\"toolu_01\"}],\"actions\":[{\"action_id\":\"toolu_01\",\"event_ids\":[\"ev-3\",\"ev-4\"],\"type\":\"tool\",\"name\":\"Bash\",\"arguments\":{\"command\":\"pytest test_auth.py\"},\"output\":[{\"type\":\"text\",\"text\":\"1 passed in 0.12s\"}],\"end_time\":\"2026-10-30T18:00:04Z\",\"canonical\":{\"type\":\"shell_command\",\"shell_command\":{\"cwd\":\"/workspace\",\"command\":\"pytest test_auth.py\",\"exit_code\":0}}}],\"stop_reason\":\"tools\",\"metrics\":{\"input_tokens\":1200,\"output_tokens\":45,\"cache_read_tokens\":1000,\"cost_usd\":0.0015,\"cost_source\":\"reported\",\"response_id\":\"msg_01\"}}}\n{\"type\":\"step\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1\",\"step\":{\"step_id\":3,\"event_ids\":[\"ev-6\"],\"source\":\"agent\",\"start_time\":\"2026-10-30T18:00:06Z\",\"end_time\":\"2026-10-30T18:00:06Z\",\"content\":[{\"type\":\"text\",\"text\":\"All auth tests pass.\"}],\"stop_reason\":\"completed\",\"metrics\":{\"input_tokens\":1300,\"output_tokens\":20,\"cache_read_tokens\":1200,\"cost_usd\":0.0008,\"cost_source\":\"reported\",\"response_id\":\"msg_02\"}}}\n{\"type\":\"trajectory\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1#retry-1\",\"trajectory\":{\"parent_trajectory_id\":\"traj-1\",\"parent_reason\":\"retry\",\"parent_event_id\":\"ev-4\",\"parent_step_id\":2,\"parent_steps_excluded\":true,\"ancestor_trajectory_ids\":[\"traj-1\"],\"trajectory_depth\":1,\"status\":\"cancelled\",\"start_time\":\"2026-10-30T18:00:05Z\",\"end_time\":\"2026-10-30T18:00:05Z\",\"step_count\":1,\"first_step_id\":3,\"agent\":{\"name\":\"claude-code\",\"version\":\"2.0.15\",\"model\":{\"name\":\"claude-sonnet-4-5\",\"provider\":\"anthropic\"}},\"final_metrics\":{\"total_input_tokens\":1300,\"total_output_tokens\":10,\"total_cache_read_tokens\":1200,\"total_steps\":1,\"total_llm_calls\":1,\"total_duration_ms\":0.0}}}\n{\"type\":\"step\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1#retry-1\",\"step\":{\"step_id\":3,\"event_ids\":[\"ev-5\"],\"source\":\"agent\",\"start_time\":\"2026-10-30T18:00:05Z\",\"end_time\":\"2026-10-30T18:00:05Z\",\"content\":[{\"type\":\"text\",\"text\":\" accidental extra edit...\"}],\"stop_reason\":\"cancelled\",\"metrics\":{\"input_tokens\":1300,\"output_tokens\":10,\"cache_read_tokens\":1200,\"response_id\":\"msg_bad\"}}}\n{\"type\":\"extension\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1\",\"extension\":{\"namespace\":\"com.example.annotation\",\"data\":{\"id\":\"ann-1\",\"step_id\":3,\"key\":\"accuracy\",\"verdict\":\"POSITIVE\",\"score\":1.0}}}\n"
+    },
+    {
+      "id": "v2/trajectories/valid/standalone-single",
+      "rules": [],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\",\"create_time\":\"2026-10-30T11:00:05Z\"}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"standalone-1\",\"trajectory\":{\"ancestor_trajectory_ids\":[],\"trajectory_depth\":0,\"status\":\"completed\",\"start_time\":\"2026-10-30T11:00:01Z\",\"end_time\":\"2026-10-30T11:00:03Z\",\"step_count\":2,\"first_step_id\":1,\"agent\":{\"name\":\"codex-cli\",\"version\":\"0.42.0\",\"model\":{\"name\":\"gpt-5\",\"provider\":\"openai\",\"reasoning_effort\":\"medium\"}},\"final_metrics\":{\"total_input_tokens\":500,\"total_output_tokens\":40,\"total_steps\":2,\"total_llm_calls\":1,\"total_duration_ms\":2000.0}}}\n{\"type\":\"step\",\"trajectory_id\":\"standalone-1\",\"step\":{\"step_id\":1,\"source\":\"user\",\"start_time\":\"2026-10-30T11:00:01Z\",\"end_time\":\"2026-10-30T11:00:01Z\",\"content\":[{\"type\":\"text\",\"text\":\"Explain ATIF v2.0.\"}]}}\n{\"type\":\"step\",\"trajectory_id\":\"standalone-1\",\"step\":{\"step_id\":2,\"source\":\"agent\",\"start_time\":\"2026-10-30T11:00:02Z\",\"end_time\":\"2026-10-30T11:00:03Z\",\"content\":[{\"type\":\"text\",\"text\":\"ATIF v2.0 uses dual-mode NDJSON.\"}],\"stop_reason\":\"completed\",\"metrics\":{\"input_tokens\":500,\"output_tokens\":40,\"reasoning_tokens\":15}}}\n"
+    },
+    {
+      "id": "spec/v2.0/examples/session.atif-e.jsonl",
+      "rules": [],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\",\"create_time\":\"2026-10-30T18:00:00Z\"}}\n{\"type\":\"event\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-0\",\"timestamp\":\"2026-10-30T18:00:00Z\",\"trajectory\":{\"agent\":{\"name\":\"claude-code\",\"version\":\"2.0.15\",\"model\":{\"name\":\"claude-sonnet-4-5\",\"provider\":\"anthropic\"}},\"environments\":[{\"os\":\"linux\",\"cwd\":\"/workspace\"}]}}}\n{\"type\":\"event\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T18:00:01Z\",\"step\":{\"source\":\"user\",\"content\":[{\"text\":\"Run pytest on auth.\"}]}}}\n{\"type\":\"event\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-2\",\"timestamp\":\"2026-10-30T18:00:02Z\",\"response_id\":\"msg_01\",\"step\":{\"source\":\"agent\",\"content\":[{\"reasoning\":{\"text\":\"I'll run pytest on test_auth.py.\"}}],\"metrics\":{\"input_tokens\":1200,\"output_tokens\":0,\"cache_read_tokens\":1000}}}}\n{\"type\":\"event\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-3\",\"timestamp\":\"2026-10-30T18:00:03Z\",\"response_id\":\"msg_01\",\"step\":{\"source\":\"agent\",\"content\":[{\"text\":\"Running pytest now.\"},{\"action_id\":\"toolu_01\"}],\"actions\":[{\"action_id\":\"toolu_01\",\"type\":\"tool\",\"name\":\"Bash\",\"arguments\":{\"command\":\"pytest test_auth.py\"},\"canonical\":{\"shell_command\":{\"cwd\":\"/workspace\",\"command\":\"pytest test_auth.py\"}}}],\"stop_reason\":\"tools\",\"metrics\":{\"input_tokens\":1200,\"output_tokens\":45,\"cache_read_tokens\":1000,\"cost_usd\":0.0015,\"cost_source\":\"reported\"}}}}\n{\"type\":\"event\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-4\",\"timestamp\":\"2026-10-30T18:00:04Z\",\"action\":{\"action_id\":\"toolu_01\",\"output\":[{\"text\":\"1 passed in 0.12s\"}],\"canonical\":{\"shell_command\":{\"exit_code\":0}},\"end_time\":\"2026-10-30T18:00:04Z\"}}}\n{\"type\":\"event\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-5\",\"timestamp\":\"2026-10-30T18:00:05Z\",\"response_id\":\"msg_bad\",\"step\":{\"source\":\"agent\",\"content\":[{\"text\":\" accidental extra edit...\"}],\"stop_reason\":\"cancelled\",\"metrics\":{\"input_tokens\":1300,\"output_tokens\":10,\"cache_read_tokens\":1200}}}}\n{\"type\":\"event\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-6\",\"branch\":{\"after_event_id\":\"ev-4\"},\"timestamp\":\"2026-10-30T18:00:06Z\",\"response_id\":\"msg_02\",\"step\":{\"source\":\"agent\",\"content\":[{\"text\":\"All auth tests pass.\"}],\"stop_reason\":\"completed\",\"metrics\":{\"input_tokens\":1300,\"output_tokens\":20,\"cache_read_tokens\":1200,\"cost_usd\":0.0008,\"cost_source\":\"reported\"}}}}\n{\"type\":\"event\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-7\",\"timestamp\":\"2026-10-30T18:00:06Z\",\"trajectory\":{\"status\":\"completed\"}}}\n{\"type\":\"extension\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1\",\"extension\":{\"namespace\":\"com.example.annotation\",\"data\":{\"id\":\"ann-1\",\"step_id\":3,\"key\":\"accuracy\",\"verdict\":\"POSITIVE\",\"score\":1.0}}}\n"
+    },
+    {
+      "id": "spec/v2.0/examples/session.atif.jsonl",
+      "rules": [],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\",\"create_time\":\"2026-10-30T18:00:07Z\",\"manifest\":{\"sessions\":[{\"type\":\"session\",\"session_id\":\"sess-1\",\"session\":{\"start_time\":\"2026-10-30T18:00:01Z\",\"end_time\":\"2026-10-30T18:00:06Z\",\"final_metrics\":{\"total_input_tokens\":3800,\"total_output_tokens\":75,\"total_cache_read_tokens\":3400,\"total_steps\":4,\"total_llm_calls\":3,\"total_duration_ms\":5000.0}}}],\"trajectories\":[{\"type\":\"trajectory\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1\",\"trajectory\":{\"agent\":{\"name\":\"claude-code\",\"model\":{\"name\":\"claude-sonnet-4-5\"}},\"status\":\"completed\",\"step_count\":3,\"first_step_id\":1,\"start_time\":\"2026-10-30T18:00:01Z\",\"end_time\":\"2026-10-30T18:00:06Z\"}},{\"type\":\"trajectory\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1#retry-1\",\"trajectory\":{\"parent_trajectory_id\":\"traj-1\",\"parent_reason\":\"retry\",\"parent_step_id\":2,\"parent_steps_excluded\":true,\"agent\":{\"name\":\"claude-code\",\"model\":{\"name\":\"claude-sonnet-4-5\"}},\"status\":\"cancelled\",\"step_count\":1,\"first_step_id\":3,\"start_time\":\"2026-10-30T18:00:05Z\",\"end_time\":\"2026-10-30T18:00:05Z\"}}]}}}\n{\"type\":\"session\",\"session_id\":\"sess-1\",\"session\":{\"start_time\":\"2026-10-30T18:00:01Z\",\"end_time\":\"2026-10-30T18:00:06Z\",\"final_metrics\":{\"total_input_tokens\":3800,\"total_output_tokens\":75,\"total_cache_read_tokens\":3400,\"total_steps\":4,\"total_llm_calls\":3,\"total_duration_ms\":5000.0}}}\n{\"type\":\"trajectory\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1\",\"trajectory\":{\"ancestor_trajectory_ids\":[],\"child_trajectory_ids\":[\"traj-1#retry-1\"],\"trajectory_depth\":0,\"status\":\"completed\",\"start_time\":\"2026-10-30T18:00:01Z\",\"end_time\":\"2026-10-30T18:00:06Z\",\"step_count\":3,\"first_step_id\":1,\"agent\":{\"name\":\"claude-code\",\"version\":\"2.0.15\",\"model\":{\"name\":\"claude-sonnet-4-5\",\"provider\":\"anthropic\"}},\"environments\":[{\"os\":\"linux\",\"cwd\":\"/workspace\"}],\"final_metrics\":{\"total_input_tokens\":2500,\"total_output_tokens\":65,\"total_cache_read_tokens\":2200,\"total_cost_usd\":0.0023,\"cost_source\":\"reported\",\"total_steps\":3,\"total_llm_calls\":2,\"total_duration_ms\":5000.0}}}\n{\"type\":\"step\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1\",\"step\":{\"step_id\":1,\"event_ids\":[\"ev-1\"],\"source\":\"user\",\"start_time\":\"2026-10-30T18:00:01Z\",\"end_time\":\"2026-10-30T18:00:01Z\",\"content\":[{\"type\":\"text\",\"text\":\"Run pytest on auth.\"}]}}\n{\"type\":\"step\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1\",\"step\":{\"step_id\":2,\"event_ids\":[\"ev-2\",\"ev-3\"],\"source\":\"agent\",\"start_time\":\"2026-10-30T18:00:02Z\",\"end_time\":\"2026-10-30T18:00:04Z\",\"content\":[{\"type\":\"reasoning\",\"reasoning\":{\"text\":\"I'll run pytest on test_auth.py.\"}},{\"type\":\"text\",\"text\":\"Running pytest now.\"},{\"type\":\"action\",\"action_id\":\"toolu_01\"}],\"actions\":[{\"action_id\":\"toolu_01\",\"event_ids\":[\"ev-3\",\"ev-4\"],\"type\":\"tool\",\"name\":\"Bash\",\"arguments\":{\"command\":\"pytest test_auth.py\"},\"output\":[{\"type\":\"text\",\"text\":\"1 passed in 0.12s\"}],\"end_time\":\"2026-10-30T18:00:04Z\",\"canonical\":{\"type\":\"shell_command\",\"shell_command\":{\"cwd\":\"/workspace\",\"command\":\"pytest test_auth.py\",\"exit_code\":0}}}],\"stop_reason\":\"tools\",\"metrics\":{\"input_tokens\":1200,\"output_tokens\":45,\"cache_read_tokens\":1000,\"cost_usd\":0.0015,\"cost_source\":\"reported\",\"response_id\":\"msg_01\"}}}\n{\"type\":\"step\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1\",\"step\":{\"step_id\":3,\"event_ids\":[\"ev-6\"],\"source\":\"agent\",\"start_time\":\"2026-10-30T18:00:06Z\",\"end_time\":\"2026-10-30T18:00:06Z\",\"content\":[{\"type\":\"text\",\"text\":\"All auth tests pass.\"}],\"stop_reason\":\"completed\",\"metrics\":{\"input_tokens\":1300,\"output_tokens\":20,\"cache_read_tokens\":1200,\"cost_usd\":0.0008,\"cost_source\":\"reported\",\"response_id\":\"msg_02\"}}}\n{\"type\":\"trajectory\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1#retry-1\",\"trajectory\":{\"parent_trajectory_id\":\"traj-1\",\"parent_reason\":\"retry\",\"parent_event_id\":\"ev-4\",\"parent_step_id\":2,\"parent_steps_excluded\":true,\"ancestor_trajectory_ids\":[\"traj-1\"],\"trajectory_depth\":1,\"status\":\"cancelled\",\"start_time\":\"2026-10-30T18:00:05Z\",\"end_time\":\"2026-10-30T18:00:05Z\",\"step_count\":1,\"first_step_id\":3,\"agent\":{\"name\":\"claude-code\",\"version\":\"2.0.15\",\"model\":{\"name\":\"claude-sonnet-4-5\",\"provider\":\"anthropic\"}},\"environments\":[{\"os\":\"linux\",\"cwd\":\"/workspace\"}],\"final_metrics\":{\"total_input_tokens\":1300,\"total_output_tokens\":10,\"total_cache_read_tokens\":1200,\"total_steps\":1,\"total_llm_calls\":1,\"total_duration_ms\":0.0}}}\n{\"type\":\"step\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1#retry-1\",\"step\":{\"step_id\":3,\"event_ids\":[\"ev-5\"],\"source\":\"agent\",\"start_time\":\"2026-10-30T18:00:05Z\",\"end_time\":\"2026-10-30T18:00:05Z\",\"content\":[{\"type\":\"text\",\"text\":\" accidental extra edit...\"}],\"stop_reason\":\"cancelled\",\"metrics\":{\"input_tokens\":1300,\"output_tokens\":10,\"cache_read_tokens\":1200,\"response_id\":\"msg_bad\"}}}\n{\"type\":\"extension\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1\",\"extension\":{\"namespace\":\"com.example.annotation\",\"data\":{\"id\":\"ann-1\",\"step_id\":3,\"key\":\"accuracy\",\"verdict\":\"POSITIVE\",\"score\":1.0}}}\n"
+    }
+  ],
+  "invalid": [
+    {
+      "id": "v2/events/invalid/blob-missing-target",
+      "rules": ["schema-violation"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T10:00:00Z\",\"step\":{\"source\":\"user\",\"content\":[{\"type\":\"image\",\"source\":{\"media_type\":\"image/png\"}}]}}}\n"
+    },
+    {
+      "id": "v2/events/invalid/branch-on-trajectory-event",
+      "rules": ["invalid-branch"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-0\",\"timestamp\":\"2026-10-30T10:00:00Z\",\"trajectory\":{\"agent\":{\"name\":\"my-agent\"}}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T10:00:01Z\",\"step\":{\"source\":\"user\",\"content\":[{\"text\":\"hello\"}]}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-2\",\"branch\":{\"after_event_id\":\"ev-0\",\"reason\":\"rewind\"},\"timestamp\":\"2026-10-30T10:00:02Z\",\"step\":{\"source\":\"user\",\"content\":[{\"text\":\"retry\"}]}}}\n"
+    },
+    {
+      "id": "v2/events/invalid/branch-paired-with-action",
+      "rules": ["invalid-branch"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T10:00:01Z\",\"step\":{\"source\":\"user\",\"content\":[{\"text\":\"hi\"}]}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-2\",\"timestamp\":\"2026-10-30T10:00:02Z\",\"branch\":{\"after_event_id\":\"ev-1\",\"reason\":\"retry\"},\"action\":{\"action_id\":\"a1\",\"name\":\"Bash\"}}}\n"
+    },
+    {
+      "id": "v2/events/invalid/branch-rewind-orphaned-action-ref",
+      "rules": ["unresolved-action-ref"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-1\",\"seq\":1,\"timestamp\":\"2026-10-30T10:00:01Z\",\"step\":{\"source\":\"agent\",\"content\":[{\"text\":\"starting step\"}]}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-2\",\"seq\":2,\"timestamp\":\"2026-10-30T10:00:02Z\",\"step\":{\"source\":\"agent\",\"actions\":[{\"action_id\":\"a1\",\"type\":\"tool\",\"name\":\"Bash\"}]}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-3\",\"seq\":3,\"timestamp\":\"2026-10-30T10:00:03Z\",\"branch\":{\"after_event_id\":\"ev-1\",\"reason\":\"retry\"},\"step\":{\"source\":\"agent\",\"content\":[{\"type\":\"action\",\"action_id\":\"a1\"}],\"stop_reason\":\"completed\"}}}\n"
+    },
+    {
+      "id": "v2/events/invalid/branch-unknown-after-event-id",
+      "rules": ["invalid-branch"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T10:00:01Z\",\"branch\":{\"after_event_id\":\"ev-missing\",\"reason\":\"rewind\"}}}\n"
+    },
+    {
+      "id": "v2/events/invalid/cross-step-action-ref",
+      "rules": ["unresolved-action-ref"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-1\",\"seq\":1,\"timestamp\":\"2026-10-30T10:00:01Z\",\"response_id\":\"resp-a\",\"step\":{\"source\":\"agent\",\"content\":[{\"type\":\"action\",\"action_id\":\"act-1\"}],\"stop_reason\":\"tools\"}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-2\",\"seq\":2,\"timestamp\":\"2026-10-30T10:00:02Z\",\"response_id\":\"resp-b\",\"step\":{\"source\":\"agent\",\"actions\":[{\"action_id\":\"act-1\",\"type\":\"tool\",\"name\":\"Bash\"}],\"stop_reason\":\"tools\"}}}\n"
+    },
+    {
+      "id": "v2/events/invalid/decreasing-event-seq",
+      "rules": ["schema-violation"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-1\",\"seq\":2,\"timestamp\":\"2026-10-30T10:00:01Z\",\"step\":{\"source\":\"user\",\"content\":[{\"text\":\"first\"}]}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-2\",\"timestamp\":\"2026-10-30T10:00:02Z\",\"step\":{\"source\":\"agent\",\"content\":[{\"text\":\"middle without seq\"}]}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-3\",\"seq\":1,\"timestamp\":\"2026-10-30T10:00:03Z\",\"step\":{\"source\":\"user\",\"content\":[{\"text\":\"out of order seq\"}]}}}\n"
+    },
+    {
+      "id": "v2/events/invalid/decreasing-event-seq-int64",
+      "rules": ["schema-violation"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-1\",\"seq\":9007199254740993,\"timestamp\":\"2026-10-30T10:00:01Z\",\"step\":{\"source\":\"user\",\"content\":[{\"text\":\"first\"}]}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-2\",\"seq\":9007199254740992,\"timestamp\":\"2026-10-30T10:00:02Z\",\"step\":{\"source\":\"agent\",\"content\":[{\"text\":\"decreasing beyond float64 precision\"}]}}}\n"
+    },
+    {
+      "id": "v2/events/invalid/duplicate-action-id-distinct-response",
+      "rules": ["duplicate-action-id"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T10:00:01Z\",\"response_id\":\"resp-1\",\"step\":{\"source\":\"agent\",\"actions\":[{\"action_id\":\"c1\",\"name\":\"Bash\"}]}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-2\",\"timestamp\":\"2026-10-30T10:00:02Z\",\"response_id\":\"resp-2\",\"step\":{\"source\":\"agent\",\"actions\":[{\"action_id\":\"c1\",\"name\":\"Bash\"}]}}}\n"
+    },
+    {
+      "id": "v2/events/invalid/empty-field-modification",
+      "rules": ["schema-violation"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\",\"create_time\":\"2026-10-30T15:10:00Z\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-bad-mod\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T15:10:01Z\",\"step\":{\"source\":\"user\",\"content\":[{\"text\":\"hello\",\"modified_fields\":{\"text\":{}}}]}}}\n"
+    },
+    {
+      "id": "v2/events/invalid/explicit-null-typed-field",
+      "rules": ["schema-violation"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T10:00:01Z\",\"response_id\":null,\"step\":{\"source\":\"user\",\"content\":[{\"text\":\"hi\"}]}}}\n"
+    },
+    {
+      "id": "v2/events/invalid/int64-overflow",
+      "rules": ["integer-out-of-range"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T10:00:01Z\",\"step\":{\"source\":\"agent\",\"content\":[{\"text\":\"hi\"}],\"metrics\":{\"input_tokens\":9223372036854775808}}}}\n"
+    },
+    {
+      "id": "v2/events/invalid/invalid-action-executor",
+      "rules": ["unknown-enum-value"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T10:00:01Z\",\"action\":{\"action_id\":\"a1\",\"name\":\"Bash\",\"executor\":\"remote-worker\"}}}\n"
+    },
+    {
+      "id": "v2/events/invalid/invalid-json-syntax",
+      "rules": ["invalid-json"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\"}}\n{malformed json\n"
+    },
+    {
+      "id": "v2/events/invalid/invalid-redaction-info",
+      "rules": ["schema-violation"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\",\"create_time\":\"2026-10-30T15:10:00Z\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-bad-red\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T15:10:01Z\",\"step\":{\"source\":\"user\",\"content\":[{\"text\":\"hello\",\"modified_fields\":{\"text\":{\"redactions\":[]}}}]}}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-bad-red\",\"event\":{\"event_id\":\"ev-2\",\"timestamp\":\"2026-10-30T15:10:02Z\",\"step\":{\"source\":\"user\",\"content\":[{\"text\":\"world\",\"modified_fields\":{\"text\":{\"redactions\":[{\"strategy\":\"masked\",\"reason\":\"pii\",\"count\":0}]}}}]}}}\n"
+    },
+    {
+      "id": "v2/events/invalid/invalid-schema-version",
+      "rules": ["invalid-schema-version"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v1.8\",\"document_type\":\"events\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T10:00:01Z\",\"step\":{\"source\":\"user\",\"content\":[{\"text\":\"Bad schema version\"}]}}}\n"
+    },
+    {
+      "id": "v2/events/invalid/malformed-sha256-urn",
+      "rules": ["invalid-sha256-urn"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T10:00:01Z\",\"action\":{\"action_id\":\"a1\",\"name\":\"Read\",\"canonical\":{\"file_read\":{\"path\":\"a.py\",\"digest\":\"urn:sha256:NOT_VALID_HEX\"}}}}}\n"
+    },
+    {
+      "id": "v2/events/invalid/mismatched-document-type",
+      "rules": ["invalid-record-type"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T10:00:01Z\",\"step\":{\"source\":\"user\",\"content\":[{\"text\":\"Wrong doc type\"}]}}}\n"
+    },
+    {
+      "id": "v2/events/invalid/missing-event-id",
+      "rules": ["schema-violation"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"timestamp\":\"2026-10-30T10:00:01Z\",\"step\":{\"source\":\"user\",\"content\":[{\"text\":\"Missing event_id\"}]}}}\n"
+    },
+    {
+      "id": "v2/events/invalid/missing-line1-meta",
+      "rules": ["invalid-meta-header"],
+      "text": "{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T10:00:01Z\",\"step\":{\"source\":\"user\",\"content\":[{\"text\":\"No meta header!\"}]}}}\n"
+    },
+    {
+      "id": "v2/events/invalid/non-inclusive-tokens",
+      "rules": ["non-inclusive-tokens"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T10:00:01Z\",\"step\":{\"source\":\"agent\",\"content\":[{\"text\":\"hi\"}],\"metrics\":{\"input_tokens\":100,\"cache_read_tokens\":80,\"cache_write_tokens\":40}}}}\n"
+    },
+    {
+      "id": "v2/events/invalid/non-object-record",
+      "rules": ["invalid-document-framing"],
+      "text": "[1, 2, 3]\n"
+    },
+    {
+      "id": "v2/events/invalid/session-event-with-trajectory-id",
+      "rules": ["invalid-envelope-id"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"events\"}}\n{\"type\":\"event\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T10:00:01Z\",\"session\":{\"title\":\"Forbidden trajectory_id\"}}}\n"
+    },
+    {
+      "id": "v2/trajectories/invalid/action-output-action-part",
+      "rules": ["invalid-content-part"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"traj-1\",\"trajectory\":{\"agent\":{\"name\":\"my-agent\"},\"step_count\":1,\"first_step_id\":1}}\n{\"type\":\"step\",\"trajectory_id\":\"traj-1\",\"step\":{\"step_id\":1,\"source\":\"agent\",\"content\":[{\"type\":\"action\",\"action_id\":\"call_1\"}],\"actions\":[{\"action_id\":\"call_1\",\"name\":\"Bash\",\"output\":[{\"type\":\"action\",\"action_id\":\"call_1\"}]}]}}\n"
+    },
+    {
+      "id": "v2/trajectories/invalid/broken-delta-parent-ref",
+      "rules": ["missing-delta-parent"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"traj-child\",\"trajectory\":{\"parent_trajectory_id\":\"traj-missing\",\"parent_reason\":\"rewind\",\"parent_steps_excluded\":true,\"step_count\":1,\"first_step_id\":3,\"agent\":{\"name\":\"demo\"}}}\n{\"type\":\"step\",\"trajectory_id\":\"traj-child\",\"step\":{\"step_id\":3,\"source\":\"agent\",\"content\":[{\"type\":\"text\",\"text\":\"Orphan delta step\"}]}}\n"
+    },
+    {
+      "id": "v2/trajectories/invalid/cache-tokens-without-input-tokens",
+      "rules": ["non-inclusive-tokens"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"traj-orphan-cache\",\"trajectory\":{\"agent\":{\"name\":\"demo\"},\"step_count\":1,\"first_step_id\":1}}\n{\"type\":\"step\",\"trajectory_id\":\"traj-orphan-cache\",\"step\":{\"step_id\":1,\"source\":\"agent\",\"content\":[{\"type\":\"text\",\"text\":\"hi\"}],\"metrics\":{\"cache_read_tokens\":50}}}\n"
+    },
+    {
+      "id": "v2/trajectories/invalid/canonical-strict-missing-required",
+      "rules": ["invalid-canonical-action"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"traj-1\",\"trajectory\":{\"agent\":{\"name\":\"demo\"},\"step_count\":1,\"first_step_id\":1}}\n{\"type\":\"step\",\"trajectory_id\":\"traj-1\",\"step\":{\"step_id\":1,\"source\":\"agent\",\"actions\":[{\"action_id\":\"a1\",\"name\":\"Bash\",\"canonical\":{\"type\":\"shell_command\",\"shell_command\":{\"exit_code\":0}}}]}}\n"
+    },
+    {
+      "id": "v2/trajectories/invalid/content-part-multi-payload-with-type",
+      "rules": ["invalid-content-part"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"traj-1\",\"trajectory\":{\"agent\":{\"name\":\"my-agent\"},\"step_count\":1,\"first_step_id\":1}}\n{\"type\":\"step\",\"trajectory_id\":\"traj-1\",\"step\":{\"step_id\":1,\"source\":\"agent\",\"content\":[{\"type\":\"text\",\"text\":\"hi\",\"action_id\":\"call_1\"}],\"actions\":[{\"action_id\":\"call_1\",\"name\":\"Bash\"}]}}\n"
+    },
+    {
+      "id": "v2/trajectories/invalid/content-part-type-mismatch",
+      "rules": ["invalid-content-part"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"traj-1\",\"trajectory\":{\"agent\":{\"name\":\"demo\"},\"step_count\":1,\"first_step_id\":1}}\n{\"type\":\"step\",\"trajectory_id\":\"traj-1\",\"step\":{\"step_id\":1,\"source\":\"user\",\"content\":[{\"type\":\"text\",\"source\":{\"media_type\":\"image/png\"}}]}}\n"
+    },
+    {
+      "id": "v2/trajectories/invalid/delta-step-gap",
+      "rules": ["non-contiguous-step-id"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"parent\",\"trajectory\":{\"agent\":{\"name\":\"demo\"},\"ancestor_trajectory_ids\":[],\"trajectory_depth\":0,\"step_count\":2,\"first_step_id\":1}}\n{\"type\":\"step\",\"trajectory_id\":\"parent\",\"step\":{\"step_id\":1,\"source\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"hello\"}]}}\n{\"type\":\"step\",\"trajectory_id\":\"parent\",\"step\":{\"step_id\":2,\"source\":\"agent\",\"content\":[{\"type\":\"text\",\"text\":\"working\"}]}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"child\",\"trajectory\":{\"agent\":{\"name\":\"demo\"},\"parent_trajectory_id\":\"parent\",\"parent_step_id\":1,\"parent_steps_excluded\":true,\"ancestor_trajectory_ids\":[\"parent\"],\"trajectory_depth\":1,\"step_count\":1,\"first_step_id\":5}}\n{\"type\":\"step\",\"trajectory_id\":\"child\",\"step\":{\"step_id\":5,\"source\":\"agent\",\"content\":[{\"type\":\"text\",\"text\":\"skipped steps 3 and 4\"}]}}\n"
+    },
+    {
+      "id": "v2/trajectories/invalid/duplicate-action-id",
+      "rules": ["duplicate-action-id"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"traj-1\",\"trajectory\":{\"agent\":{\"name\":\"demo\"},\"step_count\":2,\"first_step_id\":1}}\n{\"type\":\"step\",\"trajectory_id\":\"traj-1\",\"step\":{\"step_id\":1,\"source\":\"agent\",\"actions\":[{\"action_id\":\"a1\",\"name\":\"Bash\"}]}}\n{\"type\":\"step\",\"trajectory_id\":\"traj-1\",\"step\":{\"step_id\":2,\"source\":\"agent\",\"actions\":[{\"action_id\":\"a1\",\"name\":\"Bash\"}]}}\n"
+    },
+    {
+      "id": "v2/trajectories/invalid/duplicate-meta",
+      "rules": ["invalid-meta-header"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n"
+    },
+    {
+      "id": "v2/trajectories/invalid/duplicate-trajectory-id",
+      "rules": ["duplicate-record-id"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"traj-dup\",\"trajectory\":{\"agent\":{\"name\":\"demo\"},\"step_count\":0}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"traj-dup\",\"trajectory\":{\"agent\":{\"name\":\"demo\"},\"step_count\":0}}\n"
+    },
+    {
+      "id": "v2/trajectories/invalid/event-row-in-trajectories",
+      "rules": ["invalid-record-type"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n{\"type\":\"event\",\"trajectory_id\":\"traj-1\",\"event\":{\"event_id\":\"ev-1\",\"timestamp\":\"2026-10-30T10:00:01Z\",\"step\":{\"source\":\"user\",\"content\":[{\"text\":\"Illegal event row\"}]}}}\n"
+    },
+    {
+      "id": "v2/trajectories/invalid/int32-overflow",
+      "rules": ["integer-out-of-range"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"traj-1\",\"trajectory\":{\"agent\":{\"name\":\"demo\"},\"step_count\":1,\"first_step_id\":1}}\n{\"type\":\"step\",\"trajectory_id\":\"traj-1\",\"step\":{\"step_id\":1,\"source\":\"agent\",\"actions\":[{\"action_id\":\"a1\",\"name\":\"Bash\",\"canonical\":{\"type\":\"shell_command\",\"shell_command\":{\"command\":\"true\",\"exit_code\":2147483648}}}]}}\n"
+    },
+    {
+      "id": "v2/trajectories/invalid/invalid-extension-namespace",
+      "rules": ["schema-violation"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\",\"extensions\":{\"not a namespace!\":{\"k\":1}}}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"t1\",\"trajectory\":{\"agent\":{\"name\":\"demo\"},\"ancestor_trajectory_ids\":[],\"trajectory_depth\":0,\"step_count\":1,\"first_step_id\":1}}\n{\"type\":\"step\",\"trajectory_id\":\"t1\",\"step\":{\"step_id\":1,\"source\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"hi\"}]}}\n{\"type\":\"extension\",\"trajectory_id\":\"t1\",\"extension\":{\"namespace\":\"not a namespace!\",\"data\":{\"k\":2}}}\n"
+    },
+    {
+      "id": "v2/trajectories/invalid/invalid-record-type",
+      "rules": ["invalid-record-type"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n{\"type\":\"observation\",\"trajectory_id\":\"traj-1\",\"observation\":{\"text\":\"Unknown type\"}}\n"
+    },
+    {
+      "id": "v2/trajectories/invalid/malformed-final-metrics",
+      "rules": ["schema-violation"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"traj-bad-metrics\",\"trajectory\":{\"agent\":{\"name\":\"demo\"},\"final_metrics\":{\"total_input_tokens\":-50,\"total_steps\":\"three\"}}}\n"
+    },
+    {
+      "id": "v2/trajectories/invalid/missing-step-id",
+      "rules": ["schema-violation"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"traj-nosid\",\"trajectory\":{\"agent\":{\"name\":\"demo\"},\"step_count\":1,\"first_step_id\":1}}\n{\"type\":\"step\",\"trajectory_id\":\"traj-nosid\",\"step\":{\"source\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Missing step_id\"}]}}\n"
+    },
+    {
+      "id": "v2/trajectories/invalid/multi-env-missing-name",
+      "rules": ["invalid-environment-name"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"traj-1\",\"trajectory\":{\"agent\":{\"name\":\"demo\"},\"step_count\":0,\"environments\":[{\"name\":\"primary\",\"os\":\"linux\"},{\"os\":\"darwin\"}]}}\n"
+    },
+    {
+      "id": "v2/trajectories/invalid/non-contiguous-step-id",
+      "rules": ["non-contiguous-step-id"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"traj-1\",\"trajectory\":{\"agent\":{\"name\":\"demo\"},\"step_count\":2,\"first_step_id\":1}}\n{\"type\":\"step\",\"trajectory_id\":\"traj-1\",\"step\":{\"step_id\":1,\"source\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"one\"}]}}\n{\"type\":\"step\",\"trajectory_id\":\"traj-1\",\"step\":{\"step_id\":3,\"source\":\"agent\",\"content\":[{\"type\":\"text\",\"text\":\"three\"}]}}\n"
+    },
+    {
+      "id": "v2/trajectories/invalid/parent-trajectory-cycle",
+      "rules": ["lineage-cycle"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"traj-a\",\"trajectory\":{\"parent_trajectory_id\":\"traj-b\",\"agent\":{\"name\":\"demo\"},\"step_count\":0}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"traj-b\",\"trajectory\":{\"parent_trajectory_id\":\"traj-a\",\"agent\":{\"name\":\"demo\"},\"step_count\":0}}\n"
+    },
+    {
+      "id": "v2/trajectories/invalid/reasoning-tokens-without-output-tokens",
+      "rules": ["non-inclusive-tokens"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"traj-orphan-reasoning\",\"trajectory\":{\"agent\":{\"name\":\"demo\"},\"step_count\":1,\"first_step_id\":1}}\n{\"type\":\"step\",\"trajectory_id\":\"traj-orphan-reasoning\",\"step\":{\"step_id\":1,\"source\":\"agent\",\"content\":[{\"type\":\"text\",\"text\":\"hi\"}],\"metrics\":{\"reasoning_tokens\":25}}}\n"
+    },
+    {
+      "id": "v2/trajectories/invalid/root-contradictory-lineage",
+      "rules": ["schema-violation"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"root-bad\",\"trajectory\":{\"agent\":{\"name\":\"demo\"},\"trajectory_depth\":3,\"ancestor_trajectory_ids\":[\"bogus\"],\"step_count\":1,\"first_step_id\":1}}\n{\"type\":\"step\",\"trajectory_id\":\"root-bad\",\"step\":{\"step_id\":1,\"source\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"hi\"}]}}\n"
+    },
+    {
+      "id": "v2/trajectories/invalid/session-after-trajectory",
+      "rules": ["session-after-trajectory"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n{\"type\":\"trajectory\",\"session_id\":\"sess-1\",\"trajectory_id\":\"traj-1\",\"trajectory\":{\"agent\":{\"name\":\"demo\"},\"step_count\":0}}\n{\"type\":\"session\",\"session_id\":\"sess-1\",\"session\":{\"title\":\"Too late\"}}\n"
+    },
+    {
+      "id": "v2/trajectories/invalid/step-before-trajectory",
+      "rules": ["step-before-trajectory"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n{\"type\":\"step\",\"trajectory_id\":\"traj-1\",\"step\":{\"step_id\":1,\"source\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Early step\"}]}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"traj-1\",\"trajectory\":{\"agent\":{\"name\":\"demo\"},\"step_count\":1,\"first_step_id\":1}}\n"
+    },
+    {
+      "id": "v2/trajectories/invalid/step-count-mismatch",
+      "rules": ["step-count-mismatch"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"traj-1\",\"trajectory\":{\"agent\":{\"name\":\"demo\"},\"step_count\":2,\"first_step_id\":1}}\n{\"type\":\"step\",\"trajectory_id\":\"traj-1\",\"step\":{\"step_id\":1,\"source\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"only one\"}]}}\n"
+    },
+    {
+      "id": "v2/trajectories/invalid/unknown-field",
+      "rules": ["unknown-field"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"traj-1\",\"trajectory\":{\"agent\":{\"name\":\"demo\"},\"step_count\":0,\"unexpected_key\":true}}\n"
+    },
+    {
+      "id": "v2/trajectories/invalid/unresolved-action-part",
+      "rules": ["unresolved-action-ref"],
+      "text": "{\"type\":\"meta\",\"meta\":{\"schema_version\":\"ATIF-v2.0\",\"document_type\":\"trajectories\"}}\n{\"type\":\"trajectory\",\"trajectory_id\":\"traj-1\",\"trajectory\":{\"agent\":{\"name\":\"demo\"},\"step_count\":1,\"first_step_id\":1}}\n{\"type\":\"step\",\"trajectory_id\":\"traj-1\",\"step\":{\"step_id\":1,\"source\":\"agent\",\"content\":[{\"type\":\"action\",\"action_id\":\"missing_act\"}]}}\n"
+    }
+  ]
+}

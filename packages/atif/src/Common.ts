@@ -180,6 +180,39 @@ export const OutputContentPart = Schema.Union([TextPart, ReasoningPart, DataPart
 
 export const ContentPart = Schema.Union([TextPart, ReasoningPart, DataPart, MediaPart, ActionPart]);
 
+const eventPart = <const Fields extends Schema.Struct.Fields, const Type extends string>(
+  type: Type,
+  fields: Fields,
+) => versioned({ type: Schema.optional(Schema.tag(type)), ...fields });
+
+const TextPartEvent = eventPart("text", { text: Schema.String });
+
+const ReasoningPartEvent = eventPart("reasoning", { reasoning: ReasoningContent });
+
+const DataPartEvent = eventPart("data", { data: JsonObject });
+
+const MediaPartEvent = versioned({
+  type: Schema.optional(Schema.Literals(["image", "audio", "video", "document"])),
+  source: MediaSource,
+});
+
+const ActionPartEvent = eventPart("action", { action_id: Schema.NonEmptyString });
+
+export const OutputContentPartEvent = Schema.Union([
+  TextPartEvent,
+  ReasoningPartEvent,
+  DataPartEvent,
+  MediaPartEvent,
+]);
+
+export const ContentPartEvent = Schema.Union([
+  TextPartEvent,
+  ReasoningPartEvent,
+  DataPartEvent,
+  MediaPartEvent,
+  ActionPartEvent,
+]);
+
 type Usage = {
   readonly input_tokens?: number;
   readonly output_tokens?: number;
@@ -390,6 +423,21 @@ export const ToolDefinition = versioned({
 
 export const AgentMetadata = versioned({
   name: Schema.NonEmptyString,
+  version: Schema.optional(Schema.String),
+  role: Schema.optional(Schema.String),
+  identifier: Schema.optional(ArdUrn),
+  model: Schema.optional(ModelMetadata),
+  system_instructions: Schema.optional(Schema.String),
+  skills: Schema.optional(Schema.Array(SkillDefinition)),
+  mcp_servers: Schema.optional(Schema.Array(McpServerDefinition)),
+  subagents: Schema.optional(Schema.Array(SubagentDefinition)),
+  tools: Schema.optional(Schema.Array(ToolDefinition)),
+  modified_fields: Schema.optional(ModifiedFieldsMap),
+  extensions: Schema.optional(Extensions),
+});
+
+export const AgentMetadataPatch = versioned({
+  name: Schema.optional(Schema.NonEmptyString),
   version: Schema.optional(Schema.String),
   role: Schema.optional(Schema.String),
   identifier: Schema.optional(ArdUrn),

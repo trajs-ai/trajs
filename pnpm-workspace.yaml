@@ -60,6 +60,8 @@ catalog:
   quickjs-wasi: ^3.10.0
   unocss: ^66.15.0
   isomorphic-git: 1.45.16
+  ajv: 8.20.0
+  ajv-formats: 3.0.1
 overrides:
   vite@*: "catalog:"
 publicHoistPattern:
