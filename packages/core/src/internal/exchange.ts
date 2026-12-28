@@ -46,15 +46,16 @@ const once = <Key, Value>(build: (key: Key) => Value) => {
   };
 };
 
-const makeBodyEncoder = <Extkits extends ExtensionKits.Any>(extkits: Extkits) => {
-  const response = encodeBinary(
-    Session.ResponsePartBody({
-      tool: extkits.tool,
-      response: extkits.response,
-    }),
-  );
+const bodySchemas = <Extkits extends ExtensionKits.Any>(extkits: Extkits) => ({
+  response: Session.ResponsePartBody<Extkits["tool"], Extkits["response"]>(extkits),
+  metric: Session.MetricPartBody<Extkits["metric"]>(extkits),
+  event: Session.EventPartBody<Extkits["event"]>(extkits),
+  session: Trajectory.SessionPartBody<Extkits["session"]>(extkits),
+});
 
-  const encodeSessionBody = encodeBinary(Trajectory.SessionPartBody({ session: extkits.session }));
+const makeBodyEncoder = <Extkits extends ExtensionKits.Any>(extkits: Extkits) => {
+  const schemas = bodySchemas(extkits);
+  const encodeSessionBody = encodeBinary(schemas.session);
 
   const sessionBodyOf = (
     session: Trajectory.SessionPart<Extkits["session"]>["session"],
@@ -78,9 +79,9 @@ const makeBodyEncoder = <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
     Trajectory.TrajectoryParts<Extkits>,
     Effect.Effect<Uint8Array, Schema.SchemaError, ExtensionKits.EncodingServices<Extkits>>
   >()({
-    Response: response,
-    Metric: encodeBinary(Session.MetricPartBody({ metric: extkits.metric })),
-    Event: encodeBinary(Session.EventPartBody({ event: extkits.event })),
+    Response: encodeBinary(schemas.response),
+    Metric: encodeBinary(schemas.metric),
+    Event: encodeBinary(schemas.event),
     Session: (part) => encodeSessionBody(sessionBodyOf(part.session)),
   });
 };
@@ -160,7 +161,7 @@ export const makeEncoder = (
 };
 
 const read = <E, R>(source: Bytes.Bytes<E, R>, position: bigint, length: number) =>
-  Bytes.readExactly(source, length, { position }).pipe(
+  Bytes.readExact(source, length, { position }).pipe(
     Effect.flatMap(
       Option.match({
         onNone: () => invalidFile("Unexpected end of exchange file"),
@@ -245,18 +246,11 @@ const makeBodyDecoder = <Extkits extends ExtensionKits.Any>(extkits: Extkits) =>
   const metricTags = new Set<string>(Object.keys(extkits.metric.exts));
   const eventTags = new Set<string>(Object.keys(extkits.event.exts));
 
-  const response = decodeBinary(
-    Session.ResponsePartBody({
-      tool: extkits.tool,
-      response: extkits.response,
-    }),
-  );
-
-  const metric = decodeBinary(Session.MetricPartBody({ metric: extkits.metric }));
-
-  const event = decodeBinary(Session.EventPartBody({ event: extkits.event }));
-
-  const sessionBody = decodeBinary(Trajectory.SessionPartBody({ session: extkits.session }));
+  const schemas = bodySchemas(extkits);
+  const response = decodeBinary(schemas.response);
+  const metric = decodeBinary(schemas.metric);
+  const event = decodeBinary(schemas.event);
+  const sessionBody = decodeBinary(schemas.session);
 
   const { prompt, patch } = EventExtension.UnknownEvent.fields;
 

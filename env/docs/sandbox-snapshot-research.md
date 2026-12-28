@@ -3,13 +3,13 @@
 ## Summary
 
 | Provider | Has snapshot | Can create warm snapshot (includes memory) | Can fork |
-| --- | --- | --- | --- |
-| Boat | Yes | No | Yes |
-| E2B | Yes | Yes | Yes |
-| Daytona | Yes | Yes (full snapshot / hot snapshot) | Yes |
-| Modal | Yes | Yes (Alpha) | Yes |
-| Archil | Yes | Yes (pause) | Yes |
-| AgentENV | Yes | Yes | Yes |
+| -------- | ------------ | ------------------------------------------ | -------- |
+| Boat     | Yes          | No                                         | Yes      |
+| E2B      | Yes          | Yes                                        | Yes      |
+| Daytona  | Yes          | Yes (full snapshot / hot snapshot)         | Yes      |
+| Modal    | Yes          | Yes (Alpha)                                | Yes      |
+| Archil   | Yes          | Yes (pause)                                | Yes      |
+| AgentENV | Yes          | Yes                                        | Yes      |
 
 ## Resource configuration
 
@@ -212,14 +212,14 @@ Constraints:
 
 ## Remote-operation daemon
 
-| Provider | In-sandbox daemon | Covers filesystem | Covers processes | Reachable from outside |
-| --- | --- | --- | --- | --- |
-| Boat | Yes ("boat agent") | Yes | Yes | Not documented |
-| E2B | Yes (envd) | Yes | Yes | Yes (port 49983) |
-| Daytona | Yes (Toolbox) | Yes | Yes | Yes (toolbox proxy URL) |
-| Modal | Not documented | Yes (SDK / API) | Yes (SDK / API) | Yes (SDK / API) |
-| Archil | Yes (unnamed "agent") | Yes | Yes | Yes (process API over WebSocket) |
-| AgentENV | Yes (envd) | Yes | Yes | Yes (port 49983) |
+| Provider | In-sandbox daemon     | Covers filesystem | Covers processes | Reachable from outside           |
+| -------- | --------------------- | ----------------- | ---------------- | -------------------------------- |
+| Boat     | Yes ("boat agent")    | Yes               | Yes              | Not documented                   |
+| E2B      | Yes (envd)            | Yes               | Yes              | Yes (port 49983)                 |
+| Daytona  | Yes (Toolbox)         | Yes               | Yes              | Yes (toolbox proxy URL)          |
+| Modal    | Not documented        | Yes (SDK / API)   | Yes (SDK / API)  | Yes (SDK / API)                  |
+| Archil   | Yes (unnamed "agent") | Yes               | Yes              | Yes (process API over WebSocket) |
+| AgentENV | Yes (envd)            | Yes               | Yes              | Yes (port 49983)                 |
 
 ### Boat
 

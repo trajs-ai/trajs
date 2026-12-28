@@ -1,60 +1,73 @@
 import { Schema, Stream } from "effect";
 
-import * as Extkits from "#/ExtensionKits.ts";
+import type * as ExtKits from "#/ExtensionKits.ts";
 import { foldResponses } from "#/internal/fold.ts";
 import { TimestampString, Uuid } from "#/internal/schema.ts";
 import * as Response from "#/Response.ts";
-import * as RespExtkit from "#/ResponseExtensionKit.ts";
+import type * as RespExtKit from "#/ResponseExtensionKit.ts";
 import * as Session from "#/Session.ts";
 
-export type StreamingResponsePart<RespExtkit extends RespExtkit.Any> = Readonly<{
+type End = { readonly type: "text-end" | "reasoning-end" | "tool-params-end" };
+
+type StreamingResponseChunkPart = Readonly<{
   _tag: "StreamingResponse";
   uuid?: string;
   sessionId: number;
   timestamp: TimestampString;
-  response: Response.StreamingResponse<RespExtkit["exts"]>;
+  response: Exclude<Response.StreamingResponse<RespExtKit.Empty["exts"]>, End>;
 }>;
+
+type StreamingResponseEndPart<RespExtkit extends RespExtKit.Any> = Readonly<{
+  _tag: "StreamingResponse";
+  uuid: string;
+  sessionId: number;
+  timestamp: TimestampString;
+  response: Extract<Response.StreamingResponse<RespExtkit["exts"]>, End>;
+}>;
+
+export type StreamingResponsePart<RespExtkit extends RespExtKit.Any> =
+  | StreamingResponseChunkPart
+  | StreamingResponseEndPart<RespExtkit>;
 
 export type StreamingResponsePartEncoded = Readonly<{
   _tag: "StreamingResponse";
-  uuid?: string;
   sessionId: number;
   timestamp: string;
-  response: Response.StreamingResponseEncoded;
-}>;
+}> &
+  (
+    | Readonly<{ uuid?: string; response: Exclude<Response.StreamingResponseEncoded, End> }>
+    | Readonly<{ uuid: string; response: Extract<Response.StreamingResponseEncoded, End> }>
+  );
 
-export const StreamingResponsePart = <RespExtkit extends RespExtkit.Any>(
-  respExtkit: RespExtkit,
-): Schema.TaggedStruct<
-  "StreamingResponse",
-  {
-    readonly uuid: Schema.optional<typeof Uuid>;
-    readonly sessionId: Schema.Finite;
-    readonly timestamp: typeof TimestampString;
-    readonly response: Schema.Codec<
-      Response.StreamingResponse<RespExtkit["exts"]>,
-      Response.StreamingResponseEncoded,
-      Response.ResponseDecodingServices<RespExtkit["exts"]>,
-      Response.ResponseEncodingServices<RespExtkit["exts"]>
-    >;
-  }
-> => {
-  const responseExts = respExtkit.exts;
+const responseParts = <RespExtkit extends RespExtKit.Any>(response: RespExtkit) => {
+  const [chunks, ends] = Response.StreamingResponse<RespExtkit["exts"]>(response.exts).members;
+  const fields = { sessionId: Schema.Finite, timestamp: TimestampString };
 
-  return Schema.TaggedStruct("StreamingResponse", {
-    uuid: Schema.optional(Uuid),
-    sessionId: Schema.Finite,
-    timestamp: TimestampString,
-    response: Response.StreamingResponse<RespExtkit["exts"]>(responseExts),
-  }).annotate({ identifier: "StreamingResponsePart" }) satisfies Schema.Codec<
+  return [
+    Schema.TaggedStruct("StreamingResponse", {
+      ...fields,
+      uuid: Schema.optional(Uuid),
+      response: chunks,
+    }),
+    Schema.TaggedStruct("StreamingResponse", { ...fields, uuid: Uuid, response: ends }),
+  ] as const;
+};
+
+export const StreamingResponsePart = <RespExtkit extends RespExtKit.Any>({
+  response,
+}: {
+  response: RespExtkit;
+}): Schema.Union<ReturnType<typeof responseParts<RespExtkit>>> =>
+  Schema.Union(responseParts(response)).annotate({
+    identifier: "StreamingResponsePart",
+  }) satisfies Schema.Codec<
     StreamingResponsePart<RespExtkit>,
     StreamingResponsePartEncoded,
     Response.ResponseDecodingServices<RespExtkit["exts"]>,
     Response.ResponseEncodingServices<RespExtkit["exts"]>
   >;
-};
 
-export type StreamingSessionParts<Extkits extends Extkits.Any> =
+export type StreamingSessionParts<Extkits extends ExtKits.Any> =
   | Session.SessionParts<Extkits>
   | StreamingResponsePart<Extkits["response"]>;
 
@@ -62,13 +75,13 @@ export type StreamingSessionPartsEncoded =
   | Session.SessionPartsEncoded
   | StreamingResponsePartEncoded;
 
-export type StreamingSessionPartsDecodingServices<Extkits extends Extkits.Any> =
+export type StreamingSessionPartsDecodingServices<Extkits extends ExtKits.Any> =
   Session.SessionPartsDecodingServices<Extkits>;
 
-export type StreamingSessionPartsEncodingServices<Extkits extends Extkits.Any> =
+export type StreamingSessionPartsEncodingServices<Extkits extends ExtKits.Any> =
   Session.SessionPartsEncodingServices<Extkits>;
 
-export const StreamingSessionParts = <Extkits extends Extkits.Any>(
+export const StreamingSessionParts = <Extkits extends ExtKits.Any>(
   extkits: Extkits,
 ): Schema.Codec<
   StreamingSessionParts<Extkits>,
@@ -78,7 +91,7 @@ export const StreamingSessionParts = <Extkits extends Extkits.Any>(
 > =>
   Schema.Union([
     Session.SessionParts(extkits),
-    StreamingResponsePart<Extkits["response"]>(extkits.response),
+    StreamingResponsePart<Extkits["response"]>(extkits),
   ]) satisfies Schema.Codec<
     StreamingSessionParts<Extkits>,
     StreamingSessionPartsEncoded,
@@ -86,12 +99,22 @@ export const StreamingSessionParts = <Extkits extends Extkits.Any>(
     StreamingSessionPartsEncodingServices<Extkits>
   >;
 
-export type StreamingSession<Extkits extends Extkits.Any, E, R> = Stream.Stream<
+export type StreamingSession<Extkits extends ExtKits.Any, E = never, R = never> = Stream.Stream<
   StreamingSessionParts<Extkits>,
   E,
   R
 >;
 
-export const fold = <Extkits extends Extkits.Any, E, R>(
+export const fold = <Extkits extends ExtKits.Any, E, R>(
   stream: StreamingSession<Extkits, E, R>,
 ): Session.Session<Extkits, E, R> => foldResponses(stream);
+
+export const parts = <Extkits extends ExtKits.Any>(extkits: Extkits) => {
+  const [chunk, end] = responseParts<Extkits["response"]>(extkits.response);
+
+  return {
+    ...Session.parts(extkits),
+    streamingResponse: (input: (typeof chunk)["~type.make.in"]) => chunk.make(input),
+    streamingResponseEnd: (input: (typeof end)["~type.make.in"]) => end.make(input),
+  };
+};

@@ -1,13 +1,14 @@
-import { Cause, Effect, Queue, Ref, Semaphore, Stream } from "effect";
+import { type Cause, Effect, Predicate, Queue, Semaphore, Stream } from "effect";
 
 import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as Attach from "#/internal/attach.ts";
-import * as MetricExtensionKit from "#/MetricExtensionKit.ts";
+import type * as MetricExtensionKit from "#/MetricExtensionKit.ts";
 import * as Session from "#/Session.ts";
 import * as SessionExtension from "#/SessionExtension.ts";
+import * as StreamingTrajectory from "#/StreamingTrajectory.ts";
 import * as Trajectory from "#/Trajectory.ts";
 
-import * as MetricProducerKit from "./MetricProducerKit.ts";
+import type * as MetricProducerKit from "./MetricProducerKit.ts";
 import { ProduceError } from "./ProduceError.ts";
 import * as SessionQueue from "./SessionQueue.ts";
 
@@ -15,120 +16,127 @@ export interface TrajectoryProduceStream<
   Extkits extends ExtensionKits.Any,
   E = never,
   R = never,
-> extends Trajectory.Trajectory<Extkits, E | ProduceError, R> {
+> extends StreamingTrajectory.StreamingTrajectory<Extkits, E | ProduceError, R> {
   forkSession: (
     sessionId?: number,
   ) => Effect.Effect<SessionQueue.SessionEnqueue<Extkits>, ProduceError>;
   forkFromPart: (uuid: string) => Effect.Effect<SessionQueue.SessionEnqueue<Extkits>, ProduceError>;
 }
 
-interface SessionRegistration<Extkits extends ExtensionKits.Any> {
-  readonly meta: Trajectory.TrajectoryParts<Extkits>;
-  readonly queue: SessionQueue.SessionDequeue<Extkits>;
-}
+const trackContent = <Extkits extends ExtensionKits.Any>(content: Set<string>) => {
+  const text = new Set<string>();
+  const reasoning = new Set<string>();
+  const tools = new Set<string>();
 
-const sessionStream = <Extkits extends ExtensionKits.Any>(
-  registration: SessionRegistration<Extkits>,
-): Trajectory.Trajectory<Extkits, ProduceError> =>
-  Stream.make(registration.meta).pipe(Stream.concat(Stream.fromQueue(registration.queue)));
+  const pending = {
+    "text-start": text,
+    "text-end": text,
+    "reasoning-start": reasoning,
+    "reasoning-end": reasoning,
+    "tool-params-start": tools,
+    "tool-params-end": tools,
+  };
+
+  return (part: StreamingTrajectory.StreamingTrajectoryParts<Extkits>) => {
+    if (Attach.isContent(part)) {
+      content.add(part.uuid);
+
+      return;
+    }
+
+    if (!Predicate.isTagged(part, "StreamingResponse") || "delta" in part.response) return;
+
+    const { type, id } = part.response;
+    const key = `${part.sessionId}:${id}`;
+
+    if (type === "text-start" || type === "reasoning-start" || type === "tool-params-start") {
+      pending[type].add(key);
+    } else if (pending[type].delete(key) && part.uuid !== undefined) {
+      content.add(part.uuid);
+    }
+  };
+};
 
 export const make = <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
 ): Effect.Effect<TrajectoryProduceStream<Extkits>> =>
   Effect.gen(function* () {
-    const registry = yield* Queue.unbounded<SessionRegistration<Extkits>, Cause.Done>();
+    const registry = yield* Queue.unbounded<
+      StreamingTrajectory.StreamingTrajectory<Extkits, ProduceError>,
+      Cause.Done
+    >();
 
-    const sessionPart = Trajectory.SessionPart<Extkits["session"]>({ session: extkits.session });
+    const lock = yield* Semaphore.make(1);
+    const makeQueue = SessionQueue.make(extkits);
+    const sessionPart = Trajectory.SessionPart<Extkits["session"]>(extkits);
+
+    const [main, sub, resume] = SessionExtension.Session<Extkits["session"]>(
+      extkits.session,
+    ).members;
 
     const queues = new Set<SessionQueue.SessionQueue<Extkits>>();
     const declared = new Set<number>();
     const content = new Set<string>();
-    const ended = yield* Ref.make(false);
-    const lock = yield* Semaphore.make(1);
+    const track = trackContent<Extkits>(content);
     let nextSessionId = SessionExtension.mainSessionId + 1;
+    let ended = false;
 
     const close = Effect.gen(function* () {
-      if (yield* ended.pipe(Ref.getAndSet(true))) return;
+      if (ended) return;
 
+      ended = true;
       yield* Queue.shutdown(registry);
       yield* Effect.forEach(queues, Queue.shutdown, { discard: true });
     }).pipe(Semaphore.withPermit(lock));
 
-    const register = (
-      sessionId: number,
-      session: Trajectory.SessionPart<Extkits["session"]>["session"],
-    ): Effect.Effect<SessionQueue.SessionEnqueue<Extkits>, ProduceError> =>
+    const register = (session: SessionExtension.Session<Extkits["session"]>) =>
       Effect.gen(function* () {
-        if (yield* ended.pipe(Ref.get)) return yield* ProduceError.ended();
+        if (ended) return yield* ProduceError.ended();
 
-        const queue = yield* SessionQueue.make(extkits)(sessionId);
+        const queue = yield* makeQueue(session.id);
         const meta = sessionPart.make({ session });
 
-        queues.add(queue);
-
-        if (!(yield* Queue.offer(registry, { meta, queue }))) {
+        const release = Effect.gen(function* () {
           queues.delete(queue);
           yield* Queue.shutdown(queue);
+        });
 
-          return yield* ProduceError.ended();
-        }
+        const stream = Stream.make(meta).pipe(
+          Stream.concat(Stream.fromQueue(queue)),
+          Stream.ensuring(release),
+        );
 
-        declared.add(sessionId);
+        queues.add(queue);
+        declared.add(session.id);
+        yield* Queue.offer(registry, stream);
 
         return queue;
-      });
+      }).pipe(Effect.uninterruptible);
 
-    const forkSession = ((sessionId = SessionExtension.mainSessionId) =>
+    const forkSession: TrajectoryProduceStream<Extkits>["forkSession"] = (
+      id = SessionExtension.mainSessionId,
+    ) =>
       Effect.gen(function* () {
-        const known = declared.has(sessionId);
+        if (declared.has(id)) return yield* register(resume.make({ id }));
 
-        if (sessionId !== SessionExtension.mainSessionId && !known)
-          return yield* ProduceError.notFound(`session:${sessionId}`);
+        if (id !== SessionExtension.mainSessionId)
+          return yield* ProduceError.notFound(`session:${id}`);
 
-        const session = known
-          ? SessionExtension.ResumeSession<Extkits["session"]>(extkits.session).make({
-              id: sessionId,
-            })
-          : SessionExtension.MainSession<Extkits["session"]>(extkits.session).make({
-              id: SessionExtension.mainSessionId,
-              extensions: {},
-            });
+        return yield* register(main.make({ id, extensions: {} }));
+      }).pipe(Semaphore.withPermit(lock));
 
-        return yield* register(sessionId, session);
-      }).pipe(
-        Semaphore.withPermit(lock),
-      )) satisfies TrajectoryProduceStream<Extkits>["forkSession"];
-
-    const forkFromPart = ((uuid: string) =>
+    const forkFromPart: TrajectoryProduceStream<Extkits>["forkFromPart"] = (fork) =>
       Effect.gen(function* () {
-        if (!content.has(uuid)) return yield* ProduceError.notFound(uuid);
+        if (!content.has(fork)) return yield* ProduceError.notFound(fork);
 
-        while (declared.has(nextSessionId)) nextSessionId++;
+        return yield* register(sub.make({ id: nextSessionId++, fork, extensions: {} }));
+      }).pipe(Semaphore.withPermit(lock));
 
-        const sessionId = nextSessionId++;
-
-        return yield* register(
-          sessionId,
-          SessionExtension.SubSession<Extkits["session"]>(extkits.session).make({
-            id: sessionId,
-            fork: uuid,
-            extensions: {},
-          }),
-        );
-      }).pipe(
-        Semaphore.withPermit(lock),
-      )) satisfies TrajectoryProduceStream<Extkits>["forkFromPart"];
-
-    const source = Stream.fromQueue(registry).pipe(
-      Stream.flatMap(sessionStream, { concurrency: "unbounded" }),
-      Stream.tap((part) =>
-        Effect.sync(() => {
-          if (Attach.isContent(part)) content.add(part.uuid);
-        }),
-      ),
+    const stream = Stream.fromQueue(registry).pipe(
+      Stream.flatten({ concurrency: "unbounded" }),
+      Stream.tap((part) => Effect.sync(() => track(part))),
+      Stream.ensuring(close),
     );
-
-    const stream = source.pipe(Stream.ensuring(close));
 
     return Object.assign(stream, { forkSession, forkFromPart });
   });
@@ -146,8 +154,10 @@ export const produceMetrics =
       const producer = yield* producerKit.asEffect();
       const [trajectory, input] = yield* stream.pipe(Stream.broadcastN({ n: 2, capacity: 16 }));
 
-      // SAFETY: metric producers only read metric parts, which do not depend on extension kits.
-      const metrics = producer(input as Trajectory.UnknownTrajectory<ProduceError>).pipe(
+      const metrics = input.pipe(
+        StreamingTrajectory.fold,
+        Trajectory.castKits(ExtensionKits.empty),
+        producer,
         Stream.map((metric) =>
           metricPart.make({ extTag: metric._tag, metric, attach: metric.attach }),
         ),

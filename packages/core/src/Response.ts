@@ -532,46 +532,60 @@ export const Response = <
     ResponseEncodingServices<RespExts>
   >;
 
-export type StreamingResponse<RespExts extends Record<string, Any>> =
+type StreamingChunk =
   | BaseTextStartPart
   | BaseTextDeltaPart
-  | TextEndPart<RespExts>
   | BaseReasoningStartPart
   | BaseReasoningDeltaPart
-  | ReasoningEndPart<RespExts>
   | BaseToolParamsStartPart
-  | BaseToolParamsDeltaPart
-  | ToolParamsEndPart<RespExts>;
+  | BaseToolParamsDeltaPart;
 
-export type StreamingResponseEncoded =
+type StreamingChunkEncoded =
   | BaseTextStartPartEncoded
   | BaseTextDeltaPartEncoded
-  | TextEndPartEncoded
   | BaseReasoningStartPartEncoded
   | BaseReasoningDeltaPartEncoded
-  | ReasoningEndPartEncoded
   | BaseToolParamsStartPartEncoded
-  | BaseToolParamsDeltaPartEncoded
-  | ToolParamsEndPartEncoded;
+  | BaseToolParamsDeltaPartEncoded;
+
+const streamingChunks: Schema.Codec<StreamingChunk, StreamingChunkEncoded> = Schema.Union([
+  BaseTextStartPart,
+  BaseTextDeltaPart,
+  BaseReasoningStartPart,
+  BaseReasoningDeltaPart,
+  BaseToolParamsStartPart,
+  BaseToolParamsDeltaPart,
+]);
+
+type StreamingEnd<RespExts extends Record<string, Any>> =
+  | TextEndPart<RespExts>
+  | ReasoningEndPart<RespExts>
+  | ToolParamsEndPart<RespExts>;
+
+type StreamingEndEncoded = TextEndPartEncoded | ReasoningEndPartEncoded | ToolParamsEndPartEncoded;
+
+export type StreamingResponse<RespExts extends Record<string, Any>> =
+  | StreamingChunk
+  | StreamingEnd<RespExts>;
+
+export type StreamingResponseEncoded = StreamingChunkEncoded | StreamingEndEncoded;
 
 export const StreamingResponse = <RespExts extends Record<string, Any>>(
   respExts: RespExts,
-): Schema.Codec<
-  StreamingResponse<RespExts>,
-  StreamingResponseEncoded,
-  ResponseDecodingServices<RespExts>,
-  ResponseEncodingServices<RespExts>
+): Schema.Union<
+  readonly [
+    typeof streamingChunks,
+    Schema.Codec<
+      StreamingEnd<RespExts>,
+      StreamingEndEncoded,
+      ResponseDecodingServices<RespExts>,
+      ResponseEncodingServices<RespExts>
+    >,
+  ]
 > =>
   Schema.Union([
-    BaseTextStartPart,
-    BaseTextDeltaPart,
-    TextEndPart(respExts),
-    BaseReasoningStartPart,
-    BaseReasoningDeltaPart,
-    ReasoningEndPart(respExts),
-    BaseToolParamsStartPart,
-    BaseToolParamsDeltaPart,
-    ToolParamsEndPart(respExts),
+    streamingChunks,
+    Schema.Union([TextEndPart(respExts), ReasoningEndPart(respExts), ToolParamsEndPart(respExts)]),
   ]).annotate({ identifier: "StreamingResponse" }) satisfies Schema.Codec<
     StreamingResponse<RespExts>,
     StreamingResponseEncoded,

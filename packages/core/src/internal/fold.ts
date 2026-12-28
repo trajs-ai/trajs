@@ -2,18 +2,18 @@ import { type DateTime, Predicate, type Schema, Stream } from "effect";
 import type { Response } from "effect/ai";
 import type { Mutable } from "effect/Types";
 
-import type * as Extkits from "#/ExtensionKits.ts";
+import type * as ExtKits from "#/ExtensionKits.ts";
 import type { ToolCallParts } from "#/Response.ts";
 import * as Session from "#/Session.ts";
 import type * as StreamingSession from "#/StreamingSession.ts";
 import type * as Trajectory from "#/Trajectory.ts";
 
-type ResponsePartOf<Extkits extends Extkits.Any> = Session.ResponsePart<
+type ResponsePartOf<Extkits extends ExtKits.Any> = Session.ResponsePart<
   Extkits["tool"],
   Extkits["response"]
 >;
 
-type StreamingResponsePartOf<Extkits extends Extkits.Any> = StreamingSession.StreamingResponsePart<
+type StreamingResponsePartOf<Extkits extends ExtKits.Any> = StreamingSession.StreamingResponsePart<
   Extkits["response"]
 >;
 
@@ -67,7 +67,7 @@ const parseParams = (text: string): Schema.Json => {
   }
 };
 
-const advance = <Extkits extends Extkits.Any>(
+const advance = <Extkits extends ExtKits.Any>(
   state: ReturnType<typeof initialState>,
   { sessionId, timestamp, uuid, response }: StreamingResponsePartOf<Extkits>,
 ): ResponsePartOf<Extkits> | undefined => {
@@ -98,6 +98,8 @@ const advance = <Extkits extends Extkits.Any>(
 
   parts.delete(key);
 
+  if (uuid === undefined) return;
+
   const { start, startTimestamp, text, metadata = response.metadata } = assembly;
   const { id, ...end } = response;
   const meta = Session.ResponsePartMeta.make({ uuid, sessionId, timestamp, startTimestamp });
@@ -127,7 +129,7 @@ const advance = <Extkits extends Extkits.Any>(
 };
 
 export const foldResponses = <
-  Extkits extends Extkits.Any,
+  Extkits extends ExtKits.Any,
   E,
   R,
   Part extends Trajectory.TrajectoryParts<Extkits>,

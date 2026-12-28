@@ -140,11 +140,10 @@ export const TrajectoryParts = <Extkits extends ExtensionKits.Any>(
   TrajectoryDecodingServices<Extkits>,
   TrajectoryEncodingServices<Extkits>
 > =>
-  // SAFETY: the union's encoded types widen to the shared encoded model, matching its decoded type.
   Schema.Union([
     Session.SessionParts(extkits),
-    SessionPart<Extkits["session"]>({ session: extkits.session }),
-  ]) as Schema.Codec<
+    SessionPart<Extkits["session"]>(extkits),
+  ]) satisfies Schema.Codec<
     TrajectoryParts<Extkits>,
     TrajectoryPartsEncoded,
     TrajectoryDecodingServices<Extkits>,

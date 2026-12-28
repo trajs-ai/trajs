@@ -1,25 +1,25 @@
 import { Schema, Stream } from "effect";
 
-import * as Extkits from "#/ExtensionKits.ts";
+import type * as ExtKits from "#/ExtensionKits.ts";
 import { foldResponses } from "#/internal/fold.ts";
 import * as StreamingSession from "#/StreamingSession.ts";
 import * as Trajectory from "#/Trajectory.ts";
 
-export type StreamingTrajectoryParts<Extkits extends Extkits.Any> =
-  | Trajectory.TrajectoryParts<Extkits>
-  | StreamingSession.StreamingResponsePart<Extkits["response"]>;
+export type StreamingTrajectoryParts<Extkits extends ExtKits.Any> =
+  | StreamingSession.StreamingSessionParts<Extkits>
+  | Trajectory.SessionPart<Extkits["session"]>;
 
 export type StreamingTrajectoryPartsEncoded =
-  | Trajectory.TrajectoryPartsEncoded
-  | StreamingSession.StreamingResponsePartEncoded;
+  | StreamingSession.StreamingSessionPartsEncoded
+  | Trajectory.SessionPartEncoded;
 
-export type StreamingTrajectoryPartsDecodingServices<Extkits extends Extkits.Any> =
+export type StreamingTrajectoryPartsDecodingServices<Extkits extends ExtKits.Any> =
   Trajectory.TrajectoryDecodingServices<Extkits>;
 
-export type StreamingTrajectoryPartsEncodingServices<Extkits extends Extkits.Any> =
+export type StreamingTrajectoryPartsEncodingServices<Extkits extends ExtKits.Any> =
   Trajectory.TrajectoryEncodingServices<Extkits>;
 
-export const StreamingTrajectoryParts = <Extkits extends Extkits.Any>(
+export const StreamingTrajectoryParts = <Extkits extends ExtKits.Any>(
   extkits: Extkits,
 ): Schema.Codec<
   StreamingTrajectoryParts<Extkits>,
@@ -28,8 +28,8 @@ export const StreamingTrajectoryParts = <Extkits extends Extkits.Any>(
   StreamingTrajectoryPartsEncodingServices<Extkits>
 > =>
   Schema.Union([
-    Trajectory.TrajectoryParts(extkits),
-    StreamingSession.StreamingResponsePart<Extkits["response"]>(extkits.response),
+    StreamingSession.StreamingSessionParts(extkits),
+    Trajectory.SessionPart<Extkits["session"]>(extkits),
   ]) satisfies Schema.Codec<
     StreamingTrajectoryParts<Extkits>,
     StreamingTrajectoryPartsEncoded,
@@ -37,12 +37,12 @@ export const StreamingTrajectoryParts = <Extkits extends Extkits.Any>(
     StreamingTrajectoryPartsEncodingServices<Extkits>
   >;
 
-export type StreamingTrajectory<Extkits extends Extkits.Any, E, R> = Stream.Stream<
+export type StreamingTrajectory<Extkits extends ExtKits.Any, E = never, R = never> = Stream.Stream<
   StreamingTrajectoryParts<Extkits>,
   E,
   R
 >;
 
-export const fold = <Extkits extends Extkits.Any, E, R>(
+export const fold = <Extkits extends ExtKits.Any, E, R>(
   stream: StreamingTrajectory<Extkits, E, R>,
 ): Trajectory.Trajectory<Extkits, E, R> => foldResponses(stream);
