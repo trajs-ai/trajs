@@ -1,10 +1,12 @@
-import type { EventExtension, Prompt, SessionFile } from "@trajs/core";
 import { Context, Effect, Effectable, Layer } from "effect";
 
+import type * as EventExtension from "#/EventExtension.ts";
 import type { Dependencies, DependencyServices } from "#/internal/service.ts";
 import type { PluginError } from "#/PluginError.ts";
+import type * as Prompt from "#/Prompt.ts";
+import type * as SessionFile from "#/SessionFile.ts";
 
-export const EventPluginTypeId = "~trajs/harness/EventPlugin";
+export const EventPluginTypeId = "~trajs/core/EventPlugin";
 
 export type MapHistory = (history: Prompt.Prompt) => Prompt.Prompt;
 

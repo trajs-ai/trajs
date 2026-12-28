@@ -1,10 +1,13 @@
-import { Tool, Toolkit, type ToolExtension, type ToolExtensionKit } from "@trajs/core";
 import { Context, Effect, Effectable, Layer } from "effect";
 
 import type { Dependencies, DependencyServices } from "#/internal/service.ts";
 import type { PluginError } from "#/PluginError.ts";
+import * as Tool from "#/Tool.ts";
+import type * as ToolExtension from "#/ToolExtension.ts";
+import type * as ToolExtensionKit from "#/ToolExtensionKit.ts";
+import * as Toolkit from "#/Toolkit.ts";
 
-export const ToolPluginTypeId = "~trajs/harness/ToolPlugin";
+export const ToolPluginTypeId = "~trajs/core/ToolPlugin";
 
 type ExtsOf<Produce extends ToolExtensionKit.Any> = Produce["exts"][keyof Produce["exts"]];
 

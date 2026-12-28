@@ -865,9 +865,6 @@ importers:
       '@trajs/env':
         specifier: workspace:*
         version: link:../../../env/packages/core
-      '@trajs/harness':
-        specifier: workspace:*
-        version: link:../../packages/core
       '@trajs/utils':
         specifier: workspace:*
         version: link:../../../packages/utils

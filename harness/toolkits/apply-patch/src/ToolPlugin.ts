@@ -1,6 +1,5 @@
-import { ToolExtension, ToolExtensionKit } from "@trajs/core";
+import { ToolExtension, ToolExtensionKit, ToolPlugin } from "@trajs/core";
 import { FileSystemEnv } from "@trajs/env";
-import * as ToolPlugin from "@trajs/harness/ToolPlugin";
 import { VersionedSchema } from "@trajs/utils";
 import { Effect, Result, Schema } from "effect";
 

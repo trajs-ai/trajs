@@ -44,7 +44,6 @@
     "@hyperlark/hyperlark": "catalog:",
     "@trajs/core": "workspace:*",
     "@trajs/env": "workspace:*",
-    "@trajs/harness": "workspace:*",
     "@trajs/utils": "workspace:*",
     "effect": "catalog:"
   },

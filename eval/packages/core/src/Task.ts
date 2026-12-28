@@ -1,12 +1,12 @@
 import type {
   ExtensionKits,
   MetricExtensionKit,
+  MetricPlugin,
   TrajectoryFile,
   TrajectoryError,
 } from "@trajs/core";
-import type * as Build from "@trajs/env/build";
-import type * as Harness from "@trajs/harness/Harness";
-import type * as MetricPlugin from "@trajs/harness/MetricPlugin";
+import type { Capability, Template } from "@trajs/env/build";
+import type { Harness } from "@trajs/harness";
 import { VersionedSchema } from "@trajs/utils";
 import { Context, Effect, Layer, Schema } from "effect";
 
@@ -29,7 +29,7 @@ export type Task<
   Pkg extends string,
   Id extends string,
   Grade extends VersionedSchema.Any,
-  C extends Build.Capability,
+  C extends Capability,
   Plugins extends ReadonlyArray<MetricPlugin.Any>,
   RunError = never,
   RunRequirements = never,
@@ -40,10 +40,10 @@ export type Task<
   packageName: Pkg;
   id: Id;
   metadata: TaskMetadata;
-  environment: Build.Template.Template<C>;
+  environment: Template.Template<C>;
   gradeSchema: Grade;
   metricPlugins: Plugins;
-  run: () => Effect.Effect<void, RunError, Harness.UnknownHarness | RunRequirements>;
+  run: () => Effect.Effect<void, RunError, Harness.Any | RunRequirements>;
   grader: (
     trajectory: TrajectoryFile.TrajectoryFile<ExtkitsOf<Plugins>>,
   ) => Effect.Effect<Schema.Schema.Type<Grade>, GradeError | TrajectoryError, GradeRequirements>;
@@ -53,7 +53,7 @@ export type Any = Task<
   string,
   string,
   VersionedSchema.Any,
-  Build.Capability,
+  Capability,
   ReadonlyArray<MetricPlugin.Any>,
   any,
   any,
@@ -65,7 +65,7 @@ export const make = <
   const Pkg extends string,
   const Id extends string,
   Grade extends VersionedSchema.Any,
-  C extends Build.Capability,
+  C extends Capability,
   const Plugins extends ReadonlyArray<MetricPlugin.Any>,
   RunError = never,
   RunRequirements = never,
@@ -86,10 +86,10 @@ export const make = <
   id: Id;
   name?: string;
   description?: string;
-  environment: Build.Template.Template<C>;
+  environment: Template.Template<C>;
   gradeSchema: Grade;
   metricPlugins: Plugins;
-  run: () => Effect.Effect<void, RunError, Harness.UnknownHarness | RunRequirements>;
+  run: () => Effect.Effect<void, RunError, Harness.Any | RunRequirements>;
   grader: (
     trajectory: TrajectoryFile.TrajectoryFile<ExtkitsOf<Plugins>>,
   ) => Effect.Effect<Schema.Schema.Type<Grade>, GradeError | TrajectoryError, GradeRequirements>;

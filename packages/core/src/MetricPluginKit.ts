@@ -1,7 +1,7 @@
-import { MetricExtensionKit } from "@trajs/core";
 import { Context, Effect, Effectable, Stream } from "effect";
 
-import * as MetricPlugin from "#/MetricPlugin.ts";
+import * as MetricExtensionKit from "#/MetricExtensionKit.ts";
+import type * as MetricPlugin from "#/MetricPlugin.ts";
 
 export type ProducerOf<Plugins extends MetricPlugin.Any> = MetricPlugin.MetricProducer<
   MergedProduce<Plugins>,

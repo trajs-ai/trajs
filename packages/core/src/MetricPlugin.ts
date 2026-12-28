@@ -1,17 +1,15 @@
-import {
-  Trajectory,
-  type ExtensionKits,
-  type MetricExtension,
-  type MetricExtensionKit,
-  type ProduceError,
-  type Session,
-  type TrajectoryError,
-} from "@trajs/core";
 import { Context, Effect, Effectable, Layer, Sink, Stream } from "effect";
 
+import type * as ExtensionKits from "#/ExtensionKits.ts";
 import type { Dependencies, DependencyServices } from "#/internal/service.ts";
+import type * as MetricExtension from "#/MetricExtension.ts";
+import type * as MetricExtensionKit from "#/MetricExtensionKit.ts";
+import type { ProduceError } from "#/produce/ProduceError.ts";
+import type * as Session from "#/Session.ts";
+import * as Trajectory from "#/Trajectory.ts";
+import type { TrajectoryError } from "#/TrajectoryError.ts";
 
-export const MetricPluginTypeId = "~trajs/harness/MetricPlugin";
+export const MetricPluginTypeId = "~trajs/core/MetricPlugin";
 
 export type MetricResult<
   Produce extends MetricExtensionKit.Any,

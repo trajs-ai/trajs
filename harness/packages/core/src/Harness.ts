@@ -1,27 +1,25 @@
 import {
   Cache,
+  type EventPluginKit,
   ExtensionKits,
+  type MetricPluginKit,
+  type PluginError,
+  PluginKits,
   ProduceError,
   Prompt,
   ResponseExtension,
   Session,
   SessionExtension,
+  type StreamingTrajectory,
   Trajectory,
   type TrajectoryFile,
   TrajectoryError,
   TrajectoryStore,
 } from "@trajs/core";
-import type { StreamingTrajectory } from "@trajs/core";
 import { Effect, Effectable, Schema, Stream } from "effect";
-import type * as KeyValueStore from "effect/persistence/KeyValueStore";
+import type { KeyValueStore } from "effect/persistence";
 
-import * as EventPlugin from "#/EventPlugin.ts";
-import * as EventPluginKit from "#/EventPluginKit.ts";
-import * as MetricPlugin from "#/MetricPlugin.ts";
-import * as MetricPluginKit from "#/MetricPluginKit.ts";
 import * as ModelRegistry from "#/ModelRegistry.ts";
-import type * as PluginError from "#/PluginError.ts";
-import * as PluginKits from "#/PluginKits.ts";
 
 export class HarnessMetadata extends Schema.Class<
   HarnessMetadata,
@@ -32,7 +30,7 @@ export class HarnessMetadata extends Schema.Class<
 }) {}
 
 export type HarnessError =
-  | PluginError.PluginError
+  | PluginError
   | ProduceError
   | TrajectoryError
   | TrajectoryStore.TrajectoryStoreError

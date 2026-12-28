@@ -1,11 +1,15 @@
-import type { Tool, ToolExtensionKit, Toolkit } from "@trajs/core";
+import {
+  type PluginError,
+  type Tool,
+  type ToolExtensionKit,
+  type Toolkit,
+  ToolPlugin,
+} from "@trajs/core";
 import { Context, Effect, Effectable, Layer, Option, Predicate, Schema, Stream } from "effect";
-import * as AiError from "effect/ai/AiError";
+import type { AiError } from "effect/ai";
 import { dual } from "effect/Function";
 
 import type { Dependencies, DependencyServices } from "#/internal/service.ts";
-import type { PluginError } from "#/PluginError.ts";
-import * as ToolPlugin from "#/ToolPlugin.ts";
 
 export const ToolRuntimeTypeId = "~trajs/harness/ToolRuntime";
 

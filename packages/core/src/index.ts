@@ -4,6 +4,10 @@ export * as EventExtension from "#/EventExtension.ts";
 
 export * as EventExtensionKit from "#/EventExtensionKit.ts";
 
+export * as EventPlugin from "#/EventPlugin.ts";
+
+export * as EventPluginKit from "#/EventPluginKit.ts";
+
 export * as Exchange from "#/Exchange.ts";
 
 export * as ExtensionKits from "#/ExtensionKits.ts";
@@ -11,6 +15,12 @@ export * as ExtensionKits from "#/ExtensionKits.ts";
 export * as MetricExtension from "#/MetricExtension.ts";
 
 export * as MetricExtensionKit from "#/MetricExtensionKit.ts";
+
+export * as MetricPlugin from "#/MetricPlugin.ts";
+
+export * as MetricPluginKit from "#/MetricPluginKit.ts";
+
+export * as PluginKits from "#/PluginKits.ts";
 
 export * as Produce from "#/produce/index.ts";
 
@@ -42,6 +52,8 @@ export * as ToolExtensionKit from "#/ToolExtensionKit.ts";
 
 export * as Toolkit from "#/Toolkit.ts";
 
+export * as ToolPlugin from "#/ToolPlugin.ts";
+
 export * as Trajectory from "#/Trajectory.ts";
 
 export * as TrajectoryFile from "#/TrajectoryFile.ts";
@@ -51,6 +63,8 @@ export * as TrajectoryStore from "#/TrajectoryStore.ts";
 export * as Transform from "#/transform/index.ts";
 
 export * as View from "#/view/index.ts";
+
+export * from "#/PluginError.ts";
 
 export * from "#/TrajectoryError.ts";
 
