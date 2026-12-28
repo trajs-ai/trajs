@@ -18,6 +18,9 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./E2BAlchemyBuildImage": "./src/E2BAlchemyBuildImage.ts",
+    "./E2BBuildImage": "./src/E2BBuildImage.ts",
+    "./E2BProcessEnv": "./src/E2BProcessEnv.ts",
     "./package.json": "./package.json",
     "./*": "./src/*.ts",
     "./internal/*": null,
@@ -26,6 +29,9 @@
   "publishConfig": {
     "exports": {
       ".": "./dist/index.mjs",
+      "./E2BAlchemyBuildImage": "./dist/E2BAlchemyBuildImage.mjs",
+      "./E2BBuildImage": "./dist/E2BBuildImage.mjs",
+      "./E2BProcessEnv": "./dist/E2BProcessEnv.mjs",
       "./package.json": "./package.json",
       "./*": "./dist/*.mjs",
       "./internal/*": null,
@@ -46,9 +52,23 @@
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@alchemy.run/e2b": "catalog:",
     "@types/node": "catalog:",
+    "alchemy": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
+  },
+  "peerDependencies": {
+    "@alchemy.run/e2b": "catalog:",
+    "alchemy": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "@alchemy.run/e2b": {
+      "optional": true
+    },
+    "alchemy": {
+      "optional": true
+    }
   }
 }

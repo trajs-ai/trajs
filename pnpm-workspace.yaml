@@ -62,6 +62,8 @@ catalog:
   isomorphic-git: 1.45.16
   ajv: 8.20.0
   ajv-formats: 3.0.1
+  "@alchemy.run/e2b": 2.0.0-beta.88
+  alchemy: 2.0.0-beta.88
 overrides:
   vite@*: "catalog:"
 publicHoistPattern:

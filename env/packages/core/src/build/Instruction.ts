@@ -79,11 +79,13 @@ export const requirements = (instruction: Instruction): ReadonlyArray<Capability
       ...(mounts ?? []).flatMap(mountRequirements),
       ...(network === undefined ? [] : networkRequirements(network)),
     ],
-    Copy: ({ from, chown, chmod, link }) => [
+    Copy: ({ from, chown, chmod, link, exclude, parents }) => [
       ...(from === undefined ? [] : requirement("copy.from")),
       ...(chown === undefined ? [] : requirement("copy.chown")),
       ...(chmod === undefined ? [] : requirement("copy.chmod")),
       ...(link === true ? requirement("copy.link") : []),
+      ...(exclude === undefined ? [] : requirement("copy.exclude")),
+      ...(parents === true ? requirement("copy.parents") : []),
     ],
     Env: () => requirement("env.persist"),
     Workdir: () => [],

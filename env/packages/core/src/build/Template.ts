@@ -61,7 +61,9 @@ type CopyNeeds<O> =
   | (O extends { readonly from: string } ? "copy.from" : never)
   | (O extends { readonly chown: string } ? "copy.chown" : never)
   | (O extends { readonly chmod: string } ? "copy.chmod" : never)
-  | (O extends { readonly link: true } ? "copy.link" : never);
+  | (O extends { readonly link: true } ? "copy.link" : never)
+  | (O extends { readonly exclude: ReadonlyArray<string> } ? "copy.exclude" : never)
+  | (O extends { readonly parents: true } ? "copy.parents" : never);
 
 export const make = <N extends Capability = never>(
   image: string,
