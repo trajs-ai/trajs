@@ -19,7 +19,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./E2BAlchemyBuildImage": "./src/E2BAlchemyBuildImage.ts",
+    "./E2BAlchemyCreateSandbox": "./src/E2BAlchemyCreateSandbox.ts",
     "./E2BBuildImage": "./src/E2BBuildImage.ts",
+    "./E2BCreateSandbox": "./src/E2BCreateSandbox.ts",
     "./E2BProcessEnv": "./src/E2BProcessEnv.ts",
     "./package.json": "./package.json",
     "./*": "./src/*.ts",
@@ -30,7 +32,9 @@
     "exports": {
       ".": "./dist/index.mjs",
       "./E2BAlchemyBuildImage": "./dist/E2BAlchemyBuildImage.mjs",
+      "./E2BAlchemyCreateSandbox": "./dist/E2BAlchemyCreateSandbox.mjs",
       "./E2BBuildImage": "./dist/E2BBuildImage.mjs",
+      "./E2BCreateSandbox": "./dist/E2BCreateSandbox.mjs",
       "./E2BProcessEnv": "./dist/E2BProcessEnv.mjs",
       "./package.json": "./package.json",
       "./*": "./dist/*.mjs",

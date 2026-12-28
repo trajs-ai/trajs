@@ -3,9 +3,9 @@ import { Template as AlchemyTemplate, type TemplateFile } from "@alchemy.run/e2b
 import { BuildError, Resources, Snapshot, Template } from "@trajs/env/build";
 import { BuildImage } from "@trajs/env/platform";
 import type { RuntimeContext } from "alchemy/RuntimeContext";
-import { Array, Effect, Layer, Path, Predicate } from "effect";
+import { Array, Effect, Path, Predicate, type Types } from "effect";
 
-import { buildOptions, capabilities } from "#/internal/build-image.ts";
+import { buildOptions, capabilities, checkSource, errorOf } from "#/internal/build-image.ts";
 
 type Capability = (typeof capabilities)[number];
 
@@ -16,16 +16,16 @@ interface Source extends Pick<BuildOptions, "context" | "ignore"> {
   readonly dest: string;
 }
 
+type PrepareFiles<R> = (source: Source) => Effect.Effect<ReadonlyArray<TemplateFile>, Error, R>;
+
 interface Options<R> {
-  readonly files?:
-    | ((source: Source) => Effect.Effect<ReadonlyArray<TemplateFile>, Error, R>)
-    | undefined;
+  readonly files?: PrepareFiles<R> | undefined;
   readonly strict?: boolean | undefined;
 }
 
 const steps = <R>(
   { image, instructions }: Template.Template<Capability>,
-  prepare: Options<R>["files"],
+  prepare: PrepareFiles<R> | undefined,
   { context, ignore }: BuildOptions,
 ) =>
   Effect.gen(function* () {
@@ -55,15 +55,7 @@ const steps = <R>(
 
       const { src, dest } = instruction;
 
-      for (const file of src) {
-        const relative = path.normalize(file);
-
-        if (path.isAbsolute(file) || relative === ".." || relative.startsWith("../")) {
-          return yield* BuildError.failed(
-            `E2B COPY source must be inside the build context: ${file}`,
-          );
-        }
-      }
+      for (const file of src) yield* checkSource(path, file);
 
       const entries = yield* prepare({ src, dest, context, ignore });
 
@@ -94,7 +86,7 @@ export const template = <const Id extends string, R = never>(
 
       if (Array.isArrayNonEmpty(missing)) return yield* BuildError.unsupported(missing);
 
-      const settings = yield* buildOptions(source.start, options, { strict: options.strict });
+      const settings = yield* buildOptions(source.start, options, options.strict);
 
       const input = source.instructions.some(Predicate.isTagged("Copy"))
         ? yield* steps(source, options.files, options)
@@ -104,24 +96,22 @@ export const template = <const Id extends string, R = never>(
     }).pipe(Effect.orDie),
   );
 
-interface LayerOptions<Name extends string, R> extends Options<R> {
-  readonly name: string;
-  readonly role?: BuildImage.Role<Name> | undefined;
-}
-
-export function layer<const Name extends string = typeof BuildImage.DefaultRole.name, R = never>(
-  options: LayerOptions<Name, R>,
-): Layer.Layer<BuildImage.Identifier<Name, Capability>, never, CreateTemplate | RuntimeContext | R>;
-export function layer<R>(options: LayerOptions<string, R>) {
-  return Effect.gen(function* () {
+export const platform = <R = never>(
+  options: Options<R> & { readonly name: string },
+): Effect.Effect<
+  BuildImage.Platform<typeof capabilities>,
+  never,
+  CreateTemplate | RuntimeContext | Types.NoInfer<R>
+> =>
+  Effect.gen(function* () {
     const client = yield* CreateTemplate();
     const context = yield* Effect.context<RuntimeContext | R>();
 
-    const platform = BuildImage.Platform({
+    return BuildImage.Platform({
       capabilities,
       build: (source, settings = {}) =>
         Effect.gen(function* () {
-          const config = yield* buildOptions(source.start, settings, { strict: options.strict });
+          const config = yield* buildOptions(source.start, settings, options.strict);
           const input = yield* steps(source, options.files, settings);
 
           const { templateId, buildId } = yield* client.build({
@@ -131,14 +121,6 @@ export function layer<R>(options: LayerOptions<string, R>) {
           });
 
           return Snapshot.make(`${templateId}:${buildId}`);
-        }).pipe(
-          Effect.provideContext(context),
-          Effect.mapError((error) =>
-            error instanceof BuildError ? error : BuildError.failed(error.message),
-          ),
-        ),
+        }).pipe(Effect.provideContext(context), Effect.mapError(errorOf)),
     });
-
-    return BuildImage.layer(options.role ?? BuildImage.DefaultRole, platform);
-  }).pipe(Layer.unwrap);
-}
+  });
