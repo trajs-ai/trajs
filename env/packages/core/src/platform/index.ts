@@ -1,3 +1,3 @@
-export * as ImagePlatform from "#/platform/ImagePlatform.ts";
+export * as BuildImage from "#/platform/BuildImage.ts";
 
-export * as SandboxPlatform from "#/platform/SandboxPlatform.ts";
+export * as CreateSandbox from "#/platform/CreateSandbox.ts";

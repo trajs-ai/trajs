@@ -1,11 +1,25 @@
-import { Array, Context, Data, Effect, Layer, Types } from "effect";
+import { Array, Context, Effect, Layer, Types } from "effect";
 
+import { BuildError } from "#/build/BuildError.ts";
 import type { Capability } from "#/build/Capability.ts";
-import * as Network from "#/build/Network.ts";
 import * as Resources from "#/build/Resources.ts";
 import type { Snapshot } from "#/build/Snapshot.ts";
+import * as Template from "#/build/Template.ts";
 
-const RoleTypeId: unique symbol = Symbol("@trajs/env/platform/Sandbox/Role");
+export interface BuildOptions<C extends Capability = Capability> {
+  readonly tag?: string | undefined;
+  readonly context?: string | undefined;
+  readonly ignore?: ReadonlyArray<string> | undefined;
+  readonly registry?: Registry | undefined;
+  readonly resources?: Resources.Resources<Extract<C, Resources.Capability>> | undefined;
+}
+
+export interface Registry {
+  readonly username: string;
+  readonly password: string;
+}
+
+const RoleTypeId: unique symbol = Symbol("@trajs/env/platform/Image/Role");
 
 export interface Role<Name extends string> {
   readonly [RoleTypeId]: Name;
@@ -19,30 +33,18 @@ export interface Identifier<Name extends string, C extends Capability> {
   readonly [CapabilitiesTypeId]: C;
 }
 
-export interface CreateOptions<C extends Capability> {
-  readonly resources?: Resources.Resources<Extract<C, Resources.Capability>>;
-  readonly network?: Network.Network<Extract<C, Network.Capability>>;
+export interface Image<C extends Capability> {
+  readonly build: <T extends C>(
+    template: Template.Template<T>,
+    options?: BuildOptions<C>,
+  ) => Effect.Effect<Snapshot, BuildError>;
 }
 
-export interface Sandbox<C extends Capability> {
-  readonly create: (
-    snapshot: Snapshot,
-  ) => (options: CreateOptions<C>) => Effect.Effect<string, Error>;
-}
-
-export interface Platform<Cs extends ReadonlyArray<Capability>> extends Sandbox<Cs[number]> {
+export interface Platform<Cs extends ReadonlyArray<Capability>> extends Image<Cs[number]> {
   readonly capabilities: Cs;
 }
 
-export class Unsupported extends Data.TaggedError("SandboxPlatformUnsupported")<{
-  readonly missing: ReadonlyArray<Capability>;
-}> {
-  override get message(): string {
-    return "The sandbox platform lacks " + this.missing.join(", ") + ".";
-  }
-}
-
-const keyOf = (name: string): string => "@trajs/env/platform/Sandbox/" + encodeURIComponent(name);
+const keyOf = (name: string): string => "@trajs/env/platform/Image/" + encodeURIComponent(name);
 
 export const role = <const Name extends string>(name: Name): Role<Name> => ({
   [RoleTypeId]: name,
@@ -51,20 +53,20 @@ export const role = <const Name extends string>(name: Name): Role<Name> => ({
 
 export const DefaultRole = role("Default");
 
-export const Service = <
+export const BuildImage = <
   const Name extends string = typeof DefaultRole.name,
   const Cs extends ReadonlyArray<Capability> = [],
 >(
   // SAFETY: The default role is used only when the caller leaves the role generic at its default.
   role: Role<Name> = DefaultRole as Role<Name>,
   ..._capabilities: Cs
-): Context.Key<Identifier<Name, Cs[number]>, Sandbox<Cs[number]>> =>
-  Context.Service<Identifier<Name, Cs[number]>, Sandbox<Cs[number]>>(keyOf(role.name));
+): Context.Key<Identifier<Name, Cs[number]>, Image<Cs[number]>> =>
+  Context.Service<Identifier<Name, Cs[number]>, Image<Cs[number]>>(keyOf(role.name));
 
 export const Platform = <const Cs extends ReadonlyArray<Capability>>(
   options: Readonly<{
     capabilities: Cs;
-    create: Sandbox<Types.NoInfer<Cs[number]>>["create"];
+    build: Image<Types.NoInfer<Cs[number]>>["build"];
   }>,
 ): Platform<Cs> => options;
 
@@ -72,11 +74,11 @@ const makeLayer = <const Name extends string, const Cs extends ReadonlyArray<Cap
   role: Role<Name>,
   platform: Platform<Cs>,
 ): Layer.Layer<Identifier<Name, Cs[number]>, never, never> =>
-  Layer.succeed(Service(role, ...platform.capabilities), {
-    create: (snapshot) => (options) => {
+  Layer.succeed(BuildImage(role, ...platform.capabilities), {
+    build: (template, options) => {
       const required = [
-        ...(options.resources === undefined ? [] : Resources.requirements(options.resources)),
-        ...(options.network === undefined ? [] : Network.requirements(options.network)),
+        ...Template.requirements(template),
+        ...(options?.resources === undefined ? [] : Resources.requirements(options.resources)),
       ];
 
       const missing = required.filter(
@@ -84,8 +86,8 @@ const makeLayer = <const Name extends string, const Cs extends ReadonlyArray<Cap
       );
 
       return Array.isArrayNonEmpty(missing)
-        ? Effect.fail(new Unsupported({ missing }))
-        : platform.create(snapshot)(options);
+        ? Effect.fail(BuildError.unsupported(missing))
+        : platform.build(template, options);
     },
   });
 

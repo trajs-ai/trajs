@@ -4,7 +4,7 @@ import { expect, test } from "vite-plus/test";
 import * as Mount from "#/build/Mount.ts";
 import { Snapshot } from "#/build/Snapshot.ts";
 import * as Template from "#/build/Template.ts";
-import * as ImagePlatform from "#/platform/ImagePlatform.ts";
+import * as BuildImage from "#/platform/BuildImage.ts";
 
 test("renders every instruction in order, then the start command", () => {
   const containerfile = Template.make("ubuntu:24.04").pipe(
@@ -114,7 +114,7 @@ test("keeps readiness on the template without requiring it from the image platfo
 
   let start: typeof ready.start | undefined;
 
-  const platform = ImagePlatform.Platform({
+  const platform = BuildImage.Platform({
     capabilities: [],
     build: (template) => {
       start = template.start;
@@ -124,9 +124,9 @@ test("keeps readiness on the template without requiring it from the image platfo
   });
 
   const snapshot = await Effect.runPromise(
-    ImagePlatform.Service().pipe(
+    BuildImage.BuildImage().pipe(
       Effect.flatMap((image) => image.build(ready)),
-      Effect.provide(ImagePlatform.layer(platform)),
+      Effect.provide(BuildImage.layer(platform)),
     ),
   );
 
@@ -159,13 +159,13 @@ test("builds ready probes for common readiness checks", async () => {
   });
   expect(Template.waitForTimeout(10)).toEqual({ cmd: ["sleep", "10"] });
 
-  const platform = ImagePlatform.Platform({
+  const platform = BuildImage.Platform({
     capabilities: [],
     build: () => Effect.succeed(Snapshot.make("example:v1")),
   });
 
   const snapshot = await Effect.runPromise(
-    ImagePlatform.Service().pipe(
+    BuildImage.BuildImage().pipe(
       Effect.flatMap((image) =>
         image.build(
           Template.make("alpine:latest").pipe(
@@ -173,7 +173,7 @@ test("builds ready probes for common readiness checks", async () => {
           ),
         ),
       ),
-      Effect.provide(ImagePlatform.layer(platform)),
+      Effect.provide(BuildImage.layer(platform)),
     ),
   );
 
@@ -206,7 +206,7 @@ test("quotes an interpolated value that carries a quote", () => {
 });
 
 test("refuses a template the image platform lacks capabilities for", async () => {
-  const platform = ImagePlatform.Platform({
+  const platform = BuildImage.Platform({
     capabilities: [],
     build: () => Effect.die(new Error("the backend ran")),
   });
@@ -220,9 +220,9 @@ test("refuses a template the image platform lacks capabilities for", async () =>
 
   const error = await Effect.runPromise(
     Effect.flip(
-      ImagePlatform.Service().pipe(
+      BuildImage.BuildImage().pipe(
         Effect.flatMap((image) => image.build(decoded)),
-        Effect.provide(ImagePlatform.layer(platform)),
+        Effect.provide(BuildImage.layer(platform)),
       ),
     ),
   );
@@ -232,7 +232,7 @@ test("refuses a template the image platform lacks capabilities for", async () =>
 });
 
 test("builds a template the image platform is capable of", async () => {
-  const platform = ImagePlatform.Platform({
+  const platform = BuildImage.Platform({
     capabilities: ["copy.chmod"],
     build: (template) => Effect.succeed(Snapshot.make(`${template.image}:v1`)),
   });
@@ -242,9 +242,9 @@ test("builds a template the image platform is capable of", async () => {
   );
 
   const snapshot = await Effect.runPromise(
-    ImagePlatform.Service(ImagePlatform.DefaultRole, "copy.chmod").pipe(
+    BuildImage.BuildImage(BuildImage.DefaultRole, "copy.chmod").pipe(
       Effect.flatMap((image) => image.build(template)),
-      Effect.provide(ImagePlatform.layer(platform)),
+      Effect.provide(BuildImage.layer(platform)),
     ),
   );
 
