@@ -492,13 +492,13 @@ export type ResponseEncoded =
   | BaseResponseMetadataPartEncoded
   | BaseFinishPartEncoded;
 
-export type ResponseDecodingServices<RespExts extends Record<string, Any>> = NonNullable<
-  RespExts[keyof RespExts]["response"][ResponseExtensionKind]
->["DecodingServices"];
+export type ResponseDecodingServices<RespExts extends Record<string, Any>> = {
+  [Kind in ResponseExtensionKind]: Schema.Struct.DecodingServices<ExtensionFields<RespExts, Kind>>;
+}[ResponseExtensionKind];
 
-export type ResponseEncodingServices<RespExts extends Record<string, Any>> = NonNullable<
-  RespExts[keyof RespExts]["response"][ResponseExtensionKind]
->["EncodingServices"];
+export type ResponseEncodingServices<RespExts extends Record<string, Any>> = {
+  [Kind in ResponseExtensionKind]: Schema.Struct.EncodingServices<ExtensionFields<RespExts, Kind>>;
+}[ResponseExtensionKind];
 
 export const Response = <
   ToolExts extends Record<string, ToolExtension.Any>,

@@ -28,7 +28,9 @@ export type Any = ExtensionKits<
 >;
 
 export type EventExtensionKitOf<Extkits> =
-  Extkits extends ExtensionKits<any, infer Kit extends EventExtensionKit.Any, any> ? Kit : never;
+  Extkits extends ExtensionKits<any, infer Kit extends EventExtensionKit.Any, any, any, any>
+    ? Kit
+    : never;
 
 export type EventExtensionOf<
   Extkits,

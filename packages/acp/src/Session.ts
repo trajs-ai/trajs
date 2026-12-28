@@ -1,8 +1,18 @@
-import { EventExtension, EventExtensionKit } from "@trajs/core";
+import type {
+  AvailableCommand,
+  AvailableCommandInput,
+  ContentBlock,
+} from "@agentclientprotocol/sdk/experimental/v2/unstable";
+import {
+  EventExtension,
+  EventExtensionKit,
+  ResponseExtension,
+  ResponseExtensionKit,
+} from "@trajs/core";
 import { VersionedSchema } from "@trajs/utils";
 import { Schema } from "effect";
 
-const packageName = "@trajs/acp";
+const packageName = "@trajs/acp" as const;
 
 const _version = Schema.tag("2");
 
@@ -66,15 +76,32 @@ const ResourceContent = Schema.Struct({
   _meta: Meta,
 });
 
-const content = Schema.Union([
+const SkillReference = Schema.Struct({
+  type: Schema.tag("skill"),
+  name: Schema.String,
+  _meta: Meta,
+});
+
+const knownContent = Schema.Union([
   TextContent,
   ImageContent,
   AudioContent,
   ResourceLinkContent,
   ResourceContent,
+  SkillReference,
+]).pipe(Schema.toTaggedUnion("type"));
+
+type UnknownContent = Exclude<ContentBlock, { type: (typeof knownContent.Type)["type"] }>;
+
+const variant = Schema.StructWithRest(Schema.Struct({ type: Schema.String }), [
+  Schema.Record(Schema.String, Schema.Unknown),
 ]);
 
-const contentBlock = Schema.suspend(() => content);
+const UnknownContent = variant.pipe(
+  Schema.refine((block): block is UnknownContent => !Object.hasOwn(knownContent.cases, block.type)),
+);
+
+const contentBlock = Schema.Union([...knownContent.members, UnknownContent]);
 
 const backgroundWork = Schema.Union([
   Schema.Struct({
@@ -103,6 +130,20 @@ const state = Schema.Union([
   Schema.Struct({
     state: Schema.tag("idle"),
     stopReason: Schema.String.pipe(Schema.NullOr, Schema.optional),
+    error: Schema.Struct({
+      code: Schema.Int,
+      message: Schema.String,
+      data: Schema.optional(Schema.Unknown),
+    }).pipe(Schema.NullOr, Schema.optional),
+    usage: Schema.Struct({
+      totalTokens: Schema.Natural,
+      inputTokens: Schema.Natural,
+      outputTokens: Schema.Natural,
+      thoughtTokens: Schema.Natural.pipe(Schema.NullOr, Schema.optional),
+      cachedReadTokens: Schema.Natural.pipe(Schema.NullOr, Schema.optional),
+      cachedWriteTokens: Schema.Natural.pipe(Schema.NullOr, Schema.optional),
+      _meta: Meta,
+    }).pipe(Schema.NullOr, Schema.optional),
     background: Schema.Array(backgroundWork).pipe(Schema.NullOr, Schema.optional),
     _meta: Meta,
   }),
@@ -130,21 +171,73 @@ const extension = <const Id extends string, const Fields extends Schema.Struct.F
     dataSchema: Schema.Struct({ ...fields, _version }).pipe(VersionedSchema.make),
   });
 
-export const UserMessage = extension("user_message", "A user message in the session.", {
+const message = {
   messageId: Schema.String,
   content: Schema.Array(contentBlock).pipe(Schema.NullOr, Schema.optional),
   _meta: Meta,
-});
+};
+
+const chunk = {
+  content: contentBlock,
+  _meta: Meta,
+};
+
+const messageChunk = { messageId: Schema.String, ...chunk };
+
+const responseMessage = Schema.Struct({
+  ...message,
+  chunks: Schema.Struct(chunk).pipe(Schema.Array, Schema.optional),
+  _version,
+}).pipe(VersionedSchema.make);
+
+export const responseKit = ResponseExtensionKit.make(
+  ResponseExtension.make({
+    packageName,
+    id: "agent_message",
+    response: { text: responseMessage, file: responseMessage },
+  }),
+  ResponseExtension.make({
+    packageName,
+    id: "agent_thought",
+    response: { reasoning: responseMessage, file: responseMessage },
+  }),
+);
+
+export const UserMessage = extension("user_message", "A user message in the session.", message);
+
+const UserMessageChunk = extension(
+  "user_message_chunk",
+  "Content block appended to a user message.",
+  messageChunk,
+);
 
 export const SessionMessage = extension("session_message", "An inter-session message.", {
-  messageId: Schema.String,
+  ...message,
   senderSessionId: Schema.String.pipe(Schema.NullOr, Schema.optional),
   recipientSessionId: Schema.String.pipe(Schema.NullOr, Schema.optional),
   senderMessageId: Schema.String.pipe(Schema.NullOr, Schema.optional),
   recipientMessageId: Schema.String.pipe(Schema.NullOr, Schema.optional),
-  content: Schema.Array(contentBlock).pipe(Schema.NullOr, Schema.optional),
-  _meta: Meta,
 });
+
+const SessionMessageChunk = extension(
+  "session_message_chunk",
+  "Content block appended to an inter-session message.",
+  messageChunk,
+);
+
+const PromptSuggestionsUpdate = extension(
+  "prompt_suggestions_update",
+  "Replacement of the session's prompt suggestions.",
+  {
+    suggestions: Schema.Array(
+      Schema.Struct({
+        prompt: Schema.NonEmptyArray(contentBlock),
+        _meta: Meta,
+      }),
+    ),
+    _meta: Meta,
+  },
+);
 
 export const StateUpdate = extension(
   "state_update",
@@ -189,22 +282,53 @@ export const PlanRemoved = extension(
   },
 );
 
+type UnknownCommandInput = Exclude<AvailableCommandInput, { type: "text" }>;
+
+const commandInput = Schema.Union([
+  Schema.Struct({
+    type: Schema.tag("text"),
+    hint: Schema.String,
+    _meta: Meta,
+  }),
+  variant.pipe(Schema.refine((input): input is UnknownCommandInput => input.type !== "text")),
+]);
+
+const commandFields = {
+  name: Schema.String,
+  description: Schema.String,
+};
+
+const knownCommand = Schema.Union([
+  Schema.Struct({
+    type: Schema.tag("command"),
+    ...commandFields,
+    input: commandInput.pipe(Schema.NullOr, Schema.optional),
+    _meta: Meta,
+  }),
+  Schema.Struct({
+    type: Schema.tag("skill"),
+    ...commandFields,
+    path: Schema.String.pipe(Schema.NullOr, Schema.optional),
+    _meta: Meta,
+  }),
+]).pipe(Schema.toTaggedUnion("type"));
+
+type UnknownCommand = Exclude<AvailableCommand, { type: (typeof knownCommand.Type)["type"] }>;
+
+const UnknownCommand = Schema.StructWithRest(
+  Schema.Struct({ type: Schema.String, ...commandFields }),
+  [Schema.Record(Schema.String, Schema.Unknown)],
+).pipe(
+  Schema.refine(
+    (command): command is UnknownCommand => !Object.hasOwn(knownCommand.cases, command.type),
+  ),
+);
+
 export const AvailableCommandsUpdate = extension(
   "available_commands_update",
   "Available commands ready or changed.",
   {
-    availableCommands: Schema.Array(
-      Schema.Struct({
-        name: Schema.String,
-        description: Schema.String,
-        input: Schema.Struct({
-          type: Schema.String,
-          hint: Schema.optionalKey(Schema.String),
-          _meta: Meta,
-        }).pipe(Schema.NullOr, Schema.optional),
-        _meta: Meta,
-      }),
-    ),
+    availableCommands: Schema.Array(Schema.Union([...knownCommand.members, UnknownCommand])),
     _meta: Meta,
   },
 );
@@ -336,7 +460,10 @@ export const SubagentUpdate = extension(
 
 export const kit = EventExtensionKit.make(
   UserMessage,
+  UserMessageChunk,
   SessionMessage,
+  SessionMessageChunk,
+  PromptSuggestionsUpdate,
   StateUpdate,
   PlanUpdate,
   PlanRemoved,
