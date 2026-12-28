@@ -1,22 +1,23 @@
-import { type Cause, Effect, Predicate, Queue, Semaphore, Stream } from "effect";
+import { type Cause, Effect, Predicate, Queue, Scope, Semaphore, Stream } from "effect";
 
 import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as Attach from "#/internal/attach.ts";
-import type * as MetricExtensionKit from "#/MetricExtensionKit.ts";
+import type * as MetricPlugin from "#/MetricPlugin.ts";
 import * as Session from "#/Session.ts";
 import * as SessionExtension from "#/SessionExtension.ts";
 import * as StreamingTrajectory from "#/StreamingTrajectory.ts";
 import * as Trajectory from "#/Trajectory.ts";
 
-import type * as MetricProducerKit from "./MetricProducerKit.ts";
 import { ProduceError } from "./ProduceError.ts";
 import * as SessionQueue from "./SessionQueue.ts";
 
-export interface TrajectoryProduceStream<
+export interface TrajectoryDequeue<
   Extkits extends ExtensionKits.Any,
   E = never,
-  R = never,
-> extends StreamingTrajectory.StreamingTrajectory<Extkits, E | ProduceError, R> {
+> extends Queue.Dequeue<
+  StreamingTrajectory.StreamingTrajectoryParts<Extkits>,
+  E | ProduceError | Cause.Done
+> {
   forkSession: (
     sessionId?: number,
   ) => Effect.Effect<SessionQueue.SessionEnqueue<Extkits>, ProduceError>;
@@ -60,7 +61,7 @@ const trackContent = <Extkits extends ExtensionKits.Any>(content: Set<string>) =
 
 export const make = <Extkits extends ExtensionKits.Any>(
   extkits: Extkits,
-): Effect.Effect<TrajectoryProduceStream<Extkits>> =>
+): Effect.Effect<TrajectoryDequeue<Extkits>, never, Scope.Scope> =>
   Effect.gen(function* () {
     const registry = yield* Queue.unbounded<
       StreamingTrajectory.StreamingTrajectory<Extkits, ProduceError>,
@@ -120,7 +121,7 @@ export const make = <Extkits extends ExtensionKits.Any>(
         return queue;
       }).pipe(Effect.uninterruptible);
 
-    const forkSession: TrajectoryProduceStream<Extkits>["forkSession"] = (
+    const forkSession: TrajectoryDequeue<Extkits>["forkSession"] = (
       id = SessionExtension.mainSessionId,
     ) =>
       Effect.gen(function* () {
@@ -134,7 +135,7 @@ export const make = <Extkits extends ExtensionKits.Any>(
         return yield* register(main.make({ id, extensions: {} }));
       }).pipe(withPermit);
 
-    const forkFromPart: TrajectoryProduceStream<Extkits>["forkFromPart"] = (fork) =>
+    const forkFromPart: TrajectoryDequeue<Extkits>["forkFromPart"] = (fork) =>
       Effect.gen(function* () {
         if (ended) return yield* ProduceError.ended();
 
@@ -149,21 +150,28 @@ export const make = <Extkits extends ExtensionKits.Any>(
       Stream.ensuring(close),
     );
 
-    return Object.assign(stream, { forkSession, forkFromPart, end });
+    const dequeue = yield* Stream.toQueue(stream, { capacity: "unbounded" });
+
+    return Object.assign(dequeue, { forkSession, forkFromPart, end });
   });
 
 export const produceMetrics =
-  <MetricExtkit extends MetricExtensionKit.Any, R>(
-    producerKit: MetricProducerKit.MetricProducerKit<MetricExtkit, R>,
-  ) =>
+  <Plugin extends MetricPlugin.Any>(plugin: Plugin) =>
   <Extkits extends ExtensionKits.Any>(
-    stream: TrajectoryProduceStream<Extkits>,
-  ): TrajectoryProduceStream<Extkits, never, R> => {
-    const metricPart = Session.MetricPart<MetricExtkit>({ metric: producerKit.produce });
+    stream: TrajectoryDequeue<Extkits>,
+  ): Effect.Effect<
+    TrajectoryDequeue<Extkits, MetricPlugin.MetricError>,
+    MetricPlugin.MetricError,
+    MetricPlugin.RequirementOf<Plugin> | Scope.Scope
+  > => {
+    const metricPart = Session.MetricPart<Plugin["produce"]>({ metric: plugin.produce });
 
-    const output = Effect.gen(function* () {
-      const producer = yield* producerKit.asEffect();
-      const [trajectory, input] = yield* stream.pipe(Stream.broadcastN({ n: 2, capacity: 16 }));
+    return Effect.gen(function* () {
+      const producer = yield* plugin;
+
+      const [trajectory, input] = yield* Stream.fromQueue(stream).pipe(
+        Stream.broadcastN({ n: 2, capacity: 16 }),
+      );
 
       const metrics = input.pipe(
         StreamingTrajectory.fold,
@@ -174,12 +182,18 @@ export const produceMetrics =
         ),
       );
 
-      return trajectory.pipe(Stream.merge(metrics));
-    }).pipe(Stream.unwrap);
+      const output: StreamingTrajectory.StreamingTrajectory<
+        Extkits,
+        MetricPlugin.MetricError,
+        MetricPlugin.DependenciesOf<Plugin>
+      > = trajectory.pipe(Stream.merge(metrics));
 
-    return Object.assign(output, {
-      forkSession: stream.forkSession,
-      forkFromPart: stream.forkFromPart,
-      end: stream.end,
+      const dequeue = yield* Stream.toQueue(output, { capacity: "unbounded" });
+
+      return Object.assign(dequeue, {
+        forkSession: stream.forkSession,
+        forkFromPart: stream.forkFromPart,
+        end: stream.end,
+      });
     });
   };
