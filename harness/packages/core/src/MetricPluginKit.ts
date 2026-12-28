@@ -1,71 +1,42 @@
 import { MetricExtensionKit } from "@trajs/core";
 import { Context, Effect, Effectable, Stream } from "effect";
-import { dual } from "effect/Function";
 
 import * as MetricPlugin from "#/MetricPlugin.ts";
 
-export type Any = MetricPluginKit<MetricExtensionKit.Any, any>;
+export type ProducerOf<Plugins extends MetricPlugin.Any> = MetricPlugin.MetricProducer<
+  MergedProduce<Plugins>,
+  DependenciesOf<Plugins>
+>;
 
 export type RequirementsOf<Plugins extends MetricPlugin.Any> = MetricPlugin.RequirementOf<Plugins>;
 
 export type DependenciesOf<Plugins extends MetricPlugin.Any> = MetricPlugin.DependenciesOf<Plugins>;
 
-export type ProducerOf<
-  Produce extends MetricExtensionKit.Any,
-  Plugins extends MetricPlugin.Any,
-> = MetricPlugin.MetricProducer<
-  Produce,
-  MetricPlugin.MetricResult<Produce>,
-  DependenciesOf<Plugins>
+export type Any = MetricPluginKit<MetricPlugin.Any>;
+
+type MergedProduce<Plugins extends MetricPlugin.Any> = MetricExtensionKit.Merged<
+  readonly [MetricPlugin.ProduceOf<Plugins>]
 >;
 
-type MergedPluginProduce<Plugins extends ReadonlyArray<MetricPlugin.Any>> =
-  MetricExtensionKit.Merged<{
-    readonly [Index in keyof Plugins]: MetricPlugin.ProduceOf<Plugins[Index]>;
-  }>;
-
-type Producing = { readonly produce: MetricExtensionKit.Any };
-
-type MergedProduce<Entries extends ReadonlyArray<Producing>> = MetricExtensionKit.Merged<{
-  readonly [Index in keyof Entries]: Entries[Index]["produce"];
-}>;
-
-type PluginsOfKit<Kit> =
-  Kit extends MetricPluginKit<MetricExtensionKit.Any, infer Plugins> ? Plugins : never;
-
-type MergedPlugins<Kits extends ReadonlyArray<Any>> = PluginsOfKit<Kits[number]>;
-
-export class MetricPluginKit<
-  Produce extends MetricExtensionKit.Any = MetricExtensionKit.Empty,
-  Plugins extends MetricPlugin.Any = never,
-> extends Effectable.Class<
-  MetricPlugin.MetricProducer<
-    Produce,
-    MetricPlugin.MetricResult<Produce>,
-    MetricPlugin.DependenciesOf<Plugins>
-  >,
+export class MetricPluginKit<Plugins extends MetricPlugin.Any> extends Effectable.Class<
+  ProducerOf<Plugins>,
   never,
   MetricPlugin.RequirementOf<Plugins>
 > {
-  readonly produce: Produce;
+  readonly produce: MergedProduce<Plugins>;
   readonly plugins: ReadonlyArray<Plugins>;
 
-  constructor(produce: Produce, plugins: ReadonlyArray<Plugins> = []) {
+  constructor(plugins: ReadonlyArray<Plugins> = []) {
     super();
 
-    this.produce = produce;
+    // SAFETY: merging the registered plugins' kits yields their merged extensions.
+    this.produce = MetricExtensionKit.merge(
+      ...plugins.map((plugin) => plugin.produce),
+    ) as MergedProduce<Plugins>;
     this.plugins = plugins;
   }
 
-  asEffect(): Effect.Effect<
-    MetricPlugin.MetricProducer<
-      Produce,
-      MetricPlugin.MetricResult<Produce>,
-      MetricPlugin.DependenciesOf<Plugins>
-    >,
-    never,
-    MetricPlugin.RequirementOf<Plugins>
-  > {
+  asEffect(): Effect.Effect<ProducerOf<Plugins>, never, MetricPlugin.RequirementOf<Plugins>> {
     const { plugins } = this;
 
     return Effect.gen(function* () {
@@ -79,14 +50,15 @@ export class MetricPluginKit<
         ),
       );
 
-      return mergeProducers(producers);
+      // SAFETY: every producer's metrics belong to the merged plugin produce.
+      return mergeProducers(producers) as ProducerOf<Plugins>;
     });
   }
 }
 
-const mergeProducers = <D>(
-  producers: ReadonlyArray<MetricPlugin.MetricProducer<MetricExtensionKit.Any, any, D>>,
-): MetricPlugin.MetricProducer<MetricExtensionKit.Any, any, D> => {
+const mergeProducers = <R>(
+  producers: ReadonlyArray<MetricPlugin.MetricProducer<MetricExtensionKit.Any, R>>,
+): MetricPlugin.MetricProducer<MetricExtensionKit.Any, R> => {
   // A producer drains the stream it is given, even when it emits no metrics.
   if (producers.length === 0) return (stream) => stream.pipe(Stream.drain);
 
@@ -109,66 +81,19 @@ const mergeProducers = <D>(
     }).pipe(Stream.unwrap);
 };
 
-const makeKit = <Produce extends MetricExtensionKit.Any, Plugins extends MetricPlugin.Any>(
-  produce: MetricExtensionKit.Any,
-  plugins: ReadonlyArray<Plugins>,
-): MetricPluginKit<Produce, Plugins> =>
-  // SAFETY: callers derive `Produce` and `Plugins` from the registered `plugins`.
-  new MetricPluginKit<Produce, Plugins>(produce as Produce, plugins);
-
 export const make = <const Plugins extends ReadonlyArray<MetricPlugin.Any>>(
   ...plugins: Plugins
-): MetricPluginKit<MergedPluginProduce<Plugins>, Plugins[number]> =>
-  makeKit<MergedPluginProduce<Plugins>, Plugins[number]>(
-    MetricExtensionKit.merge(...plugins.map((plugin) => plugin.produce)),
-    plugins,
-  );
+): MetricPluginKit<Plugins[number]> =>
+  // SAFETY: `Plugins` is the tuple of registered plugins, so its element union is `Plugins[number]`.
+  new MetricPluginKit<Plugins[number]>(plugins);
 
-export const empty: MetricPluginKit<MetricExtensionKit.Empty> = make();
+export const empty: MetricPluginKit<never> = make();
+
+type Merged<Kits extends ReadonlyArray<Any>> =
+  Kits[number] extends MetricPluginKit<infer Plugins> ? Plugins : never;
 
 export const merge = <const Kits extends ReadonlyArray<Any>>(
   ...kits: Kits
-): MetricPluginKit<MergedProduce<Kits>, MergedPlugins<Kits>> =>
-  makeKit<MergedProduce<Kits>, MergedPlugins<Kits>>(
-    MetricExtensionKit.merge(...kits.map((kit) => kit.produce)),
-    kits.flatMap((kit) => kit.plugins),
-  );
-
-export const register: {
-  <Plugin extends MetricPlugin.Any>(
-    plugin: Plugin,
-  ): <Produce extends MetricExtensionKit.Any, Plugins extends MetricPlugin.Any>(
-    self: MetricPluginKit<Produce, Plugins>,
-  ) => MetricPluginKit<
-    MetricExtensionKit.Merged<[Produce, MetricPlugin.ProduceOf<Plugin>]>,
-    Plugins | Plugin
-  >;
-  <
-    Produce extends MetricExtensionKit.Any,
-    Plugins extends MetricPlugin.Any,
-    Plugin extends MetricPlugin.Any,
-  >(
-    self: MetricPluginKit<Produce, Plugins>,
-    plugin: Plugin,
-  ): MetricPluginKit<
-    MetricExtensionKit.Merged<[Produce, MetricPlugin.ProduceOf<Plugin>]>,
-    Plugins | Plugin
-  >;
-} = dual(
-  2,
-  <
-    Produce extends MetricExtensionKit.Any,
-    Plugins extends MetricPlugin.Any,
-    Plugin extends MetricPlugin.Any,
-  >(
-    self: MetricPluginKit<Produce, Plugins>,
-    plugin: Plugin,
-  ): MetricPluginKit<
-    MetricExtensionKit.Merged<[Produce, MetricPlugin.ProduceOf<Plugin>]>,
-    Plugins | Plugin
-  > =>
-    makeKit<MetricExtensionKit.Merged<[Produce, MetricPlugin.ProduceOf<Plugin>]>, Plugins | Plugin>(
-      MetricExtensionKit.merge(self.produce, plugin.produce),
-      [...self.plugins, plugin],
-    ),
-);
+): MetricPluginKit<Merged<Kits>> =>
+  // SAFETY: flattening the kits preserves the union of their plugins, matching `Merged`.
+  new MetricPluginKit<Merged<Kits>>(kits.flatMap((kit) => kit.plugins) as any);

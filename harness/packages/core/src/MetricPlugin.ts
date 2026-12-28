@@ -23,30 +23,26 @@ export type MetricResult<
 
 export type MetricError = ProduceError | TrajectoryError;
 
-export type MetricProducer<
-  Produce extends MetricExtensionKit.Any,
-  Result = MetricResult<Produce>,
-  R = never,
-> = (stream: Trajectory.UnknownTrajectory<ProduceError>) => Stream.Stream<Result, MetricError, R>;
+export type MetricProducer<Produce extends MetricExtensionKit.Any, R = never> = (
+  stream: Trajectory.UnknownTrajectory<ProduceError>,
+) => Stream.Stream<MetricResult<Produce>, MetricError, R>;
 
 export type AnyMetricProducer = MetricProducer<MetricExtensionKit.Any>;
 
-export type SessionProducer<
-  Produce extends MetricExtensionKit.Any,
-  Result = MetricResult<Produce>,
-  R = never,
-> = (
-  session: Session.Session<ExtensionKits.Empty, MetricError>,
-) => Stream.Stream<Result, MetricError, R>;
+export type SessionMetricProducer<Produce extends MetricExtensionKit.Any, R = never> = (
+  session: Session.UnknownSession<ProduceError>,
+) => Stream.Stream<MetricResult<Produce>, MetricError, R>;
+
+export type AnySessionMetricProducer = SessionMetricProducer<MetricExtensionKit.Any>;
 
 type MetricProducerEffect<Produce extends MetricExtensionKit.Any, R = never> = Effect.Effect<
-  MetricProducer<Produce, MetricResult<Produce>, R>,
+  MetricProducer<Produce, R>,
   MetricError,
   R
 >;
 
-type SessionProducerEffect<Produce extends MetricExtensionKit.Any, R = never> = Effect.Effect<
-  SessionProducer<Produce, MetricResult<Produce>, R>,
+type SessionMetricProducerEffect<Produce extends MetricExtensionKit.Any, R = never> = Effect.Effect<
+  SessionMetricProducer<Produce, R>,
   MetricError,
   R
 >;
@@ -68,7 +64,7 @@ export class MetricPlugin<
   Produce extends MetricExtensionKit.Any,
   Deps extends Dependencies = readonly [],
 > extends Effectable.Class<
-  MetricProducer<Produce, MetricResult<Produce>, DependencyServices<Deps>>,
+  MetricProducer<Produce, DependencyServices<Deps>>,
   never,
   Handler<Pkg, Id, Produce>
 > {
@@ -106,7 +102,7 @@ export class MetricPlugin<
   }
 
   asEffect(): Effect.Effect<
-    MetricProducer<Produce, MetricResult<Produce>, DependencyServices<Deps>>,
+    MetricProducer<Produce, DependencyServices<Deps>>,
     never,
     Handler<Pkg, Id, Produce>
   > {
@@ -124,7 +120,7 @@ export class MetricPlugin<
 
   toHandlers(
     onProduce:
-      | MetricProducer<Produce, MetricResult<Produce>, DependencyServices<Deps>>
+      | MetricProducer<Produce, DependencyServices<Deps>>
       | MetricProducerEffect<Produce, DependencyServices<Deps>>,
   ): Effect.Effect<Context.Context<Handler<Pkg, Id, Produce>>> {
     const { handler } = this;
@@ -140,7 +136,7 @@ export class MetricPlugin<
 
   toLayer(
     onProduce:
-      | MetricProducer<Produce, MetricResult<Produce>, DependencyServices<Deps>>
+      | MetricProducer<Produce, DependencyServices<Deps>>
       | MetricProducerEffect<Produce, DependencyServices<Deps>>,
   ): Layer.Layer<Handler<Pkg, Id, Produce>> {
     return Layer.effectContext(this.toHandlers(onProduce));
@@ -148,13 +144,13 @@ export class MetricPlugin<
 
   toSessionLayer(
     onProduce:
-      | SessionProducer<Produce, MetricResult<Produce>, DependencyServices<Deps>>
-      | SessionProducerEffect<Produce, DependencyServices<Deps>>,
+      | SessionMetricProducer<Produce, DependencyServices<Deps>>
+      | SessionMetricProducerEffect<Produce, DependencyServices<Deps>>,
   ): Layer.Layer<Handler<Pkg, Id, Produce>> {
     const toMetricProducer =
       (
-        producer: SessionProducer<Produce, MetricResult<Produce>, DependencyServices<Deps>>,
-      ): MetricProducer<Produce, MetricResult<Produce>, DependencyServices<Deps>> =>
+        producer: SessionMetricProducer<Produce, DependencyServices<Deps>>,
+      ): MetricProducer<Produce, DependencyServices<Deps>> =>
       (
         stream: Trajectory.UnknownTrajectory<ProduceError> & {
           readonly session?: Session.UnknownSession<ProduceError>;
@@ -193,8 +189,6 @@ export type ProduceOf<Plugin extends Any> = Plugin["produce"];
 
 export type RequirementOf<Plugin extends Any> = Plugin["handler"]["Identifier"];
 
-export type ProducerOf<Plugin extends Any> = MetricProducer<ProduceOf<Plugin>>;
-
 export type DependenciesOf<Plugin extends Any> = DependencyServices<Plugin["dependencies"]>;
 
 type Make = {
@@ -223,28 +217,6 @@ type Make = {
   ) => MetricPlugin<Pkg, Id, Produce, Deps>;
 };
 
-const makePlugin = <
-  const Pkg extends string,
-  const Id extends string,
-  Produce extends MetricExtensionKit.Any,
-  const Deps extends Dependencies = readonly [],
->(
-  packageName: Pkg,
-  id: Id,
-  produce: Produce,
-  options: { readonly dependencies?: Deps } = {},
-): MetricPlugin<Pkg, Id, Produce, Deps> => {
-  const dependencies = options.dependencies ?? [];
-
-  // SAFETY: when dependencies are omitted, `Deps` defaults to the empty tuple.
-  return new MetricPlugin({
-    packageName,
-    id,
-    produce,
-    dependencies: dependencies as Deps,
-  });
-};
-
 // SAFETY: overloads distinguish a `MetricExtensionKit` produced from an options object by its `exts`.
 export const make: Make = ((
   packageName: string,
@@ -253,9 +225,19 @@ export const make: Make = ((
   options?: { readonly dependencies?: Dependencies },
 ) => {
   if (third !== undefined && "exts" in third) {
-    return makePlugin(packageName, id, third, options);
+    return new MetricPlugin({
+      packageName,
+      id,
+      produce: third,
+      dependencies: options?.dependencies ?? [],
+    });
   }
 
   return <Produce extends MetricExtensionKit.Any>(produce: Produce) =>
-    makePlugin(packageName, id, produce, third);
+    new MetricPlugin({
+      packageName,
+      id,
+      produce,
+      dependencies: third?.dependencies ?? [],
+    });
 }) as Make;

@@ -30,6 +30,10 @@ export * as SessionFile from "#/SessionFile.ts";
 
 export * as SessionTree from "#/SessionTree.ts";
 
+export * as StreamingSession from "#/StreamingSession.ts";
+
+export * as StreamingTrajectory from "#/StreamingTrajectory.ts";
+
 export * as Tool from "#/Tool.ts";
 
 export * as ToolExtension from "#/ToolExtension.ts";

@@ -167,7 +167,7 @@ export type Trajectory<Extkits extends ExtensionKits.Any, E = never, R = never> 
 export type UnknownTrajectory<E = never, R = never> = Trajectory<ExtensionKits.Empty, E, R>;
 
 export type SessionStreams<Extkits extends ExtensionKits.Any, E = never, R = never> = Stream.Stream<
-  readonly [SessionPartMeta, Session.Session<Extkits, E, R>],
+  readonly [SessionPartMeta, Session.Session<Extkits>],
   E,
   R
 >;

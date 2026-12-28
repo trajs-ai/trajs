@@ -13,10 +13,10 @@ const extsByTag = <Exts extends ReadonlyArray<SessionExtension.Any>>(
   // SAFETY: every extension is keyed by its tag.
   Object.fromEntries(exts.map((ext) => [ext.tag, ext] as const)) as IndexByKey<Exts, "tag">;
 
-export const make = <const Services extends ReadonlyArray<SessionExtension.Any>>(
-  ...services: Services
-): SessionExtensionKit<IndexByKey<Services, "tag">> => ({
-  exts: extsByTag(...services),
+export const make = <const Exts extends ReadonlyArray<SessionExtension.Any>>(
+  ...exts: Exts
+): SessionExtensionKit<IndexByKey<Exts, "tag">> => ({
+  exts: extsByTag(...exts),
 });
 
 export const empty = make();

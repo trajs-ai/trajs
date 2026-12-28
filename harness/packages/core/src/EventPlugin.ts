@@ -1,10 +1,4 @@
-import type {
-  EventExtension,
-  EventExtensionKit,
-  ExtensionKits,
-  Prompt,
-  SessionFile,
-} from "@trajs/core";
+import type { EventExtension, Prompt, SessionFile } from "@trajs/core";
 import { Context, Effect, Effectable, Layer } from "effect";
 
 import type { Dependencies, DependencyServices } from "#/internal/service.ts";
@@ -12,21 +6,15 @@ import type { PluginError } from "#/PluginError.ts";
 
 export const EventPluginTypeId = "~trajs/harness/EventPlugin";
 
-type EventExtensionKitOf<Ext extends EventExtension.Any> = EventExtensionKit.Merged<
-  [{ readonly exts: { readonly [Tag in Ext["tag"]]: Ext } }]
->;
-
-export type Produced<Ext extends EventExtension.Any> = ExtensionKits.FromEvent<
-  EventExtensionKitOf<Ext>
->;
-
 export type MapHistory = (history: Prompt.Prompt) => Prompt.Prompt;
 
-type EventResult<Ext extends EventExtension.Any> = Readonly<{
+export type EventResult<Ext extends EventExtension.Any> = Readonly<{
+  event: EventExtension.Event<Ext>;
+
   prompt?: Prompt.Prompt;
   modelId?: string;
-  events?: ReadonlyArray<EventExtension.Event<Ext>>;
-  history?: Prompt.Prompt | MapHistory;
+
+  history?: MapHistory;
 }>;
 
 export type OnResponse<Ext extends EventExtension.Any, R = never> = (

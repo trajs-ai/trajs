@@ -7,6 +7,10 @@ export type EventExtensionKit<Exts extends Record<string, EventExtension.Any>> =
   exts: Exts;
 }>;
 
+export type FromArray<Exts extends ReadonlyArray<EventExtension.Any>> = EventExtensionKit<
+  IndexByKey<readonly [typeof userInput, ...Exts], "tag">
+>;
+
 export type Any = EventExtensionKit<Record<string, EventExtension.Any>>;
 
 type ExtensionsOf<Kit extends Any> = Kit["exts"][keyof Kit["exts"]];
@@ -29,10 +33,10 @@ const extsByTag = <Exts extends ReadonlyArray<EventExtension.Any>>(
   // SAFETY: every extension is keyed by its tag.
   Object.fromEntries(exts.map((ext) => [ext.tag, ext] as const)) as IndexByKey<Exts, "tag">;
 
-export const make = <const Services extends ReadonlyArray<EventExtension.Any>>(
-  ...services: Services
-): EventExtensionKit<IndexByKey<readonly [typeof userInput, ...Services], "tag">> => ({
-  exts: extsByTag(userInput, ...services),
+export const make = <const Exts extends ReadonlyArray<EventExtension.Any>>(
+  ...exts: Exts
+): FromArray<Exts> => ({
+  exts: extsByTag(userInput, ...exts),
 });
 
 export const empty = make();
@@ -53,6 +57,8 @@ export type EncodingServices<Kit extends Any> = DataSchemas<Kit>["EncodingServic
 export type Events<Kit extends Any> =
   | EventExtension.Event<ExtensionsOf<Kit>>
   | EventExtension.UnknownEvent;
+
+export type AnyEvents = Events<Any>;
 
 export type EventsEncoded = EventExtension.EventEncoded | EventExtension.UnknownEventEncoded;
 
