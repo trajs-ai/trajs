@@ -6,7 +6,7 @@ The schemas, validation cases, reader pairs and rule registry come from
 strings preserve the original input, including malformed lines, large integer
 literals and the unterminated tail in the reader suite.
 
-Run the suites independently from `packages/atif`.
+Run the suites independently from `ecosystem/atif`.
 
 ```sh
 vp test tests/SchemaParity.test.ts
@@ -34,6 +34,6 @@ findings. The reader adapter also returns the re-emitted NDJSON.
 
 To refresh from a local ATIF checkout, install its validator dependencies with
 `npm ci` in its `scripts` directory, then run
-`vp node tests/fixtures/sync.mjs /path/to/atif` from `packages/atif`.
+`vp node tests/fixtures/sync.mjs /path/to/atif` from `ecosystem/atif`.
 The default source is `references/atif` at the workspace root.
 The script runs the upstream validator before copying any data.

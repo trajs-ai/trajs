@@ -89,7 +89,9 @@
 | --- | --- |
 | `packages/core` | |
 | `packages/olap` | |
-| `packages/platform-*` | |
+| `packages/platforms/*` | |
+| `ecosystem/acp` | |
+| `ecosystem/atif` | |
 | `packages/utils` | |
 | `apps/cli` | |
 | `apps/viewer` | |
