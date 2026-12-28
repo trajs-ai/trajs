@@ -2,6 +2,7 @@ import { Schema } from "effect";
 
 import * as Network from "#/build/Network.ts";
 import * as Resources from "#/build/Resources.ts";
+import * as Snapshot from "#/build/Snapshot.ts";
 
 export const Capability = Schema.Literals([
   "add",
@@ -22,6 +23,7 @@ export const Capability = Schema.Literals([
   "run.network.host",
   "run.network.none",
   "shell",
+  ...Snapshot.Capability.literals,
   "stopsignal",
   "volume",
 ]);

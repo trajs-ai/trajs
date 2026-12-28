@@ -10,6 +10,6 @@ export * as Network from "#/build/Network.ts";
 
 export * as Resources from "#/build/Resources.ts";
 
-export * from "#/build/Snapshot.ts";
+export { Snapshot } from "#/build/Snapshot.ts";
 
 export * as Template from "#/build/Template.ts";
