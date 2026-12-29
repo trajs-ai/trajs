@@ -134,7 +134,7 @@ export const dnsServers = (...servers: Array.NonEmptyReadonlyArray<string>) =>
   }));
 
 export const injectHeaders = (domain: string, headers: Record<string, Redacted.Redacted<string>>) =>
-  setEgress<"network.egress.header">((egress) => ({
+  setEgress<"network.egress.header" | "network.egress.inspect">((egress) => ({
     ...egress,
     headers: {
       ...egress.headers,
@@ -143,7 +143,7 @@ export const injectHeaders = (domain: string, headers: Record<string, Redacted.R
   }));
 
 export const forward = (options: { readonly from: string; readonly to: string }) =>
-  setEgress<"network.egress.forward">((egress) => ({
+  setEgress<"network.egress.forward" | "network.egress.inspect">((egress) => ({
     ...egress,
     forwards: { ...egress.forwards, [options.from]: options.to },
   }));

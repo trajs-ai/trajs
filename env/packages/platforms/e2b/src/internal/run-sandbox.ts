@@ -1,6 +1,6 @@
 import type * as Sandboxes from "@distilled.cloud/e2b/sandboxes";
 import type { Network, Snapshot } from "@trajs/env/build";
-import { CreateSandbox } from "@trajs/env/platform";
+import { RunSandbox } from "@trajs/env/platform";
 import { ByteSize, Effect, Predicate, Record, Redacted } from "effect";
 
 const capabilities = [
@@ -62,7 +62,7 @@ const networkConfig = ({ egress, ingress }: Network.Network): Sandboxes.SandboxN
 
 const createOptions = (
   snapshot: Snapshot,
-  { resources, network }: CreateSandbox.CreateOptions<Capability>,
+  { resources, network }: RunSandbox.CreateOptions<Capability>,
 ): Sandboxes.CreateSandboxRequest => {
   const { cpuCount, memory } = resources ?? {};
 
@@ -81,7 +81,7 @@ export const platform = <R>(
   Effect.gen(function* () {
     const context = yield* Effect.context<R>();
 
-    return CreateSandbox.Platform({
+    return RunSandbox.Platform({
       capabilities,
       create: (snapshot) => (settings) =>
         Effect.suspend(() => create(createOptions(snapshot, settings))).pipe(

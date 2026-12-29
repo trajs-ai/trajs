@@ -1,6 +1,6 @@
 import { CreateTemplate } from "@alchemy.run/e2b/CreateTemplate";
 import { Template as AlchemyTemplate, type TemplateFile } from "@alchemy.run/e2b/Template";
-import { BuildContext, BuildError, Containerfile, Resources, Snapshot } from "@trajs/env/build";
+import { BuildContext, BuildError, Containerfile, Snapshot, Template } from "@trajs/env/build";
 import { BuildImage } from "@trajs/env/platform";
 import type { RuntimeContext } from "alchemy/RuntimeContext";
 import { Array, Effect, Path, Predicate, type Types } from "effect";
@@ -80,10 +80,12 @@ export const template = <const Id extends string, R = never>(
   AlchemyTemplate(
     id,
     Effect.gen(function* () {
-      const missing = [
-        ...Containerfile.requirements(source),
-        ...(options.resources === undefined ? [] : Resources.requirements(options.resources)),
-      ].filter((requirement) => !capabilities.some((capability) => capability === requirement));
+      const required = Template.requirements({
+        containerfile: source,
+        buildResources: options.resources,
+      }).build;
+
+      const missing = Array.difference(required, capabilities);
 
       if (Array.isArrayNonEmpty(missing)) return yield* BuildError.unsupported(missing);
 

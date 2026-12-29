@@ -1,4 +1,4 @@
-import { CreateSandbox } from "@trajs/env/platform";
+import { RunSandbox } from "@trajs/env/platform";
 import { Context, Effect, Layer } from "effect";
 import { expect, test } from "vite-plus/test";
 
@@ -7,9 +7,9 @@ import * as Resources from "#/build/Resources.ts";
 import { Snapshot } from "#/build/Snapshot.ts";
 
 test("provides a platform with a capability superset to a sandbox role", async () => {
-  const Run = CreateSandbox.role("Run");
+  const Run = RunSandbox.role("Run");
 
-  const platform = CreateSandbox.Platform({
+  const platform = RunSandbox.Platform({
     capabilities: [
       "resources.cpuCount",
       "resources.gpuCount",
@@ -23,11 +23,7 @@ test("provides a platform with a capability superset to a sandbox role", async (
   });
 
   const program = Effect.gen(function* () {
-    const sandbox = yield* CreateSandbox.CreateSandbox(
-      Run,
-      "resources.cpuCount",
-      "network.egress.block",
-    );
+    const sandbox = yield* RunSandbox.RunSandbox(Run, "resources.cpuCount", "network.egress.block");
 
     return yield* sandbox.create(Snapshot.make("ubuntu:latest"))({
       resources: Resources.make().pipe(Resources.cpuCount(2)),
@@ -36,14 +32,14 @@ test("provides a platform with a capability superset to a sandbox role", async (
   });
 
   const result = await Effect.runPromise(
-    program.pipe(Effect.provide(CreateSandbox.layer(Run, platform))),
+    program.pipe(Effect.provide(RunSandbox.layer(Run, platform))),
   );
 
-  const gpuService = CreateSandbox.CreateSandbox(Run, "resources.gpuCount");
+  const gpuService = RunSandbox.RunSandbox(Run, "resources.gpuCount");
 
-  const cpuLayer = CreateSandbox.layer(
+  const cpuLayer = RunSandbox.layer(
     Run,
-    CreateSandbox.Platform({
+    RunSandbox.Platform({
       capabilities: ["resources.cpuCount"],
       create: () => () => Effect.succeed("cpu"),
     }),
@@ -54,7 +50,7 @@ test("provides a platform with a capability superset to a sandbox role", async (
     Effect.provide(cpuLayer),
   );
 
-  const cpuOnly = CreateSandbox.CreateSandbox(Run, "resources.cpuCount");
+  const cpuOnly = RunSandbox.RunSandbox(Run, "resources.cpuCount");
 
   const unsupportedOptions = cpuOnly.pipe(
     Effect.flatMap((sandbox) =>
@@ -71,22 +67,22 @@ test("provides a platform with a capability superset to a sandbox role", async (
 });
 
 test("keeps sandbox roles distinct while reusing a role name", async () => {
-  const Run = CreateSandbox.role("Run");
-  const Grade = CreateSandbox.role("Grade");
+  const Run = RunSandbox.role("Run");
+  const Grade = RunSandbox.role("Grade");
 
-  const runPlatform = CreateSandbox.Platform({
+  const runPlatform = RunSandbox.Platform({
     capabilities: ["resources.cpuCount"],
     create: () => () => Effect.succeed("run"),
   });
 
-  const gradePlatform = CreateSandbox.Platform({
+  const gradePlatform = RunSandbox.Platform({
     capabilities: ["resources.cpuCount"],
     create: () => () => Effect.succeed("grade"),
   });
 
   const program = Effect.gen(function* () {
-    const run = yield* CreateSandbox.CreateSandbox(Run, "resources.cpuCount");
-    const grade = yield* CreateSandbox.CreateSandbox(Grade, "resources.cpuCount");
+    const run = yield* RunSandbox.RunSandbox(Run, "resources.cpuCount");
+    const grade = yield* RunSandbox.RunSandbox(Grade, "resources.cpuCount");
 
     return [
       yield* run.create(Snapshot.make("run"))({
@@ -101,36 +97,30 @@ test("keeps sandbox roles distinct while reusing a role name", async () => {
   const result = await Effect.runPromise(
     program.pipe(
       Effect.provide(
-        Layer.merge(
-          CreateSandbox.layer(Run, runPlatform),
-          CreateSandbox.layer(Grade, gradePlatform),
-        ),
+        Layer.merge(RunSandbox.layer(Run, runPlatform), RunSandbox.layer(Grade, gradePlatform)),
       ),
     ),
   );
 
-  expect(CreateSandbox.CreateSandbox(Run, "resources.cpuCount").key).toBe(
-    CreateSandbox.CreateSandbox(CreateSandbox.role("Run"), "resources.cpuCount").key,
+  expect(RunSandbox.RunSandbox(Run, "resources.cpuCount").key).toBe(
+    RunSandbox.RunSandbox(RunSandbox.role("Run"), "resources.cpuCount").key,
   );
   expect(result).toEqual(["run", "grade"]);
 });
 
 test("checks capability requirements at runtime", async () => {
-  const Run = CreateSandbox.role("Run");
+  const Run = RunSandbox.role("Run");
 
-  const platform = CreateSandbox.Platform({
+  const platform = RunSandbox.Platform({
     capabilities: ["resources.cpuCount"],
     create: () => () => Effect.succeed("run"),
   });
 
   const context = await Effect.runPromise(
-    Effect.scoped(Layer.build(CreateSandbox.layer(Run, platform))),
+    Effect.scoped(Layer.build(RunSandbox.layer(Run, platform))),
   );
 
-  const sandbox = Context.getUnsafe(
-    context,
-    CreateSandbox.CreateSandbox(Run, "resources.gpuCount"),
-  );
+  const sandbox = Context.getUnsafe(context, RunSandbox.RunSandbox(Run, "resources.gpuCount"));
 
   expect(sandbox).toBeDefined();
 

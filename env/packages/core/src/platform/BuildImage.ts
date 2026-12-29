@@ -3,15 +3,16 @@ import { Array, Context, Effect, Layer, Types } from "effect";
 import * as BuildContext from "#/build/BuildContext.ts";
 import { BuildError } from "#/build/BuildError.ts";
 import type { Capability } from "#/build/Capability.ts";
-import * as Containerfile from "#/build/Containerfile.ts";
-import * as Resources from "#/build/Resources.ts";
+import type * as Containerfile from "#/build/Containerfile.ts";
+import type * as Resources from "#/build/Resources.ts";
 import type { Snapshot } from "#/build/Snapshot.ts";
+import * as Template from "#/build/Template.ts";
 
 export interface BuildOptions<C extends Capability = Capability> {
   readonly tag?: string | undefined;
   readonly context?: BuildContext.BuildContext | undefined;
   readonly registry?: Registry | undefined;
-  readonly resources?: Resources.Resources<Extract<C, Resources.Capability>> | undefined;
+  readonly resources?: Resources.Resources<C & Resources.Capability> | undefined;
 }
 
 export interface Registry {
@@ -33,15 +34,22 @@ export interface Identifier<Name extends string, C extends Capability> {
   readonly [CapabilitiesTypeId]: C;
 }
 
+type TemplateOptions = Pick<BuildOptions, "tag" | "registry">;
+
 export interface Image<C extends Capability> {
   readonly build: <T extends C>(
     containerfile: Containerfile.Containerfile<T>,
     options?: BuildOptions<C>,
   ) => Effect.Effect<Snapshot, BuildError>;
+  readonly buildFromTemplate: (
+    template: Template.Build<C, C & Resources.Capability>,
+    options?: TemplateOptions,
+  ) => Effect.Effect<Snapshot, BuildError>;
 }
 
-export interface Platform<Cs extends ReadonlyArray<Capability>> extends Image<Cs[number]> {
+export interface Platform<Cs extends ReadonlyArray<Capability>> {
   readonly capabilities: Cs;
+  readonly build: Image<Cs[number]>["build"];
 }
 
 const keyOf = (name: string): string => "@trajs/env/platform/Image/" + encodeURIComponent(name);
@@ -63,6 +71,18 @@ export const BuildImage = <
 ): Context.Key<Identifier<Name, Cs[number]>, Image<Cs[number]>> =>
   Context.Service<Identifier<Name, Cs[number]>, Image<Cs[number]>>(keyOf(role.name));
 
+export const buildImage = <
+  C extends Capability,
+  R extends Resources.Capability = never,
+  const Name extends string = typeof DefaultRole.name,
+>(
+  template: Template.Build<C, R>,
+  { role, ...options }: TemplateOptions & { readonly role?: Role<Name> } = {},
+): Effect.Effect<Snapshot, BuildError, Identifier<Name, C | R>> =>
+  BuildImage<Name, ReadonlyArray<C | R>>(role).pipe(
+    Effect.flatMap((image) => image.buildFromTemplate(template, options)),
+  );
+
 type Build<C extends Capability> = (
   containerfile: Containerfile.Containerfile<C>,
   options: BuildOptions<C> & { readonly context: BuildContext.BuildContext },
@@ -83,23 +103,26 @@ export const Platform = <const Cs extends ReadonlyArray<Capability>>({
 const makeLayer = <const Name extends string, const Cs extends ReadonlyArray<Capability>>(
   role: Role<Name>,
   platform: Platform<Cs>,
-): Layer.Layer<Identifier<Name, Cs[number]>, never, never> =>
-  Layer.succeed(BuildImage(role, ...platform.capabilities), {
-    build: (containerfile, options) => {
-      const required = [
-        ...Containerfile.requirements(containerfile),
-        ...(options?.resources === undefined ? [] : Resources.requirements(options.resources)),
-      ];
+): Layer.Layer<Identifier<Name, Cs[number]>, never, never> => {
+  const build: Image<Cs[number]>["build"] = (containerfile, options) => {
+    const required = Template.requirements({
+      containerfile,
+      buildResources: options?.resources,
+    }).build;
 
-      const missing = required.filter(
-        (requirement) => !platform.capabilities.some((capability) => capability === requirement),
-      );
+    const missing = Array.difference(required, platform.capabilities);
 
-      return Array.isArrayNonEmpty(missing)
-        ? Effect.fail(BuildError.unsupported(missing))
-        : platform.build(containerfile, options);
-    },
+    return Array.isArrayNonEmpty(missing)
+      ? Effect.fail(BuildError.unsupported(missing))
+      : platform.build(containerfile, options);
+  };
+
+  return Layer.succeed(BuildImage(role, ...platform.capabilities), {
+    build,
+    buildFromTemplate: ({ containerfile, context, buildResources }, options) =>
+      build(containerfile, { ...options, context, resources: buildResources }),
   });
+};
 
 export function layer<const Cs extends ReadonlyArray<Capability>>(
   platform: Platform<Cs>,

@@ -1,5 +1,47 @@
 # @trajs/env
 
+## Environment templates
+
+A template describes how to build an image and how to start a sandbox from its
+snapshot. Use `buildResources` for the image build and `resources` for the
+sandbox. A network policy applies to the sandbox. The network mode of a
+`RUN` instruction applies during the build.
+
+```ts
+import { Containerfile, Instruction, Network, Resources, Template } from "@trajs/env/build";
+import { BuildImage, RunSandbox } from "@trajs/env/platform";
+import { Effect } from "effect";
+
+const app = Template.make({
+  containerfile: Containerfile.make("node:22", Instruction.run("node -v", { network: "none" })),
+  buildResources: Resources.make(Resources.cpuCount(2)),
+  resources: Resources.make(Resources.memory("2 GiB")),
+  network: Network.make(Network.blockEgress()),
+});
+
+type Needs = Template.Requirements<typeof app>;
+const required = Template.requirements(app);
+// required.build = ["resources.cpuCount", "run.network.none"]
+// required.run = ["network.egress.block", "resources.memory"]
+
+const launch = Effect.gen(function* () {
+  const image = yield* BuildImage.BuildImage<"Default", ReadonlyArray<Needs["build"]>>();
+  const sandbox = yield* RunSandbox.RunSandbox<"Default", ReadonlyArray<Needs["run"]>>();
+  const snapshot = yield* image.buildFromTemplate(app);
+  return yield* sandbox.createFromTemplate(snapshot)(app);
+});
+```
+
+`image.buildFromTemplate(app)` calls `image.build(app.containerfile, ...)` with
+the template's context and build resources. Pass registry credentials and an
+image tag at build time with `image.buildFromTemplate(app, { registry, tag })`.
+`sandbox.createFromTemplate(snapshot)(app)` passes only `resources` and
+`network` to the sandbox platform.
+
+Only `containerfile` is required. Set `context` to supply local files.
+The helpers `buildImage(app)` and `runSandbox(snapshot)(app)` request the
+services with the inferred `Needs["build"]` and `Needs["run"]` capabilities.
+
 ## Image build contexts
 
 Pass the local files for a build to `image.build`. The same containerfile can

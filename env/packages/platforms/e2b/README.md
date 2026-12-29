@@ -3,18 +3,18 @@
 The package root exports all five modules and loads both Alchemy peers.
 Without Alchemy, import the SDK modules from their individual subpaths.
 
-| Module                    | Service                     |
-| ------------------------- | --------------------------- |
-| `E2BProcessEnv`           | `ProcessEnv`                |
-| `E2BBuildImage`           | `BuildImage`                |
-| `E2BCreateSandbox`        | `CreateSandbox`             |
-| `E2BAlchemyBuildImage`    | `BuildImage` via Alchemy    |
-| `E2BAlchemyCreateSandbox` | `CreateSandbox` via Alchemy |
+| Module                 | Service                  |
+| ---------------------- | ------------------------ |
+| `E2BProcessEnv`        | `ProcessEnv`             |
+| `E2BBuildImage`        | `BuildImage`             |
+| `E2BRunSandbox`        | `RunSandbox`             |
+| `E2BAlchemyBuildImage` | `BuildImage` via Alchemy |
+| `E2BAlchemyRunSandbox` | `RunSandbox` via Alchemy |
 
 ## Create a sandbox
 
-Bind a platform to a role in your app with `CreateSandbox.layer(Run, platform)`.
-Use `CreateSandbox.layer(platform)` for the default role. The same pattern
+Bind a platform to a role in your app with `RunSandbox.layer(Run, platform)`.
+Use `RunSandbox.layer(platform)` for the default role. The same pattern
 applies to `BuildImage.layer`.
 
 This example reads `E2B_API_KEY` from the environment and returns the sandbox
@@ -22,22 +22,22 @@ ID. You can also pass a snapshot from `E2BBuildImage` in place of `base`.
 
 ```ts
 import { CredentialsFromEnv } from "@distilled.cloud/e2b/Credentials";
-import * as E2BCreateSandbox from "@trajs/env-platform-e2b/E2BCreateSandbox";
+import * as E2BRunSandbox from "@trajs/env-platform-e2b/E2BRunSandbox";
 import { Network, Snapshot } from "@trajs/env/build";
-import { CreateSandbox } from "@trajs/env/platform";
+import { RunSandbox } from "@trajs/env/platform";
 import { Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 
-const Run = CreateSandbox.role("Run");
+const Run = RunSandbox.role("Run");
 
-const live = E2BCreateSandbox.platform.pipe(
-  Effect.map((platform) => CreateSandbox.layer(Run, platform)),
+const live = E2BRunSandbox.platform.pipe(
+  Effect.map((platform) => RunSandbox.layer(Run, platform)),
   Layer.unwrap,
   Layer.provide(Layer.merge(CredentialsFromEnv, FetchHttpClient.layer)),
 );
 
 const create = Effect.gen(function* () {
-  const sandbox = yield* CreateSandbox.CreateSandbox(Run, "network.egress.block");
+  const sandbox = yield* RunSandbox.RunSandbox(Run, "network.egress.block");
 
   return yield* sandbox.create(Snapshot.make("base"))({
     network: Network.make(Network.blockEgress()),
@@ -81,9 +81,9 @@ access token.
 
 ```ts
 import * as E2B from "@alchemy.run/e2b";
-import { E2BAlchemyBuildImage, E2BAlchemyCreateSandbox } from "@trajs/env-platform-e2b";
+import { E2BAlchemyBuildImage, E2BAlchemyRunSandbox } from "@trajs/env-platform-e2b";
 import { Instruction, Instructions, type Snapshot, Containerfile } from "@trajs/env/build";
-import { BuildImage, CreateSandbox } from "@trajs/env/platform";
+import { BuildImage, RunSandbox } from "@trajs/env/platform";
 import { Effect, Layer } from "effect";
 
 const setup = Instructions.make(Instruction.workdir("/app"), Instruction.user("node"));
@@ -93,14 +93,14 @@ const source = Containerfile.make("node:22-bookworm", Instruction.run("node -v")
 
 const services = Effect.gen(function* () {
   const image = yield* E2BAlchemyBuildImage.platform({ name: "agent" });
-  const sandbox = yield* E2BAlchemyCreateSandbox.platform;
+  const sandbox = yield* E2BAlchemyRunSandbox.platform;
 
-  return Layer.merge(BuildImage.layer(image), CreateSandbox.layer(sandbox));
+  return Layer.merge(BuildImage.layer(image), RunSandbox.layer(sandbox));
 }).pipe(Layer.unwrap, Layer.provide(Layer.merge(E2B.CreateTemplateHttp, E2B.CreateSandboxHttp)));
 
 const init = Effect.gen(function* () {
   const image = yield* BuildImage.BuildImage();
-  const sandbox = yield* CreateSandbox.CreateSandbox();
+  const sandbox = yield* RunSandbox.RunSandbox();
 
   return {
     build: image.build(source),
