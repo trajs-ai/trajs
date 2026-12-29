@@ -2,22 +2,22 @@ import { type Cause, Context, Effect, Fiber, Layer, Queue, Schema, Sink, Stream 
 import { Rpc, RpcClient, RpcGroup, RpcServer } from "effect/rpc";
 import type { RpcClientError } from "effect/rpc/RpcClientError";
 
-import * as Handles from "#/internal/rpc/process-handles.ts";
-import { errorOf, Id } from "#/internal/rpc/process-wire.ts";
+import * as Handles from "#/internal/rpc/handles.ts";
+import { errorOf } from "#/internal/rpc/process-wire.ts";
 import { ProcessEnv } from "#/ProcessEnv.ts";
 import { ProcessError } from "#/ProcessError.ts";
 import { Command, ExitStatus } from "#/ProcessTypes.ts";
 
 export const processRpc = RpcGroup.make(
-  Rpc.make("spawn", { payload: { command: Command }, success: Id, error: ProcessError }),
+  Rpc.make("spawn", { payload: { command: Command }, success: Handles.Id, error: ProcessError }),
   Rpc.make("stdout", {
-    payload: Id,
+    payload: Handles.Id,
     success: Schema.Uint8Array,
     error: ProcessError,
     stream: true,
   }),
   Rpc.make("stderr", {
-    payload: Id,
+    payload: Handles.Id,
     success: Schema.Uint8Array,
     error: ProcessError,
     stream: true,
@@ -26,10 +26,10 @@ export const processRpc = RpcGroup.make(
     payload: { id: Schema.String, data: Schema.Uint8Array },
     error: ProcessError,
   }),
-  Rpc.make("endStdin", { payload: Id, error: ProcessError }),
-  Rpc.make("exit", { payload: Id, success: ExitStatus, error: ProcessError }),
-  Rpc.make("cancel", { payload: Id, error: ProcessError }),
-  Rpc.make("close", { payload: Id, error: ProcessError }),
+  Rpc.make("endStdin", { payload: Handles.Id, error: ProcessError }),
+  Rpc.make("exit", { payload: Handles.Id, success: ExitStatus, error: ProcessError }),
+  Rpc.make("cancel", { payload: Handles.Id, error: ProcessError }),
+  Rpc.make("close", { payload: Handles.Id, error: ProcessError }),
 );
 
 const spawn = Effect.fnUntraced(function* (host: ProcessEnv, command: Command) {

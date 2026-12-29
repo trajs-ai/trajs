@@ -1,5 +1,5 @@
 import type { Bytes } from "@trajs/bytes";
-import { ByteSize, Context, Data, Effect, Formatter, Layer, Stream } from "effect";
+import { ByteSize, Context, Effect, Formatter, Layer, Schema, Stream } from "effect";
 
 export interface Info {
   readonly size: ByteSize.ByteSize;
@@ -33,50 +33,66 @@ export const layer: Layer.Layer<ObjectStorageEnv> = Layer.effect(
   Effect.die("Not implemented"),
 );
 
-export class ObjectStorageNotFound extends Data.TaggedError("ObjectStorageNotFound")<{
-  readonly key: string;
-}> {
+export class ObjectStorageNotFound extends Schema.TaggedError<
+  ObjectStorageNotFound,
+  { readonly brand: unique symbol }
+>()("ObjectStorageNotFound", {
+  key: Schema.String,
+}) {
   override get message(): string {
     return `No such object: '${this.key}'`;
   }
 }
 
-export class ObjectStorageInvalidKey extends Data.TaggedError("ObjectStorageInvalidKey")<{
-  readonly key: string;
-}> {
+export class ObjectStorageInvalidKey extends Schema.TaggedError<
+  ObjectStorageInvalidKey,
+  { readonly brand: unique symbol }
+>()("ObjectStorageInvalidKey", {
+  key: Schema.String,
+}) {
   override get message(): string {
     return `Invalid key: '${this.key}'`;
   }
 }
 
-export class ObjectStoragePermissionDenied extends Data.TaggedError(
-  "ObjectStoragePermissionDenied",
-)<{
-  readonly key: string;
-}> {
+export class ObjectStoragePermissionDenied extends Schema.TaggedError<
+  ObjectStoragePermissionDenied,
+  { readonly brand: unique symbol }
+>()("ObjectStoragePermissionDenied", {
+  key: Schema.String,
+}) {
   override get message(): string {
     return `Permission denied: '${this.key}'`;
   }
 }
 
-export class ObjectStorageFailed extends Data.TaggedError("ObjectStorageFailed")<{
-  readonly key: string;
-  readonly cause: unknown;
-}> {
+export class ObjectStorageFailed extends Schema.TaggedError<
+  ObjectStorageFailed,
+  { readonly brand: unique symbol }
+>()("ObjectStorageFailed", {
+  key: Schema.String,
+  cause: Schema.Defect(),
+}) {
   override get message(): string {
     return `Object storage failed on '${this.key}': ${Formatter.format(this.cause)}`;
   }
 }
 
-export type ObjectStorageErrorReason =
-  | ObjectStorageNotFound
-  | ObjectStorageInvalidKey
-  | ObjectStoragePermissionDenied
-  | ObjectStorageFailed;
+const ObjectStorageErrorReason = Schema.Union([
+  ObjectStorageNotFound,
+  ObjectStorageInvalidKey,
+  ObjectStoragePermissionDenied,
+  ObjectStorageFailed,
+]);
 
-export class ObjectStorageError extends Data.TaggedError("ObjectStorageError")<{
-  readonly reason: ObjectStorageErrorReason;
-}> {
+export type ObjectStorageErrorReason = typeof ObjectStorageErrorReason.Type;
+
+export class ObjectStorageError extends Schema.TaggedError<
+  ObjectStorageError,
+  { readonly brand: unique symbol }
+>()("ObjectStorageError", {
+  reason: ObjectStorageErrorReason,
+}) {
   static readonly notFound = (key: string) =>
     new ObjectStorageError({ reason: new ObjectStorageNotFound({ key }) });
 

@@ -2,8 +2,7 @@ import { Context, Effect, Layer, Match, Schema, Sink, Stream } from "effect";
 import { Rpc, RpcClient, RpcGroup, RpcServer } from "effect/rpc";
 import type { RpcClientError } from "effect/rpc/RpcClientError";
 
-import * as Handles from "#/internal/rpc/process-handles.ts";
-import { Id } from "#/internal/rpc/process-wire.ts";
+import * as Handles from "#/internal/rpc/handles.ts";
 import { Command as ProcessCommand, ExitStatus } from "#/ProcessTypes.ts";
 import { PtyEnv, PtyError, type PtyHandle } from "#/PtyEnv.ts";
 
@@ -18,16 +17,21 @@ const Command = Schema.Struct({
 });
 
 export const ptyRpc = RpcGroup.make(
-  Rpc.make("open", { payload: { command: Command }, success: Id, error: PtyError }),
-  Rpc.make("output", { payload: Id, success: Schema.Uint8Array, error: PtyError, stream: true }),
+  Rpc.make("open", { payload: { command: Command }, success: Handles.Id, error: PtyError }),
+  Rpc.make("output", {
+    payload: Handles.Id,
+    success: Schema.Uint8Array,
+    error: PtyError,
+    stream: true,
+  }),
   Rpc.make("input", {
     payload: { id: Schema.String, data: Schema.Uint8Array },
     error: PtyError,
   }),
   Rpc.make("resize", { payload: { id: Schema.String, size: Size }, error: PtyError }),
-  Rpc.make("exit", { payload: Id, success: ExitStatus, error: PtyError }),
-  Rpc.make("cancel", { payload: Id, error: PtyError }),
-  Rpc.make("close", { payload: Id, error: PtyError }),
+  Rpc.make("exit", { payload: Handles.Id, success: ExitStatus, error: PtyError }),
+  Rpc.make("cancel", { payload: Handles.Id, error: PtyError }),
+  Rpc.make("close", { payload: Handles.Id, error: PtyError }),
 );
 
 const make = Effect.gen(function* () {

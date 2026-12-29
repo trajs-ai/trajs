@@ -1,9 +1,10 @@
-import { Context, Effect, Exit, Layer, Match, Schema, Scope } from "effect";
+import { Context, Effect, Exit, Layer, Schema, Scope } from "effect";
 import { Rpc, RpcClient, RpcGroup, RpcServer } from "effect/rpc";
 import type { RpcClientError } from "effect/rpc/RpcClientError";
 
 import * as FileHandleEnv from "#/FileHandleEnv.ts";
 import { FileSystemError } from "#/FileSystemError.ts";
+import { errorOf } from "#/internal/rpc/file-system-wire.ts";
 
 const Access = Schema.Literals(["read", "write", "append", "readWrite"]);
 
@@ -124,14 +125,6 @@ export const clientLayer: Layer.Layer<Client, never, RpcClient.Protocol> = Layer
   Client,
   RpcClient.make(fileHandleRpc),
 );
-
-const errorOf =
-  (path: string) =>
-  (error: FileSystemError | RpcClientError): FileSystemError =>
-    Match.value(error).pipe(
-      Match.tag("RpcClientError", (failure) => FileSystemError.unavailable(path, failure)),
-      Match.orElse((error) => error),
-    );
 
 export const layer: Layer.Layer<FileHandleEnv.FileHandleEnv, never, Client> = Layer.effect(
   FileHandleEnv.FileHandleEnv,

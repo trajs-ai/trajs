@@ -1,10 +1,11 @@
-import { Context, Effect, Layer, Match, Schema, Stream } from "effect";
+import { Context, Effect, Layer, Schema, Stream } from "effect";
 import { Rpc, RpcClient, RpcGroup, RpcServer } from "effect/rpc";
 import type { RpcClientError } from "effect/rpc/RpcClientError";
 
 import * as FileSystemEnv from "#/FileSystemEnv.ts";
 import { FileSystemError } from "#/FileSystemError.ts";
 import { Entry, Info } from "#/FileSystemTypes.ts";
+import { errorOf } from "#/internal/rpc/file-system-wire.ts";
 
 const pathPayload = Schema.Struct({ path: Schema.String });
 
@@ -70,14 +71,6 @@ export const clientLayer: Layer.Layer<Client, never, RpcClient.Protocol> = Layer
   Client,
   RpcClient.make(fileSystemRpc),
 );
-
-const errorOf =
-  (path: string) =>
-  (error: FileSystemError | RpcClientError): FileSystemError =>
-    Match.value(error).pipe(
-      Match.tag("RpcClientError", (failure) => FileSystemError.unavailable(path, failure)),
-      Match.orElse((error) => error),
-    );
 
 export const layer: Layer.Layer<FileSystemEnv.FileSystemEnv, never, Client> = Layer.effect(
   FileSystemEnv.FileSystemEnv,

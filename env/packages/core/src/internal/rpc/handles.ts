@@ -1,5 +1,7 @@
-import { Effect, Exit, Scope } from "effect";
+import { Effect, Exit, Schema, Scope } from "effect";
 import type { Rpc } from "effect/rpc";
+
+export const Id = Schema.Struct({ id: Schema.String });
 
 export const make = <A, E>(missing: (id: string) => E) =>
   Effect.gen(function* () {

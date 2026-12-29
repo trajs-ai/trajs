@@ -1,9 +1,7 @@
-import { Match, Schema } from "effect";
+import { Match } from "effect";
 import type { RpcClientError } from "effect/rpc/RpcClientError";
 
 import { ProcessError } from "#/ProcessError.ts";
-
-export const Id = Schema.Struct({ id: Schema.String });
 
 export const errorOf =
   (program: string) =>
