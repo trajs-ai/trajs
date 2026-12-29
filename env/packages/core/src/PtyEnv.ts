@@ -1,8 +1,7 @@
-import { Context, Effect, Formatter, Layer, Schema, Sink, Stream } from "effect";
-import type { ChildProcess } from "effect/process";
+import { Context, Effect, Formatter, Schema, Sink, Stream } from "effect";
 import type { Scope } from "effect/Scope";
 
-import type * as ProcessEnv from "#/ProcessEnv.ts";
+import type { Command as ProcessCommand, ExitStatus } from "#/ProcessTypes.ts";
 
 export interface Size {
   readonly columns: number;
@@ -10,11 +9,9 @@ export interface Size {
   readonly rows: number;
 }
 
-export interface Command extends ProcessEnv.Command {
+export interface Command extends ProcessCommand {
   readonly size?: Size | undefined;
 }
-
-export type Exit = ProcessEnv.Exit;
 
 export interface PtyHandle {
   readonly output: Stream.Stream<Uint8Array, PtyError>;
@@ -23,9 +20,9 @@ export interface PtyHandle {
 
   readonly resize: (size: Size) => Effect.Effect<void, PtyError>;
 
-  readonly exit: Effect.Effect<Exit, PtyError>;
+  readonly exit: Effect.Effect<ExitStatus, PtyError>;
 
-  readonly kill: (options?: ChildProcess.KillOptions) => Effect.Effect<void, PtyError>;
+  readonly cancel: Effect.Effect<void, PtyError>;
 }
 
 export interface PtyEnv {
@@ -78,5 +75,3 @@ export class PtyError extends Schema.TaggedError<PtyError, { readonly brand: uni
     return this.reason.message;
   }
 }
-
-export const layer: Layer.Layer<PtyEnv> = Layer.effect(PtyEnv, Effect.die("Not implemented"));

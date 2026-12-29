@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { NodeHttpServer } from "@effect/platform-node";
 import { layer as nodeFileSystem } from "@trajs/env-platform-node/NodeFileSystemEnv";
 import { layer as nodeProcess } from "@trajs/env-platform-node/NodeProcessEnv";
+import { serverLayer as runServer } from "@trajs/env/rpc/RpcCommandEnv";
 import { serverLayer as fileHandleServer } from "@trajs/env/rpc/RpcFileHandleEnv";
 import { serverLayer as fileSystemServer } from "@trajs/env/rpc/RpcFileSystemEnv";
 import { serverLayer as processServer } from "@trajs/env/rpc/RpcProcessEnv";
@@ -18,6 +19,7 @@ const paths = {
   fileSystem: "/file-system",
   fileHandle: "/file-handle",
   process: "/process",
+  run: "/run",
 } as const;
 
 const config = Flag.String("config").pipe(Flag.withDefault(RpcConfig.defaultPath));
@@ -62,6 +64,7 @@ export const command: Command.Command<
       endpoint(fileSystemServer, paths.fileSystem),
       endpoint(fileHandleServer, paths.fileHandle),
       endpoint(processServer, paths.process),
+      endpoint(runServer, paths.run),
     );
 
     return yield* serve(app).pipe(

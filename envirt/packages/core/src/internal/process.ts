@@ -1,10 +1,16 @@
 import { resolve } from "node:path/posix";
 
-import { type FileHandleEnv, type FileSystemEnv, ProcessEnv } from "@trajs/env";
+import {
+  type FileHandleEnv,
+  type FileSystemEnv,
+  ProcessEnv,
+  ProcessError,
+  ExitStatus,
+  CommandEnv,
+} from "@trajs/env";
 import {
   Cause,
   Context,
-  Data,
   Effect,
   Exit,
   Fiber,
@@ -15,7 +21,7 @@ import {
   Stdio,
   Stream,
 } from "effect";
-import { type ChildProcess, ChildProcessSpawner } from "effect/process";
+import { ChildProcessSpawner } from "effect/process";
 
 import type * as Command from "#/Command.ts";
 import * as Pipe from "#/internal/pipe.ts";
@@ -26,13 +32,12 @@ export type Commands = ReadonlyMap<string, Command.Run<Services>>;
 export type Services =
   | FileSystemEnv.FileSystemEnv
   | FileHandleEnv.FileHandleEnv
-  | ProcessEnv.ProcessEnv;
-
-const Status = Data.taggedEnum<ProcessEnv.Exit>();
+  | ProcessEnv.ProcessEnv
+  | CommandEnv.CommandEnv;
 
 export const make = (
   commands: Commands,
-  services: Context.Context<Exclude<Services, ProcessEnv.ProcessEnv>>,
+  services: Context.Context<Exclude<Services, ProcessEnv.ProcessEnv | CommandEnv.CommandEnv>>,
   scope: Scope.Scope,
 ) => {
   const start = Effect.fnUntraced(function* (
@@ -40,7 +45,7 @@ export const make = (
     program: string,
     args: ReadonlyArray<string>,
     run: ReturnType<Command.Run<Services>>,
-    ready: Effect.Effect<void, ProcessEnv.ProcessError, Scope.Scope> = Effect.void,
+    ready: Effect.Effect<void, ProcessError, Scope.Scope> = Effect.void,
   ) {
     const stdin = yield* Pipe.make;
     const stdout = yield* Pipe.output;
@@ -53,19 +58,18 @@ export const make = (
       stderr: stderr.sink,
     });
 
-    let signal: ChildProcess.Signal | undefined;
-
     const task = Effect.gen(function* () {
       yield* ready;
 
       const context = Context.add(services, ProcessEnv.ProcessEnv, process).pipe(
+        Context.add(CommandEnv.CommandEnv, runner),
         Context.add(Stdio.Stdio, io),
         Context.add(Scope.Scope, yield* Effect.scope),
       );
 
       return yield* run.pipe(
         Effect.setContext(context),
-        Effect.mapError((cause) => ProcessEnv.ProcessError.failed(program, cause)),
+        Effect.mapError((cause) => ProcessError.failed(program, cause)),
       );
     }).pipe(Effect.scoped);
 
@@ -77,25 +81,21 @@ export const make = (
       Queue.endUnsafe(stderr.queue);
     });
 
-    const exit: Effect.Effect<ProcessEnv.Exit, ProcessEnv.ProcessError> = Fiber.await(fiber).pipe(
+    const exit: Effect.Effect<ExitStatus, ProcessError> = Fiber.await(fiber).pipe(
       Effect.flatMap(
         Exit.match({
           onSuccess: (code) =>
-            Effect.succeed<ProcessEnv.Exit>(
-              Status.Exited({ code: ChildProcessSpawner.ExitCode(code) }),
+            Effect.succeed<ExitStatus>(
+              ExitStatus.cases.Exited.make({ code: ChildProcessSpawner.ExitCode(code) }),
             ),
           onFailure: (cause) => {
             if (Cause.hasInterruptsOnly(cause))
-              return Effect.succeed<ProcessEnv.Exit>(
-                Status.Signaled({ signal: signal ?? "SIGTERM" }),
-              );
+              return Effect.succeed<ExitStatus>(ExitStatus.cases.Cancelled.make({}));
 
             const error = Cause.squash(cause);
 
             return Effect.fail(
-              error instanceof ProcessEnv.ProcessError
-                ? error
-                : ProcessEnv.ProcessError.failed(program, error),
+              error instanceof ProcessError ? error : ProcessError.failed(program, error),
             );
           },
         }),
@@ -107,12 +107,7 @@ export const make = (
       stdout: stdout.stream,
       stderr: stderr.stream,
       exit,
-      kill: (options?: ChildProcess.KillOptions) =>
-        Effect.suspend(() => {
-          signal ??= options?.killSignal ?? "SIGTERM";
-
-          return Fiber.interrupt(fiber);
-        }),
+      cancel: Fiber.interrupt(fiber),
     };
   });
 
@@ -124,12 +119,12 @@ export const make = (
       environment = Temp.environment(),
     }) {
       if (Predicate.isTagged(scope.state, "Closed")) {
-        return yield* ProcessEnv.ProcessError.unavailable(program, "Process environment closed");
+        return yield* ProcessError.unavailable(program, "Process environment closed");
       }
 
       const run = commands.get(program);
 
-      if (!run) return yield* ProcessEnv.ProcessError.notFound(program);
+      if (!run) return yield* ProcessError.notFound(program);
 
       return yield* start(
         scope,
@@ -140,5 +135,7 @@ export const make = (
     }),
   };
 
-  return { process, start };
+  const runner = ProcessEnv.makeCommandEnv(process);
+
+  return { process, runner, start };
 };

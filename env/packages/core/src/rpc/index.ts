@@ -1,3 +1,5 @@
+export * as RpcCommandEnv from "#/rpc/RpcCommandEnv.ts";
+
 export * as RpcFileHandleEnv from "#/rpc/RpcFileHandleEnv.ts";
 
 export * as RpcFileSystemEnv from "#/rpc/RpcFileSystemEnv.ts";

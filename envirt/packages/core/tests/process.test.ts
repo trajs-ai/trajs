@@ -1,4 +1,4 @@
-import { FileSystemEnv, ProcessEnv } from "@trajs/env";
+import { FileSystemEnv, ProcessEnv, ProcessError, CommandEnv } from "@trajs/env";
 import { Context, Deferred, Effect, Layer, Scope, Stream } from "effect";
 import { expect, test } from "vite-plus/test";
 
@@ -28,7 +28,7 @@ test("spawn passes literal arguments, cwd and environment without shell expansio
 
       yield* fs.makeDirectory("/work");
 
-      const result = yield* ProcessEnv.run({
+      const result = yield* CommandEnv.run({
         program: "inspect",
         args,
         directory: "/work",
@@ -43,10 +43,10 @@ test("spawn passes literal arguments, cwd and environment without shell expansio
 test("a direct invocation defaults to root, empty arguments and no previous caller variables", () =>
   inSandbox(
     Effect.gen(function* () {
-      yield* ProcessEnv.run({ program: "inspect", environment: { BUILD: "42" } });
+      yield* CommandEnv.run({ program: "inspect", environment: { BUILD: "42" } });
 
       expectResult(
-        yield* ProcessEnv.run({ program: "inspect" }),
+        yield* CommandEnv.run({ program: "inspect" }),
         '[[],"/",null]',
         17,
         "diagnostic\n",
@@ -62,13 +62,13 @@ test("unknown executables fail spawn with ProcessNotFound", () =>
       const program = "no-such-command";
       const error = yield* process.spawn({ program }).pipe(Effect.flip);
 
-      expect(error).toBeInstanceOf(ProcessEnv.ProcessError);
+      expect(error).toBeInstanceOf(ProcessError);
       expect(error.reason).toMatchObject({ _tag: "ProcessNotFound", program });
     }),
   ));
 
-test("ProcessEnv.run sends EOF when there is no input", async () => {
-  expectResult(await inSandbox(ProcessEnv.run({ program: "copy" }), live), "");
+test("CommandEnv.run sends EOF when there is no input", async () => {
+  expectResult(await inSandbox(CommandEnv.run({ program: "copy" }), live), "");
 });
 
 test("spawn transports arbitrary bytes and closes each stream independently", () =>
@@ -149,29 +149,26 @@ const blocking = () => {
   return { started, stopped, layer: Bash.layer({ commands: [command] }) };
 };
 
-test.each([undefined, "SIGKILL"] as const)(
-  "kill(%s) interrupts the command and reports its signal",
-  async (signal) => {
-    const { started, stopped, layer } = blocking();
+test("cancel interrupts the command once and reports cancellation", async () => {
+  const { started, stopped, layer } = blocking();
 
-    await inSandbox(
-      Effect.gen(function* () {
-        const process = yield* ProcessEnv.ProcessEnv;
-        const handle = yield* process.spawn({ program: "block" });
+  await inSandbox(
+    Effect.gen(function* () {
+      const process = yield* ProcessEnv.ProcessEnv;
+      const handle = yield* process.spawn({ program: "block" });
 
-        yield* Deferred.await(started);
-        yield* handle.kill(signal ? { killSignal: signal } : undefined);
+      yield* Deferred.await(started);
+      yield* handle.cancel;
+      yield* handle.cancel;
 
-        const exit = yield* handle.exit;
+      const exit = yield* handle.exit;
 
-        expect(exit._tag).toBe("Signaled");
-        expect(exit).toMatchObject({ signal: signal ?? "SIGTERM" });
-        expect(yield* Deferred.isDone(stopped)).toBe(true);
-      }),
-      layer,
-    );
-  },
-);
+      expect(exit).toEqual({ _tag: "Cancelled" });
+      expect(yield* Deferred.isDone(stopped)).toBe(true);
+    }),
+    layer,
+  );
+});
 
 test("closing a spawn scope stops its command and leaves the sandbox alive", async () => {
   const { started, stopped, layer } = blocking();
@@ -283,7 +280,7 @@ test("run drains both output channels while a handler writes more than a pipe bu
   });
 
   const result = await inSandbox(
-    ProcessEnv.run({ program: "many" }),
+    CommandEnv.run({ program: "many" }),
     Bash.layer({ commands: [many] }),
   );
 

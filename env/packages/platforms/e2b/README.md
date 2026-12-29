@@ -3,13 +3,13 @@
 The package root exports all five modules and loads both Alchemy peers.
 Without Alchemy, import the SDK modules from their individual subpaths.
 
-| Module                 | Service                  |
-| ---------------------- | ------------------------ |
-| `E2BProcessEnv`        | `ProcessEnv`             |
-| `E2BBuildImage`        | `BuildImage`             |
-| `E2BRunSandbox`        | `RunSandbox`             |
-| `E2BAlchemyBuildImage` | `BuildImage` via Alchemy |
-| `E2BAlchemyRunSandbox` | `RunSandbox` via Alchemy |
+| Module                 | Service                    |
+| ---------------------- | -------------------------- |
+| `E2BProcessEnv`        | `CommandEnv`, `ProcessEnv` |
+| `E2BBuildImage`        | `BuildImage`               |
+| `E2BRunSandbox`        | `RunSandbox`               |
+| `E2BAlchemyBuildImage` | `BuildImage` via Alchemy   |
+| `E2BAlchemyRunSandbox` | `RunSandbox` via Alchemy   |
 
 ## Create a sandbox
 

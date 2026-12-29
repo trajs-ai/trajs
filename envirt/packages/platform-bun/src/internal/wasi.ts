@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 
-import { ProcessEnv } from "@trajs/env";
+import { ProcessError } from "@trajs/env";
 import { Command } from "@trajs/envirt";
 import { Context, Deferred, Effect, Layer, Predicate, Stdio, Stream } from "effect";
 
@@ -13,7 +13,7 @@ const run = Effect.fnUntraced(function* (
 ) {
   const io = yield* Stdio.Stdio;
   const status = yield* Deferred.make<number | string>();
-  const unavailable = (cause: unknown) => ProcessEnv.ProcessError.unavailable(name, cause);
+  const unavailable = (cause: unknown) => ProcessError.unavailable(name, cause);
   const signal = yield* Effect.abortSignal;
 
   const child = yield* Effect.acquireRelease(

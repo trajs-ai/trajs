@@ -1,27 +1,26 @@
 import * as os from "node:os";
 
-import { PtyEnv } from "@trajs/env";
-import { Cause, Data, Deferred, Effect, Layer, Queue, Sink, Stream } from "effect";
+import { ExitStatus, PtyEnv } from "@trajs/env";
+import { Cause, Deferred, Effect, Layer, Queue, Sink, Stream } from "effect";
 import { ChildProcessSpawner, type ChildProcess } from "effect/process";
 import * as NodePty from "node-pty";
 
 const buffered = 16;
-
-// HACK: `ChildProcessSpawner.ExitStatus` has no constructor, so this builds its
-// variants without writing `_tag` literals.
-const Exit = Data.taggedEnum<PtyEnv.Exit>();
 
 // SAFETY: the signal names the OS reports are the ones `ChildProcess.Signal` lists.
 const signalNames: ReadonlyMap<number, ChildProcess.Signal> = new Map(
   Object.entries(os.constants.signals).map(([name, code]) => [code, name as ChildProcess.Signal]),
 );
 
-const exitStatus = ({ exitCode, signal }: { exitCode: number; signal?: number }): PtyEnv.Exit => {
-  const name = signalNames.get(signal ?? 0);
+const exitStatus = ({ exitCode, signal }: { exitCode: number; signal?: number }): ExitStatus => {
+  if (!signal)
+    return ExitStatus.cases.Exited.make({ code: ChildProcessSpawner.ExitCode(exitCode) });
+
+  const name = signalNames.get(signal);
 
   return name === undefined
-    ? Exit.Exited({ code: ChildProcessSpawner.ExitCode(exitCode) })
-    : Exit.Signaled({ signal: name });
+    ? ExitStatus.cases.Unknown.make({ status: String(signal) })
+    : ExitStatus.cases.Signaled.make({ signal: name });
 };
 
 export const layer: Layer.Layer<PtyEnv.PtyEnv> = Layer.succeed(PtyEnv.PtyEnv, {
@@ -45,7 +44,7 @@ export const layer: Layer.Layer<PtyEnv.PtyEnv> = Layer.succeed(PtyEnv.PtyEnv, {
       );
 
       const chunks = yield* Queue.unbounded<Uint8Array, Cause.Done>();
-      const exited = yield* Deferred.make<PtyEnv.Exit>();
+      const exited = yield* Deferred.make<ExitStatus>();
 
       session.onData((data) => {
         Queue.offerUnsafe(chunks, Buffer.from(data));
@@ -58,7 +57,12 @@ export const layer: Layer.Layer<PtyEnv.PtyEnv> = Layer.succeed(PtyEnv.PtyEnv, {
         Queue.endUnsafe(chunks);
       });
 
-      const send = (signal: ChildProcess.Signal) => Effect.sync(() => session.kill(signal));
+      const cancel = yield* Effect.try({
+        try: () => {
+          if (!Deferred.isDoneUnsafe(exited)) session.kill("SIGTERM");
+        },
+        catch: (cause) => PtyEnv.PtyError.failed(program, cause),
+      }).pipe(Effect.cached);
 
       return {
         output: Stream.fromQueue(chunks).pipe(
@@ -73,19 +77,7 @@ export const layer: Layer.Layer<PtyEnv.PtyEnv> = Layer.succeed(PtyEnv.PtyEnv, {
             catch: (cause) => PtyEnv.PtyError.failed(program, cause),
           }),
         exit: Deferred.await(exited),
-        kill: (options) =>
-          Effect.gen(function* () {
-            yield* send(options?.killSignal ?? "SIGTERM");
-
-            if (options?.forceKillAfter === undefined) return;
-
-            yield* Deferred.await(exited).pipe(
-              Effect.timeoutOrElse({
-                duration: options.forceKillAfter,
-                orElse: () => send("SIGKILL"),
-              }),
-            );
-          }),
+        cancel,
       };
     }),
 });

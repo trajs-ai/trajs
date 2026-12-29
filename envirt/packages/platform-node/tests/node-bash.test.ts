@@ -206,6 +206,6 @@ test("closing the layer stops a live command even while its caller scope stays o
     Effect.runPromise,
   );
 
-  expect(exit).toMatchObject({ _tag: "Signaled", signal: "SIGTERM" });
+  expect(exit).toMatchObject({ _tag: "Cancelled" });
   expect(await readdir(parent)).toEqual([]);
 });

@@ -1,6 +1,6 @@
 import { createInterface } from "node:readline/promises";
 
-import type { FileSystemError, ProcessEnv } from "@trajs/env";
+import type { FileSystemError, ProcessError } from "@trajs/env";
 import { Bash, Command as EnvirtCommand, type EnvirtError } from "@trajs/envirt";
 import { NodeBash } from "@trajs/envirt-platform-node";
 import { Deferred, Effect, Predicate, type Stdio, Stream } from "effect";
@@ -88,6 +88,6 @@ export const command: Command.Command<
   "envirt",
   {},
   {},
-  string | FileSystemError | PlatformError | EnvirtError | ProcessEnv.ProcessError,
+  string | FileSystemError | PlatformError | EnvirtError | ProcessError,
   Stdio.Stdio
 > = Command.make("envirt", {}, () => repl.pipe(Effect.scoped, Effect.provide(shell)));

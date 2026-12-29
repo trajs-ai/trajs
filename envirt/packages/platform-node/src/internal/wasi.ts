@@ -3,7 +3,7 @@ import { execPath } from "node:process";
 import { fileURLToPath } from "node:url";
 
 import * as NodeChildProcessSpawner from "@effect/platform-node/NodeChildProcessSpawner";
-import { ProcessEnv } from "@trajs/env";
+import { ProcessError } from "@trajs/env";
 import { Command } from "@trajs/envirt";
 import { Effect, Layer, Option, Stdio, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
@@ -51,7 +51,7 @@ const run = Effect.fnUntraced(function* (
   if (code !== 0 || Option.isNone(status)) {
     const message = Option.getOrElse(diagnostic, () => "WASI runner exited without a status");
 
-    return yield* ProcessEnv.ProcessError.unavailable(name, message);
+    return yield* ProcessError.unavailable(name, message);
   }
 
   return status.value[0];

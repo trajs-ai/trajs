@@ -1,7 +1,7 @@
 # @trajs/envirt
 
 Run Bash scripts and registered Effect commands through `@trajs/env`'s
-`ProcessEnv`. The interpreter runs in the current process. It only resolves
+`CommandEnv` and `ProcessEnv`. The interpreter runs in the current process. It only resolves
 builtins, functions, `bash`, `sh` and commands registered with `Bash.layer`.
 There is no lookup on the host PATH. Use `Bash.runShell` for shell builtins
 such as `echo`, `printf` and `pwd`. Direct `ProcessEnv.spawn` calls can run
@@ -33,7 +33,7 @@ call gets fresh variables and a working directory, which defaults to `/`.
 
 ## Bash sessions
 
-`Bash.layer` provides both `ProcessEnv` and `Bash.Sessions`. Open a session
+`Bash.layer` provides `CommandEnv`, `ProcessEnv` and `Bash.Sessions`. Open a session
 inside an Effect scope to run several complete scripts in the same shell.
 Use the `shell` layer from the example above.
 
@@ -55,14 +55,14 @@ arrays, functions and last status. Sessions on the same layer share files and
 registered commands. A nested `bash -c` starts a fresh shell with the current
 directory and exported variables.
 
-- `session.run(script)` sends EOF to stdin and returns a `ProcessEnv.Result`.
+- `session.run(script)` sends EOF to stdin and returns a `CommandEnv.Result`.
 - `session.spawn(script)` returns a scoped `ProcessEnv.ProcessHandle`. Use it
   for streaming input or output. Drain stdout and stderr concurrently with
   waiting for exit. Each script has its own streams and redirections.
 - `yield* session.isClosed` reports whether the shell exited or its scope closed.
   It leaves the last status and pending scripts untouched.
 - Scripts execute one at a time within a session. A script waiting on input
-  or a full output pipe holds up later scripts. Killing its handle stops that
+  or a full output pipe holds up later scripts. Running `handle.cancel` stops that
   script and leaves the session available.
 
 Each script compiles before it runs. Syntax errors set `$?` to 2. Runtime
@@ -88,7 +88,7 @@ const shell = Bash.layer({ commands: [copy] });
 A registered command receives expanded arguments, the working directory
 and exported variables. Declare any extra services in `dependencies` and
 provide them to the layer. The runtime supplies the current `Stdio`, command
-scope, virtual `ProcessEnv` and `Bash.Sessions`. Commands run as trusted code
+scope, virtual `CommandEnv`, `ProcessEnv` and `Bash.Sessions`. Commands run as trusted code
 with their own access to the host. The interpreter does not isolate arbitrary
 JavaScript.
 
@@ -269,7 +269,7 @@ Operations run in order. Use `try`/`catch` to handle filesystem errors.
 `Bash.layer` fails with `EnvirtError` for invalid, reserved or duplicate
 command names. `Bash.runShell` wraps a failed process operation in
 `EnvirtProcessFailed`, preserving the underlying `ProcessError` in
-`error.reason.cause`. Direct `ProcessEnv` calls retain the standard environment
+`error.reason.cause`. Direct `CommandEnv` and `ProcessEnv` calls retain the standard environment
 error contract. A script that runs and exits unsuccessfully returns its exit
 status and stderr, including syntax errors (2) and missing commands (127).
 

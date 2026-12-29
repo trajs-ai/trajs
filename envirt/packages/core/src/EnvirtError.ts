@@ -1,11 +1,11 @@
-import { ProcessEnv } from "@trajs/env";
+import { ProcessError } from "@trajs/env";
 import { Schema } from "effect";
 
 const Reason = Schema.TaggedUnion({
   EnvirtInvalidCommand: { name: Schema.String },
   EnvirtReservedCommand: { name: Schema.String },
   EnvirtDuplicateCommand: { name: Schema.String },
-  EnvirtProcessFailed: { cause: ProcessEnv.ProcessError },
+  EnvirtProcessFailed: { cause: ProcessError },
 });
 
 export class EnvirtError extends Schema.TaggedError<
@@ -23,7 +23,7 @@ export class EnvirtError extends Schema.TaggedError<
   static readonly duplicateCommand = (name: string) =>
     new EnvirtError({ reason: Reason.cases.EnvirtDuplicateCommand.make({ name }) });
 
-  static readonly processFailed = (cause: ProcessEnv.ProcessError) =>
+  static readonly processFailed = (cause: ProcessError) =>
     new EnvirtError({ reason: Reason.cases.EnvirtProcessFailed.make({ cause }) });
 
   override get message(): string {

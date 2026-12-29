@@ -1,6 +1,6 @@
 import { resolve } from "node:path/posix";
 
-import type { ProcessEnv } from "@trajs/env";
+import type { Command as ProcessCommand } from "@trajs/env";
 import { Data, type Effect } from "effect";
 
 import type * as Command from "#/Command.ts";
@@ -72,7 +72,7 @@ export const child = ({ shell, args, inFunction }: State): State => ({
 });
 
 export const make = (
-  { directory = "/", environment }: Pick<ProcessEnv.Command, "directory" | "environment"> = {},
+  { directory = "/", environment }: Pick<ProcessCommand, "directory" | "environment"> = {},
   name = "bash",
   args: ReadonlyArray<string> = [],
 ): Shell => {

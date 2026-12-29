@@ -1,4 +1,4 @@
-import { FileHandleEnv, FileSystemEnv, ProcessEnv } from "@trajs/env";
+import { FileHandleEnv, FileSystemEnv, ProcessEnv, CommandEnv } from "@trajs/env";
 import { Context, Effect, Layer, Scope, Sink, Stdio, Stream } from "effect";
 import { expect, expectTypeOf, test } from "vite-plus/test";
 
@@ -90,7 +90,7 @@ test("a wasm command delegates its name, module path and invocation to the provi
   });
 
   const result = await inSandbox(
-    ProcessEnv.run({ program: "sed", args: ["-n", "1p"], environment: { LANG: "C" } }),
+    CommandEnv.run({ program: "sed", args: ["-n", "1p"], environment: { LANG: "C" } }),
     shell.pipe(Layer.provide(wasi)),
   );
 
@@ -135,7 +135,7 @@ test.each([
 test("a registered command sees the same service from spawn and bash", () =>
   inSandbox(
     Effect.gen(function* () {
-      const direct = yield* ProcessEnv.run({ program: "logs", args: ["build 42"] });
+      const direct = yield* CommandEnv.run({ program: "logs", args: ["build 42"] });
       const shell = yield* Bash.runShell('logs "build 42"');
 
       expectResult(direct, "INFO build 42\nERROR disk\nERROR api\n");
@@ -147,7 +147,7 @@ test("a registered command sees the same service from spawn and bash", () =>
 
 test("commands share the injected files and virtual process service with bash", async () => {
   const save = Command.make("save", {
-    dependencies: [FileHandleEnv.FileHandleEnv, ProcessEnv.ProcessEnv],
+    dependencies: [FileHandleEnv.FileHandleEnv, CommandEnv.CommandEnv],
     run: () =>
       Effect.gen(function* () {
         const handles = yield* FileHandleEnv.FileHandleEnv;
@@ -226,7 +226,7 @@ test("a custom command releases scoped resources on normal nonzero exit", async 
 
   await inSandbox(
     Effect.gen(function* () {
-      expectResult(yield* ProcessEnv.run({ program: "finish" }), "", 3);
+      expectResult(yield* CommandEnv.run({ program: "finish" }), "", 3);
       expect(closed).toBe(true);
     }),
     Bash.layer({ commands: [finish] }),

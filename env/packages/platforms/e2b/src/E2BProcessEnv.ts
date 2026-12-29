@@ -1,14 +1,12 @@
 import * as SandboxProcess from "@distilled.cloud/e2b/process";
-import { ProcessEnv } from "@trajs/env";
+import { ProcessEnv, ProcessError, type Command, ExitStatus, type CommandEnv } from "@trajs/env";
 import {
   type Cause,
   type Context,
-  Data,
   Deferred,
   Effect,
   Layer,
   Match,
-  Option,
   Queue,
   Sink,
   Stream,
@@ -18,7 +16,7 @@ import { type ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import * as internal from "#/internal/process-error.ts";
 
-const Exit = Data.taggedEnum<ProcessEnv.Exit>();
+const Exit = ExitStatus.cases;
 
 const signalNames: ReadonlyMap<string, ChildProcess.Signal> = new Map([
   ["hangup", "SIGHUP"],
@@ -56,33 +54,33 @@ const signalNames: ReadonlyMap<string, ChildProcess.Signal> = new Map([
 
 const signalOf = (status: string): ChildProcess.Signal | undefined => {
   const match = /^signal: (.*?)(?: \(core dumped\))?$/.exec(status);
-  const name = match?.[1];
+  const name = match?.[1] ?? status;
 
-  return name === undefined ? undefined : signalNames.get(name);
+  return signalNames.get(name);
 };
 
 type End = Extract<SandboxProcess.ProcessEvent, { readonly _tag: "End" }>;
 
-const exitOf = ({ exited, exitCode, status }: End): ProcessEnv.Exit => {
-  const signal = exited ? undefined : signalOf(status);
+const exitOf = ({ exited, exitCode, status }: End): ExitStatus => {
+  if (exited) return Exit.Exited.make({ code: ChildProcessSpawner.ExitCode(exitCode) });
 
-  return signal === undefined
-    ? Exit.Exited({ code: ChildProcessSpawner.ExitCode(exitCode) })
-    : Exit.Signaled({ signal });
+  const signal = signalOf(status);
+
+  return signal === undefined ? Exit.Unknown.make({ status }) : Exit.Signaled.make({ signal });
 };
 
 const spawn = (context: Context.Context<SandboxProcess.EnvdOpContext>) =>
-  Effect.fnUntraced(function* (command: ProcessEnv.Command) {
+  Effect.fnUntraced(function* (command: Command) {
     const inSandbox = Effect.provideContext(context);
     const failed = internal.errorOf(command.program);
 
-    const stdout = yield* Queue.unbounded<Uint8Array, ProcessEnv.ProcessError | Cause.Done>();
-    const stderr = yield* Queue.unbounded<Uint8Array, ProcessEnv.ProcessError | Cause.Done>();
+    const stdout = yield* Queue.bounded<Uint8Array, ProcessError | Cause.Done>(8);
+    const stderr = yield* Queue.bounded<Uint8Array, ProcessError | Cause.Done>(8);
 
-    const started = yield* Deferred.make<number, ProcessEnv.ProcessError>();
-    const exited = yield* Deferred.make<ProcessEnv.Exit, ProcessEnv.ProcessError>();
+    const started = yield* Deferred.make<number, ProcessError>();
+    const exited = yield* Deferred.make<ExitStatus, ProcessError>();
 
-    const fail = (error: ProcessEnv.ProcessError) =>
+    const fail = (error: ProcessError) =>
       Effect.all(
         [
           Deferred.fail(started, error),
@@ -93,8 +91,7 @@ const spawn = (context: Context.Context<SandboxProcess.EnvdOpContext>) =>
         { discard: true },
       );
 
-    const failProcess = (message: string) =>
-      fail(ProcessEnv.ProcessError.failed(command.program, message));
+    const failProcess = (message: string) => fail(ProcessError.failed(command.program, message));
 
     const finish = Effect.fnUntraced(function* (event: End) {
       if (!(yield* Deferred.isDone(started))) {
@@ -143,34 +140,19 @@ const spawn = (context: Context.Context<SandboxProcess.EnvdOpContext>) =>
 
     const pid = yield* Deferred.await(started);
 
-    const signal = (
-      value: "SIGNAL_SIGTERM" | "SIGNAL_SIGKILL",
-    ): Effect.Effect<void, ProcessEnv.ProcessError> =>
-      SandboxProcess.sendProcessSignal({ process: { pid }, signal: value }).pipe(
-        inSandbox,
-        Effect.mapError(failed),
-        Effect.asVoid,
-      );
-
-    const kill = Effect.fnUntraced(function* (options?: ChildProcess.KillOptions) {
-      const value = options?.killSignal === "SIGTERM" ? "SIGNAL_SIGTERM" : "SIGNAL_SIGKILL";
-
-      yield* signal(value);
-
-      if (value === "SIGNAL_SIGKILL" || options?.forceKillAfter === undefined) return;
-
-      const settled = yield* Deferred.await(exited).pipe(
-        Effect.timeoutOption(options.forceKillAfter),
-      );
-
-      if (Option.isNone(settled)) yield* signal("SIGNAL_SIGKILL");
-    });
-
-    yield* Effect.addFinalizer(() =>
-      Deferred.isDone(exited).pipe(
-        Effect.flatMap((done) => (done ? Effect.void : kill().pipe(Effect.ignore))),
+    const cancel = yield* Deferred.isDone(exited).pipe(
+      Effect.flatMap((done) =>
+        done
+          ? Effect.void
+          : SandboxProcess.sendProcessSignal({
+              process: { pid },
+              signal: "SIGNAL_SIGKILL",
+            }).pipe(inSandbox, Effect.mapError(failed), Effect.asVoid),
       ),
+      Effect.cached,
     );
+
+    yield* Effect.addFinalizer(() => cancel.pipe(Effect.ignore));
 
     return {
       stdout: Stream.fromQueue(stdout),
@@ -181,20 +163,34 @@ const spawn = (context: Context.Context<SandboxProcess.EnvdOpContext>) =>
           input: { stdin: Base64.encode(data) },
         }).pipe(inSandbox, Effect.mapError(failed), Effect.asVoid),
       ).pipe(
-        Sink.ensuring(
-          SandboxProcess.closeProcessStdin({ process: { pid } }).pipe(inSandbox, Effect.ignore),
+        Sink.mapEffect(() =>
+          SandboxProcess.closeProcessStdin({ process: { pid } }).pipe(
+            inSandbox,
+            Effect.asVoid,
+            Effect.catch((error) =>
+              Deferred.isDone(exited).pipe(
+                Effect.flatMap((done) => (done ? Effect.void : Effect.fail(failed(error)))),
+              ),
+            ),
+          ),
         ),
-        Sink.orElse(() => Sink.drain),
       ),
       exit: Deferred.await(exited),
-      kill,
+      cancel,
     };
   });
 
-export const layer: Layer.Layer<ProcessEnv.ProcessEnv, never, SandboxProcess.EnvdOpContext> =
-  Layer.effect(
-    ProcessEnv.ProcessEnv,
-    Effect.context<SandboxProcess.EnvdOpContext>().pipe(
-      Effect.map((context) => ({ spawn: spawn(context) })),
+export const layer: Layer.Layer<
+  ProcessEnv.ProcessEnv | CommandEnv.CommandEnv,
+  never,
+  SandboxProcess.EnvdOpContext
+> = ProcessEnv.layerCommand.pipe(
+  Layer.provideMerge(
+    Layer.effect(
+      ProcessEnv.ProcessEnv,
+      Effect.context<SandboxProcess.EnvdOpContext>().pipe(
+        Effect.map((context) => ({ spawn: spawn(context) })),
+      ),
     ),
-  );
+  ),
+);

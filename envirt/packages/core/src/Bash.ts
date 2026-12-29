@@ -1,4 +1,11 @@
-import { FileHandleEnv, FileSystemEnv, type FileSystemError, ProcessEnv } from "@trajs/env";
+import {
+  FileHandleEnv,
+  FileSystemEnv,
+  type FileSystemError,
+  type ProcessEnv,
+  type Command as ProcessCommand,
+  CommandEnv,
+} from "@trajs/env";
 import { Context, Effect, FileSystem, Layer, Path, type Scope, type Stdio } from "effect";
 import type { PlatformError } from "effect/PlatformError";
 
@@ -11,10 +18,10 @@ export interface Session {
   readonly spawn: (
     script: string,
   ) => Effect.Effect<ProcessEnv.ProcessHandle, EnvirtError, Scope.Scope>;
-  readonly run: (script: string) => Effect.Effect<ProcessEnv.Result, EnvirtError>;
+  readonly run: (script: string) => Effect.Effect<CommandEnv.Result, EnvirtError>;
 }
 
-type SessionOptions = Pick<ProcessEnv.Command, "directory" | "environment">;
+type SessionOptions = Pick<ProcessCommand, "directory" | "environment">;
 
 export class Sessions extends Context.Service<
   Sessions,
@@ -30,7 +37,12 @@ export const openSession = (
 
 type Files = FileSystemEnv.FileSystemEnv | FileHandleEnv.FileHandleEnv;
 
-type Provided = ProcessEnv.ProcessEnv | Sessions | Stdio.Stdio | Scope.Scope;
+type Provided =
+  | ProcessEnv.ProcessEnv
+  | CommandEnv.CommandEnv
+  | Sessions
+  | Stdio.Stdio
+  | Scope.Scope;
 
 interface Options<R extends ReadonlyArray<unknown>> {
   readonly commands?: { readonly [K in keyof R]: Command.Command<R[K]> } | undefined;
@@ -39,7 +51,7 @@ interface Options<R extends ReadonlyArray<unknown>> {
 export const layer = <const R extends ReadonlyArray<unknown> = readonly []>(
   options?: Options<R>,
 ): Layer.Layer<
-  ProcessEnv.ProcessEnv | Sessions,
+  ProcessEnv.ProcessEnv | CommandEnv.CommandEnv | Sessions,
   EnvirtError,
   Files | Exclude<R[number], Provided>
 > => Layer.effectContext(internal.make<R[number]>(Sessions, options?.commands ?? []));
@@ -49,7 +61,7 @@ type Host = FileSystem.FileSystem | Path.Path;
 export type HostLayer = <const R extends ReadonlyArray<unknown> = readonly []>(
   options?: Options<R> & { readonly tempDirectory?: string | undefined },
 ) => Layer.Layer<
-  Files | ProcessEnv.ProcessEnv | Sessions,
+  Files | ProcessEnv.ProcessEnv | CommandEnv.CommandEnv | Sessions,
   PlatformError | FileSystemError | EnvirtError,
   Exclude<Exclude<Exclude<R[number], Provided>, Command.Wasi>, Files>
 >;
@@ -83,8 +95,8 @@ export const makeHostLayer =
 export const runShell = (
   script: string,
   options?: SessionOptions & { readonly shell?: string | undefined },
-): Effect.Effect<ProcessEnv.Result, EnvirtError, ProcessEnv.ProcessEnv> =>
-  ProcessEnv.run({
+): Effect.Effect<CommandEnv.Result, EnvirtError, CommandEnv.CommandEnv> =>
+  CommandEnv.run({
     program: options?.shell ?? "bash",
     args: ["-c", script],
     directory: options?.directory,

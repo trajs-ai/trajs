@@ -1,6 +1,6 @@
 # @trajs/envirt-platform-bun
 
-`BunBash.layer()` provides `ProcessEnv`, `Bash.Sessions`, `FileSystemEnv` and
+`BunBash.layer()` provides `CommandEnv`, `ProcessEnv`, `Bash.Sessions`, `FileSystemEnv` and
 `FileHandleEnv` for the virtual Bash interpreter in `@trajs/envirt`. Use
 `Bash.openSession()` inside an Effect scope to preserve shell state across scripts.
 The interpreter includes `ls`, `cat`, `mkdir`, `mktemp`, `rm`, `mv` and `cp`. It resolves

@@ -1,4 +1,4 @@
-import { FileHandleEnv, FileSystemEnv, type ProcessEnv } from "@trajs/env";
+import { FileHandleEnv, FileSystemEnv, type ProcessEnv, type CommandEnv } from "@trajs/env";
 import { Effect, Layer, type Scope, Stdio } from "effect";
 import { expect } from "vite-plus/test";
 
@@ -16,8 +16,14 @@ export const copy = Command.make("copy", {
 type Files = FileSystemEnv.FileSystemEnv | FileHandleEnv.FileHandleEnv;
 
 export const inSandbox = <A, E>(
-  program: Effect.Effect<A, E, Files | ProcessEnv.ProcessEnv | Scope.Scope>,
-  layer: Layer.Layer<ProcessEnv.ProcessEnv, EnvirtError, Files> = Bash.layer({ commands: [copy] }),
+  program: Effect.Effect<A, E, Files | ProcessEnv.ProcessEnv | CommandEnv.CommandEnv | Scope.Scope>,
+  layer: Layer.Layer<
+    ProcessEnv.ProcessEnv | CommandEnv.CommandEnv,
+    EnvirtError,
+    Files
+  > = Bash.layer({
+    commands: [copy],
+  }),
 ): Promise<A> =>
   program.pipe(
     Effect.scoped,
@@ -25,7 +31,7 @@ export const inSandbox = <A, E>(
     Effect.runPromise,
   );
 
-export const expectResult = (result: ProcessEnv.Result, stdout: string, code = 0, stderr = "") => {
+export const expectResult = (result: CommandEnv.Result, stdout: string, code = 0, stderr = "") => {
   expect(result.exit._tag).toBe("Exited");
   expect(result.exit).toMatchObject({ code });
   expect(text(result.stderr)).toBe(stderr);

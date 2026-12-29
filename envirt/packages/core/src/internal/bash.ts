@@ -1,4 +1,10 @@
-import { type FileHandleEnv, FileSystemEnv, ProcessEnv } from "@trajs/env";
+import {
+  type FileHandleEnv,
+  FileSystemEnv,
+  ProcessEnv,
+  ProcessError,
+  CommandEnv,
+} from "@trajs/env";
 import { Context, Effect, type Scope, type Stdio } from "effect";
 
 import type * as Bash from "#/Bash.ts";
@@ -13,7 +19,7 @@ import * as Git from "#/internal/git.ts";
 import { withWriter } from "#/internal/pipe.ts";
 import * as Process from "#/internal/process.ts";
 
-type Provided = ProcessEnv.ProcessEnv | Stdio.Stdio | Scope.Scope;
+type Provided = ProcessEnv.ProcessEnv | CommandEnv.CommandEnv | Stdio.Stdio | Scope.Scope;
 
 export const make = <R>(
   Sessions: typeof Bash.Sessions,
@@ -42,7 +48,7 @@ export const make = <R>(
     >();
 
     const scope = yield* Effect.scope;
-    const { process, start } = Process.make(runs, dependencies, scope);
+    const { process, runner, start } = Process.make(runs, dependencies, scope);
     const sessions = Session.make(scope, start, evaluate);
 
     const register = (name: string, run: Command.Run<Process.Services>) =>
@@ -76,11 +82,12 @@ export const make = <R>(
       yield* fs
         .makeDirectory(path, { recursive: true })
         .pipe(
-          Effect.mapError((cause) =>
-            EnvirtError.processFailed(ProcessEnv.ProcessError.failed("bash", cause)),
-          ),
+          Effect.mapError((cause) => EnvirtError.processFailed(ProcessError.failed("bash", cause))),
         );
     }
 
-    return Context.make(ProcessEnv.ProcessEnv, process).pipe(Context.add(Sessions, sessions));
+    return Context.make(ProcessEnv.ProcessEnv, process).pipe(
+      Context.add(CommandEnv.CommandEnv, runner),
+      Context.add(Sessions, sessions),
+    );
   });

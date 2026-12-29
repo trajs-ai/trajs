@@ -1,4 +1,4 @@
-import { ProcessEnv } from "@trajs/env";
+import { ProcessEnv, ProcessError, type Command as ProcessCommand, CommandEnv } from "@trajs/env";
 import { Context, Effect, Layer, Schema } from "effect";
 import { expect, test } from "vite-plus/test";
 
@@ -48,18 +48,18 @@ test.each([
   const script = 'echo "$BUILD" | read -r line\n';
   const directory = "/work";
   const environment = { BUILD: "a b" };
-  const calls: Array<ProcessEnv.Command> = [];
+  const calls: Array<ProcessCommand> = [];
 
-  const process: ProcessEnv.ProcessEnv = {
-    spawn: (command) => {
+  const runner: CommandEnv.CommandEnv = {
+    run: (command) => {
       calls.push(command);
 
-      return Effect.fail(ProcessEnv.ProcessError.notFound(command.program));
+      return Effect.fail(ProcessError.notFound(command.program));
     },
   };
 
   const error = await Bash.runShell(script, { shell, directory, environment }).pipe(
-    Effect.provideService(ProcessEnv.ProcessEnv, process),
+    Effect.provideService(CommandEnv.CommandEnv, runner),
     Effect.flip,
     Effect.runPromise,
   );

@@ -98,6 +98,47 @@ Omitting `context` is equivalent to passing `BuildContext.empty`. For example,
 `image.build(Containerfile.make("alpine"))` needs no local files and never
 defaults to the current working directory.
 
+## Executing commands
+
+Choose the service that supplies the operations your program uses.
+
+| Service               | Contract                                                                                                  |
+| --------------------- | --------------------------------------------------------------------------------------------------------- |
+| `CommandEnv`          | Execute a program with an argument vector and return separate stdout and stderr bytes and an exit status. |
+| `ShellEnv`            | Execute a shell script and return stdout and stderr as text with an exit status.                          |
+| `ProcessEnv`          | Spawn a scoped process with byte streams, a stdin sink, `exit` and `cancel`.                              |
+| `PtyEnv`              | Open a scoped terminal with a single output stream, input, resize, `exit` and `cancel`.                   |
+| `ChildProcessSpawner` | Use Effect's `ChildProcessSpawner` directly, including pipelines, signals and extra file descriptors.     |
+
+```ts
+import { CommandEnv, ProcessEnv } from "@trajs/env";
+import { Effect, Layer } from "effect";
+
+const check = CommandEnv.run({ program: "git", args: ["status", "--short"] });
+const interactive = Effect.serviceOption(ProcessEnv.ProcessEnv);
+
+const withCommand = (host: Layer.Layer<ProcessEnv.ProcessEnv>) =>
+  ProcessEnv.layerCommand.pipe(Layer.provideMerge(host));
+```
+
+A backend can supply `CommandEnv.CommandEnv` alone. `ProcessEnv.layerCommand` derives it
+from a spawner by sending EOF, draining both streams concurrently and waiting
+for exit inside a scope. Use `spawn` for long-lived or unbounded output.
+`ProcessEnv.layer` adapts Effect's spawner to the portable process contract.
+`ChildProcess` and `ChildProcessSpawner` are re-exported directly from `effect/process`.
+
+A nonzero exit is a result. `ExitStatus` distinguishes an observed
+`Exited` or `Signaled` status, a numeric `ReportedCode` without a known
+termination cause, confirmed `Cancelled` execution and an `Unknown` terminal
+status. A failure to start or observe the execution fails with `ProcessError`.
+Request cancellation with `yield* handle.cancel` and observe the outcome with
+`yield* handle.exit`. Interrupting a wait alone gives no guarantee about the
+remote execution.
+
+Process RPC sends each stdin write before requesting more input. Normal
+completion of the input stream sends EOF. Closing a handle or disconnecting
+its client releases the server scope. Terminal input has no pipe EOF.
+
 ## Running a WASI command
 
 `Wasi.layer` binds one program name to a WASI Preview 1 command. It needs a
@@ -105,7 +146,7 @@ defaults to the current working directory.
 Each spawn creates a new Wasm instance, descriptor table and set of pipes.
 
 ```ts
-import { FileHandleEnv, FileSystemEnv, ProcessEnv, Wasi } from "@trajs/env";
+import { CommandEnv, FileHandleEnv, FileSystemEnv, Wasi } from "@trajs/env";
 import { NodeWasm } from "@trajs/env-platform-node";
 import { Effect, Layer } from "effect";
 
@@ -121,14 +162,14 @@ const run = (wasm: Uint8Array) => {
     const fs = yield* FileSystemEnv.FileSystemEnv;
     yield* fs.write("/input", new TextEncoder().encode("one\n"));
 
-    return yield* ProcessEnv.run({ program: "sed", args: ["s/one/ONE/g", "/input"] });
+    return yield* CommandEnv.run({ program: "sed", args: ["s/one/ONE/g", "/input"] });
   }).pipe(Effect.provide(env));
 };
 ```
 
 For interactive programs, get the service with `yield* ProcessEnv.ProcessEnv`
 and call its `spawn` method. Drain stdout and stderr concurrently with stdin
-and the exit effect. Closing the spawn scope or calling `kill` cancels the
+and the exit effect. Closing the spawn scope or running `handle.cancel` cancels the
 invocation and waits for outstanding host operations before closing files.
 
 | Runtime layer                  | Execution          | Program input            |

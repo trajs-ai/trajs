@@ -1,4 +1,4 @@
-import { ProcessEnv } from "@trajs/env";
+import { type ProcessEnv, ProcessError } from "@trajs/env";
 import { Effect, Predicate, Scope, Semaphore, Stream } from "effect";
 
 import type * as Bash from "#/Bash.ts";
@@ -7,7 +7,7 @@ import type * as Interpreter from "#/internal/bash/interpreter.ts";
 import { make as makeShell } from "#/internal/bash/shell.ts";
 import type * as Process from "#/internal/process.ts";
 
-const closed = () => ProcessEnv.ProcessError.unavailable("bash", "Bash session closed");
+const closed = () => ProcessError.unavailable("bash", "Bash session closed");
 
 const result = Effect.fnUntraced(function* (handle: ProcessEnv.ProcessHandle) {
   const [stdout, stderr, exit] = yield* Effect.all(

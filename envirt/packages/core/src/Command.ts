@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 
-import { FileSystemEnv, FileSystemError, type ProcessEnv } from "@trajs/env";
+import { FileSystemEnv, FileSystemError, type ProcessError } from "@trajs/env";
 import { Context, Effect, type Scope, type Stdio, type Stream } from "effect";
 import type { PlatformError } from "effect/PlatformError";
 
@@ -20,7 +20,7 @@ export type Run<R = never> = (
   invocation: Invocation,
 ) => Effect.Effect<
   number,
-  PlatformError | FileSystemError | ProcessEnv.ProcessError | EnvirtError,
+  PlatformError | FileSystemError | ProcessError | EnvirtError,
   Stdio.Stdio | Scope.Scope | R
 >;
 
@@ -49,7 +49,7 @@ export class Wasi extends Context.Service<
       name: string,
       path: string,
       invocation: Invocation,
-    ) => Effect.Effect<number, PlatformError | ProcessEnv.ProcessError, Stdio.Stdio | Scope.Scope>;
+    ) => Effect.Effect<number, PlatformError | ProcessError, Stdio.Stdio | Scope.Scope>;
   }
 >()("@trajs/envirt/Command/Wasi") {}
 
