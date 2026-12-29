@@ -5,6 +5,7 @@
     "moduleDetection": "force",
     "module": "nodenext",
     "moduleResolution": "nodenext",
+    "paths": { "#/*": ["./src/*"] },
     "resolveJsonModule": true,
     "types": ["node", "bun"],
     "strict": true,
@@ -17,12 +18,10 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
-    // `effect` states FileSystem as unstable, and this package is where the
-    // platform supplies it.
     "plugins": [
       {
         "name": "@effect/language-service",
-        "allowedUnstableApis": ["@effect/platform-bun/BunFileSystem"]
+        "allowedUnstableApis": ["@effect/platform-bun/BunFileSystem", "effect/process"]
       }
     ]
   }

@@ -118,12 +118,15 @@ const check = CommandEnv.run({ program: "git", args: ["status", "--short"] });
 const interactive = Effect.serviceOption(ProcessEnv.ProcessEnv);
 
 const withCommand = (host: Layer.Layer<ProcessEnv.ProcessEnv>) =>
-  ProcessEnv.layerCommand.pipe(Layer.provideMerge(host));
+  CommandEnv.layer.pipe(Layer.provideMerge(host));
 ```
 
-A backend can supply `CommandEnv.CommandEnv` alone. `ProcessEnv.layerCommand` derives it
-from a spawner by sending EOF, draining both streams concurrently and waiting
-for exit inside a scope. Use `spawn` for long-lived or unbounded output.
+A backend can supply `CommandEnv.CommandEnv` alone. Given a `ProcessEnv` service,
+`CommandEnv.make(host)` builds a command runner. `CommandEnv.layer` gets the
+same service from the context. The runner sends EOF to stdin, drains stdout
+and stderr concurrently and waits for exit inside a scope. Use `spawn` for
+long-lived or unbounded output.
+
 `ProcessEnv.layer` adapts Effect's spawner to the portable process contract.
 `ChildProcess` and `ChildProcessSpawner` are re-exported directly from `effect/process`.
 

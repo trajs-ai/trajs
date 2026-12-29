@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 
 import { NodeHttpServer } from "@effect/platform-node";
+import { layer as nodeCommand } from "@trajs/env-platform-node/NodeCommandEnv";
 import { layer as nodeFileSystem } from "@trajs/env-platform-node/NodeFileSystemEnv";
 import { layer as nodeProcess } from "@trajs/env-platform-node/NodeProcessEnv";
 import { serverLayer as runServer } from "@trajs/env/rpc/RpcCommandEnv";
@@ -69,7 +70,7 @@ export const command: Command.Command<
 
     return yield* serve(app).pipe(
       Layer.provide(NodeHttpServer.layer(() => createServer(), addressOf(settings, flags))),
-      Layer.provide(Layer.mergeAll(nodeFileSystem, nodeProcess)),
+      Layer.provide(Layer.mergeAll(nodeFileSystem, nodeProcess, nodeCommand)),
       Layer.launch,
     );
   }),

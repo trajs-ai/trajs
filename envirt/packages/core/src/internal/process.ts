@@ -135,7 +135,7 @@ export const make = (
     }),
   };
 
-  const runner = ProcessEnv.makeCommandEnv(process);
+  const runner = CommandEnv.make(process);
 
   return { process, runner, start };
 };

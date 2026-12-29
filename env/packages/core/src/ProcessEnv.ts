@@ -3,7 +3,6 @@ import type { PlatformError } from "effect/PlatformError";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import type { Scope } from "effect/Scope";
 
-import { CommandEnv } from "#/CommandEnv.ts";
 import { ProcessError } from "#/ProcessError.ts";
 import type { Command, ExitStatus } from "#/ProcessTypes.ts";
 
@@ -70,26 +69,3 @@ export const layer: Layer.Layer<ProcessEnv, never, ChildProcessSpawner.ChildProc
       };
     }),
   );
-
-export const makeCommandEnv = (host: ProcessEnv): CommandEnv => ({
-  run: Effect.fnUntraced(function* (command) {
-    const process = yield* host.spawn(command);
-
-    const [stdout, stderr, exit] = yield* Effect.all(
-      [
-        process.stdout.pipe(Stream.mkUint8Array),
-        process.stderr.pipe(Stream.mkUint8Array),
-        process.exit,
-        Stream.run(Stream.empty, process.stdin),
-      ],
-      { concurrency: "unbounded" },
-    );
-
-    return { stdout, stderr, exit };
-  }, Effect.scoped),
-});
-
-export const layerCommand: Layer.Layer<CommandEnv, never, ProcessEnv> = Layer.effect(
-  CommandEnv,
-  ProcessEnv.pipe(Effect.map(makeCommandEnv)),
-);

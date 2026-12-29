@@ -1,5 +1,5 @@
 import * as SandboxProcess from "@distilled.cloud/e2b/process";
-import { ProcessEnv, ProcessError, type Command, ExitStatus, type CommandEnv } from "@trajs/env";
+import { ProcessEnv, ProcessError, type Command, ExitStatus, CommandEnv } from "@trajs/env";
 import {
   type Cause,
   type Context,
@@ -184,7 +184,7 @@ export const layer: Layer.Layer<
   ProcessEnv.ProcessEnv | CommandEnv.CommandEnv,
   never,
   SandboxProcess.EnvdOpContext
-> = ProcessEnv.layerCommand.pipe(
+> = CommandEnv.layer.pipe(
   Layer.provideMerge(
     Layer.effect(
       ProcessEnv.ProcessEnv,
