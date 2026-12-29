@@ -1,28 +1,39 @@
 import * as EventPluginKit from "#/EventPluginKit.ts";
 import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as MetricPluginKit from "#/MetricPluginKit.ts";
+import * as ResponsePluginKit from "#/ResponsePluginKit.ts";
 import * as ToolPluginKit from "#/ToolPluginKit.ts";
 
 export interface PluginKits<
   ToolKit extends ToolPluginKit.Any,
   EventKit extends EventPluginKit.Any,
   MetricKit extends MetricPluginKit.Any,
+  ResponseKit extends ResponsePluginKit.Any = typeof ResponsePluginKit.empty,
 > {
   tool: ToolKit;
   event: EventKit;
   metric: MetricKit;
+  response: ResponseKit;
 }
 
-export type Any = PluginKits<ToolPluginKit.Any, EventPluginKit.Any, MetricPluginKit.Any>;
+export type Any = PluginKits<
+  ToolPluginKit.Any,
+  EventPluginKit.Any,
+  MetricPluginKit.Any,
+  ResponsePluginKit.Any
+>;
 
 export type ToolPluginKitOf<Kits> =
-  Kits extends PluginKits<infer Kit extends ToolPluginKit.Any, any, any> ? Kit : never;
+  Kits extends PluginKits<infer Kit extends ToolPluginKit.Any, any, any, any> ? Kit : never;
 
 export type EventPluginKitOf<Kits> =
-  Kits extends PluginKits<any, infer Kit extends EventPluginKit.Any, any> ? Kit : never;
+  Kits extends PluginKits<any, infer Kit extends EventPluginKit.Any, any, any> ? Kit : never;
 
 export type MetricPluginKitOf<Kits> =
-  Kits extends PluginKits<any, any, infer Kit extends MetricPluginKit.Any> ? Kit : never;
+  Kits extends PluginKits<any, any, infer Kit extends MetricPluginKit.Any, any> ? Kit : never;
+
+export type ResponsePluginKitOf<Kits> =
+  Kits extends PluginKits<any, any, any, infer Kit extends ResponsePluginKit.Any> ? Kit : never;
 
 export type ToolPluginsOf<Kits extends Any> = Kits["tool"]["plugins"][number];
 
@@ -30,17 +41,20 @@ export type EventPluginsOf<Kits extends Any> = Kits["event"]["plugins"][number];
 
 export type MetricPluginsOf<Kits extends Any> = Kits["metric"]["plugins"][number];
 
+export type ResponsePluginsOf<Kits extends Any> = Kits["response"]["plugins"][number];
+
 export type RequirementsOf<Kits extends Any> =
   | ToolPluginKit.RequirementsOf<ToolPluginsOf<Kits>>
   | EventPluginKit.RequirementsOf<EventPluginsOf<Kits>>
-  | MetricPluginKit.RequirementsOf<MetricPluginsOf<Kits>>;
+  | MetricPluginKit.RequirementsOf<MetricPluginsOf<Kits>>
+  | ResponsePluginKit.RequirementsOf<ResponsePluginsOf<Kits>>;
 
 export type ExtensionKitsOf<Kits extends Any> = ExtensionKits.ExtensionKits<
   Kits["tool"]["produce"],
   Kits["event"]["produce"],
   Kits["metric"]["produce"],
   ExtensionKits.Empty["session"],
-  ExtensionKits.Empty["response"]
+  Kits["response"]["produce"]
 >;
 
 export const toExtensionKits = <Kits extends Any>(kits: Kits): ExtensionKitsOf<Kits> =>
@@ -48,6 +62,7 @@ export const toExtensionKits = <Kits extends Any>(kits: Kits): ExtensionKitsOf<K
     tool: kits.tool.produce,
     event: kits.event.produce,
     metric: kits.metric.produce,
+    response: kits.response.produce,
   });
 
 type ToolKitsOf<Kits extends ReadonlyArray<Any>> = {
@@ -62,10 +77,15 @@ type MetricKitsOf<Kits extends ReadonlyArray<Any>> = {
   [Index in keyof Kits]: MetricPluginKitOf<Kits[Index]>;
 };
 
+type ResponseKitsOf<Kits extends ReadonlyArray<Any>> = {
+  [Index in keyof Kits]: ResponsePluginKitOf<Kits[Index]>;
+};
+
 export type Merge<Kits extends ReadonlyArray<Any>> = PluginKits<
   ReturnType<typeof ToolPluginKit.merge<ToolKitsOf<Kits>>>,
   ReturnType<typeof EventPluginKit.merge<EventKitsOf<Kits>>>,
-  ReturnType<typeof MetricPluginKit.merge<MetricKitsOf<Kits>>>
+  ReturnType<typeof MetricPluginKit.merge<MetricKitsOf<Kits>>>,
+  ReturnType<typeof ResponsePluginKit.merge<ResponseKitsOf<Kits>>>
 >;
 
 export const merge = <Kits extends ReadonlyArray<Any>>(...pluginKits: Kits): Merge<Kits> => {
@@ -78,10 +98,14 @@ export const merge = <Kits extends ReadonlyArray<Any>>(...pluginKits: Kits): Mer
   // SAFETY: `map` keeps the order and length of `Kits`, matching `MetricKitsOf`.
   const metricKits = pluginKits.map((kit) => kit.metric) as MetricKitsOf<Kits>;
 
+  // SAFETY: `map` keeps the order and length of `Kits`, matching `ResponseKitsOf`.
+  const responseKits = pluginKits.map((kit) => kit.response) as ResponseKitsOf<Kits>;
+
   return {
     tool: ToolPluginKit.merge(...toolKits),
     event: EventPluginKit.merge(...eventKits),
     metric: MetricPluginKit.merge(...metricKits),
+    response: ResponsePluginKit.merge(...responseKits),
   };
 };
 
@@ -92,18 +116,28 @@ export type Empty = typeof empty;
 export type FromTool<Kit extends ToolPluginKit.Any> = PluginKits<
   Kit,
   Empty["event"],
-  Empty["metric"]
+  Empty["metric"],
+  Empty["response"]
 >;
 
 export type FromEvent<Kit extends EventPluginKit.Any> = PluginKits<
   Empty["tool"],
   Kit,
-  Empty["metric"]
+  Empty["metric"],
+  Empty["response"]
 >;
 
 export type FromMetric<Kit extends MetricPluginKit.Any> = PluginKits<
   Empty["tool"],
   Empty["event"],
+  Kit,
+  Empty["response"]
+>;
+
+export type FromResponse<Kit extends ResponsePluginKit.Any> = PluginKits<
+  Empty["tool"],
+  Empty["event"],
+  Empty["metric"],
   Kit
 >;
 
@@ -111,18 +145,27 @@ export const make = <
   ToolKit extends ToolPluginKit.Any = typeof ToolPluginKit.empty,
   EventKit extends EventPluginKit.Any = typeof EventPluginKit.empty,
   MetricKit extends MetricPluginKit.Any = typeof MetricPluginKit.empty,
+  ResponseKit extends ResponsePluginKit.Any = typeof ResponsePluginKit.empty,
 >({
   tool,
   event,
   metric,
+  response,
 }: {
   readonly tool?: ToolKit;
   readonly event?: EventKit;
   readonly metric?: MetricKit;
-} = {}): PluginKits<NoInfer<ToolKit>, NoInfer<EventKit>, NoInfer<MetricKit>> =>
+  readonly response?: ResponseKit;
+} = {}): PluginKits<
+  NoInfer<ToolKit>,
+  NoInfer<EventKit>,
+  NoInfer<MetricKit>,
+  NoInfer<ResponseKit>
+> =>
   // SAFETY: an omitted kit falls back to that kind's empty kit, matching the default type argument.
   ({
     tool: tool ?? ToolPluginKit.empty,
     event: event ?? EventPluginKit.empty,
     metric: metric ?? MetricPluginKit.empty,
-  }) as PluginKits<NoInfer<ToolKit>, NoInfer<EventKit>, NoInfer<MetricKit>>;
+    response: response ?? ResponsePluginKit.empty,
+  }) as PluginKits<NoInfer<ToolKit>, NoInfer<EventKit>, NoInfer<MetricKit>, NoInfer<ResponseKit>>;
