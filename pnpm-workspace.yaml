@@ -9,6 +9,7 @@ packages:
   - olap/**
   - otel/**
   - rl/**
+  - rsi/**
   - tools/**
   - ui/**
   - utils/**
