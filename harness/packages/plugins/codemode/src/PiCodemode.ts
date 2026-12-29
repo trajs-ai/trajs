@@ -1,4 +1,5 @@
 import { ToolExtension, ToolExtensionKit, ToolPlugin } from "@trajs/core";
+import { ToolRuntime } from "@trajs/harness";
 import { VersionedSchema } from "@trajs/utils";
 import { Schema } from "effect";
 
@@ -45,3 +46,5 @@ const Codemode = ToolExtension.make({
 export const codemodeKit = ToolExtensionKit.make(Codemode);
 
 export const plugin = ToolPlugin.make(packageName, "codemode", codemodeKit);
+
+export const runtime = ToolRuntime.make(plugin, packageName, "codemode");

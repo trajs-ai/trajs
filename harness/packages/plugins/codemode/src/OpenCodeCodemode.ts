@@ -1,4 +1,5 @@
 import { ToolExtension, ToolExtensionKit, ToolPlugin } from "@trajs/core";
+import { ToolRuntime } from "@trajs/harness";
 import { VersionedSchema } from "@trajs/utils";
 import { Schema } from "effect";
 
@@ -49,3 +50,5 @@ const Execute = ToolExtension.make({
 export const executeKit = ToolExtensionKit.make(Execute);
 
 export const plugin = ToolPlugin.make(packageName, "execute", executeKit);
+
+export const runtime = ToolRuntime.make(plugin, packageName, "execute");
