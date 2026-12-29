@@ -43,6 +43,8 @@
   "dependencies": {
     "@cloudflare/computer": "catalog:",
     "@distilled.cloud/cloudflare": "catalog:",
+    "@distilled.cloud/s3": "catalog:",
+    "@trajs/bytes": "workspace:*",
     "@trajs/env": "workspace:*",
     "effect": "catalog:"
   },

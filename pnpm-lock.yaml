@@ -216,6 +216,9 @@ catalogs:
     '@distilled.cloud/e2b':
       specifier: 1.0.0-rc.24
       version: 1.0.0-rc.24
+    '@distilled.cloud/s3':
+      specifier: 1.0.0-rc.25
+      version: 1.0.0-rc.25
     '@effect-aws/client-s3':
       specifier: ^2.1.0
       version: 2.1.0
@@ -598,6 +601,12 @@ importers:
       '@distilled.cloud/cloudflare':
         specifier: 'catalog:'
         version: 1.0.0-rc.25(effect@4.2.2)
+      '@distilled.cloud/s3':
+        specifier: 'catalog:'
+        version: 1.0.0-rc.25(effect@4.2.2)
+      '@trajs/bytes':
+        specifier: workspace:*
+        version: link:../../../../utils/bytes/packages/core
       '@trajs/env':
         specifier: workspace:*
         version: link:../../core
