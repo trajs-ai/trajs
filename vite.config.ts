@@ -51,6 +51,11 @@ const antiSlopRulesOffInTests = Object.fromEntries(
 
 const testFilePatterns = ["**/*.test.*", "**/*.spec.*"];
 
+const cloudflareTestPaths = [
+  "env/packages/platforms/cloudflare/**/*.test.*",
+  "envirt/packages/platform-do/**/*.test.*",
+];
+
 export default defineConfig({
   staged: {
     "*": "effect-tsgo vp check --fix",
@@ -58,13 +63,18 @@ export default defineConfig({
   test: {
     projects: [
       {
+        test: {
+          name: "node",
+          exclude: [...configDefaults.exclude, "references/**", ...cloudflareTestPaths],
+        },
+      },
+      {
         plugins: [cloudflareTest({})],
         test: {
           name: "workers",
-          exclude: [...configDefaults.exclude, "references/**", "envirt/packages/platform-node/**"],
+          include: cloudflareTestPaths,
         },
       },
-      "envirt/packages/platform-node/vite.config.ts",
     ],
   },
   fmt: {
