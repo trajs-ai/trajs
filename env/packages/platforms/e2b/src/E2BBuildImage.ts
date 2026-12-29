@@ -16,13 +16,19 @@ import {
   HttpClientResponse,
 } from "effect/http";
 
-import { buildOptions, capabilities, checkSource, errorOf } from "#/internal/build-image.ts";
+import {
+  buildOptions,
+  checkSource,
+  errorOf,
+  resourceCapabilities,
+} from "#/internal/build-image.ts";
 
-const capabilitiesWithFiles = [...capabilities, "copy.chmod", "copy.chown"] as const;
+const fileCapabilities = ["copy.chmod", "copy.chown"] as const;
+const capabilitiesWithFiles = [...resourceCapabilities, ...fileCapabilities] as const;
 
-type Capability = (typeof capabilitiesWithFiles)[number];
+type FileCapability = (typeof fileCapabilities)[number];
 
-type BuildOptions = BuildImage.BuildOptions<Capability> & {
+type BuildOptions = BuildImage.BuildOptions<(typeof resourceCapabilities)[number]> & {
   readonly context: BuildContext.BuildContext;
 };
 
@@ -164,7 +170,7 @@ const waitForBuild = Effect.fnUntraced(function* (templateID: string, buildID: s
 
 const build = <R>(
   { name, files, strict }: Options<R>,
-  { instructions, image, start }: Containerfile.Containerfile<Capability>,
+  { instructions, image, start }: Containerfile.Containerfile<FileCapability>,
   options: BuildOptions,
 ) =>
   Effect.gen(function* () {
@@ -205,7 +211,7 @@ export function platform<R = never>(
 export function platform<R = never>(
   options: Options<R>,
 ): Effect.Effect<
-  BuildImage.Platform<typeof capabilities>,
+  BuildImage.Platform<typeof resourceCapabilities>,
   never,
   Templates.E2BOpContext | Types.NoInfer<R>
 >;
@@ -214,12 +220,12 @@ export function platform<R>(options: Options<R>) {
     const context = yield* Effect.context<Templates.E2BOpContext | R>();
 
     const buildImage = (
-      containerfile: Containerfile.Containerfile<Capability>,
+      containerfile: Containerfile.Containerfile<FileCapability>,
       settings: BuildOptions,
     ) => build(options, containerfile, settings).pipe(Effect.provideContext(context));
 
     return options.files === undefined
-      ? BuildImage.Platform({ capabilities, build: buildImage })
+      ? BuildImage.Platform({ capabilities: resourceCapabilities, build: buildImage })
       : BuildImage.Platform({ capabilities: capabilitiesWithFiles, build: buildImage });
   });
 }

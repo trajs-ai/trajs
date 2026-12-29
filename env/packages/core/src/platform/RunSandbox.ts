@@ -1,10 +1,11 @@
 import { Array, Context, Data, Effect, Layer, Struct, Types } from "effect";
 
-import type { Capability } from "#/build/Capability.ts";
 import type * as Network from "#/build/Network.ts";
 import type * as Resources from "#/build/Resources.ts";
 import type { Snapshot } from "#/build/Snapshot.ts";
 import * as Template from "#/build/Template.ts";
+
+type Capability = Resources.Capability | Network.Capability;
 
 const RoleTypeId: unique symbol = Symbol("@trajs/env/platform/Sandbox/Role");
 

@@ -1,13 +1,12 @@
 import { Data, type Pipeable } from "effect";
 
 import * as BuildContext from "#/build/BuildContext.ts";
-import type { Capability } from "#/build/Capability.ts";
 import * as Containerfile from "#/build/Containerfile.ts";
 import * as Network from "#/build/Network.ts";
 import * as Resources from "#/build/Resources.ts";
 
 export interface Build<
-  C extends Capability = Capability,
+  C extends Containerfile.Capability = Containerfile.Capability,
   R extends Resources.Capability = Resources.Capability,
 > {
   readonly containerfile: Containerfile.Containerfile<C>;
@@ -24,7 +23,7 @@ export interface Run<
 }
 
 export interface Template<
-  C extends Capability = never,
+  C extends Containerfile.Capability = never,
   B extends Resources.Capability = never,
   R extends Resources.Capability = never,
   N extends Network.Capability = never,
@@ -34,7 +33,7 @@ export interface Template<
 }
 
 export type Any = Template<
-  Capability,
+  Containerfile.Capability,
   Resources.Capability,
   Resources.Capability,
   Network.Capability
@@ -46,7 +45,7 @@ export type Requirements<T extends Any> = {
 };
 
 export const make = <
-  C extends Capability,
+  C extends Containerfile.Capability,
   B extends Resources.Capability = never,
   R extends Resources.Capability = never,
   N extends Network.Capability = never,
@@ -60,7 +59,7 @@ export const make = <
   new Data.Class({ containerfile, context, buildResources, resources, network });
 
 type Capabilities = {
-  readonly build: ReadonlyArray<Capability>;
+  readonly build: ReadonlyArray<Containerfile.Capability | Resources.Capability>;
   readonly run: ReadonlyArray<Resources.Capability | Network.Capability>;
 };
 

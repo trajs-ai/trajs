@@ -1,6 +1,7 @@
-import { Array, Schema } from "effect";
+import { Schema } from "effect";
 
-import { Capability } from "#/build/Capability.ts";
+import * as Containerfile from "#/build/Containerfile.ts";
+import * as Resources from "#/build/Resources.ts";
 
 export class BuildFailed extends Schema.TaggedError<
   BuildFailed,
@@ -17,10 +18,10 @@ export class BuildUnsupported extends Schema.TaggedError<
   BuildUnsupported,
   { readonly brand: unique symbol }
 >()("BuildUnsupported", {
-  missing: Schema.NonEmptyArray(Capability),
+  missing: Schema.NonEmptyArray(Schema.Union([Containerfile.Capability, Resources.Capability])),
 }) {
   override get message(): string {
-    return `The backend cannot execute this containerfile: it lacks ${this.missing.join(", ")}.`;
+    return `The backend cannot build this image: it lacks ${this.missing.join(", ")}.`;
   }
 }
 
@@ -35,7 +36,7 @@ export class BuildError extends Schema.TaggedError<BuildError, { readonly brand:
   static readonly failed = (output: string) =>
     new BuildError({ reason: new BuildFailed({ output }) });
 
-  static readonly unsupported = (missing: Array.NonEmptyReadonlyArray<Capability>) =>
+  static readonly unsupported = (missing: BuildUnsupported["missing"]) =>
     new BuildError({ reason: new BuildUnsupported({ missing }) });
 
   override get message(): string {

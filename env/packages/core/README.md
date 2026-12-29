@@ -42,6 +42,11 @@ Only `containerfile` is required. Set `context` to supply local files.
 The helpers `buildImage(app)` and `runSandbox(snapshot)(app)` request the
 services with the inferred `Needs["build"]` and `Needs["run"]` capabilities.
 
+Image platforms accept `Containerfile.Capability` and `Resources.Capability`.
+Sandbox platforms accept `Resources.Capability` and `Network.Capability`.
+Each platform declares resource support independently. Snapshot capture uses
+the `Capability` schema from `@trajs/env/build/Snapshot`.
+
 ## Image build contexts
 
 Pass the local files for a build to `image.build`. The same containerfile can

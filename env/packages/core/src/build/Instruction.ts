@@ -1,6 +1,6 @@
 import { type Array, Schema } from "effect";
 
-import type { Capability } from "#/build/Capability.ts";
+import type { Capability } from "#/build/Containerfile.ts";
 import { Mount } from "#/build/Mount.ts";
 
 export const Instruction = Schema.TaggedUnion({

@@ -5,11 +5,14 @@ import { BuildImage } from "@trajs/env/platform";
 import type { RuntimeContext } from "alchemy/RuntimeContext";
 import { Array, Effect, Path, Predicate, type Types } from "effect";
 
-import { buildOptions, capabilities, checkSource, errorOf } from "#/internal/build-image.ts";
+import {
+  buildOptions,
+  checkSource,
+  errorOf,
+  resourceCapabilities,
+} from "#/internal/build-image.ts";
 
-type Capability = (typeof capabilities)[number];
-
-type BuildOptions = BuildImage.BuildOptions<Capability>;
+type BuildOptions = BuildImage.BuildOptions<(typeof resourceCapabilities)[number]>;
 
 interface Source {
   readonly src: Array.NonEmptyReadonlyArray<string>;
@@ -25,7 +28,7 @@ interface Options<R> {
 }
 
 const steps = <R>(
-  { image, instructions }: Containerfile.Containerfile<Capability>,
+  { image, instructions }: Containerfile.Containerfile,
   prepare: PrepareFiles<R> | undefined,
   context: BuildContext.BuildContext,
 ) =>
@@ -74,7 +77,7 @@ const steps = <R>(
 
 export const template = <const Id extends string, R = never>(
   id: Id,
-  source: Containerfile.Containerfile<Capability>,
+  source: Containerfile.Containerfile,
   options: Options<R> & BuildOptions & { readonly name?: string | undefined } = {},
 ) =>
   AlchemyTemplate(
@@ -85,7 +88,7 @@ export const template = <const Id extends string, R = never>(
         buildResources: options.resources,
       }).build;
 
-      const missing = Array.difference(required, capabilities);
+      const missing = Array.difference(required, resourceCapabilities);
 
       if (Array.isArrayNonEmpty(missing)) return yield* BuildError.unsupported(missing);
 
@@ -102,7 +105,7 @@ export const template = <const Id extends string, R = never>(
 export const platform = <R = never>(
   options: Options<R> & { readonly name: string },
 ): Effect.Effect<
-  BuildImage.Platform<typeof capabilities>,
+  BuildImage.Platform<typeof resourceCapabilities>,
   never,
   CreateTemplate | RuntimeContext | Types.NoInfer<R>
 > =>
@@ -111,7 +114,7 @@ export const platform = <R = never>(
     const context = yield* Effect.context<RuntimeContext | R>();
 
     return BuildImage.Platform({
-      capabilities,
+      capabilities: resourceCapabilities,
       build: (source, settings) =>
         Effect.gen(function* () {
           const config = yield* buildOptions(source.start, settings, options.strict);

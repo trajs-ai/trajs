@@ -2,8 +2,6 @@ export * as BuildContext from "#/build/BuildContext.ts";
 
 export * from "#/build/BuildError.ts";
 
-export * from "#/build/Capability.ts";
-
 export * as Containerfile from "#/build/Containerfile.ts";
 
 export * as Instruction from "#/build/Instruction.ts";

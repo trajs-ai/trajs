@@ -2,17 +2,18 @@ import { Array, Context, Effect, Layer, Types } from "effect";
 
 import * as BuildContext from "#/build/BuildContext.ts";
 import { BuildError } from "#/build/BuildError.ts";
-import type { Capability } from "#/build/Capability.ts";
 import type * as Containerfile from "#/build/Containerfile.ts";
 import type * as Resources from "#/build/Resources.ts";
 import type { Snapshot } from "#/build/Snapshot.ts";
 import * as Template from "#/build/Template.ts";
 
-export interface BuildOptions<C extends Capability = Capability> {
+type Capability = Containerfile.Capability | Resources.Capability;
+
+export interface BuildOptions<R extends Resources.Capability = Resources.Capability> {
   readonly tag?: string | undefined;
   readonly context?: BuildContext.BuildContext | undefined;
   readonly registry?: Registry | undefined;
-  readonly resources?: Resources.Resources<C & Resources.Capability> | undefined;
+  readonly resources?: Resources.Resources<R> | undefined;
 }
 
 export interface Registry {
@@ -37,12 +38,12 @@ export interface Identifier<Name extends string, C extends Capability> {
 type TemplateOptions = Pick<BuildOptions, "tag" | "registry">;
 
 export interface Image<C extends Capability> {
-  readonly build: <T extends C>(
+  readonly build: <T extends C & Containerfile.Capability>(
     containerfile: Containerfile.Containerfile<T>,
-    options?: BuildOptions<C>,
+    options?: BuildOptions<C & Resources.Capability>,
   ) => Effect.Effect<Snapshot, BuildError>;
   readonly buildFromTemplate: (
-    template: Template.Build<C, C & Resources.Capability>,
+    template: Template.Build<C & Containerfile.Capability, C & Resources.Capability>,
     options?: TemplateOptions,
   ) => Effect.Effect<Snapshot, BuildError>;
 }
@@ -72,7 +73,7 @@ export const BuildImage = <
   Context.Service<Identifier<Name, Cs[number]>, Image<Cs[number]>>(keyOf(role.name));
 
 export const buildImage = <
-  C extends Capability,
+  C extends Containerfile.Capability,
   R extends Resources.Capability = never,
   const Name extends string = typeof DefaultRole.name,
 >(
@@ -84,8 +85,8 @@ export const buildImage = <
   );
 
 type Build<C extends Capability> = (
-  containerfile: Containerfile.Containerfile<C>,
-  options: BuildOptions<C> & { readonly context: BuildContext.BuildContext },
+  containerfile: Containerfile.Containerfile<C & Containerfile.Capability>,
+  options: BuildOptions<C & Resources.Capability> & { readonly context: BuildContext.BuildContext },
 ) => Effect.Effect<Snapshot, BuildError>;
 
 export const Platform = <const Cs extends ReadonlyArray<Capability>>({

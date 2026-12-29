@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-import type { Capability } from "#/build/Capability.ts";
+import type { Capability } from "#/build/Containerfile.ts";
 import * as Instruction from "#/build/Instruction.ts";
 
 declare const Requirements: unique symbol;

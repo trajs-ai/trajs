@@ -2,7 +2,7 @@ import { BuildError, type Containerfile } from "@trajs/env/build";
 import type { BuildImage } from "@trajs/env/platform";
 import { ByteSize, Effect, type Path, Redacted } from "effect";
 
-export const capabilities = ["resources.cpuCount", "resources.memory"] as const;
+export const resourceCapabilities = ["resources.cpuCount", "resources.memory"] as const;
 
 const command = (args: ReadonlyArray<string>): string =>
   args.map((arg) => `'${arg.replaceAll("'", "'\\''")}'`).join(" ");
@@ -20,7 +20,7 @@ export const checkSource = (path: Path.Path, src: string) => {
 
 export const buildOptions = Effect.fnUntraced(function* (
   start: Containerfile.Containerfile["start"],
-  { tag, resources, registry }: BuildImage.BuildOptions,
+  { tag, resources, registry }: BuildImage.BuildOptions<(typeof resourceCapabilities)[number]>,
   strict = true,
 ) {
   const { cpuCount, memory } = resources ?? {};

@@ -1,8 +1,32 @@
 import { Iterable, type Pipeable, Predicate, Schema } from "effect";
 
-import type { Capability } from "#/build/Capability.ts";
 import * as Instruction from "#/build/Instruction.ts";
 import type * as Instructions from "#/build/Instructions.ts";
+
+export const Capability = Schema.Literals([
+  "add",
+  "arg",
+  "build.stage.multiple",
+  "copy.chmod",
+  "copy.chown",
+  "copy.exclude",
+  "copy.from",
+  "copy.link",
+  "copy.parents",
+  "env.persist",
+  "expose",
+  "healthcheck",
+  "label",
+  "run.mount.cache",
+  "run.mount.tmpfs",
+  "run.network.host",
+  "run.network.none",
+  "shell",
+  "stopsignal",
+  "volume",
+]);
+
+export type Capability = typeof Capability.Type;
 
 const Command = Schema.TupleWithRest(Schema.Tuple([Schema.NonEmptyString]), [Schema.String]);
 const Ready = Schema.Struct({ cmd: Command });
