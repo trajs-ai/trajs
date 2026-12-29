@@ -42,6 +42,10 @@ export * as SessionExtensionKit from "#/SessionExtensionKit.ts";
 
 export * as SessionFile from "#/SessionFile.ts";
 
+export * as SessionPlugin from "#/SessionPlugin.ts";
+
+export * as SessionPluginKit from "#/SessionPluginKit.ts";
+
 export * as SessionTree from "#/SessionTree.ts";
 
 export * as StreamingSession from "#/StreamingSession.ts";
