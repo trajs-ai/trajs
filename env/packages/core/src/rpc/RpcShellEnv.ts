@@ -24,11 +24,7 @@ export const shellRpc = RpcGroup.make(
 );
 
 export const handlerLayer = shellRpc.toLayer(
-  Effect.gen(function* () {
-    const host = yield* ShellEnv.ShellEnv;
-
-    return { run: ({ command }) => host.run(command) };
-  }),
+  ShellEnv.ShellEnv.useSync((host) => ({ run: ({ command }) => host.run(command) })),
 );
 
 export const serverLayer: Layer.Layer<never, never, RpcServer.Protocol | ShellEnv.ShellEnv> =
@@ -36,7 +32,7 @@ export const serverLayer: Layer.Layer<never, never, RpcServer.Protocol | ShellEn
 
 export type Client = RpcClient.FromGroup<typeof shellRpc, RpcClientError>;
 
-export const Client: Context.Service<Client, Client> = Context.Service<Client, Client>()(
+export const Client: Context.Service<Client, Client> = Context.Service<Client>(
   "@trajs/env/rpc/RpcShellEnv",
 );
 
@@ -47,11 +43,7 @@ export const clientLayer: Layer.Layer<Client, never, RpcClient.Protocol> = Layer
 
 export const layer: Layer.Layer<ShellEnv.ShellEnv, never, Client> = Layer.effect(
   ShellEnv.ShellEnv,
-  Effect.gen(function* () {
-    const client = yield* Client;
-
-    return {
-      run: (command) => client.run({ command }).pipe(Effect.mapError(errorOf("shell"))),
-    };
-  }),
+  Client.useSync((client) => ({
+    run: (command) => client.run({ command }).pipe(Effect.mapError(errorOf("shell"))),
+  })),
 );

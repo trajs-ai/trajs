@@ -276,7 +276,6 @@ export const make = (fs: FileSystemEnv, handles: FileHandleEnv, scope: Scope.Sco
     if (flags & OpenFlag.directory) return -Errno.notDirectory;
 
     if (!info) {
-      if (!fs.createFile) return -Errno.notSupported;
       const createFile = fs.createFile(path);
 
       if (flags & OpenFlag.exclusive) yield* createFile;

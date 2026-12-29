@@ -1,5 +1,5 @@
 import * as Bytes from "@trajs/bytes/Bytes";
-import { Clock, Effect, Option, Order, Stream } from "effect";
+import { Clock, Context, Effect, Option, Order, Stream } from "effect";
 
 import type { Access } from "#/FileHandleEnv.ts";
 import type { FileSystemEnv } from "#/FileSystemEnv.ts";
@@ -13,10 +13,12 @@ export interface MemoryFile {
 
 type Entry = Directory | MemoryFile;
 
-export const memoryFiles = new WeakMap<
-  FileSystemEnv,
+const key = "@trajs/env/internal/MemoryFiles";
+
+export const memoryFiles = Context.Service<
+  typeof key,
   (path: string, access: Access) => Effect.Effect<MemoryFile, FileSystemError>
->();
+>(key);
 
 class Directory {
   readonly type = "directory" as const;
@@ -66,7 +68,7 @@ const parsePath = (path: string) => {
   return { segments, name, directoryOnly };
 };
 
-export const makeMemory: Effect.Effect<FileSystemEnv> = Effect.gen(function* () {
+export const makeMemory = Effect.gen(function* () {
   const root = new Directory(yield* Clock.currentTimeMillis);
 
   // Successful lookups stay synchronous so another fiber cannot interleave a mutation.
@@ -227,7 +229,5 @@ export const makeMemory: Effect.Effect<FileSystemEnv> = Effect.gen(function* () 
     write: (path, data) => open(path, "write", data).pipe(Effect.asVoid),
   };
 
-  memoryFiles.set(fs, open);
-
-  return fs;
+  return { fs, open };
 });

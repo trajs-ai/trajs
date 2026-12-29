@@ -1,4 +1,4 @@
-import { Context, Effect, FileSystem as EffectFileSystem, Layer, Stream } from "effect";
+import { Context, FileSystem as EffectFileSystem, Layer, Stream } from "effect";
 
 import type { FileSystemError } from "#/FileSystemError.ts";
 import type { WatchEvent, WatchEventType } from "#/FileSystemTypes.ts";
@@ -28,23 +28,19 @@ const eventTypes: Readonly<Record<EffectFileSystem.WatchEvent["_tag"], WatchEven
 export const layer: Layer.Layer<FileSystemWatchEnv, never, EffectFileSystem.FileSystem> =
   Layer.effect(
     FileSystemWatchEnv,
-    Effect.gen(function* () {
-      const host = yield* EffectFileSystem.FileSystem;
-
-      return {
-        watch: (path, options) =>
-          host.watch(path, options).pipe(
-            Stream.mapError(internal.errorOf(path)),
-            Stream.map((event) => ({ type: eventTypes[event._tag], path: event.path })),
-          ),
-      };
-    }),
+    EffectFileSystem.FileSystem.useSync((host) => ({
+      watch: (path, options) =>
+        host.watch(path, options).pipe(
+          Stream.mapError(internal.errorOf(path)),
+          Stream.map((event) => ({ type: eventTypes[event._tag], path: event.path })),
+        ),
+    })),
   );
 
 export const watch = (
   path: string,
   options?: WatchOptions,
 ): Stream.Stream<WatchEvent, FileSystemError, FileSystemWatchEnv> =>
-  FileSystemWatchEnv.use((fileSystemWatch) =>
-    Effect.succeed(fileSystemWatch.watch(path, options)),
-  ).pipe(Stream.unwrap);
+  FileSystemWatchEnv.useSync((fileSystemWatch) => fileSystemWatch.watch(path, options)).pipe(
+    Stream.unwrap,
+  );

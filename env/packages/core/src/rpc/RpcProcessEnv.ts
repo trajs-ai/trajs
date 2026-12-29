@@ -1,5 +1,5 @@
 import { type Cause, Context, Effect, Fiber, Layer, Queue, Schema, Sink, Stream } from "effect";
-import { Rpc, RpcClient, RpcGroup, RpcServer } from "effect/rpc";
+import { Rpc, RpcClient, RpcGroup } from "effect/rpc";
 import type { RpcClientError } from "effect/rpc/RpcClientError";
 
 import * as Handles from "#/internal/rpc/handles.ts";
@@ -55,56 +55,35 @@ const spawn = Effect.fnUntraced(function* (host: ProcessEnv, command: Command) {
   return { process, write, endStdin };
 });
 
-const make = Effect.gen(function* () {
-  const host = yield* ProcessEnv;
-
-  const handles = yield* Handles.make<Effect.Success<ReturnType<typeof spawn>>, ProcessError>(
-    (id) => ProcessError.failed(id, "No such process"),
-  );
-
-  const handlers = processRpc.toLayer({
-    spawn: ({ command }, { client }) => handles.open(client, spawn(host, command)),
-    stdout: ({ id }, { client }) =>
-      handles.get(client, id).pipe(
-        Effect.map(({ process }) => process.stdout),
-        Stream.unwrap,
-      ),
-    stderr: ({ id }, { client }) =>
-      handles.get(client, id).pipe(
-        Effect.map(({ process }) => process.stderr),
-        Stream.unwrap,
-      ),
-    write: ({ id, data }, { client }) =>
-      handles.get(client, id).pipe(Effect.flatMap((handle) => handle.write(data))),
-    endStdin: ({ id }, { client }) =>
-      handles.get(client, id).pipe(Effect.flatMap((handle) => handle.endStdin)),
-    exit: ({ id }, { client }) =>
-      handles.get(client, id).pipe(Effect.flatMap(({ process }) => process.exit)),
-    cancel: ({ id }, { client }) =>
-      handles.get(client, id).pipe(Effect.flatMap(({ process }) => process.cancel)),
-    close: ({ id }, { client }) => handles.close(client, id),
-  });
-
-  const server = RpcServer.layer(processRpc, { onDisconnect: handles.disconnect }).pipe(
-    Layer.provide(handlers),
-  );
-
-  return { handlers, server };
-});
-
-export const handlerLayer = make.pipe(
-  Effect.map(({ handlers }) => handlers),
-  Layer.unwrap,
-);
-
-export const serverLayer: Layer.Layer<never, never, RpcServer.Protocol | ProcessEnv> = make.pipe(
-  Effect.map(({ server }) => server),
-  Layer.unwrap,
-);
+export const { handlerLayer, serverLayer } = Handles.make<
+  Effect.Success<ReturnType<typeof spawn>>,
+  ProcessError
+>((id) => ProcessError.failed(id, "No such process"))(processRpc, ProcessEnv, (host, handles) => ({
+  spawn: ({ command }, { client }) => handles.open(client, spawn(host, command)),
+  stdout: ({ id }, { client }) =>
+    handles.get(client, id).pipe(
+      Effect.map(({ process }) => process.stdout),
+      Stream.unwrap,
+    ),
+  stderr: ({ id }, { client }) =>
+    handles.get(client, id).pipe(
+      Effect.map(({ process }) => process.stderr),
+      Stream.unwrap,
+    ),
+  write: ({ id, data }, { client }) =>
+    handles.get(client, id).pipe(Effect.flatMap((handle) => handle.write(data))),
+  endStdin: ({ id }, { client }) =>
+    handles.get(client, id).pipe(Effect.flatMap((handle) => handle.endStdin)),
+  exit: ({ id }, { client }) =>
+    handles.get(client, id).pipe(Effect.flatMap(({ process }) => process.exit)),
+  cancel: ({ id }, { client }) =>
+    handles.get(client, id).pipe(Effect.flatMap(({ process }) => process.cancel)),
+  close: ({ id }, { client }) => handles.close(client, id),
+}));
 
 export type Client = RpcClient.FromGroup<typeof processRpc, RpcClientError>;
 
-export const Client: Context.Service<Client, Client> = Context.Service<Client, Client>()(
+export const Client: Context.Service<Client, Client> = Context.Service<Client>(
   "@trajs/env/rpc/RpcProcessEnv",
 );
 
@@ -115,29 +94,25 @@ export const clientLayer: Layer.Layer<Client, never, RpcClient.Protocol> = Layer
 
 export const layer: Layer.Layer<ProcessEnv, never, Client> = Layer.effect(
   ProcessEnv,
-  Effect.gen(function* () {
-    const client = yield* Client;
+  Client.useSync((client) => ({
+    spawn: Effect.fnUntraced(function* (command) {
+      const failed = errorOf(command.program);
 
-    return {
-      spawn: Effect.fnUntraced(function* (command) {
-        const failed = errorOf(command.program);
+      const { id } = yield* Effect.acquireRelease(
+        client.spawn({ command }).pipe(Effect.mapError(failed)),
+        ({ id }) => client.close({ id }).pipe(Effect.ignore),
+      );
 
-        const { id } = yield* Effect.acquireRelease(
-          client.spawn({ command }).pipe(Effect.mapError(failed)),
-          ({ id }) => client.close({ id }).pipe(Effect.ignore),
-        );
-
-        return {
-          stdout: client.stdout({ id }).pipe(Stream.mapError(failed)),
-          stderr: client.stderr({ id }).pipe(Stream.mapError(failed)),
-          stdin: Sink.forEach((data: Uint8Array) => client.write({ id, data })).pipe(
-            Sink.mapEffect(() => client.endStdin({ id })),
-            Sink.mapError(failed),
-          ),
-          exit: client.exit({ id }).pipe(Effect.mapError(failed)),
-          cancel: client.cancel({ id }).pipe(Effect.mapError(failed)),
-        };
-      }),
-    };
-  }),
+      return {
+        stdout: client.stdout({ id }).pipe(Stream.mapError(failed)),
+        stderr: client.stderr({ id }).pipe(Stream.mapError(failed)),
+        stdin: Sink.forEach((data: Uint8Array) => client.write({ id, data })).pipe(
+          Sink.mapEffect(() => client.endStdin({ id })),
+          Sink.mapError(failed),
+        ),
+        exit: client.exit({ id }).pipe(Effect.mapError(failed)),
+        cancel: client.cancel({ id }).pipe(Effect.mapError(failed)),
+      };
+    }),
+  })),
 );

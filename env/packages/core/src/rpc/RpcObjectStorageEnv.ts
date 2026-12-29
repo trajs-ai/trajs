@@ -47,29 +47,24 @@ export const objectStorageRpc = RpcGroup.make(
 );
 
 export const handlerLayer = objectStorageRpc.toLayer(
-  Effect.gen(function* () {
-    const host = yield* ObjectStorageEnv;
-
-    return {
-      stat: ({ key }) => host.stat(key),
-      list: ({ prefix }) => host.list({ prefix }),
-      get: ({ key }) => host.get(key).pipe(Effect.flatMap((source) => source.length)),
-      read: ({ key, offset, bytesToRead, chunkSize }) =>
-        host.get(key).pipe(
-          Effect.map((source) =>
-            source.stream({
-              offset,
-              bytesToRead,
-              chunkSize:
-                chunkSize === undefined ? undefined : ByteSize.min(chunkSize, maxChunkSize),
-            }),
-          ),
-          Stream.unwrap,
+  ObjectStorageEnv.useSync((host) => ({
+    stat: ({ key }) => host.stat(key),
+    list: ({ prefix }) => host.list({ prefix }),
+    get: ({ key }) => host.get(key).pipe(Effect.flatMap((source) => source.length)),
+    read: ({ key, offset, bytesToRead, chunkSize }) =>
+      host.get(key).pipe(
+        Effect.map((source) =>
+          source.stream({
+            offset,
+            bytesToRead,
+            chunkSize: chunkSize === undefined ? undefined : ByteSize.min(chunkSize, maxChunkSize),
+          }),
         ),
-      write: ({ key, data }) => host.write(key, data),
-      remove: ({ key }) => host.remove(key),
-    };
-  }),
+        Stream.unwrap,
+      ),
+    write: ({ key, data }) => host.write(key, data),
+    remove: ({ key }) => host.remove(key),
+  })),
 );
 
 export const serverLayer: Layer.Layer<never, never, ObjectStorageEnv | RpcServer.Protocol> =
@@ -77,7 +72,7 @@ export const serverLayer: Layer.Layer<never, never, ObjectStorageEnv | RpcServer
 
 export type Client = RpcClient.FromGroup<typeof objectStorageRpc, RpcClientError>;
 
-export const Client: Context.Service<Client, Client> = Context.Service<Client, Client>()(
+export const Client: Context.Service<Client, Client> = Context.Service<Client>(
   "@trajs/env/rpc/RpcObjectStorageEnv",
 );
 
@@ -127,22 +122,18 @@ const bytesOf = (
 
 export const layer: Layer.Layer<ObjectStorageEnv, never, Client> = Layer.effect(
   ObjectStorageEnv,
-  Effect.gen(function* () {
-    const client = yield* Client;
-
-    return {
-      stat: (key) => client.stat({ key }).pipe(Effect.mapError(errorOf(key))),
-      list: (options) =>
-        client
-          .list({ prefix: options?.prefix })
-          .pipe(Stream.mapError(errorOf(options?.prefix ?? ""))),
-      get: (key) =>
-        client.get({ key }).pipe(
-          Effect.mapError(errorOf(key)),
-          Effect.map((size) => bytesOf(client, key, size)),
-        ),
-      write: (key, data) => client.write({ key, data }).pipe(Effect.mapError(errorOf(key))),
-      remove: (key) => client.remove({ key }).pipe(Effect.mapError(errorOf(key))),
-    };
-  }),
+  Client.useSync((client) => ({
+    stat: (key) => client.stat({ key }).pipe(Effect.mapError(errorOf(key))),
+    list: (options) =>
+      client
+        .list({ prefix: options?.prefix })
+        .pipe(Stream.mapError(errorOf(options?.prefix ?? ""))),
+    get: (key) =>
+      client.get({ key }).pipe(
+        Effect.mapError(errorOf(key)),
+        Effect.map((size) => bytesOf(client, key, size)),
+      ),
+    write: (key, data) => client.write({ key, data }).pipe(Effect.mapError(errorOf(key))),
+    remove: (key) => client.remove({ key }).pipe(Effect.mapError(errorOf(key))),
+  })),
 );

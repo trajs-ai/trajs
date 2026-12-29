@@ -12,7 +12,7 @@ import {
   resourceCapabilities,
 } from "#/internal/build-image.ts";
 
-type BuildOptions = BuildImage.BuildOptions<(typeof resourceCapabilities)[number]>;
+type ResourceCapability = (typeof resourceCapabilities)[number];
 
 interface Source {
   readonly src: Array.NonEmptyReadonlyArray<string>;
@@ -77,26 +77,28 @@ const steps = <R>(
 
 export const template = <const Id extends string, R = never>(
   id: Id,
-  source: Containerfile.Containerfile,
-  options: Options<R> & BuildOptions & { readonly name?: string | undefined } = {},
+  template: Template.Build<never, ResourceCapability>,
+  options: Options<R> &
+    Pick<BuildImage.BuildOptions, "tag" | "registry"> & {
+      readonly name?: string | undefined;
+    } = {},
 ) =>
   AlchemyTemplate(
     id,
     Effect.gen(function* () {
-      const required = Template.requirements({
-        containerfile: source,
-        buildResources: options.resources,
-      }).build;
-
-      const missing = Array.difference(required, resourceCapabilities);
+      const missing = Array.difference(Template.requirements(template).build, resourceCapabilities);
 
       if (Array.isArrayNonEmpty(missing)) return yield* BuildError.unsupported(missing);
 
-      const settings = yield* buildOptions(source.start, options, options.strict);
+      const { containerfile, context = BuildContext.empty, buildResources, start } = template;
+      const settings = yield* buildOptions(
+        { tag: options.tag, registry: options.registry, resources: buildResources, start },
+        options.strict,
+      );
 
-      const input = source.instructions.some(Predicate.isTagged("Copy"))
-        ? yield* steps(source, options.files, options.context ?? BuildContext.empty)
-        : { dockerfile: { content: Containerfile.toContainerfile(source) } };
+      const input = containerfile.instructions.some(Predicate.isTagged("Copy"))
+        ? yield* steps(containerfile, options.files, context)
+        : { dockerfile: { content: Containerfile.toContainerfile(containerfile) } };
 
       return { name: options.name, ...settings, ...input };
     }).pipe(Effect.orDie),
@@ -117,7 +119,7 @@ export const platform = <R = never>(
       capabilities: resourceCapabilities,
       build: (source, settings) =>
         Effect.gen(function* () {
-          const config = yield* buildOptions(source.start, settings, options.strict);
+          const config = yield* buildOptions(settings, options.strict);
           const input = yield* steps(source, options.files, settings.context);
 
           const { templateId, buildId } = yield* client.build({

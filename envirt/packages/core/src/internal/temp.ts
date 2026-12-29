@@ -46,9 +46,6 @@ export const create = (
     } else if (type === "directory") {
       yield* fs.makeDirectory(path, { mode: 0o700 });
     } else {
-      if (!fs.createFile)
-        return yield* FileSystemError.unavailable(path, "Exclusive file creation is not supported");
-
       yield* fs.createFile(path, { mode: 0o600 });
     }
 

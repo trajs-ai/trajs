@@ -8,7 +8,7 @@ import {
   type Snapshot,
   supports,
 } from "#/build/Snapshot.ts";
-import type { Sandbox } from "#/platform/Sandbox.ts";
+import type { SandboxId } from "#/platform/Sandbox.ts";
 
 const RoleTypeId: unique symbol = Symbol("@trajs/env/platform/Snapshot/Role");
 
@@ -25,7 +25,7 @@ export interface Identifier<Name extends string, C extends Capability> {
 }
 
 export interface CaptureSnapshot<C extends Capability> {
-  readonly capture: (sandbox: Sandbox) => (options: Capture<C>) => Effect.Effect<Snapshot, Error>;
+  readonly capture: (id: SandboxId) => (options: Capture<C>) => Effect.Effect<Snapshot, Error>;
 }
 
 export interface Platform<Cs extends ReadonlyArray<Capability>> extends CaptureSnapshot<
@@ -65,12 +65,12 @@ export const CaptureSnapshot = <
   Context.Service<Identifier<Name, Cs[number]>, CaptureSnapshot<Cs[number]>>(keyOf(role.name));
 
 export const captureSnapshot =
-  (sandbox: Sandbox) =>
+  (id: SandboxId) =>
   <C extends Capability>(
     options: Capture<C>,
   ): Effect.Effect<Snapshot, Error, Identifier<typeof DefaultRole.name, C>> =>
     CaptureSnapshot<typeof DefaultRole.name, ReadonlyArray<C>>().pipe(
-      Effect.flatMap((service) => service.capture(sandbox)(options)),
+      Effect.flatMap((service) => service.capture(id)(options)),
     );
 
 export const Platform = <const Cs extends ReadonlyArray<Capability>>(
@@ -86,13 +86,13 @@ const makeLayer = <const Name extends string, C extends Capability>(
   platform: Platform<ReadonlyArray<C>>,
 ): Layer.Layer<Identifier<Name, C>> =>
   Layer.succeed(CaptureSnapshot<Name, ReadonlyArray<C>>(role), {
-    capture: (sandbox) => (options) => {
+    capture: (id) => (options) => {
       const missing = Array.difference(requirements(options), platform.capabilities);
 
       return Array.isArrayNonEmpty(missing) ||
         !platform.profiles.some((profile) => supports(profile)(options))
         ? Effect.fail(new Unsupported({ missing }))
-        : platform.capture(sandbox)(options);
+        : platform.capture(id)(options);
     },
   });
 

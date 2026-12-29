@@ -20,6 +20,7 @@ const rootedFileSystem = (root: string): Layer.Layer<FileSystemEnv.FileSystemEnv
       return {
         stat: (path) => base.stat(resolve(path)),
         readDirectory: (path) => base.readDirectory(resolve(path)),
+        createFile: (path, options) => base.createFile(resolve(path), options),
         makeDirectory: (path, options) => base.makeDirectory(resolve(path), options),
         remove: (path, options) => base.remove(resolve(path), options),
         rename: (from, to) => base.rename(resolve(from), resolve(to)),

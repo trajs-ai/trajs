@@ -242,6 +242,29 @@ export const make = (root: FileSystemDirectoryHandle): FileSystemEnv.FileSystemE
           catch: errorOf(path, "directory"),
         });
       }),
+    createFile: (path) =>
+      Effect.gen(function* () {
+        const segments = yield* segmentsOf(path);
+        const name = segments.at(-1);
+
+        if (name === undefined) return yield* FileSystemError.alreadyExists(path);
+
+        const parent = yield* directoryOf(path, segments.slice(0, -1));
+
+        const created = yield* Effect.tryPromise({
+          try: () =>
+            navigator.locks.request(`@trajs/env/opfs/${segments.join("/")}`, async () => {
+              if (Option.isSome(await childOrNone(parent, name))) return false;
+
+              await parent.getFileHandle(name, { create: true });
+
+              return true;
+            }),
+          catch: errorOf(path, "file"),
+        });
+
+        if (!created) return yield* FileSystemError.alreadyExists(path);
+      }),
     makeDirectory: (path, options) =>
       Effect.gen(function* () {
         const segments = yield* segmentsOf(path);

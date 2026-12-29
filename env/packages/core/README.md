@@ -139,14 +139,21 @@ Request cancellation with `yield* handle.cancel` and observe the outcome with
 remote execution.
 
 Process RPC sends each stdin write before requesting more input. Normal
-completion of the input stream sends EOF. Closing a handle or disconnecting
-its client releases the server scope. Terminal input has no pipe EOF.
+completion of the input stream sends EOF. Terminal input has no pipe EOF.
+
+File, process, terminal and object writer handles belong to the RPC client
+that opened them. Each server layer releases that client's handles on
+disconnect.
 
 ## Running a WASI command
 
 `Wasi.layer` binds one program name to a WASI Preview 1 command. It needs a
 `WasmRuntime` and a matching pair of file system and file handle services.
 Each spawn creates a new Wasm instance, descriptor table and set of pipes.
+
+For in-memory files, provide `FileSystemEnv.layerMemory` to
+`FileHandleEnv.layerMemory` so both services share the same files. For other
+backends, use the corresponding file handle layer.
 
 ```ts
 import { CommandEnv, FileHandleEnv, FileSystemEnv, Wasi } from "@trajs/env";

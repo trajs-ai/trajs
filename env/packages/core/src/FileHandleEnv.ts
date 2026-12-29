@@ -1,9 +1,9 @@
 import { Context, Effect, FileSystem as EffectFileSystem, Layer, Option, Path } from "effect";
 import type { Scope } from "effect/Scope";
 
-import { FileSystemEnv } from "#/FileSystemEnv.ts";
-import { type FileSystemError } from "#/FileSystemError.ts";
+import type { FileSystemError } from "#/FileSystemError.ts";
 import { makeMemory } from "#/internal/file-handle-env.ts";
+import { memoryFiles } from "#/internal/file-system-env.ts";
 import * as internal from "#/internal/file-system-error.ts";
 import { resolveIn, rootOf } from "#/internal/host-dir.ts";
 
@@ -73,17 +73,11 @@ const makeHost = (
 
 export const layer: Layer.Layer<FileHandleEnv, never, EffectFileSystem.FileSystem> = Layer.effect(
   FileHandleEnv,
-  Effect.gen(function* () {
-    const host = yield* EffectFileSystem.FileSystem;
-
-    return makeHost(host, Effect.succeed);
-  }),
+  EffectFileSystem.FileSystem.useSync((host) => makeHost(host, Effect.succeed)),
 );
 
-export const layerMemory: Layer.Layer<FileHandleEnv, never, FileSystemEnv> = Layer.effect(
-  FileHandleEnv,
-  makeMemory,
-);
+export const layerMemory: Layer.Layer<FileHandleEnv, never, typeof memoryFiles.Identifier> =
+  Layer.effect(FileHandleEnv, memoryFiles.useSync(makeMemory));
 
 export const layerHostDir = (
   directory: string,

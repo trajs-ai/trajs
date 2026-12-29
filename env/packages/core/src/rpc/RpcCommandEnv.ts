@@ -16,11 +16,7 @@ export const commandRpc = RpcGroup.make(
 );
 
 export const handlerLayer = commandRpc.toLayer(
-  Effect.gen(function* () {
-    const host = yield* CommandEnv.CommandEnv;
-
-    return { run: ({ command }) => host.run(command) };
-  }),
+  CommandEnv.CommandEnv.useSync((host) => ({ run: ({ command }) => host.run(command) })),
 );
 
 export const serverLayer: Layer.Layer<never, never, RpcServer.Protocol | CommandEnv.CommandEnv> =
@@ -28,7 +24,7 @@ export const serverLayer: Layer.Layer<never, never, RpcServer.Protocol | Command
 
 export type Client = RpcClient.FromGroup<typeof commandRpc, RpcClientError>;
 
-export const Client: Context.Service<Client, Client> = Context.Service<Client, Client>()(
+export const Client: Context.Service<Client, Client> = Context.Service<Client>(
   "@trajs/env/rpc/RpcCommandEnv",
 );
 
@@ -39,11 +35,7 @@ export const clientLayer: Layer.Layer<Client, never, RpcClient.Protocol> = Layer
 
 export const layer: Layer.Layer<CommandEnv.CommandEnv, never, Client> = Layer.effect(
   CommandEnv.CommandEnv,
-  Effect.gen(function* () {
-    const client = yield* Client;
-
-    return {
-      run: (command) => client.run({ command }).pipe(Effect.mapError(errorOf(command.program))),
-    };
-  }),
+  Client.useSync((client) => ({
+    run: (command) => client.run({ command }).pipe(Effect.mapError(errorOf(command.program))),
+  })),
 );

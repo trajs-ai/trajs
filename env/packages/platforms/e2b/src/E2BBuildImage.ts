@@ -170,17 +170,13 @@ const waitForBuild = Effect.fnUntraced(function* (templateID: string, buildID: s
 
 const build = <R>(
   { name, files, strict }: Options<R>,
-  { instructions, image, start }: Containerfile.Containerfile<FileCapability>,
+  { instructions, image }: Containerfile.Containerfile<FileCapability>,
   options: BuildOptions,
 ) =>
   Effect.gen(function* () {
     const prepared = yield* prepareSteps(instructions, files, options.context);
 
-    const { registry, startCmd, readyCmd, ...resources } = yield* buildOptions(
-      start,
-      options,
-      strict,
-    );
+    const { registry, startCmd, readyCmd, ...resources } = yield* buildOptions(options, strict);
 
     const { templateID, buildID } = yield* Templates.createTemplate({ name, ...resources });
 

@@ -1,9 +1,25 @@
-import { Data, type Pipeable } from "effect";
+import { Data, type Pipeable, Schema } from "effect";
 
 import * as BuildContext from "#/build/BuildContext.ts";
 import * as Containerfile from "#/build/Containerfile.ts";
 import * as Network from "#/build/Network.ts";
 import * as Resources from "#/build/Resources.ts";
+
+const Command = Schema.TupleWithRest(Schema.Tuple([Schema.NonEmptyString]), [Schema.String]);
+
+const Ready = Schema.TaggedUnion({
+  Command: { cmd: Command },
+  File: { path: Schema.NonEmptyString },
+  Process: { name: Schema.NonEmptyString },
+  Port: { port: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65535 })) },
+  URL: {
+    url: Schema.NonEmptyString,
+    status: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 100, maximum: 599 }))),
+  },
+  Delay: { seconds: Schema.Finite.check(Schema.isGreaterThan(0)) },
+});
+
+const Start = Schema.Struct({ cmd: Command, ready: Schema.optionalKey(Ready) });
 
 export interface Build<
   C extends Containerfile.Capability = Containerfile.Capability,
@@ -11,6 +27,7 @@ export interface Build<
 > {
   readonly containerfile: Containerfile.Containerfile<C>;
   readonly context?: BuildContext.BuildContext | undefined;
+  readonly start?: typeof Start.Type | undefined;
   readonly buildResources?: Resources.Resources<R> | undefined;
 }
 
@@ -52,11 +69,19 @@ export const make = <
 >({
   containerfile,
   context = BuildContext.empty,
+  start,
   buildResources,
   resources,
   network,
 }: Build<C, B> & Run<R, N>): Template<C, B, R, N> =>
-  new Data.Class({ containerfile, context, buildResources, resources, network });
+  new Data.Class({
+    containerfile,
+    context,
+    start: start === undefined ? undefined : Start.make(start),
+    buildResources,
+    resources,
+    network,
+  });
 
 type Capabilities = {
   readonly build: ReadonlyArray<Containerfile.Capability | Resources.Capability>;

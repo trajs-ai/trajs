@@ -11,7 +11,7 @@ import type { PlatformError } from "effect/PlatformError";
 
 import { FileSystemError } from "#/FileSystemError.ts";
 import type { Entry, EntryType, Info } from "#/FileSystemTypes.ts";
-import { makeMemory } from "#/internal/file-system-env.ts";
+import { makeMemory, memoryFiles } from "#/internal/file-system-env.ts";
 import * as internal from "#/internal/file-system-error.ts";
 import { type ResolveMode, resolveIn, rootOf } from "#/internal/host-dir.ts";
 
@@ -20,7 +20,7 @@ export interface FileSystemEnv {
 
   readonly readDirectory: (path: string) => Effect.Effect<ReadonlyArray<Entry>, FileSystemError>;
 
-  readonly createFile?: (
+  readonly createFile: (
     path: string,
     options?: { readonly mode?: number | undefined },
   ) => Effect.Effect<void, FileSystemError>;
@@ -129,7 +129,14 @@ export const layerHostDir = (
     }),
   );
 
-export const layerMemory: Layer.Layer<FileSystemEnv> = Layer.effect(FileSystemEnv, makeMemory);
+export const layerMemory: Layer.Layer<FileSystemEnv | typeof memoryFiles.Identifier> =
+  Layer.effectContext(
+    makeMemory.pipe(
+      Effect.map(({ fs, open }) =>
+        Context.make(FileSystemEnv, fs).pipe(Context.add(memoryFiles, open)),
+      ),
+    ),
+  );
 
 export const exists = (path: string): Effect.Effect<boolean, FileSystemError, FileSystemEnv> =>
   FileSystemEnv.use((fileSystem) => fileSystem.stat(path)).pipe(

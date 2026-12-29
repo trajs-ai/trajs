@@ -1,6 +1,6 @@
 import { Effect, Layer, Option, Schema, Stream } from "effect";
 import { RpcClientError as RpcClientErrorModule, RpcTest } from "effect/rpc";
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 
 import * as FileSystemEnv from "#/FileSystemEnv.ts";
 import { FileSystemError, FileSystemUnavailable } from "#/FileSystemError.ts";
@@ -21,6 +21,8 @@ const hostLayer = (written: Array<Uint8Array>) =>
         ? Effect.succeed<Info>({ type: "file", size: bytes.length, modifiedAt: Option.none() })
         : Effect.fail(FileSystemError.notFound(path)),
     readDirectory: () => Effect.succeed<ReadonlyArray<Entry>>([{ name: "file", type: "file" }]),
+    createFile: (path) =>
+      path === "/file" ? Effect.fail(FileSystemError.alreadyExists(path)) : Effect.void,
     makeDirectory: (path) =>
       path === "/directory" ? Effect.void : Effect.fail(FileSystemError.alreadyExists(path)),
     remove: () => Effect.void,
@@ -65,6 +67,7 @@ const clientOf = (stat: FakeStat, write: FakeWrite = () => Effect.void): Client 
   ({
     stat,
     readDirectory: () => Effect.succeed<ReadonlyArray<Entry>>([]),
+    createFile: () => Effect.void,
     makeDirectory: () => Effect.void,
     remove: () => Effect.void,
     rename: () => Effect.void,
@@ -117,6 +120,34 @@ test("every call of the group answers over the boundary", async () => {
   expect(answer.chunks).toEqual([[...bytes]]);
   expect(answer.entries).toEqual([{ name: "file", type: "file" }]);
   expect(written.map((chunk) => [...chunk])).toEqual([[7, 8]]);
+});
+
+test("file creation preserves exclusive access and creation modes over RPC", async () => {
+  const host = await FileSystemEnv.FileSystemEnv.pipe(
+    Effect.provide(FileSystemEnv.layerMemory),
+    Effect.runPromise,
+  );
+
+  const makeDirectory = vi.spyOn(host, "makeDirectory");
+  const createFile = vi.spyOn(host, "createFile");
+
+  const client = Layer.effect(Client, RpcTest.makeClient(fileSystemRpc)).pipe(
+    Layer.provide(handlerLayer),
+    Layer.provide(Layer.succeed(FileSystemEnv.FileSystemEnv, host)),
+  );
+
+  const failure = await Effect.gen(function* () {
+    const fs = yield* FileSystemEnv.FileSystemEnv;
+
+    yield* fs.makeDirectory("/tmp/private", { recursive: true, mode: 0o700 });
+    yield* fs.createFile("/tmp/private/file", { mode: 0o600 });
+
+    return yield* fs.createFile("/tmp/private/file").pipe(Effect.flip);
+  }).pipe(Effect.provide(rpcFileSystem.pipe(Layer.provide(client))), Effect.runPromise);
+
+  expect(failure.reason._tag).toBe("FileSystemAlreadyExists");
+  expect(makeDirectory).toHaveBeenCalledWith("/tmp/private", { recursive: true, mode: 0o700 });
+  expect(createFile).toHaveBeenCalledWith("/tmp/private/file", { mode: 0o600 });
 });
 
 test("the client layer reports a reason as the error the caller knows", async () => {

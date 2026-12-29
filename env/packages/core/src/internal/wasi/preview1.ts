@@ -43,7 +43,6 @@ export const Errno = {
   notImplemented: 52,
   notDirectory: 54,
   notEmpty: 55,
-  notSupported: 58,
   pipe: 64,
   illegalSeek: 70,
   notCapable: 76,

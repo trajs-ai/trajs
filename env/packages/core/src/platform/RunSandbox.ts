@@ -4,6 +4,7 @@ import type * as Network from "#/build/Network.ts";
 import type * as Resources from "#/build/Resources.ts";
 import type { Snapshot } from "#/build/Snapshot.ts";
 import * as Template from "#/build/Template.ts";
+import { SandboxId } from "#/platform/Sandbox.ts";
 
 type Capability = Resources.Capability | Network.Capability;
 
@@ -26,10 +27,12 @@ export interface CreateOptions<C extends Capability> extends Template.Run<
   C & Network.Capability
 > {}
 
+type Create<C extends Capability, A> = (
+  snapshot: Snapshot,
+) => (options: CreateOptions<C>) => Effect.Effect<A, Error>;
+
 export interface Sandbox<C extends Capability> {
-  readonly create: (
-    snapshot: Snapshot,
-  ) => (options: CreateOptions<C>) => Effect.Effect<string, Error>;
+  readonly create: Create<C, SandboxId>;
   readonly createFromTemplate: Sandbox<C>["create"];
 }
 
@@ -72,17 +75,22 @@ export const runSandbox =
   ) =>
   <R extends Resources.Capability = never, N extends Network.Capability = never>(
     template: Template.Run<R, N>,
-  ): Effect.Effect<string, Error, Identifier<Name, R | N>> =>
+  ): Effect.Effect<SandboxId, Error, Identifier<Name, R | N>> =>
     RunSandbox<Name, ReadonlyArray<R | N>>(options?.role).pipe(
       Effect.flatMap((sandbox) => sandbox.createFromTemplate(snapshot)(template)),
     );
 
-export const Platform = <const Cs extends ReadonlyArray<Capability>>(
-  options: Readonly<{
-    capabilities: Cs;
-    create: Sandbox<Types.NoInfer<Cs[number]>>["create"];
-  }>,
-): Platform<Cs> => options;
+export const Platform = <const Cs extends ReadonlyArray<Capability>>({
+  capabilities,
+  create,
+}: Readonly<{
+  capabilities: Cs;
+  create: Create<Types.NoInfer<Cs[number]>, string>;
+}>): Platform<Cs> => ({
+  capabilities,
+  create: (snapshot) => (options) =>
+    create(snapshot)(options).pipe(Effect.map((id) => SandboxId.make(id))),
+});
 
 const makeLayer = <const Name extends string, C extends Capability>(
   role: Role<Name>,

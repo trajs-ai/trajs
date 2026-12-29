@@ -1,5 +1,5 @@
 import type { Bytes } from "@trajs/bytes";
-import { ByteSize, Context, Effect, Formatter, Layer, Schema, Stream } from "effect";
+import { ByteSize, Context, Effect, Formatter, Schema, Stream } from "effect";
 
 export interface Info {
   readonly size: ByteSize.ByteSize;
@@ -26,11 +26,6 @@ export interface ObjectStorageEnv {
 
 export const ObjectStorageEnv = Context.Service<ObjectStorageEnv, ObjectStorageEnv>()(
   "@trajs/env/ObjectStorageEnv",
-);
-
-export const layer: Layer.Layer<ObjectStorageEnv> = Layer.effect(
-  ObjectStorageEnv,
-  Effect.die("Not implemented"),
 );
 
 export class ObjectStorageNotFound extends Schema.TaggedError<

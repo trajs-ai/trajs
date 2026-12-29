@@ -1,9 +1,9 @@
-import { Effect, Exit, Schema, Scope } from "effect";
-import type { Rpc } from "effect/rpc";
+import { type Context, Effect, Exit, Layer, Schema, Scope } from "effect";
+import { type Rpc, type RpcGroup, RpcServer } from "effect/rpc";
 
 export const Id = Schema.Struct({ id: Schema.String });
 
-export const make = <A, E>(missing: (id: string) => E) =>
+const makeHandles = <A, E>(missing: (id: string) => E) =>
   Effect.gen(function* () {
     const owner = yield* Effect.scope;
 
@@ -59,3 +59,34 @@ export const make = <A, E>(missing: (id: string) => E) =>
 
     return { open, get, close, disconnect };
   });
+
+export const make =
+  <A, E>(missing: (id: string) => E) =>
+  <Rpcs extends Rpc.Any, Host, Handlers extends RpcGroup.HandlersFrom<Rpcs>>(
+    group: RpcGroup.RpcGroup<Rpcs>,
+    service: Context.Key<Host, Host>,
+    build: (host: Host, handles: Effect.Success<ReturnType<typeof makeHandles<A, E>>>) => Handlers,
+  ) => {
+    const layers = Effect.gen(function* () {
+      const host = yield* service;
+      const handles = yield* makeHandles<A, E>(missing);
+      const handlers = group.toLayer(build(host, handles));
+
+      const server = RpcServer.layer(group, { onDisconnect: handles.disconnect }).pipe(
+        Layer.provide(handlers),
+      );
+
+      return { handlers, server };
+    });
+
+    return {
+      handlerLayer: layers.pipe(
+        Effect.map(({ handlers }) => handlers),
+        Layer.unwrap,
+      ),
+      serverLayer: layers.pipe(
+        Effect.map(({ server }) => server),
+        Layer.unwrap,
+      ),
+    };
+  };

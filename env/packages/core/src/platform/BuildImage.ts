@@ -9,9 +9,11 @@ import * as Template from "#/build/Template.ts";
 
 type Capability = Containerfile.Capability | Resources.Capability;
 
-export interface BuildOptions<R extends Resources.Capability = Resources.Capability> {
+export interface BuildOptions<R extends Resources.Capability = Resources.Capability> extends Pick<
+  Template.Build,
+  "context" | "start"
+> {
   readonly tag?: string | undefined;
-  readonly context?: BuildContext.BuildContext | undefined;
   readonly registry?: Registry | undefined;
   readonly resources?: Resources.Resources<R> | undefined;
 }
@@ -120,8 +122,8 @@ const makeLayer = <const Name extends string, C extends Capability>(
 
   return Layer.succeed(BuildImage<Name, ReadonlyArray<C>>(role), {
     build,
-    buildFromTemplate: ({ containerfile, context, buildResources }, options) =>
-      build(containerfile, { ...options, context, resources: buildResources }),
+    buildFromTemplate: ({ containerfile, context, start, buildResources }, options) =>
+      build(containerfile, { ...options, context, start, resources: buildResources }),
   });
 };
 

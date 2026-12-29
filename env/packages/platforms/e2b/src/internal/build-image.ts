@@ -1,11 +1,25 @@
-import { BuildError, type Containerfile } from "@trajs/env/build";
+import { BuildError, type Template } from "@trajs/env/build";
 import type { BuildImage } from "@trajs/env/platform";
-import { ByteSize, Effect, type Path, Redacted } from "effect";
+import { ByteSize, Effect, Match, type Path, Redacted } from "effect";
 
 export const resourceCapabilities = ["resources.cpuCount", "resources.memory"] as const;
 
 const command = (args: ReadonlyArray<string>): string =>
   args.map((arg) => `'${arg.replaceAll("'", "'\\''")}'`).join(" ");
+
+type Ready = NonNullable<NonNullable<Template.Build["start"]>["ready"]>;
+
+const readyCommand = Match.type<Ready>().pipe(
+  Match.tagsExhaustive({
+    Command: ({ cmd }) => command(cmd),
+    File: ({ path }) => command(["test", "-f", path]),
+    Process: ({ name }) => command(["pgrep", "-x", "--", name]),
+    Port: ({ port }) => `${command(["ss", "-Hltn", `sport = :${port}`])} | grep -q .`,
+    URL: ({ url, status = 200 }) =>
+      `${command(["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "--", url])} | ${command(["grep", "-Fxq", String(status)])}`,
+    Delay: ({ seconds }) => command(["sleep", String(seconds)]),
+  }),
+);
 
 export const errorOf = (error: Error): BuildError =>
   error instanceof BuildError ? error : BuildError.failed(error.message);
@@ -19,8 +33,12 @@ export const checkSource = (path: Path.Path, src: string) => {
 };
 
 export const buildOptions = Effect.fnUntraced(function* (
-  start: Containerfile.Containerfile["start"],
-  { tag, resources, registry }: BuildImage.BuildOptions<(typeof resourceCapabilities)[number]>,
+  {
+    tag,
+    resources,
+    registry,
+    start,
+  }: BuildImage.BuildOptions<(typeof resourceCapabilities)[number]>,
   strict = true,
 ) {
   const { cpuCount, memory } = resources ?? {};
@@ -42,7 +60,7 @@ export const buildOptions = Effect.fnUntraced(function* (
       registry === undefined
         ? undefined
         : { username: registry.username, password: Redacted.make(registry.password) },
-    startCmd: command(start.cmd),
-    readyCmd: start.ready === undefined ? undefined : command(start.ready.cmd),
+    startCmd: start === undefined ? undefined : command(start.cmd),
+    readyCmd: start?.ready === undefined ? undefined : readyCommand(start.ready),
   };
 });
