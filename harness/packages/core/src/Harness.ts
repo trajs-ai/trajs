@@ -15,6 +15,7 @@ import {
   type TrajectoryFile,
   TrajectoryError,
   TrajectoryStore,
+  type ToolPluginKit,
 } from "@trajs/core";
 import { Effect, Effectable, Schema, Stream } from "effect";
 import type { KeyValueStore } from "effect/persistence";
@@ -65,10 +66,13 @@ type RuntimeDependencies<Kits extends PluginKits.Any> =
   | HarnessDependencies
   | ExtensionKits.EncodingServices<PluginKits.ExtensionKitsOf<Kits>>
   | ExtensionKits.DecodingServices<PluginKits.ExtensionKitsOf<Kits>>
+  | ToolPluginKit.DependenciesOf<PluginKits.ToolPluginsOf<Kits>>
   | EventPluginKit.DependenciesOf<PluginKits.EventPluginsOf<Kits>>
   | MetricPluginKit.DependenciesOf<PluginKits.MetricPluginsOf<Kits>>;
 
 interface HarnessRuntime<Kits extends PluginKits.Any> {
+  readonly toolkit: ToolPluginKit.WithHandlerOf<PluginKits.ToolPluginsOf<Kits>>;
+
   readonly runSession: (
     id?: string,
   ) => Effect.Effect<
@@ -82,6 +86,7 @@ const makeRuntime = <Kits extends PluginKits.Any>(
   pluginKits: Kits,
   onResponse: EventPluginKit.OnResponseOf<PluginKits.EventPluginsOf<Kits>>,
   metricProducer: MetricPluginKit.ProducerOf<PluginKits.MetricPluginsOf<Kits>>,
+  toolkit: ToolPluginKit.WithHandlerOf<PluginKits.ToolPluginsOf<Kits>>,
 ): HarnessRuntime<Kits> => {
   const extkits = PluginKits.toExtensionKits(pluginKits);
 
@@ -124,7 +129,7 @@ const makeRuntime = <Kits extends PluginKits.Any>(
       throw new Error("not implemented");
     });
 
-  return { runSession };
+  return { toolkit, runSession };
 };
 
 export class Harness<Kits extends PluginKits.Any, R = never> extends Effectable.Class<
@@ -153,6 +158,9 @@ export class Harness<Kits extends PluginKits.Any, R = never> extends Effectable.
     HarnessError,
     R | PluginKits.RequirementsOf<Kits>
   > {
+    const toolKit: ToolPluginKit.ToolPluginKit<PluginKits.ToolPluginsOf<Kits>> =
+      this.pluginKits.tool;
+
     const eventKit: EventPluginKit.EventPluginKit<PluginKits.EventPluginsOf<Kits>> =
       this.pluginKits.event;
 
@@ -160,11 +168,12 @@ export class Harness<Kits extends PluginKits.Any, R = never> extends Effectable.
       this.pluginKits.metric;
 
     return Effect.all({
+      toolkit: toolKit.asEffect(),
       onResponse: eventKit.asEffect(),
       metricProducer: metricKit.asEffect(),
     }).pipe(
-      Effect.map(({ onResponse, metricProducer }) =>
-        makeRuntime(this.pluginKits, onResponse, metricProducer),
+      Effect.map(({ toolkit, onResponse, metricProducer }) =>
+        makeRuntime(this.pluginKits, onResponse, metricProducer, toolkit),
       ),
     );
   }

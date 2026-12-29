@@ -54,6 +54,8 @@ export * as Toolkit from "#/Toolkit.ts";
 
 export * as ToolPlugin from "#/ToolPlugin.ts";
 
+export * as ToolPluginKit from "#/ToolPluginKit.ts";
+
 export * as Trajectory from "#/Trajectory.ts";
 
 export * as TrajectoryFile from "#/TrajectoryFile.ts";

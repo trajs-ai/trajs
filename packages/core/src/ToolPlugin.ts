@@ -92,8 +92,7 @@ type ToolHandlerEffect<
   Id extends string,
   Produce extends ToolExtensionKit.Any,
   Deps extends Dependencies,
-  R = never,
-> = Effect.Effect<ToolHandler<Pkg, Id, Produce, Deps, R>, PluginError, R>;
+> = Effect.Effect<ToolHandler<Pkg, Id, Produce, Deps>, PluginError>;
 
 export interface Handler<
   Pkg extends string,
@@ -114,7 +113,7 @@ export class ToolPlugin<
 > extends Effectable.Class<
   Toolkit.WithHandler<ToolsOf<Pkg, Id, Produce, Deps>>,
   PluginError,
-  Handler<Pkg, Id, Produce> | DependencyServices<Deps>
+  Handler<Pkg, Id, Produce>
 > {
   readonly [ToolPluginTypeId]: typeof ToolPluginTypeId = ToolPluginTypeId;
 
@@ -125,7 +124,7 @@ export class ToolPlugin<
   readonly toolkit: ToolkitOf<Pkg, Id, Produce, Deps>;
   readonly handler: Context.Service<
     Handler<Pkg, Id, Produce>,
-    ToolHandlerEffect<Pkg, Id, Produce, Deps, DependencyServices<Deps>>
+    ToolHandlerEffect<Pkg, Id, Produce, Deps>
   >;
 
   constructor(options: {
@@ -148,7 +147,7 @@ export class ToolPlugin<
     );
     this.handler = Context.Service<
       Handler<Pkg, Id, Produce>,
-      ToolHandlerEffect<Pkg, Id, Produce, Deps, DependencyServices<Deps>>
+      ToolHandlerEffect<Pkg, Id, Produce, Deps>
     >(`${ToolPluginTypeId}/${this.tag}`);
   }
 
@@ -159,70 +158,45 @@ export class ToolPlugin<
   asEffect(): Effect.Effect<
     Toolkit.WithHandler<ToolsOf<Pkg, Id, Produce, Deps>>,
     PluginError,
-    Handler<Pkg, Id, Produce> | DependencyServices<Deps>
+    Handler<Pkg, Id, Produce>
   > {
     const { toolkit, handler } = this;
 
     return handler.pipe(
+      Effect.flatten,
       Effect.flatMap((onToolkit) =>
-        Effect.all([onToolkit, Effect.context<DependencyServices<Deps>>()]),
-      ),
-      Effect.flatMap(([onToolkit, context]) =>
-        toolkit
-          .toHandlers(onToolkit(toolkit).pipe(Effect.provideContext(context)))
-          .pipe(Effect.flatMap((handlers) => toolkit.pipe(Effect.provideContext(handlers)))),
+        onToolkit(toolkit).pipe(
+          Effect.flatMap((handlers) => toolkit.toHandlers(handlers)),
+          Effect.flatMap((handlers) => toolkit.pipe(Effect.provideContext(handlers))),
+        ),
       ),
     );
   }
 
   toHandlers(
-    onToolkit:
-      | ToolHandler<Pkg, Id, Produce, Deps, DependencyServices<Deps>>
-      | ToolHandlerEffect<Pkg, Id, Produce, Deps, DependencyServices<Deps>>,
+    onToolkit: ToolHandler<Pkg, Id, Produce, Deps> | ToolHandlerEffect<Pkg, Id, Produce, Deps>,
   ): Effect.Effect<Context.Context<Handler<Pkg, Id, Produce>>> {
     const { handler } = this;
 
-    const effect: ToolHandlerEffect<
-      Pkg,
-      Id,
-      Produce,
-      Deps,
-      DependencyServices<Deps>
-    > = Effect.isEffect(onToolkit) ? onToolkit : Effect.succeed(onToolkit);
+    const effect: ToolHandlerEffect<Pkg, Id, Produce, Deps> = Effect.isEffect(onToolkit)
+      ? onToolkit
+      : Effect.succeed(onToolkit);
 
     return Effect.succeed(Context.make(handler, effect));
   }
 
   toLayer(
-    onToolkit:
-      | ToolHandler<Pkg, Id, Produce, Deps, DependencyServices<Deps>>
-      | ToolHandlerEffect<Pkg, Id, Produce, Deps, DependencyServices<Deps>>,
+    onToolkit: ToolHandler<Pkg, Id, Produce, Deps> | ToolHandlerEffect<Pkg, Id, Produce, Deps>,
   ): Layer.Layer<Handler<Pkg, Id, Produce>> {
     return Layer.effectContext(this.toHandlers(onToolkit));
   }
 }
 
-export type Any = ToolPlugin<string, string, ToolExtensionKit.Any, any>;
+export type Any = ToolPlugin<string, string, ToolExtensionKit.Any, Dependencies>;
 
-export type ProduceOf<Plugin> =
-  Plugin extends ToolPlugin<any, any, infer Produce extends ToolExtensionKit.Any, any>
-    ? Produce
-    : never;
+export type ProduceOf<Plugin extends Any> = Plugin["produce"];
 
-export type RequirementOf<Plugin> =
-  Plugin extends ToolPlugin<infer Pkg, infer Id, infer Produce, infer Deps extends Dependencies>
-    ? Handler<Pkg, Id, Produce> | DependencyServices<Deps>
-    : never;
-
-export type ToolHandlerOf<Plugin> =
-  Plugin extends ToolPlugin<
-    infer Pkg,
-    infer Id,
-    infer Produce extends ToolExtensionKit.Any,
-    infer Deps extends Dependencies
-  >
-    ? ToolHandler<Pkg, Id, Produce, Deps>
-    : never;
+export type RequirementOf<Plugin extends Any> = Plugin["handler"]["Identifier"];
 
 type Make = {
   <
