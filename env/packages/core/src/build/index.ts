@@ -4,6 +4,8 @@ export * from "#/build/Capability.ts";
 
 export * from "#/build/Instruction.ts";
 
+export * as Instructions from "#/build/Instructions.ts";
+
 export * as Mount from "#/build/Mount.ts";
 
 export * as Network from "#/build/Network.ts";

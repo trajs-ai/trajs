@@ -2,6 +2,7 @@ import { Array, type Pipeable, Predicate, Schema } from "effect";
 
 import { Capability } from "#/build/Capability.ts";
 import { Instruction, requirements as requirementsOf } from "#/build/Instruction.ts";
+import * as Instructions from "#/build/Instructions.ts";
 import { Mount } from "#/build/Mount.ts";
 
 const Command = Schema.TupleWithRest(Schema.Tuple([Schema.NonEmptyString]), [Schema.String]);
@@ -33,60 +34,23 @@ export { TemplateClass as schema };
 
 type Update<N extends Capability> = <C extends Capability>(self: Template<C>) => Template<C | N>;
 
-const append =
-  <N extends Capability>(instruction: Instruction): Update<N> =>
-  (template) =>
-    new TemplateClass({
-      image: template.image,
-      name: template.name,
-      instructions: [...template.instructions, instruction],
-      start: template.start,
-    });
-
-type MountNeeds<M> = M extends { readonly _tag: "Cache" }
-  ? "run.mount.cache"
-  : M extends { readonly _tag: "Tmpfs" }
-    ? "run.mount.tmpfs"
-    : never;
-
-type RunNeeds<O> =
-  | (O extends { readonly mounts: ReadonlyArray<infer M extends Mount> } ? MountNeeds<M> : never)
-  | (O extends { readonly network: "none" }
-      ? "run.network.none"
-      : O extends { readonly network: "host" }
-        ? "run.network.host"
-        : never);
-
-type CopyNeeds<O> =
-  | (O extends { readonly from: string } ? "copy.from" : never)
-  | (O extends { readonly chown: string } ? "copy.chown" : never)
-  | (O extends { readonly chmod: string } ? "copy.chmod" : never)
-  | (O extends { readonly link: true } ? "copy.link" : never)
-  | (O extends { readonly exclude: ReadonlyArray<string> } ? "copy.exclude" : never)
-  | (O extends { readonly parents: true } ? "copy.parents" : never);
-
-export const make = <N extends Capability = never>(
-  image: string,
-  options?: { readonly name?: string | undefined } | Update<N>,
-  ...updates: ReadonlyArray<Update<N>>
-): Template<N> => {
-  const hasUpdate = Predicate.isFunction(options);
-
-  const template: Template = new TemplateClass({
+export const make = (image: string, options?: { readonly name?: string | undefined }): Template =>
+  new TemplateClass({
     image,
-    name: hasUpdate ? undefined : options?.name,
+    name: options?.name,
     instructions: [],
     start: { cmd: idling },
   });
 
-  return updates.reduce<Template<N>>(
-    (self, update) => update(self),
-    hasUpdate ? options(template) : template,
-  );
-};
-
-export const stage = (image: string, options?: { readonly name?: string | undefined }) =>
-  append<"build.stage.multiple">(Instruction.cases.Stage.make({ image, name: options?.name }));
+export const append =
+  <C extends Capability>(instructions: Instructions.Instructions<C>): Update<C> =>
+  (template) =>
+    new TemplateClass({
+      image: template.image,
+      name: template.name,
+      instructions: [...template.instructions, ...instructions.instructions],
+      start: template.start,
+    });
 
 export const run = <
   const O extends {
@@ -96,14 +60,7 @@ export const run = <
 >(
   cmd: string,
   options?: O,
-) =>
-  append<RunNeeds<O>>(
-    Instruction.cases.Run.make({
-      cmd,
-      mounts: options?.mounts,
-      network: options?.network,
-    }),
-  );
+) => append(Instructions.run(cmd, options));
 
 export const copy = <
   const O extends {
@@ -118,26 +75,16 @@ export const copy = <
   src: Array.NonEmptyReadonlyArray<string>,
   dest: string,
   options?: O,
-) =>
-  append<CopyNeeds<O>>(
-    Instruction.cases.Copy.make({
-      src,
-      dest,
-      from: options?.from,
-      chown: options?.chown,
-      chmod: options?.chmod,
-      link: options?.link,
-      exclude: options?.exclude,
-      parents: options?.parents,
-    }),
-  );
+) => append(Instructions.copy(src, dest, options));
 
-export const env = (env: Record<string, string>) =>
-  append<"env.persist">(Instruction.cases.Env.make({ env }));
+export const stage = (image: string, options?: { readonly name?: string | undefined }) =>
+  append(Instructions.stage(image, options));
 
-export const workdir = (path: string) => append<never>(Instruction.cases.Workdir.make({ path }));
+export const env = (env: Record<string, string>) => append(Instructions.env(env));
 
-export const user = (user: string) => append<never>(Instruction.cases.User.make({ user }));
+export const workdir = (path: string) => append(Instructions.workdir(path));
+
+export const user = (user: string) => append(Instructions.user(user));
 
 export const add = (
   src: Array.NonEmptyReadonlyArray<string>,
@@ -150,32 +97,15 @@ export const add = (
     readonly keepGitDir?: boolean | undefined;
     readonly checksum?: string | undefined;
   } = {},
-) =>
-  append<"add">(
-    Instruction.cases.Add.make({
-      src,
-      dest,
-      chown: options.chown,
-      chmod: options.chmod,
-      link: options.link,
-      exclude: options.exclude,
-      keepGitDir: options.keepGitDir,
-      checksum: options.checksum,
-    }),
-  );
+) => append(Instructions.add(src, dest, options));
 
-export const arg = (
-  name: string,
-  options: { readonly default?: string | undefined; readonly global?: boolean | undefined } = {},
-) =>
-  append<"arg">(
-    Instruction.cases.Arg.make({ name, default: options.default, global: options.global }),
-  );
+export const arg = (name: string, options: Parameters<typeof Instructions.arg>[1] = {}) =>
+  append(Instructions.arg(name, options));
 
 export const expose = (
   port: number,
   options: { readonly protocol?: "tcp" | "udp" | "sctp" | undefined } = {},
-) => append<"expose">(Instruction.cases.Expose.make({ port, protocol: options.protocol }));
+) => append(Instructions.expose(port, options));
 
 export const healthcheck = (
   cmd: Array.NonEmptyReadonlyArray<string>,
@@ -185,31 +115,19 @@ export const healthcheck = (
     readonly startPeriod?: string | undefined;
     readonly retries?: number | undefined;
   } = {},
-) =>
-  append<"healthcheck">(
-    Instruction.cases.Healthcheck.make({
-      cmd,
-      interval: options.interval,
-      timeout: options.timeout,
-      startPeriod: options.startPeriod,
-      retries: options.retries,
-    }),
-  );
+) => append(Instructions.healthcheck(cmd, options));
 
-export const disableHealthcheck = () =>
-  append<"healthcheck">(Instruction.cases.HealthcheckNone.make({}));
+export const disableHealthcheck = () => append(Instructions.disableHealthcheck());
 
-export const label = (labels: Record<string, string>) =>
-  append<"label">(Instruction.cases.Label.make({ labels }));
+export const label = (labels: Record<string, string>) => append(Instructions.label(labels));
 
 export const shell = (shell: Array.NonEmptyReadonlyArray<string>) =>
-  append<"shell">(Instruction.cases.Shell.make({ shell }));
+  append(Instructions.shell(shell));
 
-export const stopsignal = (signal: string) =>
-  append<"stopsignal">(Instruction.cases.Stopsignal.make({ signal }));
+export const stopsignal = (signal: string) => append(Instructions.stopsignal(signal));
 
 export const volume = (...paths: Array.NonEmptyReadonlyArray<string>) =>
-  append<"volume">(Instruction.cases.Volume.make({ paths }));
+  append(Instructions.volume(...paths));
 
 export const start =
   (cmd: (typeof Start.Type)["cmd"], options?: Pick<typeof Start.Type, "ready">): Update<never> =>
@@ -246,39 +164,16 @@ export const waitForTimeout = (seconds: number): Ready => ({
 });
 
 export const aptInstall = (...packages: Array.NonEmptyReadonlyArray<string>) =>
-  run(
-    `apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ${packages.map(quoted).join(" ")} && rm -rf /var/lib/apt/lists/*`,
-  );
+  append(Instructions.aptInstall(...packages));
 
-export const installBun = (
-  options: { readonly from?: string | undefined; readonly dest?: string | undefined } = {},
-) =>
-  copy(["/usr/local/bin/bun"], options.dest ?? "/usr/local/bin/bun", {
-    from: options.from ?? "oven/bun:1",
-  });
+export const installBun = (options: Parameters<typeof Instructions.installBun>[0] = {}) =>
+  append(Instructions.installBun(options));
 
-export const gitClone = (
-  url: string,
-  options: {
-    readonly branch?: string | undefined;
-    readonly depth?: number | undefined;
-    readonly dest?: string | undefined;
-  } = {},
-) =>
-  run(
-    [
-      "git clone",
-      options.depth === undefined ? undefined : `--depth=${options.depth}`,
-      options.branch === undefined ? undefined : `--branch=${quoted(options.branch)}`,
-      quoted(url),
-      options.dest === undefined ? undefined : quoted(options.dest),
-    ]
-      .filter((part): part is string => part !== undefined)
-      .join(" "),
-  );
+export const gitClone = (url: string, options: Parameters<typeof Instructions.gitClone>[1] = {}) =>
+  append(Instructions.gitClone(url, options));
 
 export const available = (...programs: Array.NonEmptyReadonlyArray<string>) =>
-  run(programs.map((program) => `command -v ${quoted(program)}`).join(" && "));
+  append(Instructions.available(...programs));
 
 const parts = (values: ReadonlyArray<string>): string => values.join(",");
 

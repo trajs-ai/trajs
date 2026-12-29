@@ -62,9 +62,13 @@ the host's initialization effect.
 
 ```ts
 import { E2BAlchemyBuildImage } from "@trajs/env-platform-e2b";
-import { Template } from "@trajs/env/build";
+import { Instructions, Template } from "@trajs/env/build";
 
-const source = Template.make("node:22-bookworm", Template.run("node -v"));
+const setup = Instructions.make(
+  Instructions.run("node -v"),
+  Instructions.workdir("/app"),
+);
+const source = Template.make("node:22-bookworm").pipe(Template.append(setup));
 const agent = E2BAlchemyBuildImage.template("Agent", source);
 ```
 
@@ -78,11 +82,15 @@ access token.
 ```ts
 import * as E2B from "@alchemy.run/e2b";
 import { E2BAlchemyBuildImage, E2BAlchemyCreateSandbox } from "@trajs/env-platform-e2b";
-import { type Snapshot, Template } from "@trajs/env/build";
+import { Instructions, type Snapshot, Template } from "@trajs/env/build";
 import { BuildImage, CreateSandbox } from "@trajs/env/platform";
 import { Effect, Layer } from "effect";
 
-const source = Template.make("node:22-bookworm", Template.run("node -v"));
+const setup = Instructions.make(
+  Instructions.run("node -v"),
+  Instructions.workdir("/app"),
+);
+const source = Template.make("node:22-bookworm").pipe(Template.append(setup));
 
 const services = Effect.gen(function* () {
   const image = yield* E2BAlchemyBuildImage.platform({ name: "agent" });

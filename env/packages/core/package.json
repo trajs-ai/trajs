@@ -18,10 +18,11 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./build": "./src/build.ts",
+    "./build": "./src/build/index.ts",
     "./build/BuildError": "./src/build/BuildError.ts",
     "./build/Capability": "./src/build/Capability.ts",
     "./build/Instruction": "./src/build/Instruction.ts",
+    "./build/Instructions": "./src/build/Instructions.ts",
     "./build/Mount": "./src/build/Mount.ts",
     "./build/Network": "./src/build/Network.ts",
     "./build/Resources": "./src/build/Resources.ts",
@@ -54,10 +55,11 @@
   "publishConfig": {
     "exports": {
       ".": "./dist/index.mjs",
-      "./build": "./dist/build.mjs",
+      "./build": "./dist/build/index.mjs",
       "./build/BuildError": "./dist/build/BuildError.mjs",
       "./build/Capability": "./dist/build/Capability.mjs",
       "./build/Instruction": "./dist/build/Instruction.mjs",
+      "./build/Instructions": "./dist/build/Instructions.mjs",
       "./build/Mount": "./dist/build/Mount.mjs",
       "./build/Network": "./dist/build/Network.mjs",
       "./build/Resources": "./dist/build/Resources.mjs",
