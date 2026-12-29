@@ -75,11 +75,9 @@ export const append =
 export const start =
   (cmd: typeof Command.Type, options?: Pick<typeof Start.Type, "ready">): Update<never> =>
   (self) => {
-    const start = Start.make(
-      options?.ready === undefined ? { cmd } : { cmd, ready: options.ready },
-    );
+    const ready = options?.ready;
 
-    return update(self, { start });
+    return update(self, { start: Start.make(ready === undefined ? { cmd } : { cmd, ready }) });
   };
 
 const quoted = (value: string): string => `'${value.replaceAll("'", "'\\''")}'`;
@@ -104,7 +102,7 @@ export const waitForTimeout = (seconds: number): typeof Ready.Type => ({
   cmd: ["sleep", String(seconds)],
 });
 
-export const toContainerfile = (containerfile: Containerfile<Capability>): string => {
+export const toContainerfile = (containerfile: Any): string => {
   const globals: Array<string> = [];
   const lines = [Instruction.render(Instruction.stage(containerfile.image, containerfile))];
 
@@ -118,5 +116,5 @@ export const toContainerfile = (containerfile: Containerfile<Capability>): strin
   return [...globals, ...lines, `CMD ${JSON.stringify(containerfile.start.cmd)}`, ""].join("\n");
 };
 
-export const requirements = (containerfile: Containerfile<Capability>): ReadonlyArray<Capability> =>
+export const requirements = (containerfile: Any): ReadonlyArray<Capability> =>
   [...new Set(Iterable.flatMap(containerfile.instructions, Instruction.requirements))].sort();

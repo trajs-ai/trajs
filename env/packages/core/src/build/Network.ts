@@ -100,32 +100,30 @@ const setIngress =
   (self) =>
     new NetworkClass(self.pipe(Struct.assign({ ingress: update(self.ingress ?? {}) })));
 
-const append =
-  (rules: Array.NonEmptyReadonlyArray<Rule>) =>
-  (egress: Egress): Egress => ({
+const ruleCapabilities = {
+  AllowDomain: "network.egress.allow.domain",
+  DenyDomain: "network.egress.deny.domain",
+  AllowAddress: "network.egress.allow.address",
+  DenyAddress: "network.egress.deny.address",
+} satisfies Record<Rule["_tag"], Capability>;
+
+const append = <R extends Rule>(rules: Array.NonEmptyReadonlyArray<R>) =>
+  setEgress<(typeof ruleCapabilities)[R["_tag"]]>((egress) => ({
     ...egress,
     rules: [...(egress.rules ?? []), ...rules],
-  });
+  }));
 
 export const allowDomains = (...domains: Array.NonEmptyReadonlyArray<string>) =>
-  setEgress<"network.egress.allow.domain">(
-    append(Array.map(domains, (domain) => Rule.cases.AllowDomain.make({ domain }))),
-  );
+  append(Array.map(domains, (domain) => Rule.cases.AllowDomain.make({ domain })));
 
 export const denyDomains = (...domains: Array.NonEmptyReadonlyArray<string>) =>
-  setEgress<"network.egress.deny.domain">(
-    append(Array.map(domains, (domain) => Rule.cases.DenyDomain.make({ domain }))),
-  );
+  append(Array.map(domains, (domain) => Rule.cases.DenyDomain.make({ domain })));
 
 export const allowAddresses = (...addresses: Array.NonEmptyReadonlyArray<string>) =>
-  setEgress<"network.egress.allow.address">(
-    append(Array.map(addresses, (address) => Rule.cases.AllowAddress.make({ address }))),
-  );
+  append(Array.map(addresses, (address) => Rule.cases.AllowAddress.make({ address })));
 
 export const denyAddresses = (...addresses: Array.NonEmptyReadonlyArray<string>) =>
-  setEgress<"network.egress.deny.address">(
-    append(Array.map(addresses, (address) => Rule.cases.DenyAddress.make({ address }))),
-  );
+  append(Array.map(addresses, (address) => Rule.cases.DenyAddress.make({ address })));
 
 export const dnsServers = (...servers: Array.NonEmptyReadonlyArray<string>) =>
   setEgress<"network.egress.dns">((egress) => ({
@@ -151,18 +149,12 @@ export const forward = (options: { readonly from: string; readonly to: string })
 export const blockEgress = () =>
   setEgress<"network.egress.block">((egress) => ({ ...egress, default: "deny" }));
 
-type ProtocolCapability<P extends "http" | "socks5"> = P extends "http"
-  ? "network.egress.proxy.http"
-  : "network.egress.proxy.socks5";
-
 type ProxyCapabilities<P extends EgressProxy> =
-  | ProtocolCapability<P["protocol"]>
+  | `network.egress.proxy.${P["protocol"]}`
   | (P extends { readonly tls: ProxyTls } ? "network.egress.proxy.tls" : never)
-  | (P extends { readonly username: string }
+  | (P extends { readonly username: string } | { readonly password: Redacted.Redacted<string> }
       ? "network.egress.proxy.auth"
-      : P extends { readonly password: Redacted.Redacted<string> }
-        ? "network.egress.proxy.auth"
-        : never);
+      : never);
 
 export const egressProxy = <const P extends EgressProxy>(proxy: P) =>
   setEgress<ProxyCapabilities<P>>((egress) => ({ ...egress, proxy }));
@@ -179,67 +171,40 @@ export const allowIngressFrom = (...addresses: Array.NonEmptyReadonlyArray<strin
     allowAddresses: [...(ingress.allowAddresses ?? []), ...addresses],
   }));
 
-const ruleCapability = (rule: Rule): Capability =>
-  Rule.match(rule, {
-    AllowDomain: (): Capability => "network.egress.allow.domain",
-    DenyDomain: (): Capability => "network.egress.deny.domain",
-    AllowAddress: (): Capability => "network.egress.allow.address",
-    DenyAddress: (): Capability => "network.egress.deny.address",
-  });
-
-const egressFields: ReadonlyArray<[keyof Egress, Capability]> = [
-  ["dnsServers", "network.egress.dns"],
-  ["forwards", "network.egress.forward"],
-  ["headers", "network.egress.header"],
-];
-
-const ingressFields: ReadonlyArray<[keyof Ingress, Capability]> = [
-  ["allowAddresses", "network.ingress.allow.address"],
-  ["public", "network.ingress.public"],
-];
-
-const proxyCapabilities = (proxy: EgressProxy): ReadonlyArray<Capability> => {
-  const required = Array.empty<Capability>();
-
-  required.push(
-    proxy.protocol === "http" ? "network.egress.proxy.http" : "network.egress.proxy.socks5",
-  );
-
-  if (proxy.username !== undefined || proxy.password !== undefined) {
-    required.push("network.egress.proxy.auth");
-  }
-
-  if (proxy.tls !== undefined) required.push("network.egress.proxy.tls");
-
-  return required;
-};
-
-export const requirements = (self: Network): ReadonlyArray<Capability> => {
-  const required = Array.empty<Capability>();
-  const egress = self.egress;
-  const ingress = self.ingress;
+export const requirements = ({ egress, ingress }: Network): ReadonlyArray<Capability> => {
+  const required = new Set<Capability>();
 
   if (egress !== undefined) {
-    for (const rule of egress.rules ?? []) required.push(ruleCapability(rule));
+    for (const rule of egress.rules ?? []) required.add(ruleCapabilities[rule._tag]);
 
-    for (const [field, capability] of egressFields) {
-      if (egress[field] !== undefined) required.push(capability);
-    }
+    if (egress.dnsServers !== undefined) required.add("network.egress.dns");
 
-    if (egress.default === "deny") required.push("network.egress.block");
+    if (egress.forwards !== undefined) required.add("network.egress.forward");
+
+    if (egress.headers !== undefined) required.add("network.egress.header");
+
+    if (egress.default === "deny") required.add("network.egress.block");
 
     if (egress.headers !== undefined || egress.forwards !== undefined) {
-      required.push("network.egress.inspect");
+      required.add("network.egress.inspect");
     }
 
-    if (egress.proxy !== undefined) required.push(...proxyCapabilities(egress.proxy));
-  }
+    if (egress.proxy !== undefined) {
+      const { protocol, username, password, tls } = egress.proxy;
 
-  if (ingress !== undefined) {
-    for (const [field, capability] of ingressFields) {
-      if (ingress[field] !== undefined) required.push(capability);
+      required.add(`network.egress.proxy.${protocol}`);
+
+      if (username !== undefined || password !== undefined) {
+        required.add("network.egress.proxy.auth");
+      }
+
+      if (tls !== undefined) required.add("network.egress.proxy.tls");
     }
   }
 
-  return Array.dedupe(required);
+  if (ingress?.allowAddresses !== undefined) required.add("network.ingress.allow.address");
+
+  if (ingress?.public !== undefined) required.add("network.ingress.public");
+
+  return [...required];
 };

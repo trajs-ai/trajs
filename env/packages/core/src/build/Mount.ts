@@ -16,9 +16,9 @@ export const Mount = Schema.TaggedUnion({
 
 export type Mount = typeof Mount.Type;
 
-export type CacheMount = Extract<Mount, { readonly _tag: "Cache" }>;
+export type CacheMount = typeof Mount.cases.Cache.Type;
 
-export type TmpfsMount = Extract<Mount, { readonly _tag: "Tmpfs" }>;
+export type TmpfsMount = typeof Mount.cases.Tmpfs.Type;
 
 export const cache = (
   target: string,

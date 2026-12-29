@@ -81,15 +81,13 @@ export const Platform = <const Cs extends ReadonlyArray<Capability>>(
   }>,
 ): Platform<Cs> => options;
 
-const makeLayer = <const Name extends string, const Cs extends ReadonlyArray<Capability>>(
+const makeLayer = <const Name extends string, C extends Capability>(
   role: Role<Name>,
-  platform: Platform<Cs>,
-): Layer.Layer<Identifier<Name, Cs[number]>, never, never> =>
-  Layer.succeed(CaptureSnapshot(role, ...platform.capabilities), {
+  platform: Platform<ReadonlyArray<C>>,
+): Layer.Layer<Identifier<Name, C>> =>
+  Layer.succeed(CaptureSnapshot<Name, ReadonlyArray<C>>(role), {
     capture: (sandbox) => (options) => {
-      const missing = requirements(options).filter(
-        (requirement) => !platform.capabilities.includes(requirement),
-      );
+      const missing = Array.difference(requirements(options), platform.capabilities);
 
       return Array.isArrayNonEmpty(missing) ||
         !platform.profiles.some((profile) => supports(profile)(options))
@@ -100,11 +98,11 @@ const makeLayer = <const Name extends string, const Cs extends ReadonlyArray<Cap
 
 export function layer<const Cs extends ReadonlyArray<Capability>>(
   platform: Platform<Cs>,
-): Layer.Layer<Identifier<typeof DefaultRole.name, Cs[number]>, never, never>;
+): Layer.Layer<Identifier<typeof DefaultRole.name, Cs[number]>>;
 export function layer<const Name extends string, const Cs extends ReadonlyArray<Capability>>(
   role: Role<Name>,
   platform: Platform<Cs>,
-): Layer.Layer<Identifier<Name, Cs[number]>, never, never>;
+): Layer.Layer<Identifier<Name, Cs[number]>>;
 export function layer(
   roleOrPlatform: Role<string> | Platform<ReadonlyArray<Capability>>,
   maybePlatform?: Platform<ReadonlyArray<Capability>>,

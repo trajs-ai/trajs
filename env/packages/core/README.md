@@ -47,6 +47,28 @@ Sandbox platforms accept `Resources.Capability` and `Network.Capability`.
 Each platform declares resource support independently. Snapshot capture uses
 the `Capability` schema from `@trajs/env/build/Snapshot`.
 
+## Image platform capabilities
+
+Pass `Containerfile.Capability.literals` to support every Containerfile
+capability, including future additions. Use `filter` to exclude specific
+capabilities and list any supported build resources separately.
+
+```ts
+import { Containerfile } from "@trajs/env/build";
+import { BuildImage } from "@trajs/env/platform";
+
+const all = Containerfile.Capability.literals;
+const platform = BuildImage.Platform({ capabilities: all, build });
+
+const restricted = BuildImage.Platform({
+  capabilities: [
+    ...all.filter((c) => c !== "run.network.host" && c !== "copy.parents"),
+    "resources.memory",
+  ],
+  build,
+});
+```
+
 ## Image build contexts
 
 Pass the local files for a build to `image.build`. The same containerfile can

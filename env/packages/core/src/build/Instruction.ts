@@ -1,7 +1,14 @@
-import { type Array, Schema } from "effect";
+import { Array, Schema, Struct } from "effect";
 
 import type { Capability } from "#/build/Containerfile.ts";
 import { Mount } from "#/build/Mount.ts";
+
+const copyOptions = {
+  chown: Schema.optional(Schema.String),
+  chmod: Schema.optional(Schema.String),
+  link: Schema.optional(Schema.Boolean),
+  exclude: Schema.optional(Schema.NonEmptyArray(Schema.String)),
+};
 
 export const Instruction = Schema.TaggedUnion({
   Run: {
@@ -17,10 +24,7 @@ export const Instruction = Schema.TaggedUnion({
     src: Schema.NonEmptyArray(Schema.String),
     dest: Schema.String,
     from: Schema.optional(Schema.String),
-    chown: Schema.optional(Schema.String),
-    chmod: Schema.optional(Schema.String),
-    link: Schema.optional(Schema.Boolean),
-    exclude: Schema.optional(Schema.NonEmptyArray(Schema.String)),
+    ...copyOptions,
     parents: Schema.optional(Schema.Boolean),
   },
   Env: { env: Schema.Record(Schema.String, Schema.String) },
@@ -29,10 +33,7 @@ export const Instruction = Schema.TaggedUnion({
   Add: {
     src: Schema.NonEmptyArray(Schema.String),
     dest: Schema.String,
-    chown: Schema.optional(Schema.String),
-    chmod: Schema.optional(Schema.String),
-    link: Schema.optional(Schema.Boolean),
-    exclude: Schema.optional(Schema.NonEmptyArray(Schema.String)),
+    ...copyOptions,
     keepGitDir: Schema.optional(Schema.Boolean),
     checksum: Schema.optional(Schema.String),
   },
@@ -71,14 +72,15 @@ export type Instruction<C extends Capability = Capability> = Command<
   C
 >;
 
-type MountNeeds<M> = M extends { readonly _tag: "Cache" }
-  ? "run.mount.cache"
-  : M extends { readonly _tag: "Tmpfs" }
-    ? "run.mount.tmpfs"
-    : never;
+const mountCapabilities = {
+  Cache: "run.mount.cache",
+  Tmpfs: "run.mount.tmpfs",
+} satisfies Record<Mount["_tag"], Capability>;
 
 type RunNeeds<O> =
-  | (O extends { readonly mounts: ReadonlyArray<infer M extends Mount> } ? MountNeeds<M> : never)
+  | (O extends { readonly mounts: ReadonlyArray<infer M extends Mount> }
+      ? (typeof mountCapabilities)[M["_tag"]]
+      : never)
   | (O extends { readonly network: "none" }
       ? "run.network.none"
       : O extends { readonly network: "host" }
@@ -187,51 +189,51 @@ export const gitClone = (
       quoted(url),
       options.dest === undefined ? undefined : quoted(options.dest),
     ]
-      .filter((part): part is string => part !== undefined)
+      .filter((part) => part !== undefined)
       .join(" "),
   );
 
 export const available = (...programs: Array.NonEmptyReadonlyArray<string>) =>
   run(programs.map((program) => `command -v ${quoted(program)}`).join(" && "));
 
-const requirement = (capability: Capability): ReadonlyArray<Capability> => [capability];
+const copyFields = ["from", ...Struct.keys(copyOptions), "parents"] as const;
 
-const mountRequirements = (mount: Mount): ReadonlyArray<Capability> =>
-  Mount.match(mount, {
-    Cache: () => requirement("run.mount.cache"),
-    Tmpfs: () => requirement("run.mount.tmpfs"),
-  });
+const requirement = (capability: Capability) => () => [capability];
 
-const networkRequirements = (network: "none" | "host"): ReadonlyArray<Capability> =>
-  requirement(network === "none" ? "run.network.none" : "run.network.host");
+export const requirements: (instruction: Instruction) => ReadonlyArray<Capability> =
+  Instruction.match({
+    Stage: requirement("build.stage.multiple"),
+    Run: ({ mounts, network }) => {
+      const required: Array<Capability> =
+        mounts?.map((mount) => mountCapabilities[mount._tag]) ?? [];
 
-export const requirements = (instruction: Instruction): ReadonlyArray<Capability> =>
-  Instruction.match(instruction, {
-    Stage: () => requirement("build.stage.multiple"),
-    Run: ({ mounts, network }) => [
-      ...(mounts ?? []).flatMap(mountRequirements),
-      ...(network === undefined ? [] : networkRequirements(network)),
-    ],
-    Copy: ({ from, chown, chmod, link, exclude, parents }) => [
-      ...(from === undefined ? [] : requirement("copy.from")),
-      ...(chown === undefined ? [] : requirement("copy.chown")),
-      ...(chmod === undefined ? [] : requirement("copy.chmod")),
-      ...(link === true ? requirement("copy.link") : []),
-      ...(exclude === undefined ? [] : requirement("copy.exclude")),
-      ...(parents === true ? requirement("copy.parents") : []),
-    ],
-    Env: () => requirement("env.persist"),
+      if (network !== undefined) required.push(`run.network.${network}`);
+
+      return required;
+    },
+    Copy: (copy) => {
+      const required = Array.empty<Capability>();
+
+      for (const key of copyFields) {
+        const value = copy[key];
+
+        if (value !== undefined && value !== false) required.push(`copy.${key}`);
+      }
+
+      return required;
+    },
+    Env: requirement("env.persist"),
     Workdir: () => [],
     User: () => [],
-    Add: () => requirement("add"),
-    Arg: () => requirement("arg"),
-    Expose: () => requirement("expose"),
-    Healthcheck: () => requirement("healthcheck"),
-    HealthcheckNone: () => requirement("healthcheck"),
-    Label: () => requirement("label"),
-    Shell: () => requirement("shell"),
-    Stopsignal: () => requirement("stopsignal"),
-    Volume: () => requirement("volume"),
+    Add: requirement("add"),
+    Arg: requirement("arg"),
+    Expose: requirement("expose"),
+    Healthcheck: requirement("healthcheck"),
+    HealthcheckNone: requirement("healthcheck"),
+    Label: requirement("label"),
+    Shell: requirement("shell"),
+    Stopsignal: requirement("stopsignal"),
+    Volume: requirement("volume"),
   });
 
 const given = (key: string, value: string | number | undefined): ReadonlyArray<string> =>
@@ -264,7 +266,7 @@ const copyFlags = (
   ...(instruction.exclude ?? []).map((pattern) => `--exclude=${pattern}`),
 ];
 
-export const render = Instruction.match({
+export const render: (instruction: Instruction) => string = Instruction.match({
   Stage: ({ image, name }) => (name === undefined ? `FROM ${image}` : `FROM ${image} AS ${name}`),
   Run: ({ cmd, mounts, network }) =>
     ["RUN", ...(mounts ?? []).map(mountFlag), ...given("--network", network), cmd].join(" "),

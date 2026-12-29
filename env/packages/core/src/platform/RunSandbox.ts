@@ -84,11 +84,11 @@ export const Platform = <const Cs extends ReadonlyArray<Capability>>(
   }>,
 ): Platform<Cs> => options;
 
-const makeLayer = <const Name extends string, const Cs extends ReadonlyArray<Capability>>(
+const makeLayer = <const Name extends string, C extends Capability>(
   role: Role<Name>,
-  platform: Platform<Cs>,
-): Layer.Layer<Identifier<Name, Cs[number]>, never, never> => {
-  const create: Sandbox<Cs[number]>["create"] = (snapshot) => (options) => {
+  platform: Platform<ReadonlyArray<C>>,
+): Layer.Layer<Identifier<Name, C>> => {
+  const create: Sandbox<C>["create"] = (snapshot) => (options) => {
     const run = Struct.pick(options, ["resources", "network"]);
     const missing = Array.difference(Template.requirements(run).run, platform.capabilities);
 
@@ -97,7 +97,7 @@ const makeLayer = <const Name extends string, const Cs extends ReadonlyArray<Cap
       : platform.create(snapshot)(run);
   };
 
-  return Layer.succeed(RunSandbox(role, ...platform.capabilities), {
+  return Layer.succeed(RunSandbox<Name, ReadonlyArray<C>>(role), {
     create,
     createFromTemplate: create,
   });
@@ -105,11 +105,11 @@ const makeLayer = <const Name extends string, const Cs extends ReadonlyArray<Cap
 
 export function layer<const Cs extends ReadonlyArray<Capability>>(
   platform: Platform<Cs>,
-): Layer.Layer<Identifier<typeof DefaultRole.name, Cs[number]>, never, never>;
+): Layer.Layer<Identifier<typeof DefaultRole.name, Cs[number]>>;
 export function layer<const Name extends string, const Cs extends ReadonlyArray<Capability>>(
   role: Role<Name>,
   platform: Platform<Cs>,
-): Layer.Layer<Identifier<Name, Cs[number]>, never, never>;
+): Layer.Layer<Identifier<Name, Cs[number]>>;
 export function layer(
   roleOrPlatform: Role<string> | Platform<ReadonlyArray<Capability>>,
   maybePlatform?: Platform<ReadonlyArray<Capability>>,

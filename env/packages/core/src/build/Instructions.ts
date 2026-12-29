@@ -16,7 +16,7 @@ export const make = <C extends ReadonlyArray<Capability>>(
   ...sequences: { [K in keyof C]: Instruction.Instruction<C[K]> | Instructions<C[K]> }
 ): Instructions<C[number]> => {
   const instructions = sequences.flatMap((sequence) =>
-    "instructions" in sequence ? sequence.instructions : [sequence],
+    "instructions" in sequence ? sequence.instructions : sequence,
   );
 
   return { instructions: InstructionList.make(instructions) };
