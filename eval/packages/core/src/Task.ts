@@ -1,14 +1,5 @@
-import type {
-  ExtensionKits,
-  MetricExtensionKit,
-  MetricPlugin,
-  TrajectoryFile,
-  TrajectoryError,
-} from "@trajs/core";
-import type { Capability, Template } from "@trajs/env/build";
-import type { Harness } from "@trajs/harness";
-import { VersionedSchema } from "@trajs/utils";
-import { Context, Effect, Layer, Schema } from "effect";
+import type { Containerfile, Network, Resources } from "@trajs/env/build";
+import { Schema } from "effect";
 
 export class TaskMetadata extends Schema.Class<TaskMetadata, { readonly brand: unique symbol }>(
   "TaskMetadata",
@@ -17,110 +8,48 @@ export class TaskMetadata extends Schema.Class<TaskMetadata, { readonly brand: u
   description: Schema.optional(Schema.String),
 }) {}
 
-type MetricKitsOf<Plugins extends ReadonlyArray<MetricPlugin.Any>> = {
-  readonly [Index in keyof Plugins]: MetricPlugin.ProduceOf<Plugins[Index]>;
-};
+export interface EnvConfig<
+  ExecEnv extends Containerfile.Any,
+  GradeEnv extends Containerfile.Any,
+  Resources extends Resources.Any,
+  Network extends Network.Any,
+> {
+  execEnv: ExecEnv;
+  gradeEnv: GradeEnv;
+  resources: Resources;
+  network: Network;
+}
 
-export type ExtkitsOf<Plugins extends ReadonlyArray<MetricPlugin.Any>> = ExtensionKits.FromMetric<
-  MetricExtensionKit.Merged<MetricKitsOf<Plugins>>
+export type AnyEnvConfig = EnvConfig<
+  Containerfile.Any,
+  Containerfile.Any,
+  Resources.Any,
+  Network.Any
 >;
 
-export type Task<
-  Pkg extends string,
-  Id extends string,
-  Grade extends VersionedSchema.Any,
-  C extends Capability,
-  Plugins extends ReadonlyArray<MetricPlugin.Any>,
-  RunError = never,
-  RunRequirements = never,
-  GradeError = never,
-  GradeRequirements = never,
-> = Readonly<{
-  tag: `${Pkg}/${Id}`;
-  packageName: Pkg;
-  id: Id;
-  metadata: TaskMetadata;
-  environment: Template.Template<C>;
-  gradeSchema: Grade;
-  metricPlugins: Plugins;
-  run: () => Effect.Effect<void, RunError, Harness.Any | RunRequirements>;
-  grader: (
-    trajectory: TrajectoryFile.TrajectoryFile<ExtkitsOf<Plugins>>,
-  ) => Effect.Effect<Schema.Schema.Type<Grade>, GradeError | TrajectoryError, GradeRequirements>;
-}>;
-
-export type Any = Task<
-  string,
-  string,
-  VersionedSchema.Any,
-  Capability,
-  ReadonlyArray<MetricPlugin.Any>,
-  any,
-  any,
-  any,
-  any
->;
-
-export const make = <
+export class Task<
   const Pkg extends string,
   const Id extends string,
-  Grade extends VersionedSchema.Any,
-  C extends Capability,
-  const Plugins extends ReadonlyArray<MetricPlugin.Any>,
-  RunError = never,
-  RunRequirements = never,
-  GradeError = never,
-  GradeRequirements = never,
->({
-  packageName,
-  id,
-  name,
-  description,
-  environment,
-  gradeSchema,
-  metricPlugins,
-  run,
-  grader,
-}: Readonly<{
-  packageName: Pkg;
-  id: Id;
-  name?: string;
-  description?: string;
-  environment: Template.Template<C>;
-  gradeSchema: Grade;
-  metricPlugins: Plugins;
-  run: () => Effect.Effect<void, RunError, Harness.Any | RunRequirements>;
-  grader: (
-    trajectory: TrajectoryFile.TrajectoryFile<ExtkitsOf<Plugins>>,
-  ) => Effect.Effect<Schema.Schema.Type<Grade>, GradeError | TrajectoryError, GradeRequirements>;
-}>) => {
-  const Service = Context.Service<
-    Task<Pkg, Id, Grade, C, Plugins, RunError, RunRequirements, GradeError, GradeRequirements>
-  >(`${packageName}/${id}/Task`);
+  EnvConfig extends AnyEnvConfig,
+> {
+  readonly packageName: Pkg;
+  readonly id: Id;
+  readonly metadata: TaskMetadata;
+  readonly envConfig: EnvConfig;
 
-  const task: Task<
-    Pkg,
-    Id,
-    Grade,
-    C,
-    Plugins,
-    RunError,
-    RunRequirements,
-    GradeError,
-    GradeRequirements
-  > = {
-    tag: `${packageName}/${id}` as const,
-    packageName,
-    id,
-    metadata: new TaskMetadata({ name, description }),
-    environment,
-    gradeSchema,
-    metricPlugins,
-    run,
-    grader,
-  };
+  constructor(options: {
+    readonly packageName: Pkg;
+    readonly id: Id;
+    readonly metadata: TaskMetadata;
+    readonly envConfig: EnvConfig;
+  }) {
+    this.packageName = options.packageName;
+    this.id = options.id;
+    this.metadata = options.metadata;
+    this.envConfig = options.envConfig;
+  }
 
-  const layer = Layer.succeed(Service, task);
-
-  return Object.assign(Service, task, { layer });
-};
+  get tag(): `${Pkg}/${Id}` {
+    return `${this.packageName}/${this.id}`;
+  }
+}

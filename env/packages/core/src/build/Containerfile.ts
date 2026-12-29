@@ -8,32 +8,39 @@ const Command = Schema.TupleWithRest(Schema.Tuple([Schema.NonEmptyString]), [Sch
 const Ready = Schema.Struct({ cmd: Command });
 const Start = Schema.Struct({ cmd: Command, ready: Schema.optional(Ready) });
 
-class TemplateSchema extends Schema.Class<TemplateSchema, Pipeable.Pipeable>("Template")({
+class ContainerfileSchema extends Schema.Class<ContainerfileSchema, Pipeable.Pipeable>(
+  "Containerfile",
+)({
   image: Schema.String,
   name: Schema.optional(Schema.String),
   instructions: Schema.Array(Instruction.Instruction),
   start: Start,
 }) {}
 
-export type Template<C extends Capability = never> = TemplateSchema & Instructions.Instructions<C>;
+export type Containerfile<C extends Capability = never> = ContainerfileSchema &
+  Instructions.Instructions<C>;
 
-export const Template = TemplateSchema;
+export type Any = Containerfile<Capability>;
 
-type Update<N extends Capability> = <C extends Capability>(self: Template<C>) => Template<C | N>;
+export const Containerfile = ContainerfileSchema;
+
+type Update<N extends Capability> = <C extends Capability>(
+  self: Containerfile<C>,
+) => Containerfile<C | N>;
 
 // Callers validate the changed fields so existing instructions need no second pass.
 const update = <C extends Capability>(
-  self: Template<C>,
-  fields: Partial<Pick<Template, "instructions" | "start">>,
-): Template<C> => Object.assign(Object.create(Template.prototype), self, fields);
+  self: Containerfile<C>,
+  fields: Partial<Pick<Containerfile, "instructions" | "start">>,
+): Containerfile<C> => Object.assign(Object.create(Containerfile.prototype), self, fields);
 
 export const make = <C extends ReadonlyArray<Capability>>(
-  base: string | Pick<Template, "image" | "name">,
+  base: string | Pick<Containerfile, "image" | "name">,
   ...instructions: { [K in keyof C]: Instruction.Instruction<C[K]> }
-): Template<C[number]> => {
+): Containerfile<C[number]> => {
   const { image, name } = Predicate.isString(base) ? { image: base } : base;
 
-  return new Template({ image, name, instructions, start: { cmd: ["sleep", "infinity"] } });
+  return new Containerfile({ image, name, instructions, start: { cmd: ["sleep", "infinity"] } });
 };
 
 export const append =
@@ -73,19 +80,19 @@ export const waitForTimeout = (seconds: number): typeof Ready.Type => ({
   cmd: ["sleep", String(seconds)],
 });
 
-export const toContainerfile = (template: Template<Capability>): string => {
+export const toContainerfile = (containerfile: Containerfile<Capability>): string => {
   const globals: Array<string> = [];
-  const lines = [Instruction.render(Instruction.stage(template.image, template))];
+  const lines = [Instruction.render(Instruction.stage(containerfile.image, containerfile))];
 
-  for (const instruction of template.instructions) {
+  for (const instruction of containerfile.instructions) {
     const global = Predicate.isTagged(instruction, "Arg") && instruction.global;
     const target = global ? globals : lines;
 
     target.push(Instruction.render(instruction));
   }
 
-  return [...globals, ...lines, `CMD ${JSON.stringify(template.start.cmd)}`, ""].join("\n");
+  return [...globals, ...lines, `CMD ${JSON.stringify(containerfile.start.cmd)}`, ""].join("\n");
 };
 
-export const requirements = (template: Template<Capability>): ReadonlyArray<Capability> =>
-  [...new Set(Iterable.flatMap(template.instructions, Instruction.requirements))].sort();
+export const requirements = (containerfile: Containerfile<Capability>): ReadonlyArray<Capability> =>
+  [...new Set(Iterable.flatMap(containerfile.instructions, Instruction.requirements))].sort();

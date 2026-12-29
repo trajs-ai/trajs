@@ -37,6 +37,8 @@ export type Resources<C extends Capability = Capability> = ResourcesClass & {
   readonly [Requirements]?: C;
 };
 
+export type Any = Resources<Capability>;
+
 type Values = typeof ResourcesClass.Encoded;
 
 type Update<N extends Capability> = <C extends Capability>(self: Resources<C>) => Resources<C | N>;

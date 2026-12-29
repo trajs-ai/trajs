@@ -2,9 +2,9 @@ import { Array, Context, Effect, Layer, Types } from "effect";
 
 import { BuildError } from "#/build/BuildError.ts";
 import type { Capability } from "#/build/Capability.ts";
+import * as Containerfile from "#/build/Containerfile.ts";
 import * as Resources from "#/build/Resources.ts";
 import type { Snapshot } from "#/build/Snapshot.ts";
-import * as Template from "#/build/Template.ts";
 
 export interface BuildOptions<C extends Capability = Capability> {
   readonly tag?: string | undefined;
@@ -35,7 +35,7 @@ export interface Identifier<Name extends string, C extends Capability> {
 
 export interface Image<C extends Capability> {
   readonly build: <T extends C>(
-    template: Template.Template<T>,
+    containerfile: Containerfile.Containerfile<T>,
     options?: BuildOptions<C>,
   ) => Effect.Effect<Snapshot, BuildError>;
 }
@@ -75,9 +75,9 @@ const makeLayer = <const Name extends string, const Cs extends ReadonlyArray<Cap
   platform: Platform<Cs>,
 ): Layer.Layer<Identifier<Name, Cs[number]>, never, never> =>
   Layer.succeed(BuildImage(role, ...platform.capabilities), {
-    build: (template, options) => {
+    build: (containerfile, options) => {
       const required = [
-        ...Template.requirements(template),
+        ...Containerfile.requirements(containerfile),
         ...(options?.resources === undefined ? [] : Resources.requirements(options.resources)),
       ];
 
@@ -87,7 +87,7 @@ const makeLayer = <const Name extends string, const Cs extends ReadonlyArray<Cap
 
       return Array.isArrayNonEmpty(missing)
         ? Effect.fail(BuildError.unsupported(missing))
-        : platform.build(template, options);
+        : platform.build(containerfile, options);
     },
   });
 

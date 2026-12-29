@@ -14,4 +14,4 @@ export * as Resources from "#/build/Resources.ts";
 
 export { Snapshot } from "#/build/Snapshot.ts";
 
-export * as Template from "#/build/Template.ts";
+export * as Containerfile from "#/build/Containerfile.ts";

@@ -1,4 +1,4 @@
-import { Instruction, Instructions, Mount, Snapshot, Template } from "@trajs/env/build";
+import { Instruction, Instructions, Mount, Snapshot, Containerfile } from "@trajs/env/build";
 import { Effect, Schema } from "effect";
 import { expect, expectTypeOf, test } from "vite-plus/test";
 
@@ -17,18 +17,20 @@ test("appends reusable instructions after the initial commands and combines thei
   const setup = Instructions.make(Instruction.copy(["."], "/app", { link: true }));
   const instructions = Instructions.make(setup, Instruction.user("node"));
 
-  const base = Template.make(
+  const base = Containerfile.make(
     "alpine",
     Instruction.workdir("/app"),
     Instruction.run("node -v", { network: "none" }),
   );
 
-  const template = base.pipe(Template.append(instructions));
+  const containerfile = base.pipe(Containerfile.append(instructions));
 
-  expectTypeOf(base).toEqualTypeOf<Template.Template<"run.network.none">>();
-  expectTypeOf(template).toEqualTypeOf<Template.Template<"run.network.none" | "copy.link">>();
-  expect(Template.requirements(template)).toEqual(["copy.link", "run.network.none"]);
-  expect(template.instructions.map((instruction) => instruction._tag)).toEqual([
+  expectTypeOf(base).toEqualTypeOf<Containerfile.Containerfile<"run.network.none">>();
+  expectTypeOf(containerfile).toEqualTypeOf<
+    Containerfile.Containerfile<"run.network.none" | "copy.link">
+  >();
+  expect(Containerfile.requirements(containerfile)).toEqual(["copy.link", "run.network.none"]);
+  expect(containerfile.instructions.map((instruction) => instruction._tag)).toEqual([
     "Workdir",
     "Run",
     "Copy",
@@ -40,7 +42,7 @@ test("appends reusable instructions after the initial commands and combines thei
 });
 
 test("renders global arguments before the first stage only", () => {
-  const template = Template.make(
+  const containerfile = Containerfile.make(
     { image: "alpine", name: "builder" },
     Instruction.arg("LOCAL"),
     Instruction.arg("VERSION", { default: "1", global: true }),
@@ -48,7 +50,7 @@ test("renders global arguments before the first stage only", () => {
     Instruction.arg("TARGET", { global: true }),
   );
 
-  expect(Template.toContainerfile(template)).toBe(
+  expect(Containerfile.toContainerfile(containerfile)).toBe(
     [
       "ARG VERSION=1",
       "ARG TARGET",
@@ -62,16 +64,16 @@ test("renders global arguments before the first stage only", () => {
 });
 
 test("renders every instruction in order, then the start command", () => {
-  const containerfile = Template.make(
+  const containerfile = Containerfile.make(
     "ubuntu:24.04",
     Instruction.run("echo hello"),
     Instruction.env({ B: "2", A: "1" }),
     Instruction.copy(["./src"], "/app"),
     Instruction.workdir("/app"),
     Instruction.user("nobody"),
-  ).pipe(Template.start(["node", "app.js"]));
+  ).pipe(Containerfile.start(["node", "app.js"]));
 
-  expect(Template.toContainerfile(containerfile)).toBe(
+  expect(Containerfile.toContainerfile(containerfile)).toBe(
     [
       "FROM ubuntu:24.04",
       "RUN echo hello",
@@ -85,21 +87,26 @@ test("renders every instruction in order, then the start command", () => {
   );
 });
 
-test("keeps a sandbox alive when the template names no start command", () => {
-  const template = Template.make("alpine:latest");
+test("keeps a sandbox alive when the containerfile names no start command", () => {
+  const containerfile = Containerfile.make("alpine:latest");
 
-  expectTypeOf(template).toEqualTypeOf<Template.Template<never>>();
-  expect(Template.toContainerfile(template)).toBe('FROM alpine:latest\nCMD ["sleep","infinity"]\n');
+  expectTypeOf(containerfile).toEqualTypeOf<Containerfile.Containerfile<never>>();
+  expect(Containerfile.toContainerfile(containerfile)).toBe(
+    'FROM alpine:latest\nCMD ["sleep","infinity"]\n',
+  );
 });
 
 test("copies several sources to one destination", () => {
-  const containerfile = Template.make("alpine:latest", Instruction.copy(["./a", "./b"], "/app"));
+  const containerfile = Containerfile.make(
+    "alpine:latest",
+    Instruction.copy(["./a", "./b"], "/app"),
+  );
 
-  expect(Template.toContainerfile(containerfile)).toContain('COPY ["./a","./b","/app"]');
+  expect(Containerfile.toContainerfile(containerfile)).toContain('COPY ["./a","./b","/app"]');
 });
 
 test("renders the parameters a backend has to be capable of", () => {
-  const containerfile = Template.make(
+  const containerfile = Containerfile.make(
     "ubuntu:24.04",
     Instruction.run("npm ci", {
       mounts: [
@@ -111,7 +118,7 @@ test("renders the parameters a backend has to be capable of", () => {
     Instruction.copy(["./src"], "/app", { chown: "1000:1000", chmod: "0755", link: true }),
   );
 
-  expect(Template.toContainerfile(containerfile)).toBe(
+  expect(Containerfile.toContainerfile(containerfile)).toBe(
     [
       "FROM ubuntu:24.04",
       "RUN --mount=type=cache,target=/root/.npm,id=npm,sharing=locked --mount=type=tmpfs,target=/tmp,size=1g --network=none npm ci",
@@ -122,8 +129,8 @@ test("renders the parameters a backend has to be capable of", () => {
   );
 });
 
-test("requires a capability for every parameter a template names", () => {
-  const template = Template.make(
+test("requires a capability for every parameter a containerfile names", () => {
+  const containerfile = Containerfile.make(
     "ubuntu:24.04",
     Instruction.copy(["./a"], "/a", { chmod: "0755" }),
     Instruction.copy(["./b"], "/b", { chmod: "0644", link: true }),
@@ -133,12 +140,12 @@ test("requires a capability for every parameter a template names", () => {
     }),
   );
 
-  expectTypeOf(template).toEqualTypeOf<
-    Template.Template<
+  expectTypeOf(containerfile).toEqualTypeOf<
+    Containerfile.Containerfile<
       "copy.chmod" | "copy.link" | "run.mount.cache" | "run.mount.tmpfs" | "run.network.host"
     >
   >();
-  expect(Template.requirements(template)).toEqual([
+  expect(Containerfile.requirements(containerfile)).toEqual([
     "copy.chmod",
     "copy.link",
     "run.mount.cache",
@@ -148,7 +155,7 @@ test("requires a capability for every parameter a template names", () => {
 });
 
 test("requires nothing for a statement without parameters", () => {
-  const template = Template.make(
+  const containerfile = Containerfile.make(
     "alpine:latest",
     Instruction.run("echo hello"),
     Instruction.copy(["./a"], "/a", { link: false }),
@@ -156,33 +163,33 @@ test("requires nothing for a statement without parameters", () => {
     Instruction.user("nobody"),
   );
 
-  expectTypeOf(template).toEqualTypeOf<Template.Template<never>>();
-  expect(Template.requirements(template)).toEqual([]);
+  expectTypeOf(containerfile).toEqualTypeOf<Containerfile.Containerfile<never>>();
+  expect(Containerfile.requirements(containerfile)).toEqual([]);
 });
 
 test("requires persistence for a variable of the image", () => {
-  const template = Template.make("alpine:latest", Instruction.env({ A: "1" }));
+  const containerfile = Containerfile.make("alpine:latest", Instruction.env({ A: "1" }));
 
-  expect(Template.requirements(template)).toEqual(["env.persist"]);
+  expect(Containerfile.requirements(containerfile)).toEqual(["env.persist"]);
 });
 
-test("keeps readiness on the template without requiring it from the image platform", async () => {
-  const plain = Template.make("alpine:latest").pipe(Template.start(["nginx"]));
+test("keeps readiness on the containerfile without requiring it from the image platform", async () => {
+  const plain = Containerfile.make("alpine:latest").pipe(Containerfile.start(["nginx"]));
 
   const ready = plain.pipe(
-    Template.start(["nginx"], { ready: { cmd: ["curl", "-sf", "http://localhost:80"] } }),
+    Containerfile.start(["nginx"], { ready: { cmd: ["curl", "-sf", "http://localhost:80"] } }),
   );
 
-  expect(Template.requirements(plain)).toEqual([]);
-  expect(Template.requirements(ready)).toEqual([]);
-  expect(Template.toContainerfile(ready)).toBe(Template.toContainerfile(plain));
+  expect(Containerfile.requirements(plain)).toEqual([]);
+  expect(Containerfile.requirements(ready)).toEqual([]);
+  expect(Containerfile.toContainerfile(ready)).toBe(Containerfile.toContainerfile(plain));
 
   let start: typeof ready.start | undefined;
 
   const platform = BuildImage.Platform({
     capabilities: [],
-    build: (template) => {
-      start = template.start;
+    build: (containerfile) => {
+      start = containerfile.start;
 
       return Effect.succeed(Snapshot.make("example:v1"));
     },
@@ -203,26 +210,26 @@ test("keeps readiness on the template without requiring it from the image platfo
 });
 
 test("builds ready probes for common readiness checks", async () => {
-  expect(Template.waitForFile("/tmp/ready")).toEqual({ cmd: ["test", "-f", "/tmp/ready"] });
-  expect(Template.waitForProcess("nginx")).toEqual({ cmd: ["pgrep", "nginx"] });
-  expect(Template.waitForPort(3000)).toEqual({
+  expect(Containerfile.waitForFile("/tmp/ready")).toEqual({ cmd: ["test", "-f", "/tmp/ready"] });
+  expect(Containerfile.waitForProcess("nginx")).toEqual({ cmd: ["pgrep", "nginx"] });
+  expect(Containerfile.waitForPort(3000)).toEqual({
     cmd: ["sh", "-c", '[ -n "$(ss -Htuln sport = :3000)" ]'],
   });
-  expect(Template.waitForURL("http://localhost:3000/health")).toEqual({
+  expect(Containerfile.waitForURL("http://localhost:3000/health")).toEqual({
     cmd: [
       "sh",
       "-c",
       'curl -s -o /dev/null -w "%{http_code}" \'http://localhost:3000/health\' | grep -q "200"',
     ],
   });
-  expect(Template.waitForURL("http://localhost:3000/health", 204)).toEqual({
+  expect(Containerfile.waitForURL("http://localhost:3000/health", 204)).toEqual({
     cmd: [
       "sh",
       "-c",
       'curl -s -o /dev/null -w "%{http_code}" \'http://localhost:3000/health\' | grep -q "204"',
     ],
   });
-  expect(Template.waitForTimeout(10)).toEqual({ cmd: ["sleep", "10"] });
+  expect(Containerfile.waitForTimeout(10)).toEqual({ cmd: ["sleep", "10"] });
 
   const platform = BuildImage.Platform({
     capabilities: [],
@@ -233,8 +240,8 @@ test("builds ready probes for common readiness checks", async () => {
     BuildImage.BuildImage().pipe(
       Effect.flatMap((image) =>
         image.build(
-          Template.make("alpine:latest").pipe(
-            Template.start(["nginx"], { ready: Template.waitForPort(80) }),
+          Containerfile.make("alpine:latest").pipe(
+            Containerfile.start(["nginx"], { ready: Containerfile.waitForPort(80) }),
           ),
         ),
       ),
@@ -246,14 +253,14 @@ test("builds ready probes for common readiness checks", async () => {
 });
 
 test("lowers recipes to base instructions", () => {
-  const containerfile = Template.make(
+  const containerfile = Containerfile.make(
     "ubuntu:24.04",
     Instruction.aptInstall("git", "ripgrep"),
     Instruction.gitClone("https://example.com/repo.git", { branch: "main", dest: "/src" }),
     Instruction.available("git", "rg"),
   );
 
-  expect(Template.toContainerfile(containerfile)).toBe(
+  expect(Containerfile.toContainerfile(containerfile)).toBe(
     [
       "FROM ubuntu:24.04",
       "RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends 'git' 'ripgrep' && rm -rf /var/lib/apt/lists/*",
@@ -266,23 +273,26 @@ test("lowers recipes to base instructions", () => {
 });
 
 test("quotes an interpolated value that carries a quote", () => {
-  const containerfile = Template.make("alpine:latest", Instruction.available("a'b"));
+  const containerfile = Containerfile.make("alpine:latest", Instruction.available("a'b"));
 
-  expect(Template.toContainerfile(containerfile)).toContain("RUN command -v 'a'\\''b'");
+  expect(Containerfile.toContainerfile(containerfile)).toContain("RUN command -v 'a'\\''b'");
 });
 
-test("refuses a template the image platform lacks capabilities for", async () => {
+test("refuses a containerfile the image platform lacks capabilities for", async () => {
   const platform = BuildImage.Platform({
     capabilities: [],
     build: () => Effect.die(new Error("the backend ran")),
   });
 
-  const built = Template.make("alpine:latest", Instruction.copy(["./a"], "/a", { chmod: "0755" }));
+  const built = Containerfile.make(
+    "alpine:latest",
+    Instruction.copy(["./a"], "/a", { chmod: "0755" }),
+  );
 
-  const encoded = Schema.encodeSync(Template.Template)(built);
-  const decoded = Schema.decodeSync(Template.Template)(encoded);
+  const encoded = Schema.encodeSync(Containerfile.Containerfile)(built);
+  const decoded = Schema.decodeSync(Containerfile.Containerfile)(encoded);
 
-  expect(Template.toContainerfile(decoded)).toBe(Template.toContainerfile(built));
+  expect(Containerfile.toContainerfile(decoded)).toBe(Containerfile.toContainerfile(built));
 
   const error = await Effect.runPromise(
     Effect.flip(
@@ -297,20 +307,20 @@ test("refuses a template the image platform lacks capabilities for", async () =>
   expect(error.reason).toMatchObject({ missing: ["copy.chmod"] });
 });
 
-test("builds a template the image platform is capable of", async () => {
+test("builds a containerfile the image platform is capable of", async () => {
   const platform = BuildImage.Platform({
     capabilities: ["copy.chmod"],
-    build: (template) => Effect.succeed(Snapshot.make(`${template.image}:v1`)),
+    build: (containerfile) => Effect.succeed(Snapshot.make(`${containerfile.image}:v1`)),
   });
 
-  const template = Template.make(
+  const containerfile = Containerfile.make(
     "alpine:latest",
     Instruction.copy(["./a"], "/a", { chmod: "0755" }),
   );
 
   const snapshot = await Effect.runPromise(
     BuildImage.BuildImage(BuildImage.DefaultRole, "copy.chmod").pipe(
-      Effect.flatMap((image) => image.build(template)),
+      Effect.flatMap((image) => image.build(containerfile)),
       Effect.provide(BuildImage.layer(platform)),
     ),
   );

@@ -82,6 +82,8 @@ export type Network<C extends Capability = Capability> = NetworkClass & {
   readonly [Requirements]?: C;
 };
 
+export type Any = Network<Capability>;
+
 type Update<N extends Capability> = <C extends Capability>(self: Network<C>) => Network<C | N>;
 
 export const make = <N extends Capability = never>(

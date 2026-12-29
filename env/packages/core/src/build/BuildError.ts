@@ -20,7 +20,7 @@ export class BuildUnsupported extends Schema.TaggedError<
   missing: Schema.NonEmptyArray(Capability),
 }) {
   override get message(): string {
-    return `The backend cannot execute this template: it lacks ${this.missing.join(", ")}.`;
+    return `The backend cannot execute this containerfile: it lacks ${this.missing.join(", ")}.`;
   }
 }
 

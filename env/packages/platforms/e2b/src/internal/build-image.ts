@@ -1,4 +1,4 @@
-import { BuildError, type Template } from "@trajs/env/build";
+import { BuildError, type Containerfile } from "@trajs/env/build";
 import type { BuildImage } from "@trajs/env/platform";
 import { ByteSize, Effect, type Path, Redacted } from "effect";
 
@@ -19,7 +19,7 @@ export const checkSource = (path: Path.Path, src: string) => {
 };
 
 export const buildOptions = Effect.fnUntraced(function* (
-  start: Template.Template["start"],
+  start: Containerfile.Containerfile["start"],
   { tag, resources, registry }: BuildImage.BuildOptions,
   strict = true,
 ) {

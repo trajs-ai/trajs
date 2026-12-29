@@ -1,5 +1,5 @@
 import * as Templates from "@distilled.cloud/e2b/templates";
-import { BuildError, Instruction, Snapshot, type Template } from "@trajs/env/build";
+import { BuildError, Instruction, Snapshot, type Containerfile } from "@trajs/env/build";
 import { BuildImage } from "@trajs/env/platform";
 import { Effect, Path, Predicate, Schedule, type Scope, type Types } from "effect";
 import {
@@ -153,7 +153,7 @@ const waitForBuild = Effect.fnUntraced(function* (templateID: string, buildID: s
 
 const build = <R>(
   { name, files, strict }: Options<R>,
-  { instructions, image, start }: Template.Template<Capability>,
+  { instructions, image, start }: Containerfile.Containerfile<Capability>,
   options: BuildImage.BuildOptions<Capability> = {},
 ) =>
   Effect.gen(function* () {
@@ -202,8 +202,8 @@ export function platform<R>(options: Options<R>) {
   return Effect.gen(function* () {
     const context = yield* Effect.context<Templates.E2BOpContext | R>();
 
-    const buildImage: BuildImage.Image<Capability>["build"] = (template, settings) =>
-      build(options, template, settings).pipe(Effect.provideContext(context));
+    const buildImage: BuildImage.Image<Capability>["build"] = (containerfile, settings) =>
+      build(options, containerfile, settings).pipe(Effect.provideContext(context));
 
     return options.files === undefined
       ? BuildImage.Platform({ capabilities, build: buildImage })

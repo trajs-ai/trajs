@@ -1,6 +1,6 @@
 import { CreateTemplate } from "@alchemy.run/e2b/CreateTemplate";
 import { Template as AlchemyTemplate, type TemplateFile } from "@alchemy.run/e2b/Template";
-import { BuildError, Resources, Snapshot, Template } from "@trajs/env/build";
+import { BuildError, Resources, Snapshot, Containerfile } from "@trajs/env/build";
 import { BuildImage } from "@trajs/env/platform";
 import type { RuntimeContext } from "alchemy/RuntimeContext";
 import { Array, Effect, Path, Predicate, type Types } from "effect";
@@ -24,7 +24,7 @@ interface Options<R> {
 }
 
 const steps = <R>(
-  { image, instructions }: Template.Template<Capability>,
+  { image, instructions }: Containerfile.Containerfile<Capability>,
   prepare: PrepareFiles<R> | undefined,
   { context, ignore }: BuildOptions,
 ) =>
@@ -73,14 +73,14 @@ const steps = <R>(
 
 export const template = <const Id extends string, R = never>(
   id: Id,
-  source: Template.Template<Capability>,
+  source: Containerfile.Containerfile<Capability>,
   options: Options<R> & BuildOptions & { readonly name?: string | undefined } = {},
 ) =>
   AlchemyTemplate(
     id,
     Effect.gen(function* () {
       const missing = [
-        ...Template.requirements(source),
+        ...Containerfile.requirements(source),
         ...(options.resources === undefined ? [] : Resources.requirements(options.resources)),
       ].filter((requirement) => !capabilities.some((capability) => capability === requirement));
 
@@ -90,7 +90,7 @@ export const template = <const Id extends string, R = never>(
 
       const input = source.instructions.some(Predicate.isTagged("Copy"))
         ? yield* steps(source, options.files, options)
-        : { dockerfile: { content: Template.toContainerfile(source) } };
+        : { dockerfile: { content: Containerfile.toContainerfile(source) } };
 
       return { name: options.name, ...settings, ...input };
     }).pipe(Effect.orDie),
