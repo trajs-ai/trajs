@@ -2,7 +2,7 @@ export * from "#/build/BuildError.ts";
 
 export * from "#/build/Capability.ts";
 
-export * from "#/build/Instruction.ts";
+export * as Instruction from "#/build/Instruction.ts";
 
 export * as Instructions from "#/build/Instructions.ts";
 

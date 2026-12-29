@@ -77,7 +77,7 @@ type CopyStep<R> = (
   templateID: string,
 ) => Effect.Effect<Templates.TemplateStep, Error, Templates.E2BOpContext | R>;
 
-const stepOf = Instruction.matchOrElse(
+const stepOf = Instruction.Instruction.matchOrElse(
   {
     Run: ({ cmd }) => Effect.succeed({ type: "RUN", args: [cmd] }),
     User: ({ user }) => Effect.succeed({ type: "USER", args: [user] }),
@@ -87,7 +87,7 @@ const stepOf = Instruction.matchOrElse(
 );
 
 const prepareSteps = <R>(
-  instructions: ReadonlyArray<Instruction>,
+  instructions: ReadonlyArray<Instruction.Instruction>,
   files: PrepareFiles<R> | undefined,
   { context, ignore }: BuildImage.BuildOptions<Capability>,
 ) =>

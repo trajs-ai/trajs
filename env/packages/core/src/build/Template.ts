@@ -1,285 +1,91 @@
-import { Array, type Pipeable, Predicate, Schema } from "effect";
+import { Iterable, type Pipeable, Predicate, Schema } from "effect";
 
-import { Capability } from "#/build/Capability.ts";
-import { Instruction, requirements as requirementsOf } from "#/build/Instruction.ts";
-import * as Instructions from "#/build/Instructions.ts";
-import { Mount } from "#/build/Mount.ts";
+import type { Capability } from "#/build/Capability.ts";
+import * as Instruction from "#/build/Instruction.ts";
+import type * as Instructions from "#/build/Instructions.ts";
 
 const Command = Schema.TupleWithRest(Schema.Tuple([Schema.NonEmptyString]), [Schema.String]);
+const Ready = Schema.Struct({ cmd: Command });
+const Start = Schema.Struct({ cmd: Command, ready: Schema.optional(Ready) });
 
-const Start = Schema.Struct({
-  cmd: Command,
-  ready: Schema.optional(Schema.Struct({ cmd: Command })),
-});
-
-const idling: Array.NonEmptyReadonlyArray<string> = ["sleep", "infinity"];
-
-declare const Requirements: unique symbol;
-
-class TemplateClass extends Schema.Class<
-  TemplateClass,
-  Pipeable.Pipeable & { readonly brand: unique symbol }
->("Template")({
+class TemplateSchema extends Schema.Class<TemplateSchema, Pipeable.Pipeable>("Template")({
   image: Schema.String,
   name: Schema.optional(Schema.String),
-  instructions: Schema.Array(Instruction),
+  instructions: Schema.Array(Instruction.Instruction),
   start: Start,
 }) {}
 
-export type Template<C extends Capability = never> = TemplateClass & {
-  readonly [Requirements]?: C;
-};
+export type Template<C extends Capability = never> = TemplateSchema & Instructions.Instructions<C>;
 
-export { TemplateClass as schema };
+export const Template = TemplateSchema;
 
 type Update<N extends Capability> = <C extends Capability>(self: Template<C>) => Template<C | N>;
 
-export const make = (image: string, options?: { readonly name?: string | undefined }): Template =>
-  new TemplateClass({
-    image,
-    name: options?.name,
-    instructions: [],
-    start: { cmd: idling },
-  });
+// Callers validate the changed fields so existing instructions need no second pass.
+const update = <C extends Capability>(
+  self: Template<C>,
+  fields: Partial<Pick<Template, "instructions" | "start">>,
+): Template<C> => Object.assign(Object.create(Template.prototype), self, fields);
+
+export const make = <C extends ReadonlyArray<Capability>>(
+  base: string | Pick<Template, "image" | "name">,
+  ...instructions: { [K in keyof C]: Instruction.Instruction<C[K]> }
+): Template<C[number]> => {
+  const { image, name } = Predicate.isString(base) ? { image: base } : base;
+
+  return new Template({ image, name, instructions, start: { cmd: ["sleep", "infinity"] } });
+};
 
 export const append =
-  <C extends Capability>(instructions: Instructions.Instructions<C>): Update<C> =>
-  (template) =>
-    new TemplateClass({
-      image: template.image,
-      name: template.name,
-      instructions: [...template.instructions, ...instructions.instructions],
-      start: template.start,
-    });
-
-export const run = <
-  const O extends {
-    readonly mounts?: Array.NonEmptyReadonlyArray<Mount> | undefined;
-    readonly network?: "none" | "host" | undefined;
-  } = {},
->(
-  cmd: string,
-  options?: O,
-) => append(Instructions.run(cmd, options));
-
-export const copy = <
-  const O extends {
-    readonly from?: string | undefined;
-    readonly chown?: string | undefined;
-    readonly chmod?: string | undefined;
-    readonly link?: boolean | undefined;
-    readonly exclude?: Array.NonEmptyReadonlyArray<string> | undefined;
-    readonly parents?: boolean | undefined;
-  } = {},
->(
-  src: Array.NonEmptyReadonlyArray<string>,
-  dest: string,
-  options?: O,
-) => append(Instructions.copy(src, dest, options));
-
-export const stage = (image: string, options?: { readonly name?: string | undefined }) =>
-  append(Instructions.stage(image, options));
-
-export const env = (env: Record<string, string>) => append(Instructions.env(env));
-
-export const workdir = (path: string) => append(Instructions.workdir(path));
-
-export const user = (user: string) => append(Instructions.user(user));
-
-export const add = (
-  src: Array.NonEmptyReadonlyArray<string>,
-  dest: string,
-  options: {
-    readonly chown?: string | undefined;
-    readonly chmod?: string | undefined;
-    readonly link?: boolean | undefined;
-    readonly exclude?: Array.NonEmptyReadonlyArray<string> | undefined;
-    readonly keepGitDir?: boolean | undefined;
-    readonly checksum?: string | undefined;
-  } = {},
-) => append(Instructions.add(src, dest, options));
-
-export const arg = (name: string, options: Parameters<typeof Instructions.arg>[1] = {}) =>
-  append(Instructions.arg(name, options));
-
-export const expose = (
-  port: number,
-  options: { readonly protocol?: "tcp" | "udp" | "sctp" | undefined } = {},
-) => append(Instructions.expose(port, options));
-
-export const healthcheck = (
-  cmd: Array.NonEmptyReadonlyArray<string>,
-  options: {
-    readonly interval?: string | undefined;
-    readonly timeout?: string | undefined;
-    readonly startPeriod?: string | undefined;
-    readonly retries?: number | undefined;
-  } = {},
-) => append(Instructions.healthcheck(cmd, options));
-
-export const disableHealthcheck = () => append(Instructions.disableHealthcheck());
-
-export const label = (labels: Record<string, string>) => append(Instructions.label(labels));
-
-export const shell = (shell: Array.NonEmptyReadonlyArray<string>) =>
-  append(Instructions.shell(shell));
-
-export const stopsignal = (signal: string) => append(Instructions.stopsignal(signal));
-
-export const volume = (...paths: Array.NonEmptyReadonlyArray<string>) =>
-  append(Instructions.volume(...paths));
+  <C extends Capability>({ instructions }: Instructions.Instructions<C>): Update<C> =>
+  (self) =>
+    update(self, { instructions: [...self.instructions, ...instructions] });
 
 export const start =
-  (cmd: (typeof Start.Type)["cmd"], options?: Pick<typeof Start.Type, "ready">): Update<never> =>
-  (template) =>
-    new TemplateClass({
-      image: template.image,
-      name: template.name,
-      instructions: template.instructions,
-      start: options?.ready === undefined ? { cmd } : { cmd, ready: options.ready },
-    });
+  (cmd: typeof Command.Type, options?: Pick<typeof Start.Type, "ready">): Update<never> =>
+  (self) => {
+    const start = Start.make(
+      options?.ready === undefined ? { cmd } : { cmd, ready: options.ready },
+    );
+
+    return update(self, { start });
+  };
 
 const quoted = (value: string): string => `'${value.replaceAll("'", "'\\''")}'`;
 
-type Ready = NonNullable<(typeof Start.Type)["ready"]>;
-
-export const waitForFile = (path: string): Ready => ({
+export const waitForFile = (path: string): typeof Ready.Type => ({
   cmd: ["test", "-f", path],
 });
 
-export const waitForProcess = (name: string): Ready => ({
+export const waitForProcess = (name: string): typeof Ready.Type => ({
   cmd: ["pgrep", name],
 });
 
-export const waitForPort = (port: number): Ready => ({
+export const waitForPort = (port: number): typeof Ready.Type => ({
   cmd: ["sh", "-c", `[ -n "$(ss -Htuln sport = :${port})" ]`],
 });
 
-export const waitForURL = (url: string, status = 200): Ready => ({
+export const waitForURL = (url: string, status = 200): typeof Ready.Type => ({
   cmd: ["sh", "-c", `curl -s -o /dev/null -w "%{http_code}" ${quoted(url)} | grep -q "${status}"`],
 });
 
-export const waitForTimeout = (seconds: number): Ready => ({
+export const waitForTimeout = (seconds: number): typeof Ready.Type => ({
   cmd: ["sleep", String(seconds)],
 });
 
-export const aptInstall = (...packages: Array.NonEmptyReadonlyArray<string>) =>
-  append(Instructions.aptInstall(...packages));
-
-export const installBun = (options: Parameters<typeof Instructions.installBun>[0] = {}) =>
-  append(Instructions.installBun(options));
-
-export const gitClone = (url: string, options: Parameters<typeof Instructions.gitClone>[1] = {}) =>
-  append(Instructions.gitClone(url, options));
-
-export const available = (...programs: Array.NonEmptyReadonlyArray<string>) =>
-  append(Instructions.available(...programs));
-
-const parts = (values: ReadonlyArray<string>): string => values.join(",");
-
-const given = (value: string | number | undefined, key: string): ReadonlyArray<string> =>
-  value === undefined ? [] : [`${key}=${value}`];
-
-const mountFlag = (mount: Mount): string =>
-  Mount.match(mount, {
-    Cache: ({ target, id, sharing }) =>
-      `--mount=${parts(["type=cache", `target=${target}`, ...given(id, "id"), ...given(sharing, "sharing")])}`,
-    Tmpfs: ({ target, size }) =>
-      `--mount=${parts(["type=tmpfs", `target=${target}`, ...given(size, "size")])}`,
-  });
-
-const assignments = (record: Record<string, string>): string =>
-  Object.keys(record)
-    .sort()
-    .map((key) => `${key}=${JSON.stringify(record[key])}`)
-    .join(" ");
-
-interface CopyFlags {
-  readonly from?: string | undefined;
-  readonly chown?: string | undefined;
-  readonly chmod?: string | undefined;
-  readonly link?: boolean | undefined;
-  readonly exclude?: ReadonlyArray<string> | undefined;
-  readonly parents?: boolean | undefined;
-  readonly keepGitDir?: boolean | undefined;
-  readonly checksum?: string | undefined;
-}
-
-const copyFlags = ({
-  from,
-  chown,
-  chmod,
-  link,
-  exclude,
-  parents,
-  keepGitDir,
-  checksum,
-}: CopyFlags): ReadonlyArray<string> => [
-  ...given(from, "--from"),
-  ...given(chown, "--chown"),
-  ...given(chmod, "--chmod"),
-  ...(link === true ? ["--link"] : []),
-  ...(exclude ?? []).map((pattern) => `--exclude=${pattern}`),
-  ...(parents === true ? ["--parents"] : []),
-  ...(keepGitDir === true ? ["--keep-git-dir=true"] : []),
-  ...given(checksum, "--checksum"),
-];
-
-const copyLike = (
-  instruction: "ADD" | "COPY",
-  flags: ReadonlyArray<string>,
-  src: ReadonlyArray<string>,
-  dest: string,
-): string => [instruction, ...flags, JSON.stringify([...src, dest])].join(" ");
-
-const render = (instruction: Instruction): string =>
-  Instruction.match(instruction, {
-    Run: ({ cmd, mounts, network }) =>
-      [
-        "RUN",
-        ...(mounts ?? []).map(mountFlag),
-        ...(network === undefined ? [] : [`--network=${network}`]),
-        cmd,
-      ].join(" "),
-    Copy: ({ src, dest, ...flags }) => copyLike("COPY", copyFlags(flags), src, dest),
-    Add: ({ src, dest, ...flags }) => copyLike("ADD", copyFlags(flags), src, dest),
-    Env: ({ env }) => `ENV ${assignments(env)}`,
-    Workdir: ({ path }) => `WORKDIR ${path}`,
-    User: ({ user }) => `USER ${user}`,
-    Arg: ({ name, default: value }) =>
-      value === undefined ? `ARG ${name}` : `ARG ${name}=${value}`,
-    Expose: ({ port, protocol }) => `EXPOSE ${port}${protocol === undefined ? "" : `/${protocol}`}`,
-    Healthcheck: ({ cmd, interval, timeout, startPeriod, retries }) =>
-      [
-        "HEALTHCHECK",
-        ...given(interval, "--interval"),
-        ...given(timeout, "--timeout"),
-        ...given(startPeriod, "--start-period"),
-        ...given(retries, "--retries"),
-        "CMD",
-        JSON.stringify(cmd),
-      ].join(" "),
-    HealthcheckNone: () => "HEALTHCHECK NONE",
-    Label: ({ labels }) => `LABEL ${assignments(labels)}`,
-    Shell: ({ shell }) => `SHELL ${JSON.stringify(shell)}`,
-    Stopsignal: ({ signal }) => `STOPSIGNAL ${signal}`,
-    Volume: ({ paths }) => `VOLUME ${JSON.stringify(paths)}`,
-    Stage: ({ image, name }) => `FROM ${image}${name === undefined ? "" : ` AS ${name}`}`,
-  });
-
-const globalArg = (instruction: Instruction): boolean =>
-  Predicate.isTagged(instruction, "Arg") && instruction.global === true;
-
 export const toContainerfile = (template: Template<Capability>): string => {
-  const lines = [
-    ...template.instructions.filter(globalArg).map(render),
-    `FROM ${template.image}${template.name === undefined ? "" : ` AS ${template.name}`}`,
-    ...template.instructions.filter((instruction) => !globalArg(instruction)).map(render),
-    `CMD ${JSON.stringify(template.start.cmd)}`,
-  ];
+  const globals: Array<string> = [];
+  const lines = [Instruction.render(Instruction.stage(template.image, template))];
 
-  return `${lines.join("\n")}\n`;
+  for (const instruction of template.instructions) {
+    const global = Predicate.isTagged(instruction, "Arg") && instruction.global;
+    const target = global ? globals : lines;
+
+    target.push(Instruction.render(instruction));
+  }
+
+  return [...globals, ...lines, `CMD ${JSON.stringify(template.start.cmd)}`, ""].join("\n");
 };
 
 export const requirements = (template: Template<Capability>): ReadonlyArray<Capability> =>
-  [...new Set(template.instructions.flatMap(requirementsOf))].sort();
+  [...new Set(Iterable.flatMap(template.instructions, Instruction.requirements))].sort();
