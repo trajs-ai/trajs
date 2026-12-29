@@ -26,6 +26,7 @@ catalog:
   "@cloudflare/vitest-plugin": ^1.13.2
   "@distilled.cloud/cloudflare": 1.0.0-rc.25
   "@distilled.cloud/e2b": 1.0.0-rc.24
+  "@distilled.cloud/s3": 1.0.0-rc.25
   "@effect-aws/client-s3": ^2.1.0
   "@effect/ai-anthropic": ^4.2.2
   "@effect/ai-openai": ^4.2.2
