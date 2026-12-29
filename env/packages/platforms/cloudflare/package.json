@@ -41,6 +41,7 @@
     "prepublishOnly": "vp run build"
   },
   "dependencies": {
+    "@cloudflare/computer": "catalog:",
     "@distilled.cloud/cloudflare": "catalog:",
     "@trajs/env": "workspace:*",
     "effect": "catalog:"
