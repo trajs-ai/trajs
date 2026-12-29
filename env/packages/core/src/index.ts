@@ -15,3 +15,7 @@ export * as ObjectStorageWriteEnv from "#/ObjectStorageWriteEnv.ts";
 export * as ProcessEnv from "#/ProcessEnv.ts";
 
 export * as PtyEnv from "#/PtyEnv.ts";
+
+export * as Wasi from "#/Wasi.ts";
+
+export * as WasmRuntime from "#/WasmRuntime.ts";

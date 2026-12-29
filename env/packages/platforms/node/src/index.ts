@@ -7,3 +7,5 @@ export * as NodeObjectStorageWriteEnv from "#/NodeObjectStorageWriteEnv.ts";
 export * as NodeProcessEnv from "#/NodeProcessEnv.ts";
 
 export * as NodePtyEnv from "#/NodePtyEnv.ts";
+
+export * as NodeWasm from "#/NodeWasm.ts";
