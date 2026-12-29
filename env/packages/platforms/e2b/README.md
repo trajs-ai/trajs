@@ -115,10 +115,15 @@ At deploy time, templates without `COPY` use an inline Dockerfile and support
 `RUN`, `USER` and `WORKDIR`. Runtime builds and templates with `COPY` use
 Alchemy's native file and command lists. These accept zero or more `COPY`
 instructions followed by zero or more `RUN` instructions. For each `COPY`,
-supply a `files({ src, dest, context, ignore })` callback that returns an Effect
+supply a `files({ src, dest, context })` callback that returns an Effect
 of in-memory files with absolute destination paths and contents. Alchemy handles
 archiving and uploads. Both paths support CPU count, memory, private registries,
 a tag, and startup and readiness commands.
+
+Both E2B adapters pass the [build context](../../core/README.md#image-build-contexts)
+to `files`. The callback selects the requested sources from the directory or tar
+archive and applies `context.ignore` for a directory. With `BuildContext.empty`,
+the callback can supply generated files without reading the working directory.
 
 Pass `strict: false` to `template` or `platform` to skip the official E2B CPU and
 memory validation for compatible non-official servers. It defaults to `true`.

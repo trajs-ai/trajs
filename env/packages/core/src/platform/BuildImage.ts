@@ -1,5 +1,6 @@
 import { Array, Context, Effect, Layer, Types } from "effect";
 
+import * as BuildContext from "#/build/BuildContext.ts";
 import { BuildError } from "#/build/BuildError.ts";
 import type { Capability } from "#/build/Capability.ts";
 import * as Containerfile from "#/build/Containerfile.ts";
@@ -8,8 +9,7 @@ import type { Snapshot } from "#/build/Snapshot.ts";
 
 export interface BuildOptions<C extends Capability = Capability> {
   readonly tag?: string | undefined;
-  readonly context?: string | undefined;
-  readonly ignore?: ReadonlyArray<string> | undefined;
+  readonly context?: BuildContext.BuildContext | undefined;
   readonly registry?: Registry | undefined;
   readonly resources?: Resources.Resources<Extract<C, Resources.Capability>> | undefined;
 }
@@ -63,12 +63,22 @@ export const BuildImage = <
 ): Context.Key<Identifier<Name, Cs[number]>, Image<Cs[number]>> =>
   Context.Service<Identifier<Name, Cs[number]>, Image<Cs[number]>>(keyOf(role.name));
 
-export const Platform = <const Cs extends ReadonlyArray<Capability>>(
-  options: Readonly<{
-    capabilities: Cs;
-    build: Image<Types.NoInfer<Cs[number]>>["build"];
-  }>,
-): Platform<Cs> => options;
+type Build<C extends Capability> = (
+  containerfile: Containerfile.Containerfile<C>,
+  options: BuildOptions<C> & { readonly context: BuildContext.BuildContext },
+) => Effect.Effect<Snapshot, BuildError>;
+
+export const Platform = <const Cs extends ReadonlyArray<Capability>>({
+  capabilities,
+  build,
+}: Readonly<{
+  capabilities: Cs;
+  build: Build<Types.NoInfer<Cs[number]>>;
+}>): Platform<Cs> => ({
+  capabilities,
+  build: (containerfile, options) =>
+    build(containerfile, { ...options, context: options?.context ?? BuildContext.empty }),
+});
 
 const makeLayer = <const Name extends string, const Cs extends ReadonlyArray<Capability>>(
   role: Role<Name>,

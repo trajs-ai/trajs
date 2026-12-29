@@ -1,5 +1,11 @@
 import * as Templates from "@distilled.cloud/e2b/templates";
-import { BuildError, Instruction, Snapshot, type Containerfile } from "@trajs/env/build";
+import {
+  type BuildContext,
+  BuildError,
+  type Containerfile,
+  Instruction,
+  Snapshot,
+} from "@trajs/env/build";
 import { BuildImage } from "@trajs/env/platform";
 import { Effect, Path, Predicate, Schedule, type Scope, type Types } from "effect";
 import {
@@ -16,9 +22,14 @@ const capabilitiesWithFiles = [...capabilities, "copy.chmod", "copy.chown"] as c
 
 type Capability = (typeof capabilitiesWithFiles)[number];
 
-interface Source extends Pick<BuildImage.BuildOptions, "context" | "ignore"> {
+type BuildOptions = BuildImage.BuildOptions<Capability> & {
+  readonly context: BuildContext.BuildContext;
+};
+
+interface Source {
   readonly src: string;
   readonly dest: string;
+  readonly context: BuildContext.BuildContext;
 }
 
 interface Files<R> {
@@ -89,7 +100,7 @@ const stepOf = Instruction.Instruction.matchOrElse(
 const prepareSteps = <R>(
   instructions: ReadonlyArray<Instruction.Instruction>,
   files: PrepareFiles<R> | undefined,
-  { context, ignore }: BuildImage.BuildOptions<Capability>,
+  context: BuildContext.BuildContext,
 ) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
@@ -117,7 +128,7 @@ const prepareSteps = <R>(
         yield* checkSource(path, src);
 
         const args = [src, dest, chown ?? "", mode];
-        const source = { src, dest, context, ignore };
+        const source = { src, dest, context };
 
         steps.push((templateID) =>
           upload(templateID, source, files).pipe(
@@ -154,10 +165,10 @@ const waitForBuild = Effect.fnUntraced(function* (templateID: string, buildID: s
 const build = <R>(
   { name, files, strict }: Options<R>,
   { instructions, image, start }: Containerfile.Containerfile<Capability>,
-  options: BuildImage.BuildOptions<Capability> = {},
+  options: BuildOptions,
 ) =>
   Effect.gen(function* () {
-    const prepared = yield* prepareSteps(instructions, files, options);
+    const prepared = yield* prepareSteps(instructions, files, options.context);
 
     const { registry, startCmd, readyCmd, ...resources } = yield* buildOptions(
       start,
@@ -202,8 +213,10 @@ export function platform<R>(options: Options<R>) {
   return Effect.gen(function* () {
     const context = yield* Effect.context<Templates.E2BOpContext | R>();
 
-    const buildImage: BuildImage.Image<Capability>["build"] = (containerfile, settings) =>
-      build(options, containerfile, settings).pipe(Effect.provideContext(context));
+    const buildImage = (
+      containerfile: Containerfile.Containerfile<Capability>,
+      settings: BuildOptions,
+    ) => build(options, containerfile, settings).pipe(Effect.provideContext(context));
 
     return options.files === undefined
       ? BuildImage.Platform({ capabilities, build: buildImage })

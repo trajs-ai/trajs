@@ -1,6 +1,6 @@
 import { CreateTemplate } from "@alchemy.run/e2b/CreateTemplate";
 import { Template as AlchemyTemplate, type TemplateFile } from "@alchemy.run/e2b/Template";
-import { BuildError, Resources, Snapshot, Containerfile } from "@trajs/env/build";
+import { BuildContext, BuildError, Containerfile, Resources, Snapshot } from "@trajs/env/build";
 import { BuildImage } from "@trajs/env/platform";
 import type { RuntimeContext } from "alchemy/RuntimeContext";
 import { Array, Effect, Path, Predicate, type Types } from "effect";
@@ -11,9 +11,10 @@ type Capability = (typeof capabilities)[number];
 
 type BuildOptions = BuildImage.BuildOptions<Capability>;
 
-interface Source extends Pick<BuildOptions, "context" | "ignore"> {
+interface Source {
   readonly src: Array.NonEmptyReadonlyArray<string>;
   readonly dest: string;
+  readonly context: BuildContext.BuildContext;
 }
 
 type PrepareFiles<R> = (source: Source) => Effect.Effect<ReadonlyArray<TemplateFile>, Error, R>;
@@ -26,7 +27,7 @@ interface Options<R> {
 const steps = <R>(
   { image, instructions }: Containerfile.Containerfile<Capability>,
   prepare: PrepareFiles<R> | undefined,
-  { context, ignore }: BuildOptions,
+  context: BuildContext.BuildContext,
 ) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
@@ -57,7 +58,7 @@ const steps = <R>(
 
       for (const file of src) yield* checkSource(path, file);
 
-      const entries = yield* prepare({ src, dest, context, ignore });
+      const entries = yield* prepare({ src, dest, context });
 
       for (const entry of entries) {
         if (!path.isAbsolute(entry.path)) {
@@ -89,7 +90,7 @@ export const template = <const Id extends string, R = never>(
       const settings = yield* buildOptions(source.start, options, options.strict);
 
       const input = source.instructions.some(Predicate.isTagged("Copy"))
-        ? yield* steps(source, options.files, options)
+        ? yield* steps(source, options.files, options.context ?? BuildContext.empty)
         : { dockerfile: { content: Containerfile.toContainerfile(source) } };
 
       return { name: options.name, ...settings, ...input };
@@ -109,10 +110,10 @@ export const platform = <R = never>(
 
     return BuildImage.Platform({
       capabilities,
-      build: (source, settings = {}) =>
+      build: (source, settings) =>
         Effect.gen(function* () {
           const config = yield* buildOptions(source.start, settings, options.strict);
-          const input = yield* steps(source, options.files, settings);
+          const input = yield* steps(source, options.files, settings.context);
 
           const { templateId, buildId } = yield* client.build({
             name: options.name,
