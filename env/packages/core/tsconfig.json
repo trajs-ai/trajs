@@ -24,8 +24,10 @@
       {
         "name": "@effect/language-service",
         "allowedUnstableApis": [
+          "@effect/platform-node-shared/NodeSocketServer",
           "effect/Bytes",
           "effect/ByteSize",
+          "effect/net/NetAddress",
           "effect/Path",
           "effect/PlatformError",
           "effect/process",

@@ -46,6 +46,7 @@
     "./PublicServiceEnv": "./src/PublicServiceEnv.ts",
     "./rpc": "./src/rpc/index.ts",
     "./rpc/RpcCommandEnv": "./src/rpc/RpcCommandEnv.ts",
+    "./rpc/RpcEnv": "./src/rpc/RpcEnv.ts",
     "./rpc/RpcProcessEnv": "./src/rpc/RpcProcessEnv.ts",
     "./rpc/RpcPtyEnv": "./src/rpc/RpcPtyEnv.ts",
     "./rpc/RpcShellEnv": "./src/rpc/RpcShellEnv.ts",
@@ -87,6 +88,7 @@
       "./PublicServiceEnv": "./dist/PublicServiceEnv.mjs",
       "./rpc": "./dist/rpc/index.mjs",
       "./rpc/RpcCommandEnv": "./dist/rpc/RpcCommandEnv.mjs",
+      "./rpc/RpcEnv": "./dist/rpc/RpcEnv.mjs",
       "./rpc/RpcProcessEnv": "./dist/rpc/RpcProcessEnv.mjs",
       "./rpc/RpcPtyEnv": "./dist/rpc/RpcPtyEnv.mjs",
       "./rpc/RpcShellEnv": "./dist/rpc/RpcShellEnv.mjs",
@@ -111,6 +113,7 @@
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@effect/platform-node": "catalog:",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",

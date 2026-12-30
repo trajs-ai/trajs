@@ -465,6 +465,9 @@ importers:
         specifier: 'catalog:'
         version: 4.2.2
     devDependencies:
+      '@effect/platform-node':
+        specifier: 'catalog:'
+        version: 4.2.2(effect@4.2.2)(redis@6.4.0)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
