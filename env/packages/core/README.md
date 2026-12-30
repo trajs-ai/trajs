@@ -98,6 +98,48 @@ Omitting `context` is equivalent to passing `BuildContext.empty`. For example,
 `image.build(Containerfile.make("alpine"))` needs no local files and never
 defaults to the current working directory.
 
+## Sandbox services
+
+`runSandbox` returns a `SandboxId`. Use `Sandbox.require` to select the services
+you need for a role. The resulting function connects to a new or existing ID.
+For example, a preview needs only `PublicServiceEnv`.
+
+```ts
+import { sandboxConnection } from "@distilled.cloud/e2b";
+import { E2BPublicServiceEnv } from "@trajs/env-platform-e2b";
+import { RunSandbox, Sandbox } from "@trajs/env/platform";
+import { getHostUrl, PublicServiceEnv } from "@trajs/env/PublicServiceEnv";
+import { Effect } from "effect";
+
+const Run = RunSandbox.role("Run");
+
+const preview = (id: Sandbox.SandboxId) =>
+  Effect.gen(function* () {
+    const connect = yield* Sandbox.require(Run, PublicServiceEnv);
+    const sandbox = yield* connect(id);
+
+    return yield* getHostUrl(3000).pipe(Effect.setContext(sandbox.services));
+  }).pipe(Effect.scoped);
+
+const e2b = Sandbox.layer(Run, {
+  connect: (id) => sandboxConnection({ sandboxId: id }),
+  services: [Sandbox.service(PublicServiceEnv, E2BPublicServiceEnv.layer)],
+});
+
+const url = preview(Sandbox.SandboxId.make("demo")).pipe(Effect.provide(e2b));
+```
+
+When creating a sandbox, yield `Sandbox.require` before `runSandbox` to check the
+role's registered services before allocating resources. A provider can register
+more services than the caller requests. Only the selected adapters run, sharing
+one connection per call to `connect`. Keep their use inside the connection scope.
+
+Pass several keys to request them together, as in
+`Sandbox.require(Run, CommandEnv, FileSystemEnv)`. The result of connecting is a
+`Sandbox<CommandEnv | FileSystemEnv>`. For a conditional list of keys, the type
+only guarantees services present in every branch. Use `Context.getOption` on
+`sandbox.services` to check for the others.
+
 ## Executing commands
 
 Choose the service that supplies the operations your program uses.
