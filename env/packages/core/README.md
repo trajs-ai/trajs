@@ -138,3 +138,22 @@ Request cancellation with `yield* handle.cancel` and observe the outcome with
 `yield* handle.exit`. Interrupting a wait alone gives no guarantee about the
 remote execution.
 
+## Public service URLs
+
+Resolve the external URL of a service in the current sandbox with a port number
+from 1 to 65535.
+
+```ts
+import { PublicServiceEnv } from "@trajs/env";
+import { Effect } from "effect";
+
+const preview = Effect.gen(function* () {
+  const url = yield* PublicServiceEnv.getHostUrl(3000);
+  return url.href;
+});
+```
+
+The provider can derive the URL or look up an existing route or tunnel. If the
+port needs to be exposed first, the provider returns `PublicServiceError.notExposed(port)`.
+Looking up a URL leaves access settings unchanged. The service may still require
+authentication or be starting up.

@@ -20,4 +20,6 @@ export { Command, ExitStatus } from "#/ProcessTypes.ts";
 
 export * as PtyEnv from "#/PtyEnv.ts";
 
+export * as PublicServiceEnv from "#/PublicServiceEnv.ts";
+
 export * as ShellEnv from "#/ShellEnv.ts";
