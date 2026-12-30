@@ -26,11 +26,9 @@
         "allowedUnstableApis": [
           "effect/Bytes",
           "effect/ByteSize",
-          "effect/FileSystem",
           "effect/Path",
           "effect/PlatformError",
           "effect/process",
-          "effect/rpc",
           "effect/Schema#ByteSize"
         ]
       }

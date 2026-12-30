@@ -16,24 +16,6 @@
     "esModuleInterop": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
-    "skipLibCheck": true,
-    // `effect` states these platform and byte modules as unstable, and this
-    // package is where the host supplies them.
-    "plugins": [
-      {
-        "name": "@effect/language-service",
-        "allowedUnstableApis": [
-          "@effect/platform-node-shared/NodeChildProcessSpawner",
-          "@effect/platform-node/NodeChildProcessSpawner",
-          "@effect/platform-node/NodeFileSystem",
-          "@effect/platform-node/NodePath",
-          "effect/Bytes",
-          "effect/ByteSize",
-          "effect/FileSystem",
-          "effect/PlatformError",
-          "effect/process"
-        ]
-      }
-    ]
+    "skipLibCheck": true
   }
 }

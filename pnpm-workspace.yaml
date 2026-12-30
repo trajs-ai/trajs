@@ -70,6 +70,7 @@ catalog:
   ajv-formats: 3.0.1
   "@alchemy.run/e2b": 2.0.0-beta.88
   alchemy: 2.0.0-beta.88
+  smolmachines: ^1.46.0
 overrides:
   vite@*: "catalog:"
 publicHoistPattern:

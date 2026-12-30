@@ -3,7 +3,6 @@ import { defineConfig } from "vite-plus";
 export default defineConfig({
   pack: {
     unbundle: true,
-    copy: [{ from: "src/internal/wasi-runner.mjs", to: "dist/internal" }],
     dts: {
       generator: "tsgo",
     },

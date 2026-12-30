@@ -10,8 +10,7 @@
     "url": "git+https://github.com/trajs-ai/trajs.git"
   },
   "files": [
-    "dist",
-    "wasm"
+    "dist"
   ],
   "type": "module",
   "imports": {
@@ -42,12 +41,7 @@
     "prepublishOnly": "vp run build"
   },
   "dependencies": {
-    "@trajs/env": "workspace:*",
-    "@typescript/typescript-wasip1-wasm": "catalog:",
-    "effect": "catalog:",
-    "isomorphic-git": "catalog:",
-    "quickjs-wasi": "catalog:",
-    "unbash": "catalog:"
+    "smolmachines": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

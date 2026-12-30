@@ -18,11 +18,6 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./E2BAlchemyBuildImage": "./src/E2BAlchemyBuildImage.ts",
-    "./E2BAlchemyRunSandbox": "./src/E2BAlchemyRunSandbox.ts",
-    "./E2BBuildImage": "./src/E2BBuildImage.ts",
-    "./E2BProcessEnv": "./src/E2BProcessEnv.ts",
-    "./E2BRunSandbox": "./src/E2BRunSandbox.ts",
     "./package.json": "./package.json",
     "./*": "./src/*.ts",
     "./internal/*": null,
@@ -31,11 +26,6 @@
   "publishConfig": {
     "exports": {
       ".": "./dist/index.mjs",
-      "./E2BAlchemyBuildImage": "./dist/E2BAlchemyBuildImage.mjs",
-      "./E2BAlchemyRunSandbox": "./dist/E2BAlchemyRunSandbox.mjs",
-      "./E2BBuildImage": "./dist/E2BBuildImage.mjs",
-      "./E2BProcessEnv": "./dist/E2BProcessEnv.mjs",
-      "./E2BRunSandbox": "./dist/E2BRunSandbox.mjs",
       "./package.json": "./package.json",
       "./*": "./dist/*.mjs",
       "./internal/*": null,

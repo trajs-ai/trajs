@@ -16,13 +16,6 @@
     "esModuleInterop": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
-    "skipLibCheck": true,
-    // `effect` marks `Bytes` and `ByteSize` unstable, and the object bytes are built on them.
-    "plugins": [
-      {
-        "name": "@effect/language-service",
-        "allowedUnstableApis": ["effect/Bytes", "effect/ByteSize"]
-      }
-    ]
+    "skipLibCheck": true
   }
 }
