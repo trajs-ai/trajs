@@ -29,6 +29,7 @@
           "effect/Path",
           "effect/PlatformError",
           "effect/process",
+          "effect/rpc",
           "effect/Schema#ByteSize"
         ]
       }
