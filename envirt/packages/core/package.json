@@ -43,7 +43,6 @@
   "dependencies": {
     "@trajs/env": "workspace:*",
     "effect": "catalog:",
-    "smolmachines": "catalog:",
     "unbash": "catalog:"
   },
   "devDependencies": {

@@ -180,6 +180,44 @@ Request cancellation with `yield* handle.cancel` and observe the outcome with
 `yield* handle.exit`. Interrupting a wait alone gives no guarantee about the
 remote execution.
 
+## Opening files
+
+Use `FileSystemEnv` for operations by path. Use `FileEnv.open` to read and
+write ranges of one file. The provider releases the file when the scope ends.
+
+```ts
+import { FileEnv } from "@trajs/env";
+import { Effect } from "effect";
+
+const readHeader = Effect.gen(function* () {
+  const file = yield* FileEnv.open("data.bin");
+  return yield* file.readAlloc(16, { position: 0 });
+}).pipe(Effect.scoped);
+
+const append = (data: Uint8Array) =>
+  Effect.gen(function* () {
+    const file = yield* FileEnv.open("data.bin", { access: "update" });
+    yield* file.write(data, { position: "end" });
+  }).pipe(Effect.scoped);
+```
+
+| `access`         | Existing file             | Missing file         |
+| ---------------- | ------------------------- | -------------------- |
+| `read` (default) | Open for reading          | `FileSystemNotFound` |
+| `update`         | Preserve contents         | `FileSystemNotFound` |
+| `create`         | `FileSystemAlreadyExists` | Create an empty file |
+| `replace`        | Clear contents on open    | Create an empty file |
+
+All operations use `FileSystemError`. Only `read` forbids writes and
+truncation, which fail with `FileSystemPermissionDenied`.
+
+A `File` is a `Bytes` source. Each read starts at the requested byte position
+or at zero. Use `file.stream({ offset, bytesToRead })` for a range or
+`BytesCursor.make(file)` from `@trajs/bytes` for sequential reads.
+`write` writes the entire buffer at an absolute byte position or at the
+current end of the file. It gives no atomicity guarantee across writers.
+`truncate(length)` sets the file length in bytes.
+
 ## Public service URLs
 
 Resolve the external URL of a service in the current sandbox with a port number
