@@ -41,15 +41,11 @@
     "prepublishOnly": "vp run build"
   },
   "dependencies": {
-    "@effect/platform-node": "catalog:",
-    "@trajs/env": "workspace:*",
     "@trajs/envirt": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "@webpodjs/tool-busybox": "catalog:",
-    "@webpodjs/tool-coreutils": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"

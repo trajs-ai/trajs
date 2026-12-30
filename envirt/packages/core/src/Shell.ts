@@ -1,8 +1,9 @@
-import { ProcessError, ShellEnv } from "@trajs/env";
+import { type ProcessError, ShellEnv } from "@trajs/env";
 import { Effect, Layer, Option } from "effect";
 import { parse, type PipelineNode, type Word, type WordPart } from "unbash";
 
 import type * as Command from "#/Command.ts";
+import * as Registry from "#/internal/registry.ts";
 
 const isLiteralPart = (part: WordPart): boolean =>
   part.type === "Literal" ||
@@ -13,7 +14,7 @@ const isLiteralPart = (part: WordPart): boolean =>
 const isLiteral = (word: Word): boolean =>
   !/^(?:\w+=)?~/.test(word.text) && (word.parts?.every(isLiteralPart) ?? true);
 
-const matchScript = <R>(script: string, registry: ReadonlyMap<string, Command.Command<R>>) => {
+const matchScript = (script: string, registry: Registry.Registry) => {
   const { commands, errors } = parse(script);
   const [statement] = commands;
 
@@ -40,21 +41,21 @@ const matchScript = <R>(script: string, registry: ReadonlyMap<string, Command.Co
   return matchCommand(next, registry, directory);
 };
 
-const matchCommand = <R>(
+const matchCommand = (
   command: PipelineNode,
-  registry: ReadonlyMap<string, Command.Command<R>>,
+  registry: Registry.Registry,
   directory?: string,
 ): Option.Option<{
-  readonly command: Command.Command<R>;
+  readonly run: Command.Command["run"];
   readonly invocation: Command.Invocation;
 }> => {
   if (command.type !== "Command" || !command.name || command.prefix.length > 0) {
     return Option.none();
   }
 
-  const registered = registry.get(command.name.text);
+  const run = registry.get(command.name.text);
 
-  if (registered === undefined) return Option.none();
+  if (run === undefined) return Option.none();
 
   const args: Array<string> = [];
   let stdin: string | undefined;
@@ -81,7 +82,7 @@ const matchCommand = <R>(
   }
 
   return Option.some({
-    command: registered,
+    run,
     invocation: { args, stdin: stdin ?? "", directory },
   });
 };
@@ -91,21 +92,7 @@ const make = Effect.fnUntraced(function* <R>(commands: ReadonlyArray<Command.Com
 
   if (commands.length === 0) return host;
 
-  const registry = new Map<string, Command.Command<R>>();
-
-  for (const command of commands) {
-    if (!/^\w[\w.+-]*$/.test(command.name)) {
-      return yield* ProcessError.failed(command.name, "Invalid virtual command name");
-    }
-
-    if (registry.has(command.name)) {
-      return yield* ProcessError.failed(command.name, "Duplicate virtual command");
-    }
-
-    registry.set(command.name, command);
-  }
-
-  const context = yield* Effect.context<R>();
+  const registry = yield* Registry.make(commands);
 
   return {
     run: (request) =>
@@ -113,8 +100,7 @@ const make = Effect.fnUntraced(function* <R>(commands: ReadonlyArray<Command.Com
         matchScript(request.script, registry).pipe(
           Option.match({
             onNone: () => host.run(request),
-            onSome: ({ command, invocation }) =>
-              command.run(invocation).pipe(Effect.provideContext(context)),
+            onSome: ({ run, invocation }) => run(invocation),
           }),
         ),
       ),

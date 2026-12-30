@@ -41,8 +41,6 @@
     "prepublishOnly": "vp run build"
   },
   "dependencies": {
-    "@effect/platform-bun": "catalog:",
-    "@trajs/env": "workspace:*",
     "@trajs/envirt": "workspace:*",
     "effect": "catalog:"
   },

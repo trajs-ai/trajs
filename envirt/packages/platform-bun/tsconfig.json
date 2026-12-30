@@ -17,18 +17,6 @@
     "esModuleInterop": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
-    "skipLibCheck": true,
-    "plugins": [
-      {
-        "name": "@effect/language-service",
-        "allowedUnstableApis": [
-          "@effect/platform-bun/BunFileSystem",
-          "@effect/platform-bun/BunPath",
-          "effect/FileSystem",
-          "effect/PlatformError",
-          "effect/Stdio"
-        ]
-      }
-    ]
+    "skipLibCheck": true
   }
 }
