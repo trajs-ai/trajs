@@ -27,13 +27,16 @@
           "@effect/platform-node-shared/NodeSocketServer",
           "effect/Bytes",
           "effect/ByteSize",
+          "effect/FileSystem",
           "effect/net/NetAddress",
           "effect/Path",
+          "effect/PathFilter#Input",
           "effect/PlatformError",
           "effect/process",
           "effect/rpc",
           "effect/socket",
-          "effect/Schema#ByteSize"
+          "effect/Schema#ByteSize",
+          "effect/Stdio#Stdio"
         ]
       }
     ]
