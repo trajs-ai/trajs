@@ -2,6 +2,12 @@ export { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 export * as CommandEnv from "#/CommandEnv.ts";
 
+export * as FileSystemEnv from "#/FileSystemEnv.ts";
+
+export { FileSystemError } from "#/FileSystemEnv.ts";
+
+export * as FileSystemWatchEnv from "#/FileSystemWatchEnv.ts";
+
 export * as ObjectStorageEnv from "#/ObjectStorageEnv.ts";
 
 export * as ObjectStorageWriteEnv from "#/ObjectStorageWriteEnv.ts";

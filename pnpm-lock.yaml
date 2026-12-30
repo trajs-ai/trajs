@@ -318,6 +318,9 @@ catalogs:
     typescript:
       specifier: ^7.1.2
       version: 7.1.2
+    unbash:
+      specifier: ^6.0.6
+      version: 6.0.6
     unocss:
       specifier: ^66.15.0
       version: 66.15.0
@@ -716,9 +719,18 @@ importers:
 
   envirt/packages/core:
     dependencies:
+      '@trajs/env':
+        specifier: workspace:*
+        version: link:../../../env/packages/core
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.2
       smolmachines:
         specifier: 'catalog:'
         version: 1.46.0
+      unbash:
+        specifier: 'catalog:'
+        version: 6.0.6
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -5744,6 +5756,10 @@ packages:
   ultrahtml@1.7.0:
     resolution: {integrity: sha512-2xRd0VHoAQE4M+vF/DvFFB7pUV0ZxTW1TLi7lHQWnF/Sb5TPeEUV/l+hxcNnGO00ZXGnR0voCMmYRKQf+rvJ2g==}
 
+  unbash@6.0.6:
+    resolution: {integrity: sha512-1PnNuUgmJofwJNBuwpzV2EbopxyF+Y2lx25oQQ/PnVHGXLrWKUOQKrZXK7es5eg1vPjprbpu7NBDSegtfryHdw==}
+    engines: {node: '>=14'}
+
   unconfig-core@7.5.0:
     resolution: {integrity: sha512-Su3FauozOGP44ZmKdHy2oE6LPjk51M/TRRjHv2HNCWiDvfvCoxC2lno6jevMA91MYAdCdwP05QnWdWpSbncX/w==}
 
@@ -10106,6 +10122,8 @@ snapshots:
   ufo@1.6.4: {}
 
   ultrahtml@1.7.0: {}
+
+  unbash@6.0.6: {}
 
   unconfig-core@7.5.0:
     dependencies:
