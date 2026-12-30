@@ -1,11 +1,9 @@
+import { type SessionExtension, SessionExtensionKit, type Trajectory } from "@trajs/core";
 import type { VersionedSchema } from "@trajs/utils";
 import { Context, Effect, Effectable } from "effect";
 
 import type { PluginError } from "#/PluginError.ts";
-import type * as SessionExtension from "#/SessionExtension.ts";
-import * as SessionExtensionKit from "#/SessionExtensionKit.ts";
 import type * as SessionPlugin from "#/SessionPlugin.ts";
-import type * as Trajectory from "#/Trajectory.ts";
 
 type DataOf<Schema> = Schema extends VersionedSchema.Any ? Schema["Type"] : never;
 

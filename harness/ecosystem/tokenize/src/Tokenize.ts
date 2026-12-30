@@ -1,4 +1,5 @@
-import { MetricExtension, MetricExtensionKit, MetricPlugin } from "@trajs/core";
+import { MetricExtension, MetricExtensionKit } from "@trajs/core";
+import { MetricPlugin } from "@trajs/harness";
 import { VersionedSchema } from "@trajs/utils";
 import { Effect, Predicate, Schema, Stream } from "effect";
 import { AiError, Tokenizer } from "effect/ai";

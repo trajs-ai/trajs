@@ -1,7 +1,6 @@
+import type { TrajectoryError } from "@trajs/core";
 import { Data, Formatter } from "effect";
 import type { AiError } from "effect/ai";
-
-import type { TrajectoryError } from "#/TrajectoryError.ts";
 
 export class PluginFailed extends Data.TaggedError("PluginFailed")<{
   readonly cause: unknown;

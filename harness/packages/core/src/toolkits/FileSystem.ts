@@ -1,8 +1,10 @@
-import { ToolExtension, ToolExtensionKit, Toolkit, ToolPlugin } from "@trajs/core";
+import { ToolExtension, ToolExtensionKit, Toolkit } from "@trajs/core";
 import { type FileSystemError, FileSystemEnv } from "@trajs/env";
 import { VersionedSchema } from "@trajs/utils";
 import { Effect, Layer, Schema, SchemaGetter, Stream } from "effect";
 import { McpServer } from "effect/ai";
+
+import * as ToolPlugin from "#/ToolPlugin.ts";
 
 const packageName = "@trajs/harness";
 

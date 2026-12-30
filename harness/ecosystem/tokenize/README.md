@@ -5,7 +5,8 @@ The metric attaches to that part’s UUID. An event applies its patch before it 
 input, so removing messages can reduce the count. Existing metrics are skipped.
 
 ```ts
-import { MetricPluginKit, type Trajectory } from "@trajs/core";
+import type { Trajectory } from "@trajs/core";
+import { MetricPluginKit } from "@trajs/harness";
 import { Tokenize, Tokenizer } from "@trajs/tokenize";
 import { Console, Effect, Layer, Stream } from "effect";
 

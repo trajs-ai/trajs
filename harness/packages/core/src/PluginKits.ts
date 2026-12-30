@@ -1,5 +1,6 @@
+import { ExtensionKits } from "@trajs/core";
+
 import * as EventPluginKit from "#/EventPluginKit.ts";
-import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as MetricPluginKit from "#/MetricPluginKit.ts";
 import * as ResponsePluginKit from "#/ResponsePluginKit.ts";
 import * as SessionPluginKit from "#/SessionPluginKit.ts";

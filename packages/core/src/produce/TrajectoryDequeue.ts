@@ -2,8 +2,6 @@ import { type Cause, Effect, Predicate, Queue, Scope, Semaphore, Stream } from "
 
 import * as ExtensionKits from "#/ExtensionKits.ts";
 import * as Attach from "#/internal/attach.ts";
-import type * as MetricPlugin from "#/MetricPlugin.ts";
-import * as Session from "#/Session.ts";
 import * as SessionExtension from "#/SessionExtension.ts";
 import * as StreamingTrajectory from "#/StreamingTrajectory.ts";
 import * as Trajectory from "#/Trajectory.ts";
@@ -154,46 +152,3 @@ export const make = <Extkits extends ExtensionKits.Any>(
 
     return Object.assign(dequeue, { forkSession, forkFromPart, end });
   });
-
-export const produceMetrics =
-  <Plugin extends MetricPlugin.Any>(plugin: Plugin) =>
-  <Extkits extends ExtensionKits.Any>(
-    stream: TrajectoryDequeue<Extkits>,
-  ): Effect.Effect<
-    TrajectoryDequeue<Extkits, MetricPlugin.MetricError>,
-    MetricPlugin.MetricError,
-    MetricPlugin.RequirementOf<Plugin> | Scope.Scope
-  > => {
-    const metricPart = Session.MetricPart<Plugin["produce"]>({ metric: plugin.produce });
-
-    return Effect.gen(function* () {
-      const producer = yield* plugin;
-
-      const [trajectory, input] = yield* Stream.fromQueue(stream).pipe(
-        Stream.broadcastN({ n: 2, capacity: 16 }),
-      );
-
-      const metrics = input.pipe(
-        StreamingTrajectory.fold,
-        Trajectory.castKits(ExtensionKits.empty),
-        producer,
-        Stream.map((metric) =>
-          metricPart.make({ extTag: metric._tag, metric, attach: metric.attach }),
-        ),
-      );
-
-      const output: StreamingTrajectory.StreamingTrajectory<
-        Extkits,
-        MetricPlugin.MetricError,
-        MetricPlugin.DependenciesOf<Plugin>
-      > = trajectory.pipe(Stream.merge(metrics));
-
-      const dequeue = yield* Stream.toQueue(output, { capacity: "unbounded" });
-
-      return Object.assign(dequeue, {
-        forkSession: stream.forkSession,
-        forkFromPart: stream.forkFromPart,
-        end: stream.end,
-      });
-    });
-  };

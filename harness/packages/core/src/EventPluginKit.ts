@@ -1,12 +1,8 @@
+import { EventExtensionKit, Prompt, Session, SessionFile, type EventExtension } from "@trajs/core";
 import { Context, Effect, Effectable, Option } from "effect";
 
-import type * as EventExtension from "#/EventExtension.ts";
-import * as EventExtensionKit from "#/EventExtensionKit.ts";
 import type * as EventPlugin from "#/EventPlugin.ts";
 import type { PluginError } from "#/PluginError.ts";
-import * as Prompt from "#/Prompt.ts";
-import * as Session from "#/Session.ts";
-import * as SessionFile from "#/SessionFile.ts";
 
 type EventResult = Readonly<{
   events: ReadonlyArray<EventExtensionKit.AnyEvents>;

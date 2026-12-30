@@ -1,10 +1,9 @@
+import type { SessionExtension, Trajectory } from "@trajs/core";
 import type { VersionedSchema } from "@trajs/utils";
 import { Context, Effect, Effectable, Layer } from "effect";
 
 import type { Dependencies, DependencyServices } from "#/internal/service.ts";
 import type { PluginError } from "#/PluginError.ts";
-import type * as SessionExtension from "#/SessionExtension.ts";
-import type * as Trajectory from "#/Trajectory.ts";
 
 export const SessionPluginTypeId = "~trajs/core/SessionPlugin";
 

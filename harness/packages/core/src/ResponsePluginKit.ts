@@ -1,12 +1,14 @@
+import {
+  type ResponseExtension,
+  ResponseExtensionKit,
+  type Session,
+  type Trajectory,
+} from "@trajs/core";
 import type { VersionedSchema } from "@trajs/utils";
 import { Context, Effect, Effectable } from "effect";
 
 import type { PluginError } from "#/PluginError.ts";
-import type * as ResponseExtension from "#/ResponseExtension.ts";
-import * as ResponseExtensionKit from "#/ResponseExtensionKit.ts";
 import type * as ResponsePlugin from "#/ResponsePlugin.ts";
-import type * as Session from "#/Session.ts";
-import type * as Trajectory from "#/Trajectory.ts";
 
 type DataOf<Schema> = Schema extends VersionedSchema.Any ? Schema["Type"] : never;
 

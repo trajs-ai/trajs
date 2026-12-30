@@ -1,10 +1,6 @@
 import {
   Cache,
-  type EventPluginKit,
   ExtensionKits,
-  type MetricPluginKit,
-  type PluginError,
-  PluginKits,
   ProduceError,
   Prompt,
   ResponseExtension,
@@ -15,12 +11,16 @@ import {
   type TrajectoryFile,
   TrajectoryError,
   TrajectoryStore,
-  type ToolPluginKit,
 } from "@trajs/core";
 import { Effect, Effectable, Schema, Stream } from "effect";
 import type { KeyValueStore } from "effect/persistence";
 
+import type * as EventPluginKit from "#/EventPluginKit.ts";
+import type * as MetricPluginKit from "#/MetricPluginKit.ts";
 import * as ModelRegistry from "#/ModelRegistry.ts";
+import type { PluginError } from "#/PluginError.ts";
+import * as PluginKits from "#/PluginKits.ts";
+import type * as ToolPluginKit from "#/ToolPluginKit.ts";
 
 export class HarnessMetadata extends Schema.Class<
   HarnessMetadata,

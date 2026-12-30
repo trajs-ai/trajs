@@ -1,10 +1,9 @@
+import { ToolExtensionKit, Toolkit } from "@trajs/core";
 import { Effect, Effectable } from "effect";
 import { AiError } from "effect/ai";
 
 import type { Dependencies, DependencyServices } from "#/internal/service.ts";
 import type { PluginError } from "#/PluginError.ts";
-import * as ToolExtensionKit from "#/ToolExtensionKit.ts";
-import * as Toolkit from "#/Toolkit.ts";
 import type * as ToolPlugin from "#/ToolPlugin.ts";
 
 type PluginTools<Plugin extends ToolPlugin.Any> =

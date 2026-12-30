@@ -1,11 +1,9 @@
+import type { ResponseExtension, Session, Trajectory } from "@trajs/core";
 import type { VersionedSchema } from "@trajs/utils";
 import { Context, Effect, Effectable, Layer } from "effect";
 
 import type { Dependencies, DependencyServices } from "#/internal/service.ts";
 import type { PluginError } from "#/PluginError.ts";
-import type * as ResponseExtension from "#/ResponseExtension.ts";
-import type * as Session from "#/Session.ts";
-import type * as Trajectory from "#/Trajectory.ts";
 
 export const ResponsePluginTypeId = "~trajs/core/ResponsePlugin";
 
