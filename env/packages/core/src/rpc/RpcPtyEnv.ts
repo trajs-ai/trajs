@@ -1,10 +1,12 @@
-import { Context, Effect, Layer, Match, Schema, Sink, Stream } from "effect";
+import { Context, Effect, Layer, Match, Schema } from "effect";
 import { Rpc, RpcClient, RpcGroup } from "effect/rpc";
 import type { RpcClientError } from "effect/rpc/RpcClientError";
+import type { Socket } from "effect/socket";
 
 import * as Handles from "#/internal/rpc/handles.ts";
 import { Command as ProcessCommand, ExitStatus } from "#/ProcessTypes.ts";
 import { PtyEnv, PtyError, type PtyHandle } from "#/PtyEnv.ts";
+import * as RpcSocket from "#/rpc/RpcSocket.ts";
 
 const Size = Schema.Struct({
   columns: Schema.Finite,
@@ -17,36 +19,43 @@ const Command = Schema.Struct({
 });
 
 export const ptyRpc = RpcGroup.make(
-  Rpc.make("open", { payload: { command: Command }, success: Handles.Id, error: PtyError }),
-  Rpc.make("output", {
-    payload: Handles.Id,
-    success: Schema.Uint8Array,
-    error: PtyError,
-    stream: true,
-  }),
-  Rpc.make("input", {
-    payload: { id: Schema.String, data: Schema.Uint8Array },
+  Rpc.make("open", {
+    payload: { command: Command, ticket: RpcSocket.Ticket },
+    success: Handles.Id,
     error: PtyError,
   }),
-  Rpc.make("resize", { payload: { id: Schema.String, size: Size }, error: PtyError }),
+  Rpc.make("resize", { payload: { ...Handles.Id.fields, size: Size }, error: PtyError }),
   Rpc.make("exit", { payload: Handles.Id, success: ExitStatus, error: PtyError }),
   Rpc.make("cancel", { payload: Handles.Id, error: PtyError }),
   Rpc.make("close", { payload: Handles.Id, error: PtyError }),
 );
 
+const errorOf =
+  (program: string) =>
+  (error: PtyError | RpcClientError | Socket.SocketError): PtyError =>
+    Match.value(error).pipe(
+      Match.tag("RpcClientError", "SocketError", (failure) =>
+        PtyError.unavailable(program, failure),
+      ),
+      Match.orElse((error) => error),
+    );
+
 export const { handlerLayer, serverLayer } = Handles.make<PtyHandle, PtyError>((id) =>
   PtyError.failed(id, "No such terminal"),
-)(ptyRpc, PtyEnv, (host, handles) => ({
-  open: ({ command }, { client }) => handles.open(client, host.open(command)),
-  output: ({ id }, { client }) =>
-    handles.get(client, id).pipe(
-      Effect.map((terminal) => terminal.output),
-      Stream.unwrap,
+)(ptyRpc, PtyEnv, (host, handles, sockets) => ({
+  open: ({ command, ticket }, { client }) =>
+    handles.open(
+      client,
+      Effect.fnUntraced(function* (onDisconnect) {
+        const failed = errorOf(command.program);
+        const socket = yield* sockets.claim(ticket, onDisconnect).pipe(Effect.mapError(failed));
+        const terminal = yield* host.open(command);
+
+        yield* socket.pty(terminal).pipe(Effect.mapError(failed));
+
+        return terminal;
+      }),
     ),
-  input: ({ id, data }, { client }) =>
-    handles
-      .get(client, id)
-      .pipe(Effect.flatMap((terminal) => Stream.run(Stream.make(data), terminal.input))),
   resize: ({ id, size }, { client }) =>
     handles.get(client, id).pipe(Effect.flatMap((terminal) => terminal.resize(size))),
   exit: ({ id }, { client }) =>
@@ -67,34 +76,31 @@ export const clientLayer: Layer.Layer<Client, never, RpcClient.Protocol> = Layer
   RpcClient.make(ptyRpc),
 );
 
-const errorOf =
-  (program: string) =>
-  (error: PtyError | RpcClientError): PtyError =>
-    Match.value(error).pipe(
-      Match.tag("RpcClientError", (failure) => PtyError.unavailable(program, failure)),
-      Match.orElse((error) => error),
-    );
-
-export const layer: Layer.Layer<PtyEnv, never, Client> = Layer.effect(
+export const layer: Layer.Layer<PtyEnv, never, Client | RpcSocket.Client> = Layer.effect(
   PtyEnv,
-  Client.useSync((client) => ({
-    open: Effect.fnUntraced(function* (command) {
-      const failed = errorOf(command.program);
+  Effect.gen(function* () {
+    const client = yield* Client;
+    const sockets = yield* RpcSocket.Client;
 
-      const { id } = yield* Effect.acquireRelease(
-        client.open({ command }).pipe(Effect.mapError(failed)),
-        ({ id }) => client.close({ id }).pipe(Effect.ignore),
-      );
+    return {
+      open: Effect.fnUntraced(function* (command) {
+        const failed = errorOf(command.program);
 
-      return {
-        output: client.output({ id }).pipe(Stream.mapError(failed)),
-        input: Sink.forEach((data: Uint8Array) =>
-          client.input({ id, data }).pipe(Effect.mapError(failed)),
-        ),
-        resize: (size) => client.resize({ id, size }).pipe(Effect.mapError(failed)),
-        exit: client.exit({ id }).pipe(Effect.mapError(failed)),
-        cancel: client.cancel({ id }).pipe(Effect.mapError(failed)),
-      };
-    }),
-  })),
+        const { ticket, input, output } = yield* sockets.pty.pipe(Effect.mapError(failed));
+
+        const { id } = yield* Effect.acquireRelease(
+          client.open({ command, ticket }).pipe(Effect.mapError(failed)),
+          ({ id }) => client.close({ id }).pipe(Effect.ignore),
+        );
+
+        return {
+          input,
+          output,
+          resize: (size) => client.resize({ id, size }).pipe(Effect.mapError(failed)),
+          exit: client.exit({ id }).pipe(Effect.mapError(failed)),
+          cancel: client.cancel({ id }).pipe(Effect.mapError(failed)),
+        };
+      }),
+    };
+  }),
 );

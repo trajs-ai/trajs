@@ -3,8 +3,11 @@ import { createServer } from "node:http";
 import { NodeHttpServer } from "@effect/platform-node";
 import { layer as nodeCommand } from "@trajs/env-platform-node/NodeCommandEnv";
 import { layer as nodeProcess } from "@trajs/env-platform-node/NodeProcessEnv";
+import { layer as nodePty } from "@trajs/env-platform-node/NodePtyEnv";
 import { serverLayer as runServer } from "@trajs/env/rpc/RpcCommandEnv";
 import { serverLayer as processServer } from "@trajs/env/rpc/RpcProcessEnv";
+import { serverLayer as ptyServer } from "@trajs/env/rpc/RpcPtyEnv";
+import * as RpcSocket from "@trajs/env/rpc/RpcSocket";
 import { Effect, Layer, Option } from "effect";
 import { Command, Flag } from "effect/cli";
 import { serve, type HttpRouter, type PathInput } from "effect/http/HttpRouter";
@@ -15,6 +18,7 @@ import * as RpcConfig from "#/RpcConfig.ts";
 
 const paths = {
   process: "/process",
+  pty: "/pty",
   run: "/run",
 } as const;
 
@@ -58,12 +62,13 @@ export const command: Command.Command<
 
     const app = Layer.mergeAll(
       endpoint(processServer, paths.process),
+      endpoint(ptyServer, paths.pty),
       endpoint(runServer, paths.run),
     );
 
     return yield* serve(app).pipe(
       Layer.provide(NodeHttpServer.layer(() => createServer(), addressOf(settings, flags))),
-      Layer.provide(Layer.mergeAll(nodeProcess, nodeCommand)),
+      Layer.provide(Layer.mergeAll(nodeProcess, nodePty, nodeCommand, RpcSocket.serverLayer)),
       Layer.launch,
     );
   }),

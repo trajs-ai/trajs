@@ -1,7 +1,9 @@
 import { type Context, Effect, Exit, Layer, Schema, Scope } from "effect";
 import { type Rpc, type RpcGroup, RpcServer } from "effect/rpc";
 
-export const Id = Schema.Struct({ id: Schema.String });
+import * as RpcSocket from "#/rpc/RpcSocket.ts";
+
+export const Id = Schema.Struct({ id: Schema.String.check(Schema.isUUID(4)) });
 
 const makeHandles = <A, E>(missing: (id: string) => E) =>
   Effect.gen(function* () {
@@ -12,18 +14,18 @@ const makeHandles = <A, E>(missing: (id: string) => E) =>
       { client: Rpc.ServerClient; scope: Scope.Closeable; handle: A }
     >();
 
-    let next = 0;
-
-    const open = (client: Rpc.ServerClient, acquire: Effect.Effect<A, E, Scope.Scope>) =>
+    const open = (
+      client: Rpc.ServerClient,
+      acquire: (onDisconnect: Effect.Effect<void>) => Effect.Effect<A, E, Scope.Scope>,
+    ) =>
       Effect.uninterruptibleMask((restore) =>
         Effect.gen(function* () {
+          const id = crypto.randomUUID();
           const scope = yield* Scope.fork(owner);
 
-          const handle = yield* restore(acquire.pipe(Scope.provide(scope))).pipe(
-            Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause))),
-          );
-
-          const id = String(next++);
+          const handle = yield* restore(
+            acquire(Scope.close(scope, Exit.void)).pipe(Scope.provide(scope)),
+          ).pipe(Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause))));
 
           handles.set(id, { client, scope, handle });
           yield* Scope.addFinalizer(
@@ -65,12 +67,17 @@ export const make =
   <Rpcs extends Rpc.Any, Host, Handlers extends RpcGroup.HandlersFrom<Rpcs>>(
     group: RpcGroup.RpcGroup<Rpcs>,
     service: Context.Key<Host, Host>,
-    build: (host: Host, handles: Effect.Success<ReturnType<typeof makeHandles<A, E>>>) => Handlers,
+    build: (
+      host: Host,
+      handles: Effect.Success<ReturnType<typeof makeHandles<A, E>>>,
+      sockets: RpcSocket.Server,
+    ) => Handlers,
   ) => {
     const layers = Effect.gen(function* () {
       const host = yield* service;
+      const sockets = yield* RpcSocket.Server;
       const handles = yield* makeHandles<A, E>(missing);
-      const handlers = group.toLayer(build(host, handles));
+      const handlers = group.toLayer(build(host, handles, sockets));
 
       const server = RpcServer.layer(group, { onDisconnect: handles.disconnect }).pipe(
         Layer.provide(handlers),

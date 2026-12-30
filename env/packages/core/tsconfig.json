@@ -30,6 +30,7 @@
           "effect/PlatformError",
           "effect/process",
           "effect/rpc",
+          "effect/socket",
           "effect/Schema#ByteSize"
         ]
       }
