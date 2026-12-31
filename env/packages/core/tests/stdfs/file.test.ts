@@ -33,8 +33,46 @@ test("each open has its own cursor and still addresses the same file after renam
     expect(yield* first.seek(0n, "current")).toBe(4n);
 
     yield* first.truncate(1);
+    expect(yield* first.seek(0n, "current")).toBe(1n);
     expect((yield* second.stat).size).toBe(1n);
     expect(yield* host.readFileString(path)).toBe("replacement");
+  }).pipe(Effect.scoped, Effect.runPromise));
+
+test("append writes go to EOF without moving the read cursor", () =>
+  Effect.gen(function* () {
+    const { host, root } = yield* sandbox;
+    const path = join(root, "data");
+    yield* host.writeFile(path, Uint8Array.of(1, 2, 3));
+    const fs = yield* client(host);
+    const handle = yield* fs.open(path, { flag: "a+" });
+    yield* handle.seek(1n, "start");
+    expect(yield* handle.write(Uint8Array.of(4))).toBe(1);
+    yield* handle.writeAll(Uint8Array.of(5, 6));
+    expect(yield* handle.seek(0n, "current")).toBe(1n);
+    expect([...Option.getOrThrow(yield* handle.readAlloc(1))]).toEqual([2]);
+    expect([...(yield* host.readFile(path))]).toEqual([1, 2, 3, 4, 5, 6]);
+  }).pipe(Effect.scoped, Effect.runPromise));
+
+test("a short read returns immediately and the next read can still produce data", () =>
+  Effect.gen(function* () {
+    const { host, root } = yield* sandbox;
+    const path = join(root, "data");
+    yield* host.writeFile(path, Uint8Array.of(1, 2, 3));
+    const source = yield* host.open(path);
+
+    const target = file({
+      read: (buffer, options) => source.read(buffer.subarray(0, 1), options),
+      readAlloc: (size, options) => source.readAlloc(Math.min(1, size), options),
+    });
+
+    const fs = yield* client(FileSystem.makeNoop({ open: () => Effect.succeed(target) }));
+    const handle = yield* fs.open("data");
+    const buffer = new Uint8Array(3).fill(42);
+    expect(yield* handle.read(buffer)).toBe(1);
+    expect(buffer).toEqual(Uint8Array.of(1, 42, 42));
+    expect([...Option.getOrThrow(yield* handle.readAlloc(3))]).toEqual([2]);
+    expect([...Option.getOrThrow(yield* handle.readAlloc(3))]).toEqual([3]);
+    expect(yield* handle.readAlloc(3)).toEqual(Option.none());
   }).pipe(Effect.scoped, Effect.runPromise));
 
 test("a rejected seek preserves the cursor and returns the host's BadArgument", () =>
@@ -88,47 +126,68 @@ test("zero progress after a partial write fails writeAll without retrying", () =
     expect(write).toHaveBeenCalledTimes(2);
   }).pipe(Effect.scoped, Effect.runPromise));
 
-test("a second cursor operation cannot split a logical write across short writes", () =>
-  Effect.gen(function* () {
-    const started = yield* Deferred.make<void>();
-    const resume = yield* Deferred.make<void>();
-    const order: Array<number> = [];
+test.for([
+  ["write", 4],
+  ["truncate", "truncate"],
+  ["seek", "seek"],
+  ["read", "read"],
+  ["readAlloc", "read"],
+] as const)(
+  "%s waits for the entire writeAll while another open of the same file can proceed",
+  ([operation, expected]) =>
+    Effect.gen(function* () {
+      const started = yield* Deferred.make<void>();
+      const resume = yield* Deferred.make<void>();
+      const order: Array<number | string> = [];
+      const read = Effect.sync(() => order.push("read"));
 
-    const target = file({
-      write: Effect.fnUntraced(function* (data) {
-        order.push(data[0]);
+      const target = file({
+        write: Effect.fnUntraced(function* (data) {
+          order.push(data[0]);
 
-        if (order.length === 1) {
-          yield* Deferred.succeed(started, undefined);
-          yield* Deferred.await(resume);
-        }
+          if (order.length === 1) {
+            yield* Deferred.succeed(started, undefined);
+            yield* Deferred.await(resume);
+          }
 
-        return 1;
-      }),
-    });
+          return 1;
+        }),
+        truncate: () => Effect.sync(() => order.push("truncate")).pipe(Effect.asVoid),
+        seek: (offset) => Effect.sync(() => order.push("seek")).pipe(Effect.as(offset)),
+        read: () => read.pipe(Effect.as(0)),
+        readAlloc: () => read.pipe(Effect.as(Option.none())),
+      });
 
-    const fs = yield* client(
-      FileSystem.makeNoop({
-        open: () => Effect.succeed(target),
-        realPath: () => Effect.succeed("/other"),
-      }),
-    );
+      const sibling = file({ seek: (offset) => Effect.succeed(offset) });
 
-    const handle = yield* fs.open("data", { flag: "w" });
-    const first = yield* handle.writeAll(Uint8Array.of(1, 2, 3)).pipe(Effect.forkScoped);
-    yield* Deferred.await(started);
+      const open = vi
+        .fn<FileSystem.FileSystem["open"]>()
+        .mockReturnValueOnce(Effect.succeed(target))
+        .mockReturnValueOnce(Effect.succeed(sibling));
 
-    const second = yield* handle
-      .write(Uint8Array.of(4))
-      .pipe(Effect.forkScoped({ startImmediately: true }));
+      const fs = yield* client(FileSystem.makeNoop({ open }));
+      const handle = yield* fs.open("data", { flag: "r+" });
+      const other = yield* fs.open("data", { flag: "r+" });
+      const first = yield* handle.writeAll(Uint8Array.of(1, 2, 3)).pipe(Effect.forkScoped);
+      yield* Deferred.await(started);
 
-    expect(yield* fs.realPath("other")).toBe("/other");
-    expect(order).toEqual([1]);
-    yield* Deferred.succeed(resume, undefined);
-    yield* Fiber.join(first);
-    expect(yield* Fiber.join(second)).toBe(1);
-    expect(order).toEqual([1, 2, 3, 4]);
-  }).pipe(Effect.scoped, Effect.runPromise));
+      const pending = {
+        write: handle.write(Uint8Array.of(4)).pipe(Effect.map((count) => expect(count).toBe(1))),
+        truncate: handle.truncate(0),
+        seek: handle.seek(0n, "start").pipe(Effect.asVoid),
+        read: handle.read(new Uint8Array(1)).pipe(Effect.asVoid),
+        readAlloc: handle.readAlloc(1).pipe(Effect.asVoid),
+      };
+
+      const second = yield* pending[operation].pipe(Effect.forkScoped({ startImmediately: true }));
+      expect(yield* other.seek(7n, "start")).toBe(7n);
+      expect(order).toEqual([1]);
+      yield* Deferred.succeed(resume, undefined);
+      yield* Fiber.join(first);
+      yield* Fiber.join(second);
+      expect(order).toEqual([1, 2, 3, expected]);
+    }).pipe(Effect.scoped, Effect.runPromise),
+);
 
 test("sync waits for a pending write and for the host sync to finish", () =>
   Effect.gen(function* () {
@@ -165,6 +224,31 @@ test("sync waits for a pending write and for the host sync to finish", () =>
     yield* Deferred.succeed(flushed, undefined);
     yield* Fiber.join(sync);
     yield* Fiber.join(writer);
+  }).pipe(Effect.scoped, Effect.runPromise));
+
+test("a successful write can be followed by a host sync failure without replay", () =>
+  Effect.gen(function* () {
+    const reason = {
+      _tag: "Unknown",
+      module: "FileSystem",
+      method: "sync",
+      syscall: "fsync",
+      pathOrDescriptor: 17,
+      description: "I/O error",
+    } as const;
+
+    const write = vi.fn(() => Effect.succeed(1));
+    const sync = vi.fn(() => Effect.fail(PlatformError.systemError(reason)));
+    const target = file({ write, sync: Effect.suspend(sync) });
+    const fs = yield* client(FileSystem.makeNoop({ open: () => Effect.succeed(target) }));
+    const handle = yield* fs.open("data", { flag: "a" });
+    expect(yield* handle.write(Uint8Array.of(7))).toBe(1);
+    expect(sync).not.toHaveBeenCalled();
+    const error = yield* handle.sync.pipe(Effect.flip);
+    expect(error).toBeInstanceOf(PlatformError.PlatformError);
+    expect(error).toMatchObject({ reason });
+    expect(sync).toHaveBeenCalledOnce();
+    expect(write).toHaveBeenCalledOnce();
   }).pipe(Effect.scoped, Effect.runPromise));
 
 test("a stalled positioned read does not block another positioned read on the same handle", () =>

@@ -1,11 +1,74 @@
 import { join } from "node:path";
 
-import { ByteSize, Deferred, Effect, FileSystem, Option, PlatformError, Stream } from "effect";
+import {
+  ByteSize,
+  Deferred,
+  Effect,
+  FileSystem,
+  Option,
+  PlatformError,
+  Predicate,
+  Stream,
+} from "effect";
+import { RpcSerialization } from "effect/rpc";
 import { expect, test, vi } from "vite-plus/test";
 
-import { client, file, sandbox } from "./fixtures.ts";
+import { client, connect, file, sandbox, server } from "./fixtures.ts";
 
 const frameSize = 16 * 1024 * 1024;
+
+const checkBytes = (bytes: Buffer, chunkSize: number) =>
+  Stream.runFold(
+    () => 0,
+    (offset, chunk: Uint8Array) => {
+      expect(chunk.length).toBeGreaterThan(0);
+      expect(chunk.length).toBeLessThanOrEqual(chunkSize);
+      expect(bytes.subarray(offset, offset + chunk.length).equals(chunk)).toBe(true);
+
+      return offset + chunk.length;
+    },
+  );
+
+test("a 16 MiB host batch must span multiple frames even when each element fits", () =>
+  Effect.gen(function* () {
+    const half = frameSize / 2;
+    const bytes = Buffer.alloc(frameSize, 1);
+    bytes.fill(2, half);
+
+    const host = FileSystem.makeNoop({
+      stream: (_, options) => {
+        const size = Math.min(options?.chunkSize ?? half, half);
+
+        const batch = Array.from({ length: Math.ceil(frameSize / size) }, (_, i) =>
+          bytes.subarray(i * size, (i + 1) * size),
+        );
+
+        return Stream.fromArray(batch);
+      },
+    });
+
+    const env = yield* server(host);
+    const handle = yield* env.spawn({ program: "stdfs" });
+    const binary = yield* RpcSerialization.RpcSerialization;
+    const codec = binary.makeUnsafe();
+    let frames = 0;
+
+    const stdout = handle.stdout.pipe(
+      Stream.tap((data) =>
+        Effect.sync(() => {
+          for (const message of codec.decode(data)) {
+            if (Predicate.isTagged(message, "Chunk")) frames++;
+          }
+        }),
+      ),
+    );
+
+    const fs = yield* connect({ spawn: () => Effect.succeed({ ...handle, stdout }) });
+    const total = yield* fs.stream("batch", { chunkSize: half }).pipe(checkBytes(bytes, half));
+
+    expect(total).toBe(frameSize);
+    expect(frames).toBeGreaterThanOrEqual(2);
+  }).pipe(Effect.provide(RpcSerialization.layerSchemaBinary()), Effect.scoped, Effect.runPromise));
 
 test("writeFile, readFile and stream preserve bytes beyond a complete binary frame", () =>
   Effect.gen(function* () {
@@ -20,18 +83,9 @@ test("writeFile, readFile and stream preserve bytes beyond a complete binary fra
     expect(bytes.equals(yield* host.readFile(path))).toBe(true);
     expect(bytes.equals(yield* fs.readFile(path))).toBe(true);
 
-    const total = yield* fs.stream(path, { chunkSize: bytes.length }).pipe(
-      Stream.runFold(
-        () => 0,
-        (offset, chunk) => {
-          expect(chunk.length).toBeGreaterThan(0);
-          expect(chunk.length).toBeLessThan(frameSize);
-          expect(bytes.subarray(offset, offset + chunk.length).equals(chunk)).toBe(true);
-
-          return offset + chunk.length;
-        },
-      ),
-    );
+    const total = yield* fs
+      .stream(path, { chunkSize: bytes.length })
+      .pipe(checkBytes(bytes, frameSize - 1));
 
     expect(total).toBe(bytes.length);
   }).pipe(Effect.scoped, Effect.runPromise));

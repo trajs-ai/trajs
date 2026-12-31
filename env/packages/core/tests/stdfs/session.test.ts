@@ -1,10 +1,12 @@
+import { join } from "node:path";
+
 import { type ProcessHandle } from "@trajs/env/ProcessEnv";
 import { type Command, ExitStatus } from "@trajs/env/ProcessTypes";
-import { Deferred, Effect, Fiber, FileSystem, Sink, Stream } from "effect";
+import { Deferred, Effect, Fiber, FileSystem, Option, Sink, Stream } from "effect";
 import { RpcMessage, RpcSerialization } from "effect/rpc";
 import { expect, test, vi } from "vite-plus/test";
 
-import { connect, file, server } from "./fixtures.ts";
+import { connect, file, sandbox, server } from "./fixtures.ts";
 
 const command = {
   program: "stdfs",
@@ -112,6 +114,32 @@ test("one spawn and one stdin run serve each layer scope while stderr drains ind
     expect(start).toHaveBeenCalledTimes(2);
     expect(eof).toHaveBeenCalledTimes(2);
     expect(cancel).not.toHaveBeenCalled();
+  }).pipe(Effect.scoped, Effect.runPromise));
+
+test("closing one session leaves another session's handles and scoped paths intact", () =>
+  Effect.gen(function* () {
+    const { host, root } = yield* sandbox;
+    const path = join(root, "shared");
+    yield* host.writeFile(path, Uint8Array.of(1, 2));
+    const env = yield* server(host);
+    const first = yield* connect(env);
+    const reader = yield* first.open(path);
+    const kept = yield* first.makeTempDirectoryScoped({ directory: root });
+    expect([...Option.getOrThrow(yield* reader.readAlloc(1))]).toEqual([1]);
+
+    const removed = yield* Effect.gen(function* () {
+      const second = yield* connect(env);
+      const other = yield* second.open(path);
+      expect(yield* other.seek(0n, "current")).toBe(0n);
+      const temp = yield* second.makeTempDirectoryScoped({ directory: root });
+      expect(yield* host.exists(temp)).toBe(true);
+
+      return temp;
+    }).pipe(Effect.scoped);
+
+    expect(yield* host.exists(removed)).toBe(false);
+    expect(yield* host.exists(kept)).toBe(true);
+    expect([...Option.getOrThrow(yield* reader.readAlloc(1))]).toEqual([2]);
   }).pipe(Effect.scoped, Effect.runPromise));
 
 test("stdin EOF interrupts an active watch and waits for session resources to close", () =>

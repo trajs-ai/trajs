@@ -11,13 +11,15 @@ test("the host resolves relative paths and enforces access, ownership and copy o
     const chmod = vi.fn(() => Effect.void);
     const chown = vi.fn(() => Effect.void);
     const copy = vi.fn(() => Effect.void);
-    const fs = yield* client(FileSystem.makeNoop({ access, chmod, chown, copy }));
+    const copyFile = vi.fn(() => Effect.void);
+    const fs = yield* client(FileSystem.makeNoop({ access, chmod, chown, copy, copyFile }));
     const path = "mount/../private";
 
     yield* fs.access(path, { readable: true, writable: false });
     yield* fs.chmod(path, 0o640);
     yield* fs.chown(path, 0, 42);
     yield* fs.copy(path, "./backup", { overwrite: false, preserveTimestamps: true });
+    yield* fs.copyFile(path, "./snapshot");
 
     expect(access).toHaveBeenCalledExactlyOnceWith(path, { readable: true, writable: false });
     expect(chmod).toHaveBeenCalledExactlyOnceWith(path, 0o640);
@@ -25,6 +27,62 @@ test("the host resolves relative paths and enforces access, ownership and copy o
     expect(copy).toHaveBeenCalledExactlyOnceWith(path, "./backup", {
       overwrite: false,
       preserveTimestamps: true,
+    });
+    expect(copyFile).toHaveBeenCalledExactlyOnceWith(path, "./snapshot");
+  }).pipe(Effect.scoped, Effect.runPromise));
+
+test("the host follows a symlink before resolving the next parent component", () =>
+  Effect.gen(function* () {
+    const { host, root } = yield* sandbox;
+    const mount = join(root, "mount");
+    yield* host.makeDirectory(join(root, "target", "sub"), { recursive: true });
+    yield* host.symlink(join(root, "target", "sub"), mount);
+    yield* host.writeFileString(join(root, "private"), "lexical");
+    yield* host.writeFileString(join(root, "target", "private"), "resolved");
+
+    const fs = yield* client(host);
+    expect(yield* fs.readFileString(mount + "/../private")).toBe("resolved");
+  }).pipe(Effect.scoped, Effect.runPromise));
+
+test("exclusive open cannot truncate a file created just before the host open", () =>
+  Effect.gen(function* () {
+    const { host, root } = yield* sandbox;
+    const path = join(root, "data");
+    const access = vi.fn(host.access);
+    const exists = vi.fn(host.exists);
+
+    const open = vi.fn<FileSystem.FileSystem["open"]>((name, options) =>
+      host.writeFileString(name, "winner").pipe(Effect.andThen(host.open(name, options))),
+    );
+
+    const fs = yield* client({ ...host, access, exists, open });
+    const error = yield* fs.open(path, { flag: "wx" }).pipe(Effect.flip);
+    expect(error).toMatchObject({ reason: { _tag: "AlreadyExists" } });
+    expect(open).toHaveBeenCalledExactlyOnceWith(path, { flag: "wx" });
+    expect(access).not.toHaveBeenCalled();
+    expect(exists).not.toHaveBeenCalled();
+    expect(yield* host.readFileString(path)).toBe("winner");
+  }).pipe(Effect.scoped, Effect.runPromise));
+
+test("stat and readFile observe external changes without a watch notification", () =>
+  Effect.gen(function* () {
+    const { host, root } = yield* sandbox;
+    const path = join(root, "data");
+    const fs = yield* client(host);
+    yield* host.writeFile(path, Uint8Array.of(1));
+    expect((yield* fs.stat(path)).size).toBe(1n);
+
+    yield* host.writeFile(path, Uint8Array.of(2, 3));
+    expect((yield* fs.stat(path)).size).toBe(2n);
+    expect([...(yield* fs.readFile(path))]).toEqual([2, 3]);
+
+    yield* host.writeFile(path, Uint8Array.of(4, 5));
+    expect([...(yield* fs.readFile(path))]).toEqual([4, 5]);
+
+    yield* host.remove(path);
+    expect(yield* fs.stat(path).pipe(Effect.flip)).toMatchObject({ reason: { _tag: "NotFound" } });
+    expect(yield* fs.readFile(path).pipe(Effect.flip)).toMatchObject({
+      reason: { _tag: "NotFound" },
     });
   }).pipe(Effect.scoped, Effect.runPromise));
 

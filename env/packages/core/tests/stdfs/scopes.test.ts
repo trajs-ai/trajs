@@ -3,13 +3,28 @@ import { expect, test, vi } from "vite-plus/test";
 
 import { client, file, sandbox } from "./fixtures.ts";
 
+test("unscoped temporary files and directories survive session shutdown", () =>
+  Effect.gen(function* () {
+    const { host, root } = yield* sandbox;
+    const options = { directory: root, prefix: "session-", suffix: ".tmp" };
+
+    const { permanent, directory } = yield* Effect.gen(function* () {
+      const fs = yield* client(host);
+      const permanent = yield* fs.makeTempFile(options);
+      const directory = yield* fs.makeTempDirectory(options);
+
+      return { permanent, directory };
+    }).pipe(Effect.scoped);
+
+    expect(yield* host.exists(permanent)).toBe(true);
+    expect(yield* host.exists(directory)).toBe(true);
+  }).pipe(Effect.scoped, Effect.runPromise));
+
 test("nested scopes remove only their own temporary resources, including on failure", () =>
   Effect.gen(function* () {
     const { host, root } = yield* sandbox;
     const fs = yield* client(host);
     const options = { directory: root, prefix: "session-", suffix: ".tmp" };
-    const permanent = yield* fs.makeTempFile(options);
-    const directory = yield* fs.makeTempDirectory(options);
 
     const scoped = yield* Effect.gen(function* () {
       const outer = yield* fs.makeTempDirectoryScoped(options);
@@ -32,8 +47,6 @@ test("nested scopes remove only their own temporary resources, including on fail
     }).pipe(Effect.scoped);
 
     expect(yield* host.exists(scoped)).toBe(false);
-    expect(yield* host.exists(permanent)).toBe(true);
-    expect(yield* host.exists(directory)).toBe(true);
   }).pipe(Effect.scoped, Effect.runPromise));
 
 test("an open that finishes after caller interruption closes once while the session is still live", () =>

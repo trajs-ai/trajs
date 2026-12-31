@@ -39,7 +39,7 @@ test("a failed stdin pump fails the pending call even while stdout stays open", 
     const fs = yield* connect({ spawn: () => Effect.succeed(handle) });
     const error = yield* fs.remove("data").pipe(Effect.flip, Effect.ensuring(stop));
     expect(error).toBeInstanceOf(StdFileSystemConnectionError);
-    expect(error).toMatchObject({ method: "remove" });
+    expect(error).toMatchObject({ method: "remove", outcome: "Unknown" });
     expect(error.cause).toBe(cause);
   }).pipe(Effect.scoped, Effect.runPromise));
 
@@ -103,8 +103,16 @@ test("a lost write reply is never replayed and invalidates all handles in that s
     expect(error).toBeInstanceOf(StdFileSystemConnectionError);
     expect(error).toMatchObject({ method: "File.write", outcome: "Unknown" });
     expect(error.cause).toBe(cause);
-    expect(yield* writer.sync.pipe(Effect.flip)).toBeInstanceOf(StdFileSystemConnectionError);
-    expect(yield* other.stat.pipe(Effect.flip)).toBeInstanceOf(StdFileSystemConnectionError);
+    expect(yield* writer.sync.pipe(Effect.flip)).toMatchObject({
+      _tag: "StdFileSystemConnectionError",
+      method: "File.sync",
+      outcome: "NotSent",
+    });
+    expect(yield* other.stat.pipe(Effect.flip)).toMatchObject({
+      _tag: "StdFileSystemConnectionError",
+      method: "File.stat",
+      outcome: "NotSent",
+    });
     expect(yield* fs.exists("data").pipe(Effect.flip)).toMatchObject({
       _tag: "StdFileSystemConnectionError",
       outcome: "NotSent",
