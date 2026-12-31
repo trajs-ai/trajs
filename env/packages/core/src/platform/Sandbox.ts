@@ -13,6 +13,7 @@ import {
 import type { CommandEnv } from "#/CommandEnv.ts";
 import type { FileSystemEnv } from "#/FileSystemEnv.ts";
 import type { FileSystemWatchEnv } from "#/FileSystemWatchEnv.ts";
+import type { FileTransferEnv } from "#/FileTransferEnv.ts";
 import type { ObjectStorageEnv } from "#/ObjectStorageEnv.ts";
 import type { ObjectStorageWriteEnv } from "#/ObjectStorageWriteEnv.ts";
 import type { Role } from "#/platform/RunSandbox.ts";
@@ -34,6 +35,7 @@ type Key =
   | typeof CommandEnv
   | typeof FileSystemEnv
   | typeof FileSystemWatchEnv
+  | typeof FileTransferEnv
   | typeof ObjectStorageEnv
   | typeof ObjectStorageWriteEnv
   | typeof PortEnv

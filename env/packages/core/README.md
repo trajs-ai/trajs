@@ -218,6 +218,26 @@ or at zero. Use `file.stream({ offset, bytesToRead })` for a range or
 current end of the file. It gives no atomicity guarantee across writers.
 `truncate(length)` sets the file length in bytes.
 
+## Streaming file transfers
+
+A sandbox can provide `FileTransferEnv` on its own. `download` streams a file
+as `Uint8Array` chunks. `upload` consumes chunks in order, so a transfer can
+start writing before the download finishes.
+
+```ts
+import { FileTransferEnv } from "@trajs/env/FileTransferEnv";
+import { Stream } from "effect";
+
+const copy = (from: string, to: string) =>
+  FileTransferEnv.use((files) =>
+    files.download(from).pipe(Stream.run(files.upload(to, { mode: "0600" }))),
+  );
+```
+
+An upload creates or replaces the destination, even for an empty stream.
+It succeeds once the provider finishes writing. Both operations report
+`FileSystemError`. A failed or interrupted upload may leave a partial file.
+
 ## Port URLs
 
 Resolve the external URL of a service in the current sandbox with a port number
