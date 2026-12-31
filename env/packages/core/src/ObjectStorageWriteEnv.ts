@@ -1,5 +1,4 @@
-import { Context, type Effect } from "effect";
-import type { Scope } from "effect/Scope";
+import { Context, type Effect, type Scope } from "effect";
 
 import type { ObjectStorageError } from "#/ObjectStorageEnv.ts";
 
@@ -10,7 +9,7 @@ export interface ObjectWriter {
 }
 
 export interface ObjectStorageWriteEnv {
-  readonly open: (key: string) => Effect.Effect<ObjectWriter, ObjectStorageError, Scope>;
+  readonly open: (key: string) => Effect.Effect<ObjectWriter, ObjectStorageError, Scope.Scope>;
 }
 
 export const ObjectStorageWriteEnv = Context.Service<ObjectStorageWriteEnv, ObjectStorageWriteEnv>(

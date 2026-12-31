@@ -4,7 +4,7 @@ import { ExitStatus } from "@trajs/env/ProcessTypes";
 import {
   StdFileSystemConnectionError,
   StdFileSystemProtocolError,
-} from "@trajs/env/stdfs/StdFileSystem";
+} from "@trajs/env/stdfs/StdFileSystemError";
 import { Deferred, Effect, FileSystem, Sink, Stream } from "effect";
 import { RpcSerialization } from "effect/rpc";
 import { expect, test, vi } from "vite-plus/test";

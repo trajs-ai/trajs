@@ -1,5 +1,4 @@
-import { Context, Effect, Layer, type Redacted, Schema } from "effect";
-import type { Scope } from "effect/Scope";
+import { Context, Effect, Layer, type Redacted, Schema, type Scope } from "effect";
 import { Socket, SocketServer } from "effect/socket";
 
 import type { ProcessHandle } from "#/ProcessEnv.ts";
@@ -18,26 +17,30 @@ export type Process = Pick<ProcessHandle, "stdin" | "stdout" | "stderr">;
 export type Pty = Pick<PtyHandle, "input" | "output">;
 
 export interface Client {
-  readonly process: Effect.Effect<Process & { readonly ticket: Ticket }, Socket.SocketError, Scope>;
+  readonly process: Effect.Effect<
+    Process & { readonly ticket: Ticket },
+    Socket.SocketError,
+    Scope.Scope
+  >;
 
-  readonly pty: Effect.Effect<Pty & { readonly ticket: Ticket }, Socket.SocketError, Scope>;
+  readonly pty: Effect.Effect<Pty & { readonly ticket: Ticket }, Socket.SocketError, Scope.Scope>;
 }
 
 export const Client = Context.Service<Client, Client>("@trajs/env/rpc/RpcSocket/Client");
 
 export interface Connection {
-  readonly process: (process: Process) => Effect.Effect<void, Socket.SocketError, Scope>;
+  readonly process: (process: Process) => Effect.Effect<void, Socket.SocketError, Scope.Scope>;
 
-  readonly pty: (terminal: Pty) => Effect.Effect<void, Socket.SocketError, Scope>;
+  readonly pty: (terminal: Pty) => Effect.Effect<void, Socket.SocketError, Scope.Scope>;
 }
 
 export interface Server {
-  readonly accept: (socket: Socket.Socket) => Effect.Effect<void, Socket.SocketError, Scope>;
+  readonly accept: (socket: Socket.Socket) => Effect.Effect<void, Socket.SocketError, Scope.Scope>;
 
   readonly claim: (
     ticket: Ticket,
     onDisconnect: Effect.Effect<void>,
-  ) => Effect.Effect<Connection, Socket.SocketError, Scope>;
+  ) => Effect.Effect<Connection, Socket.SocketError, Scope.Scope>;
 }
 
 export const Server = Context.Service<Server, Server>("@trajs/env/rpc/RpcSocket/Server");

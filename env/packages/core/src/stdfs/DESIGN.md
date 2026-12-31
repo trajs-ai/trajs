@@ -3,9 +3,9 @@
 [`@trajs/env/stdfs/StdFileSystem`](./StdFileSystem.ts) defines the service and
 two layer contracts.
 
-- `ClientLayer` takes a `Command` and provides `StdFileSystem`. It requires
-  [`ProcessEnv`](../ProcessEnv.ts) and calls `spawn` once per layer scope.
-  One `ProcessHandle` connects one RPC client to one file server.
+- `ClientLayer` takes a `ProcessHandle` and provides `StdFileSystem`. The caller
+  owns spawning the process and the handle's lifetime. One `ProcessHandle`
+  connects one RPC client to one file server.
 - `ServerLayer` requires the host's Effect `FileSystem` and `Stdio`. It runs
   the handlers for that session.
 
@@ -96,7 +96,7 @@ Never reconnect or replay a call. A lost reply can follow a successful write.
 
 ### Use one server process per session
 
-`ProcessEnv.spawn` gives one client private stdio pipes to a dedicated server.
+A `ProcessHandle` gives one client private stdio pipes to a dedicated server.
 The client owns that process for one session. Even over stdio, a shared server
 would need to distinguish owners. Resuming after a restart would require state
 recovery. Other processes can still change the underlying files.

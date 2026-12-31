@@ -1,5 +1,4 @@
-import { Context, Effect, Formatter, Schema, Sink, Stream } from "effect";
-import type { Scope } from "effect/Scope";
+import { Context, Effect, Formatter, Schema, Sink, Stream, type Scope } from "effect";
 
 import type { Command as ProcessCommand, ExitStatus } from "#/ProcessTypes.ts";
 
@@ -26,7 +25,7 @@ export interface PtyHandle {
 }
 
 export interface PtyEnv {
-  readonly open: (command: Command) => Effect.Effect<PtyHandle, PtyError, Scope>;
+  readonly open: (command: Command) => Effect.Effect<PtyHandle, PtyError, Scope.Scope>;
 }
 
 export const PtyEnv = Context.Service<PtyEnv, PtyEnv>("@trajs/env/PtyEnv");

@@ -1,43 +1,19 @@
 import {
   type ByteSize,
   Context,
-  Data,
   type Effect,
   type FileSystem,
   type Layer,
   type Option,
   type PathFilter,
+  type Scope,
   type Sink,
+  type Stdio,
   type Stream,
 } from "effect";
-import type { PlatformError } from "effect/PlatformError";
-import type { RpcClientError } from "effect/rpc/RpcClientError";
-import type { Scope } from "effect/Scope";
-import type { SocketError } from "effect/socket/Socket";
-import type { Stdio } from "effect/Stdio";
 
-import type { ProcessEnv } from "#/ProcessEnv.ts";
-import type { ProcessError } from "#/ProcessError.ts";
-import type { Command, ExitStatus } from "#/ProcessTypes.ts";
-
-type Method = "connect" | keyof StdFileSystem | `File.${keyof File}`;
-
-export class StdFileSystemConnectionError extends Data.TaggedError("StdFileSystemConnectionError")<{
-  readonly method: Method;
-  readonly outcome: "NotSent" | "Unknown";
-  readonly cause: ProcessError | ExitStatus | SocketError | RpcClientError;
-}> {}
-
-export class StdFileSystemProtocolError extends Data.TaggedError("StdFileSystemProtocolError")<{
-  readonly method: Method;
-  readonly message: string;
-  readonly cause?: unknown;
-}> {}
-
-export type StdFileSystemError =
-  | PlatformError
-  | StdFileSystemConnectionError
-  | StdFileSystemProtocolError;
+import type { ProcessHandle } from "#/ProcessEnv.ts";
+import type { StdFileSystemError, StdFileSystemPlatformError } from "#/stdfs/StdFileSystemError.ts";
 
 export interface File {
   readonly stat: Effect.Effect<FileSystem.File.Info, StdFileSystemError>;
@@ -138,18 +114,18 @@ export interface StdFileSystem {
 
   readonly makeTempDirectoryScoped: (
     options?: TempDirectoryOptions,
-  ) => Effect.Effect<string, StdFileSystemError, Scope>;
+  ) => Effect.Effect<string, StdFileSystemError, Scope.Scope>;
 
   readonly makeTempFile: (options?: TempFileOptions) => Effect.Effect<string, StdFileSystemError>;
 
   readonly makeTempFileScoped: (
     options?: TempFileOptions,
-  ) => Effect.Effect<string, StdFileSystemError, Scope>;
+  ) => Effect.Effect<string, StdFileSystemError, Scope.Scope>;
 
   readonly open: (
     path: string,
     options?: OpenOptions,
-  ) => Effect.Effect<File, StdFileSystemError, Scope>;
+  ) => Effect.Effect<File, StdFileSystemError, Scope.Scope>;
 
   readonly readDirectory: (
     path: string,
@@ -230,11 +206,7 @@ export const StdFileSystem = Context.Service<StdFileSystem, StdFileSystem>(
 );
 
 export type ClientLayer = (
-  command: Command,
-) => Layer.Layer<
-  StdFileSystem,
-  StdFileSystemConnectionError | StdFileSystemProtocolError,
-  ProcessEnv
->;
+  handle: ProcessHandle,
+) => Layer.Layer<StdFileSystem, StdFileSystemPlatformError>;
 
-export type ServerLayer = Layer.Layer<never, never, FileSystem.FileSystem | Stdio>;
+export type ServerLayer = Layer.Layer<never, never, FileSystem.FileSystem | Stdio.Stdio>;

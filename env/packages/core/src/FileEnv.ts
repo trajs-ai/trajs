@@ -1,6 +1,5 @@
 import type { Bytes } from "@trajs/bytes";
-import { type ByteSize, Context, type Effect } from "effect";
-import type { Scope } from "effect/Scope";
+import { type ByteSize, Context, type Effect, type Scope } from "effect";
 
 import type { FileMetadata, FileSystemError } from "#/FileSystemEnv.ts";
 
@@ -23,7 +22,7 @@ export interface FileEnv {
   readonly open: (
     path: string,
     options?: OpenOptions,
-  ) => Effect.Effect<File, FileSystemError, Scope>;
+  ) => Effect.Effect<File, FileSystemError, Scope.Scope>;
 }
 
 export const FileEnv = Context.Service<FileEnv, FileEnv>("@trajs/env/FileEnv");
@@ -31,5 +30,5 @@ export const FileEnv = Context.Service<FileEnv, FileEnv>("@trajs/env/FileEnv");
 export const open = (
   path: string,
   options?: OpenOptions,
-): Effect.Effect<File, FileSystemError, FileEnv | Scope> =>
+): Effect.Effect<File, FileSystemError, FileEnv | Scope.Scope> =>
   FileEnv.use((host) => host.open(path, options));

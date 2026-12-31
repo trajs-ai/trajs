@@ -1,7 +1,6 @@
-import { Context, Effect, Layer, Match, Sink, Stream } from "effect";
+import { Context, Effect, Layer, Match, Sink, Stream, type Scope } from "effect";
 import type { PlatformError } from "effect/PlatformError";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import type { Scope } from "effect/Scope";
 
 import { ProcessError } from "#/ProcessError.ts";
 import type { Command, ExitStatus } from "#/ProcessTypes.ts";
@@ -19,7 +18,7 @@ export interface ProcessHandle {
 }
 
 export interface ProcessEnv {
-  readonly spawn: (command: Command) => Effect.Effect<ProcessHandle, ProcessError, Scope>;
+  readonly spawn: (command: Command) => Effect.Effect<ProcessHandle, ProcessError, Scope.Scope>;
 }
 
 export const ProcessEnv = Context.Service<ProcessEnv, ProcessEnv>("@trajs/env/ProcessEnv");
