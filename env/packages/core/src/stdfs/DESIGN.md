@@ -3,45 +3,24 @@
 [`@trajs/env/stdfs/StdFileSystem`](./StdFileSystem.ts) defines the service and
 two layer contracts.
 
-- `ClientLayer` takes a `ProcessHandle` and provides `StdFileSystem`. The caller
-  owns spawning the process and the handle's lifetime. One `ProcessHandle`
-  connects one RPC client to one file server.
-- `ServerLayer` requires the host's Effect `FileSystem` and `Stdio`. It runs
-  the handlers for that session.
+- `ClientLayer` takes a `Socket.Socket` and provides `StdFileSystem`.
+- `ServerLayer` requires the peer `Socket.Socket` and the host's `FileSystem`.
+
+One connection carries one RPC session. Each side supplies its own socket
+and owns transport setup and teardown. Open files and scoped paths belong
+to the session that created them.
 
 ## Protocol
 
-Share one `RpcGroup` and its schemas between `RpcClient.make(group)` and
-`RpcServer.layer(group)`. Effect RPC handles framing, request IDs, concurrent
-dispatch, stream acknowledgements and interruption.
+Run Effect RPC over the supplied socket. The client and server share one
+`RpcGroup` and use SchemaBinary for both requests and replies. Effect RPC
+handles framing, request IDs, concurrent dispatch, stream acknowledgements
+and interruption.
 
-```ts
-import { Layer, Schedule } from "effect";
-import { RpcClient, RpcSerialization, RpcServer } from "effect/rpc";
-
-const binary = RpcSerialization.layerSchemaBinary();
-
-const clientProtocol = RpcClient.layerProtocolSocket({
-  retryPolicy: Schedule.recurs(0),
-}).pipe(Layer.provide(binary));
-
-const serverProtocol = RpcServer.layerProtocolStdio({
-  onStdinEnd: "interrupt",
-}).pipe(Layer.provide(binary));
-```
-
-- **Client.** Build one `Socket` with `Socket.fromTransformStream`. Pass
-  `Stream.toReadableStreamEffect(handle.stdout)` as `readable` and a byte
-  `TransformStream`'s writable side as `writable`. Wrap its readable side with
-  `Stream.fromReadableStream` and run `Stream.run(handle.stdin)` once per
-  session. Supervise that fiber and drain `handle.stderr` independently.
-- **Server.** Provide the group's handlers and platform `Stdio`. Launch the
-  server with `Layer.launch` so the fiber that creates the protocol stays alive.
-  Set `Logger.LogToStderr` to `true` to keep stdout exclusive to RPC.
-- **Encoding.** Use `Schema.Uint8Array`, `Schema.BigInt`, `Schema.ByteSize`,
-  `Schema.Date` and `Schema.Option` for file data and metadata. SchemaBinary's
-  default 16 MiB limit applies to the entire encoded frame. Bound both element
-  size and batch size. Each `streamBufferSize` slot holds one element.
+Use `Schema.Uint8Array`, `Schema.BigInt`, `Schema.ByteSize`, `Schema.Date` and
+`Schema.Option` for file data and metadata. SchemaBinary's default 16 MiB limit
+applies to the entire encoded frame. Bound both element size and batch size.
+Each `streamBufferSize` slot holds one element.
 
 ## Operation mapping
 
@@ -73,45 +52,44 @@ Register client cleanup under a fresh resource ID before acquisition. Make
 release idempotent, reject new uses with `BadResource`, and close late results
 if interruption races acquisition. Stream interruption already cancels its RPC.
 
-Stop accepting calls before closing the socket writer. Let the stdin sink
-finish while stdout and stderr drain. The server interrupts active watches on
-EOF and waits for finalizers. This path skips `onDisconnect`, so the session
-scope owns cleanup. Observe `handle.exit` separately from stdout EOF to deliver
-buffered replies. Reserve `handle.cancel` for terminating the whole process.
+Stop accepting calls before releasing the socket writer. On disconnect, Effect
+RPC interrupts in-flight requests, including active watches. Use `onDisconnect`
+to release the session's resources. Also close them when the server layer scope
+ends, since local shutdown can skip `onDisconnect`. Both paths must be idempotent.
 
 ## Errors
 
 - Decode declared filesystem failures back into `PlatformError`, preserving
   the reason, method, path or descriptor, syscall and description.
-- Preserve the original `ProcessError`, `ExitStatus`, `SocketError` or transport
-  `RpcClientError` in `StdFileSystemConnectionError`. Use `NotSent` only if no
-  part of the call could have reached the server. Otherwise use `Unknown`.
+- Preserve the original `SocketError` or transport `RpcClientError` in
+  `StdFileSystemConnectionError`. Use `NotSent` only if no part of the call
+  could have reached the server. Otherwise use `Unknown`.
 - Map malformed or incompatible RPC data to `StdFileSystemProtocolError`,
   including codec defects. Preserve caller interruption as interruption.
 
-Use `connect` for startup errors. Session loss invalidates every handle.
-Never reconnect or replay a call. A lost reply can follow a successful write.
+Wrap connection and protocol errors in `StdFileSystemPlatformError.reason`.
+Use `connect` for errors establishing the RPC session. Session loss invalidates
+every handle. Never reconnect or replay a call. A lost reply can follow a
+successful write.
 
 ## What stdfs borrows from NFSv4
 
-### Use one server process per session
+### Use one socket per session
 
-A `ProcessHandle` gives one client private stdio pipes to a dedicated server.
-The client owns that process for one session. Even over stdio, a shared server
-would need to distinguish owners. Resuming after a restart would require state
-recovery. Other processes can still change the underlying files.
+The connection identifies the owner of every resource ID. A new connection
+starts with an empty handle table, even when it uses the same host filesystem.
 
-| NFSv4 mechanism                         | stdfs decision                                       | Why                                                       |
-| --------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------- |
-| Client identity and session negotiation | Establish the session at spawn.                      | The pipes connect exactly one client and one server.      |
-| Coordination across clients             | Order cursor operations within each handle.          | Only fibers in this session can share that handle.        |
-| Filehandles and open stateids           | Use one session-local ID per open.                   | Two opens of one file have independent cursors.           |
-| Lease renewal and expiry                | Release scoped resources on scope exit or stdin EOF. | No other client waits for this session's state to expire. |
-| Byte-range locks and share reservations | Leave them out of the protocol.                      | Effect's `FileSystem` exposes neither.                    |
-| Cache coherence and delegations         | Keep no client data or metadata cache across calls.  | A change can precede its watch event.                     |
-| Request replay and duplicate detection  | Never replay a call after losing the session.        | Repeating an append can duplicate bytes.                  |
-| State recovery after restart            | Invalidate all handles on session loss.              | Each spawn starts a fresh session.                        |
-| Migration and multi-server access       | Leave storage routing to the host.                   | One host `FileSystem` resolves all paths.                 |
+| NFSv4 mechanism                         | stdfs decision                                      | Why                                                       |
+| --------------------------------------- | --------------------------------------------------- | --------------------------------------------------------- |
+| Client identity and session negotiation | Establish the session on connection.                | One socket connects one client and one server.            |
+| Coordination across clients             | Order cursor operations within each handle.         | Only fibers in this session can share that handle.        |
+| Filehandles and open stateids           | Use one session-local ID per open.                  | Two opens of one file have independent cursors.           |
+| Lease renewal and expiry                | Release resources on scope exit or disconnect.      | No other client waits for this session's state to expire. |
+| Byte-range locks and share reservations | Leave them out of the protocol.                     | Effect's `FileSystem` exposes neither.                    |
+| Cache coherence and delegations         | Keep no client data or metadata cache across calls. | A change can precede its watch event.                     |
+| Request replay and duplicate detection  | Never replay a call after losing the session.       | Repeating an append can duplicate bytes.                  |
+| State recovery after restart            | Invalidate all handles on session loss.             | Each connection starts a fresh session.                   |
+| Migration and multi-server access       | Leave storage routing to the host.                  | One host `FileSystem` resolves all paths.                 |
 
 ### Resolve paths on the server
 
@@ -151,7 +129,7 @@ moves the cursor. NFSv4.2 `SEEK` locates data or holes.
 Outside append mode, `truncate` can move the cursor back and redirect the
 rest of a `writeAll`. Serialize cursor operations and `truncate` across the
 whole logical write. Positioned reads can overlap. Writes from other handles
-or processes can still interleave.
+or sessions can still interleave.
 
 ### Bound each transfer
 
@@ -178,20 +156,19 @@ Closing a scope releases its open files and scoped temporary resources.
 Plain `makeTempFile` and `makeTempDirectory` register no such cleanup.
 Cancelling an `open` releases even a late result and leaves the session usable.
 
-On stdin EOF, the server interrupts watches and waits for session finalizers.
+On disconnect, the server interrupts watches and waits for session finalizers.
 A crash can skip cleanup and leave temporary paths behind. The server grants
 no cross-client locks or delegations that would need to expire under a lease.
 
 ### Skip client caching and delegations
 
-Another process can change a file before the client receives a `watch` event.
+Another writer can change a file before the client receives a `watch` event.
 Query the host on each `stat`. The extra round trip avoids stale client data.
 Without a data or metadata cache across calls, stdfs needs no delegation recalls.
 
 ### Never replay an unacknowledged call
 
-Process exit can precede delivery of a reply buffered on stdout. Drain stdout
-before failing pending calls on exit. On connection loss, report `NotSent`
-only if the call could not have reached the server. Otherwise an unanswered
-call has outcome `Unknown`. Retrying an append could duplicate bytes. With
-no automatic replay, stdfs needs no NFS reply cache.
+Deliver replies already read from the socket before failing pending calls on
+disconnect. A server may have committed an append before the connection was
+lost. Retrying a call with an `Unknown` outcome could duplicate the bytes.
+With no automatic replay, stdfs needs no NFS reply cache.

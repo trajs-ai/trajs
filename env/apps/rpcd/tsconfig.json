@@ -30,6 +30,7 @@
           "effect/cli",
           "effect/http/HttpRouter",
           "effect/http/HttpServerError",
+          "effect/http/HttpServerResponse",
           "effect/rpc"
         ]
       }

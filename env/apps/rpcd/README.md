@@ -1,8 +1,9 @@
 # @trajs/env-rpcd
 
-The WebSocket endpoint `/run` serves one-shot commands. All control endpoints
-use Effect RPC with schema binary serialization.
+The root WebSocket `/` serves `command.*`, `shell.*`, `process.*` and `pty.*`
+over one Effect RPC connection with schema binary serialization. `command.run`
+and `shell.run` return output and exit status on that connection.
 
-`/process` and `/pty` expose the session control APIs. Both require a ticket
-from a separate data socket. The data transport is pending, so `spawn` and
-`open` currently report unavailability before starting a command.
+`process.spawn` and `pty.open` each require a ticket from a separate `/socket`
+WebSocket on the same port. The data transport is still pending, so both
+methods report unavailability before starting a command.

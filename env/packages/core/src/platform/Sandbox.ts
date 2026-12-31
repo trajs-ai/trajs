@@ -16,9 +16,9 @@ import type { FileSystemWatchEnv } from "#/FileSystemWatchEnv.ts";
 import type { ObjectStorageEnv } from "#/ObjectStorageEnv.ts";
 import type { ObjectStorageWriteEnv } from "#/ObjectStorageWriteEnv.ts";
 import type { Role } from "#/platform/RunSandbox.ts";
+import type { PortEnv } from "#/PortEnv.ts";
 import type { ProcessEnv } from "#/ProcessEnv.ts";
 import type { PtyEnv } from "#/PtyEnv.ts";
-import type { PublicServiceEnv } from "#/PublicServiceEnv.ts";
 import type { ShellEnv } from "#/ShellEnv.ts";
 
 export const SandboxId = Schema.String.pipe(Schema.brand("SandboxId"));
@@ -36,9 +36,9 @@ type Key =
   | typeof FileSystemWatchEnv
   | typeof ObjectStorageEnv
   | typeof ObjectStorageWriteEnv
+  | typeof PortEnv
   | typeof ProcessEnv
   | typeof PtyEnv
-  | typeof PublicServiceEnv
   | typeof ShellEnv;
 
 type Contains<Ks, K> = Ks extends readonly [infer Head, ...infer Tail]

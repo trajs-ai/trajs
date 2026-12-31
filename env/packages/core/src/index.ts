@@ -14,6 +14,8 @@ export * as ObjectStorageEnv from "#/ObjectStorageEnv.ts";
 
 export * as ObjectStorageWriteEnv from "#/ObjectStorageWriteEnv.ts";
 
+export * as PortEnv from "#/PortEnv.ts";
+
 export * as ProcessEnv from "#/ProcessEnv.ts";
 
 export * from "#/ProcessError.ts";
@@ -21,7 +23,5 @@ export * from "#/ProcessError.ts";
 export { Command, ExitStatus } from "#/ProcessTypes.ts";
 
 export * as PtyEnv from "#/PtyEnv.ts";
-
-export * as PublicServiceEnv from "#/PublicServiceEnv.ts";
 
 export * as ShellEnv from "#/ShellEnv.ts";

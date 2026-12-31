@@ -102,28 +102,28 @@ defaults to the current working directory.
 
 `runSandbox` returns a `SandboxId`. Use `Sandbox.require` to select the services
 you need for a role. The resulting function connects to a new or existing ID.
-For example, a preview needs only `PublicServiceEnv`.
+For example, a preview needs only `PortEnv`.
 
 ```ts
 import { sandboxConnection } from "@distilled.cloud/e2b";
-import { E2BPublicServiceEnv } from "@trajs/env-platform-e2b";
+import { E2BPortEnv } from "@trajs/env-platform-e2b";
 import { RunSandbox, Sandbox } from "@trajs/env/platform";
-import { getHostUrl, PublicServiceEnv } from "@trajs/env/PublicServiceEnv";
+import { getUrl, PortEnv } from "@trajs/env/PortEnv";
 import { Effect } from "effect";
 
 const Run = RunSandbox.role("Run");
 
 const preview = (id: Sandbox.SandboxId) =>
   Effect.gen(function* () {
-    const connect = yield* Sandbox.require(Run, PublicServiceEnv);
+    const connect = yield* Sandbox.require(Run, PortEnv);
     const sandbox = yield* connect(id);
 
-    return yield* getHostUrl(3000).pipe(Effect.setContext(sandbox.services));
+    return yield* getUrl(3000).pipe(Effect.setContext(sandbox.services));
   }).pipe(Effect.scoped);
 
 const e2b = Sandbox.layer(Run, {
   connect: (id) => sandboxConnection({ sandboxId: id }),
-  services: [Sandbox.service(PublicServiceEnv, E2BPublicServiceEnv.layer)],
+  services: [Sandbox.service(PortEnv, E2BPortEnv.layer)],
 });
 
 const url = preview(Sandbox.SandboxId.make("demo")).pipe(Effect.provide(e2b));
@@ -218,22 +218,22 @@ or at zero. Use `file.stream({ offset, bytesToRead })` for a range or
 current end of the file. It gives no atomicity guarantee across writers.
 `truncate(length)` sets the file length in bytes.
 
-## Public service URLs
+## Port URLs
 
 Resolve the external URL of a service in the current sandbox with a port number
 from 1 to 65535.
 
 ```ts
-import { PublicServiceEnv } from "@trajs/env";
+import { PortEnv } from "@trajs/env";
 import { Effect } from "effect";
 
 const preview = Effect.gen(function* () {
-  const url = yield* PublicServiceEnv.getHostUrl(3000);
+  const url = yield* PortEnv.getUrl(3000);
   return url.href;
 });
 ```
 
 The provider can derive the URL or look up an existing route or tunnel. If the
-port needs to be exposed first, the provider returns `PublicServiceError.notExposed(port)`.
+port needs to be exposed first, the provider returns `PortError.notExposed(port)`.
 Looking up a URL leaves access settings unchanged. The service may still require
 authentication or be starting up.

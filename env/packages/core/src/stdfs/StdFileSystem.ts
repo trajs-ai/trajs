@@ -8,11 +8,10 @@ import {
   type PathFilter,
   type Scope,
   type Sink,
-  type Stdio,
   type Stream,
 } from "effect";
+import type { Socket } from "effect/socket";
 
-import type { ProcessHandle } from "#/ProcessEnv.ts";
 import type { StdFileSystemError, StdFileSystemPlatformError } from "#/stdfs/StdFileSystemError.ts";
 
 export interface File {
@@ -206,7 +205,7 @@ export const StdFileSystem = Context.Service<StdFileSystem, StdFileSystem>(
 );
 
 export type ClientLayer = (
-  handle: ProcessHandle,
+  socket: Socket.Socket,
 ) => Layer.Layer<StdFileSystem, StdFileSystemPlatformError>;
 
-export type ServerLayer = Layer.Layer<never, never, FileSystem.FileSystem | Stdio.Stdio>;
+export type ServerLayer = Layer.Layer<never, never, FileSystem.FileSystem | Socket.Socket>;

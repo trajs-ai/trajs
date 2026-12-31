@@ -18,8 +18,8 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./E2BAlchemyPublicServiceEnv": "./src/E2BAlchemyPublicServiceEnv.ts",
-    "./E2BPublicServiceEnv": "./src/E2BPublicServiceEnv.ts",
+    "./E2BAlchemyPortEnv": "./src/E2BAlchemyPortEnv.ts",
+    "./E2BPortEnv": "./src/E2BPortEnv.ts",
     "./package.json": "./package.json",
     "./*": "./src/*.ts",
     "./internal/*": null,
@@ -28,8 +28,8 @@
   "publishConfig": {
     "exports": {
       ".": "./dist/index.mjs",
-      "./E2BAlchemyPublicServiceEnv": "./dist/E2BAlchemyPublicServiceEnv.mjs",
-      "./E2BPublicServiceEnv": "./dist/E2BPublicServiceEnv.mjs",
+      "./E2BAlchemyPortEnv": "./dist/E2BAlchemyPortEnv.mjs",
+      "./E2BPortEnv": "./dist/E2BPortEnv.mjs",
       "./package.json": "./package.json",
       "./*": "./dist/*.mjs",
       "./internal/*": null,
