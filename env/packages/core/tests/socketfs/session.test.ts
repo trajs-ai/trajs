@@ -9,7 +9,7 @@ import { expect, test, vi } from "vite-plus/test";
 import { connect, file, sandbox, server } from "./fixtures.ts";
 
 const command = {
-  program: "stdfs",
+  program: "socketfs",
   args: ["--stdio"],
   directory: "/remote",
   environment: { LANG: "C" },

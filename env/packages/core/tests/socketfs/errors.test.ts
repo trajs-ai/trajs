@@ -2,9 +2,9 @@ import type { ProcessHandle } from "@trajs/env/ProcessEnv";
 import { ProcessError } from "@trajs/env/ProcessError";
 import { ExitStatus } from "@trajs/env/ProcessTypes";
 import {
-  StdFileSystemConnectionError,
-  StdFileSystemProtocolError,
-} from "@trajs/env/stdfs/StdFileSystemError";
+  SocketFileSystemConnectionError,
+  SocketFileSystemProtocolError,
+} from "@trajs/env/socketfs/SocketFileSystemError";
 import { Deferred, Effect, FileSystem, Sink, Stream } from "effect";
 import { RpcSerialization } from "effect/rpc";
 import { expect, test, vi } from "vite-plus/test";
@@ -13,10 +13,10 @@ import { connect, file, server } from "./fixtures.ts";
 
 test("spawn failure is a NotSent connect error with the original process cause", () =>
   Effect.gen(function* () {
-    const cause = ProcessError.notFound("stdfs");
+    const cause = ProcessError.notFound("socketfs");
     const spawn = vi.fn(() => Effect.fail(cause));
     const error = yield* connect({ spawn }).pipe(Effect.flip);
-    expect(error).toBeInstanceOf(StdFileSystemConnectionError);
+    expect(error).toBeInstanceOf(SocketFileSystemConnectionError);
     expect(error).toMatchObject({ method: "connect", outcome: "NotSent" });
     expect(error.cause).toBe(cause);
     expect(spawn).toHaveBeenCalledOnce();
@@ -24,7 +24,7 @@ test("spawn failure is a NotSent connect error with the original process cause",
 
 test("a failed stdin pump fails the pending call even while stdout stays open", () =>
   Effect.gen(function* () {
-    const cause = ProcessError.failed("stdfs", "broken pipe");
+    const cause = ProcessError.failed("socketfs", "broken pipe");
     const stopped = yield* Deferred.make<void>();
     const stop = Deferred.succeed(stopped, undefined).pipe(Effect.asVoid);
 
@@ -38,7 +38,7 @@ test("a failed stdin pump fails the pending call even while stdout stays open", 
 
     const fs = yield* connect({ spawn: () => Effect.succeed(handle) });
     const error = yield* fs.remove("data").pipe(Effect.flip, Effect.ensuring(stop));
-    expect(error).toBeInstanceOf(StdFileSystemConnectionError);
+    expect(error).toBeInstanceOf(SocketFileSystemConnectionError);
     expect(error).toMatchObject({ method: "remove", outcome: "Unknown" });
     expect(error.cause).toBe(cause);
   }).pipe(Effect.scoped, Effect.runPromise));
@@ -62,14 +62,14 @@ test("exit with no reply reports the original status and an unknown outcome", ()
 
     const fs = yield* connect({ spawn: () => Effect.succeed(handle) });
     const error = yield* fs.rename("old", "new").pipe(Effect.flip);
-    expect(error).toBeInstanceOf(StdFileSystemConnectionError);
+    expect(error).toBeInstanceOf(SocketFileSystemConnectionError);
     expect(error).toMatchObject({ method: "rename", outcome: "Unknown" });
     expect(error.cause).toBe(status);
   }).pipe(Effect.scoped, Effect.runPromise));
 
 test("a lost write reply is never replayed and invalidates all handles in that session", () =>
   Effect.gen(function* () {
-    const cause = ProcessError.failed("stdfs", "stdout lost");
+    const cause = ProcessError.failed("socketfs", "stdout lost");
     const committed: Array<number> = [];
 
     const target = file({
@@ -84,7 +84,7 @@ test("a lost write reply is never replayed and invalidates all handles in that s
     const env = yield* server(FileSystem.makeNoop({ open: () => Effect.succeed(target) }));
 
     const spawn = vi.fn(() =>
-      env.spawn({ program: "stdfs" }).pipe(
+      env.spawn({ program: "socketfs" }).pipe(
         Effect.map((handle) => ({
           ...handle,
           stdout: handle.stdout.pipe(
@@ -100,21 +100,21 @@ test("a lost write reply is never replayed and invalidates all handles in that s
     const writer = yield* fs.open("data", { flag: "a" });
     const other = yield* fs.open("other");
     const error = yield* writer.write(Uint8Array.of(7)).pipe(Effect.flip);
-    expect(error).toBeInstanceOf(StdFileSystemConnectionError);
+    expect(error).toBeInstanceOf(SocketFileSystemConnectionError);
     expect(error).toMatchObject({ method: "File.write", outcome: "Unknown" });
     expect(error.cause).toBe(cause);
     expect(yield* writer.sync.pipe(Effect.flip)).toMatchObject({
-      _tag: "StdFileSystemConnectionError",
+      _tag: "SocketFileSystemConnectionError",
       method: "File.sync",
       outcome: "NotSent",
     });
     expect(yield* other.stat.pipe(Effect.flip)).toMatchObject({
-      _tag: "StdFileSystemConnectionError",
+      _tag: "SocketFileSystemConnectionError",
       method: "File.stat",
       outcome: "NotSent",
     });
     expect(yield* fs.exists("data").pipe(Effect.flip)).toMatchObject({
-      _tag: "StdFileSystemConnectionError",
+      _tag: "SocketFileSystemConnectionError",
       outcome: "NotSent",
     });
     expect(spawn).toHaveBeenCalledOnce();
@@ -161,7 +161,7 @@ test.for(["malformed envelope", "invalid result payload"] as const)(
 
       const fs = yield* connect({ spawn: () => Effect.succeed(handle) });
       const error = yield* fs.realPath("data").pipe(Effect.flip, Effect.ensuring(stop));
-      expect(error).toBeInstanceOf(StdFileSystemProtocolError);
+      expect(error).toBeInstanceOf(SocketFileSystemProtocolError);
       expect(error).toMatchObject({ method: "realPath", message: expect.stringMatching(/\S/) });
     }).pipe(Effect.provide(RpcSerialization.layerSchemaBinary()), Effect.scoped, Effect.runPromise),
 );

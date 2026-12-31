@@ -1,9 +1,9 @@
-# StdFileSystem over Effect RPC
+# SocketFileSystem over Effect RPC
 
-[`@trajs/env/stdfs/StdFileSystem`](./StdFileSystem.ts) defines the service and
+[`@trajs/env/socketfs/SocketFileSystem`](./SocketFileSystem.ts) defines the service and
 two layer contracts.
 
-- `ClientLayer` takes a `Socket.Socket` and provides `StdFileSystem`.
+- `ClientLayer` takes a `Socket.Socket` and provides `SocketFileSystem`.
 - `ServerLayer` requires the peer `Socket.Socket` and the host's `FileSystem`.
 
 One connection carries one RPC session. Each side supplies its own socket
@@ -41,7 +41,7 @@ for prior writes and host sync.
 
 Convert text on the client. Derive `exists` from `access`, catching only
 `NotFound`. Evaluate `glob` locally over `readDirectoryEntries`, `stat` and
-`readLink` because filters can contain functions. Preserve `StdFileSystemError`
+`readLink` because filters can contain functions. Preserve `SocketFileSystemError`
 throughout. Effect's `FileSystem.make` fixes the error channel to `PlatformError`.
 
 ## Scope and shutdown
@@ -62,24 +62,24 @@ ends, since local shutdown can skip `onDisconnect`. Both paths must be idempoten
 - Decode declared filesystem failures back into `PlatformError`, preserving
   the reason, method, path or descriptor, syscall and description.
 - Preserve the original `SocketError` or transport `RpcClientError` in
-  `StdFileSystemConnectionError`. Use `NotSent` only if no part of the call
+  `SocketFileSystemConnectionError`. Use `NotSent` only if no part of the call
   could have reached the server. Otherwise use `Unknown`.
-- Map malformed or incompatible RPC data to `StdFileSystemProtocolError`,
+- Map malformed or incompatible RPC data to `SocketFileSystemProtocolError`,
   including codec defects. Preserve caller interruption as interruption.
 
-Wrap connection and protocol errors in `StdFileSystemPlatformError.reason`.
+Wrap connection and protocol errors in `SocketFileSystemPlatformError.reason`.
 Use `connect` for errors establishing the RPC session. Session loss invalidates
 every handle. Never reconnect or replay a call. A lost reply can follow a
 successful write.
 
-## What stdfs borrows from NFSv4
+## What socketfs borrows from NFSv4
 
 ### Use one socket per session
 
 The connection identifies the owner of every resource ID. A new connection
 starts with an empty handle table, even when it uses the same host filesystem.
 
-| NFSv4 mechanism                         | stdfs decision                                      | Why                                                       |
+| NFSv4 mechanism                         | socketfs decision                                   | Why                                                       |
 | --------------------------------------- | --------------------------------------------------- | --------------------------------------------------------- |
 | Client identity and session negotiation | Establish the session on connection.                | One socket connects one client and one server.            |
 | Coordination across clients             | Order cursor operations within each handle.         | Only fibers in this session can share that handle.        |
@@ -105,7 +105,7 @@ check followed by `open` with `"w"` can truncate a file created between calls.
 ### Keep one handle per open
 
 NFS distinguishes the file object (filehandle) from its open state (stateid).
-stdfs needs only a session-local ID for each host `File`. Two opens of the
+socketfs needs only a session-local ID for each host `File`. Two opens of the
 same file have independent cursors. Keep using the original handle after a
 rename because the old path can name a replacement.
 
@@ -148,7 +148,7 @@ keeps file data off the RPC channel, as in NFSv4.2 intra-server `COPY`.
 `write` reports bytes accepted by the host. For durability, `sync` waits for
 prior writes on that handle and then for host sync. This covers the flush
 role of NFS `COMMIT`. NFS write verifiers help clients detect when to resend
-unstable writes. stdfs discards session state on restart and never resends.
+unstable writes. socketfs discards session state on restart and never resends.
 
 ### Tie resource lifetime to scopes
 
@@ -164,11 +164,11 @@ no cross-client locks or delegations that would need to expire under a lease.
 
 Another writer can change a file before the client receives a `watch` event.
 Query the host on each `stat`. The extra round trip avoids stale client data.
-Without a data or metadata cache across calls, stdfs needs no delegation recalls.
+Without a data or metadata cache across calls, socketfs needs no delegation recalls.
 
 ### Never replay an unacknowledged call
 
 Deliver replies already read from the socket before failing pending calls on
 disconnect. A server may have committed an append before the connection was
 lost. Retrying a call with an `Unknown` outcome could duplicate the bytes.
-With no automatic replay, stdfs needs no NFS reply cache.
+With no automatic replay, socketfs needs no NFS reply cache.

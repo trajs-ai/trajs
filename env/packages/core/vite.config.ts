@@ -2,7 +2,7 @@ import { defineConfig } from "vite-plus";
 
 export default defineConfig({
   pack: {
-    entry: ["src/*.ts", "src/build/*.ts", "src/platform/*.ts", "src/rpc/*.ts", "src/stdfs/*.ts"],
+    entry: ["src/*.ts", "src/build/*.ts", "src/platform/*.ts", "src/rpc/*.ts", "src/socketfs/*.ts"],
     unbundle: true,
     dts: {
       generator: "tsgo",

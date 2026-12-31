@@ -2,7 +2,7 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { ProcessEnv, type ProcessHandle } from "@trajs/env/ProcessEnv";
 import { ProcessError } from "@trajs/env/ProcessError";
 import { type Command, ExitStatus } from "@trajs/env/ProcessTypes";
-import * as Std from "@trajs/env/stdfs/StdFileSystem";
+import * as SocketFileSystem from "@trajs/env/socketfs/SocketFileSystem";
 import {
   Cause,
   Context,
@@ -19,23 +19,23 @@ import {
 import { ChildProcessSpawner } from "effect/process";
 import * as Stdio from "effect/Stdio";
 
-const subject: typeof Std & {
-  readonly clientLayer?: Std.ClientLayer;
-  readonly serverLayer?: Std.ServerLayer;
-} = Std;
+const subject: typeof SocketFileSystem & {
+  readonly clientLayer?: SocketFileSystem.ClientLayer;
+  readonly serverLayer?: SocketFileSystem.ServerLayer;
+} = SocketFileSystem;
 
 export const connect = Effect.fnUntraced(function* (
   env: ProcessEnv,
-  command: Command = { program: "stdfs" },
+  command: Command = { program: "socketfs" },
 ) {
-  if (!subject.clientLayer) throw new Error("StdFileSystem.clientLayer is not implemented");
+  if (!subject.clientLayer) throw new Error("SocketFileSystem.clientLayer is not implemented");
 
   return yield* subject
     .clientLayer(command)
     .pipe(
       Layer.provide(Layer.succeed(ProcessEnv, env)),
       Layer.build,
-      Effect.map(Context.get(Std.StdFileSystem)),
+      Effect.map(Context.get(SocketFileSystem.SocketFileSystem)),
     );
 });
 
@@ -54,7 +54,7 @@ export const server = Effect.fnUntraced(function* (
   const scope = yield* Effect.scope;
 
   const spawn: ProcessEnv["spawn"] = Effect.fnUntraced(function* (command: Command) {
-    if (!subject.serverLayer) throw new Error("StdFileSystem.serverLayer is not implemented");
+    if (!subject.serverLayer) throw new Error("SocketFileSystem.serverLayer is not implemented");
 
     const stdin = yield* Queue.bounded<Uint8Array, Cause.Done>(8);
     const stdout = yield* Queue.bounded<Uint8Array, Cause.Done>(8);
@@ -103,7 +103,7 @@ export const client = (host: FileSystem.FileSystem) =>
 
 export const sandbox = Effect.gen(function* () {
   const host = yield* FileSystem.FileSystem;
-  const root = yield* host.makeTempDirectoryScoped({ prefix: "stdfs-" });
+  const root = yield* host.makeTempDirectoryScoped({ prefix: "socketfs-" });
 
   return { host, root };
 }).pipe(Effect.provide(NodeFileSystem.layer));

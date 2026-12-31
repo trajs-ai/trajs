@@ -48,7 +48,7 @@ test("a 16 MiB host batch must span multiple frames even when each element fits"
     });
 
     const env = yield* server(host);
-    const handle = yield* env.spawn({ program: "stdfs" });
+    const handle = yield* env.spawn({ program: "socketfs" });
     const binary = yield* RpcSerialization.RpcSerialization;
     const codec = binary.makeUnsafe();
     let frames = 0;
