@@ -13,7 +13,6 @@ import {
 import { Rpc, type RpcClient, RpcGroup, type RpcServer } from "effect/rpc";
 import type { RpcClientError } from "effect/rpc/RpcClientError";
 
-import { Id } from "#/internal/rpc/handles.ts";
 import { RpcFileSystemError } from "#/rpc/RpcFileSystemError.ts";
 
 export type FileType = FileSystem.File.Type;
@@ -282,6 +281,8 @@ const ChunkSize = Schema.Natural.check(
 const Bytes = Schema.Uint8Array.check(Schema.isMaxLength(MaxChunkSize));
 
 const Position = Schema.BigInt.check(Schema.isGreaterThanOrEqualToBigInt(0n));
+
+const Id = Schema.Struct({ id: Schema.String.check(Schema.isUUID(4)) });
 
 const Path = Schema.Struct({ path: Schema.String });
 
