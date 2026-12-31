@@ -1,4 +1,18 @@
-import { Context, DateTime, Effect, Formatter, Option, Schema, Stream } from "effect";
+import {
+  ByteSize,
+  Context,
+  DateTime,
+  Effect,
+  FileSystem,
+  Formatter,
+  Layer,
+  Match,
+  Option,
+  Path,
+  Schema,
+  Stream,
+} from "effect";
+import type { PlatformError } from "effect/PlatformError";
 
 export const FileType = Schema.Literals(["file", "directory"]);
 
@@ -265,3 +279,127 @@ export const exists = (path: string): Effect.Effect<boolean, FileSystemError, Fi
     Effect.as(true),
     Effect.catchReason("FileSystemError", "FileSystemNotFound", () => Effect.succeed(false)),
   );
+
+const errorOf = (path: string, error: PlatformError): FileSystemError =>
+  Match.value(error.reason).pipe(
+    Match.tag("NotFound", () => FileSystemError.notFound(path)),
+    Match.tag("AlreadyExists", () => FileSystemError.alreadyExists(path)),
+    Match.tag("PermissionDenied", () => FileSystemError.permissionDenied(path)),
+    Match.tag("BadArgument", () => FileSystemError.invalidPath(path)),
+    Match.orElse(() => FileSystemError.failed(path, error)),
+  );
+
+const parseMode = (mode: Mode): number => Number.parseInt(mode, 8);
+
+const formatMode = (mode: number): Mode => `0${(mode & 0o777).toString(8).padStart(3, "0")}`;
+
+export const layerFileSystem: Layer.Layer<FileSystemEnv, never, FileSystem.FileSystem> =
+  Layer.effect(
+    FileSystemEnv,
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const paths = yield* Path.Path;
+
+      const failed = (path: string) => (error: PlatformError) => errorOf(path, error);
+
+      const metadataOf = (
+        path: string,
+        info: FileSystem.File.Info,
+      ): Effect.Effect<FileMetadata, FileSystemError> =>
+        Option.match(info.mtime, {
+          onNone: () =>
+            Effect.fail(FileSystemError.failed(path, new Error("Missing modification time"))),
+          onSome: (mtime) =>
+            Effect.succeed({
+              type: info.type === "Directory" ? "directory" : "file",
+              size: Number(ByteSize.toBigInt(info.size)),
+              modifiedAt: DateTime.formatIso(DateTime.fromDateUnsafe(mtime)),
+              mode: formatMode(info.mode),
+            }),
+        });
+
+      const stat = (path: string): Effect.Effect<FileMetadata, FileSystemError> =>
+        fs.stat(path).pipe(
+          Effect.mapError(failed(path)),
+          Effect.flatMap((info) => metadataOf(path, info)),
+        );
+
+      const ensureParent = (path: string): Effect.Effect<void, FileSystemError> => {
+        const parent = paths.dirname(path);
+
+        if (parent === path || parent === ".") return Effect.void;
+
+        return fs.makeDirectory(parent, { recursive: true }).pipe(Effect.mapError(failed(path)));
+      };
+
+      const applyMode = (
+        path: string,
+        mode: Mode | undefined,
+      ): Effect.Effect<void, FileSystemError> =>
+        mode === undefined
+          ? Effect.void
+          : fs.chmod(path, parseMode(mode)).pipe(Effect.mapError(failed(path)));
+
+      return {
+        stat,
+        readDirectory: (path) =>
+          fs.readDirectory(path).pipe(
+            Effect.mapError(failed(path)),
+            Effect.map((names) => names.sort()),
+            Effect.flatMap((names) =>
+              Effect.forEach(names, (name) => {
+                const child = paths.join(path, name);
+
+                return stat(child).pipe(Effect.map((metadata) => ({ name, ...metadata })));
+              }),
+            ),
+          ),
+        createFile: (path, options) => {
+          const mode = options?.mode;
+
+          return ensureParent(path).pipe(
+            Effect.andThen(
+              fs
+                .writeFile(path, new Uint8Array(), {
+                  flag: options?.exclusive === true ? "wx" : "w",
+                  mode: mode === undefined ? undefined : parseMode(mode),
+                })
+                .pipe(Effect.mapError(failed(path))),
+            ),
+            Effect.andThen(applyMode(path, mode)),
+          );
+        },
+        makeDirectory: (path, options) =>
+          fs
+            .makeDirectory(path, {
+              recursive: options?.recursive ?? false,
+              mode: options?.mode === undefined ? undefined : parseMode(options.mode),
+            })
+            .pipe(Effect.mapError(failed(path))),
+        remove: (path, options) =>
+          fs
+            .remove(path, {
+              recursive: options?.recursive ?? false,
+              force: options?.force ?? false,
+            })
+            .pipe(Effect.mapError(failed(path))),
+        rename: (from, to) => fs.rename(from, to).pipe(Effect.mapError(failed(from))),
+        read: (path) => fs.stream(path).pipe(Stream.mapError(failed(path))),
+        write: (path, data, options) => {
+          const mode = options?.mode;
+
+          return ensureParent(path).pipe(
+            Effect.andThen(
+              fs
+                .writeFile(path, data, {
+                  flag: "w",
+                  mode: mode === undefined ? undefined : parseMode(mode),
+                })
+                .pipe(Effect.mapError(failed(path))),
+            ),
+            Effect.andThen(applyMode(path, mode)),
+          );
+        },
+      } satisfies FileSystemEnv;
+    }),
+  ).pipe(Layer.provide(Path.layer));
