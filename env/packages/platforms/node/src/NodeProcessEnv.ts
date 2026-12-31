@@ -7,4 +7,7 @@ import { Layer } from "effect";
 const host = Layer.merge(NodeFileSystem.layer, NodePath.layer);
 
 export const layer: Layer.Layer<ChildProcessSpawner.ChildProcessSpawner | ProcessEnv.ProcessEnv> =
-  ProcessEnv.layer.pipe(Layer.provideMerge(NodeChildProcessSpawner.layer), Layer.provide(host));
+  ProcessEnv.layerChildProcessSpawner.pipe(
+    Layer.provideMerge(NodeChildProcessSpawner.layer),
+    Layer.provide(host),
+  );

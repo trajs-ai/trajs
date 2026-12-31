@@ -30,41 +30,44 @@ const errorOf = (program: string, error: PlatformError): ProcessError =>
     Match.orElse(() => ProcessError.failed(program, error)),
   );
 
-export const layer: Layer.Layer<ProcessEnv, never, ChildProcessSpawner.ChildProcessSpawner> =
-  Layer.effect(
-    ProcessEnv,
-    Effect.gen(function* () {
-      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+export const layerChildProcessSpawner: Layer.Layer<
+  ProcessEnv,
+  never,
+  ChildProcessSpawner.ChildProcessSpawner
+> = Layer.effect(
+  ProcessEnv,
+  Effect.gen(function* () {
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
 
-      return {
-        spawn: Effect.fnUntraced(function* (command) {
-          const failed = (error: PlatformError) => errorOf(command.program, error);
+    return {
+      spawn: Effect.fnUntraced(function* (command) {
+        const failed = (error: PlatformError) => errorOf(command.program, error);
 
-          const child = ChildProcess.make(command.program, [...(command.args ?? [])], {
-            cwd: command.directory,
-            env: command.environment,
-            extendEnv: true,
-            stdin: "pipe",
-            stdout: "pipe",
-            stderr: "pipe",
-          });
+        const child = ChildProcess.make(command.program, [...(command.args ?? [])], {
+          cwd: command.directory,
+          env: command.environment,
+          extendEnv: true,
+          stdin: "pipe",
+          stdout: "pipe",
+          stderr: "pipe",
+        });
 
-          const handle = yield* spawner.spawn(child).pipe(Effect.mapError(failed));
+        const handle = yield* spawner.spawn(child).pipe(Effect.mapError(failed));
 
-          const cancel = yield* handle.isRunning.pipe(
-            Effect.flatMap((running) => (running ? handle.kill() : Effect.void)),
-            Effect.mapError(failed),
-            Effect.cached,
-          );
+        const cancel = yield* handle.isRunning.pipe(
+          Effect.flatMap((running) => (running ? handle.kill() : Effect.void)),
+          Effect.mapError(failed),
+          Effect.cached,
+        );
 
-          return {
-            stdout: handle.stdout.pipe(Stream.mapError(failed)),
-            stderr: handle.stderr.pipe(Stream.mapError(failed)),
-            stdin: handle.stdin.pipe(Sink.mapError(failed)),
-            exit: handle.exitStatus.pipe(Effect.mapError(failed)),
-            cancel,
-          };
-        }),
-      };
-    }),
-  );
+        return {
+          stdout: handle.stdout.pipe(Stream.mapError(failed)),
+          stderr: handle.stderr.pipe(Stream.mapError(failed)),
+          stdin: handle.stdin.pipe(Sink.mapError(failed)),
+          exit: handle.exitStatus.pipe(Effect.mapError(failed)),
+          cancel,
+        };
+      }),
+    };
+  }),
+);

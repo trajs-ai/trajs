@@ -21,25 +21,27 @@ export const CommandEnv = Context.Service<CommandEnv, CommandEnv>("@trajs/env/Co
 export const run = (command: Command): Effect.Effect<Result, ProcessError, CommandEnv> =>
   CommandEnv.use((host) => host.run(command));
 
-export const make = (host: ProcessEnv): CommandEnv => ({
-  run: Effect.fnUntraced(function* (command) {
-    const process = yield* host.spawn(command);
-
-    const [stdout, stderr, exit] = yield* Effect.all(
-      [
-        process.stdout.pipe(Stream.mkUint8Array),
-        process.stderr.pipe(Stream.mkUint8Array),
-        process.exit,
-        Stream.run(Stream.empty, process.stdin),
-      ],
-      { concurrency: "unbounded" },
-    );
-
-    return { stdout, stderr, exit };
-  }, Effect.scoped),
-});
-
-export const layer: Layer.Layer<CommandEnv, never, ProcessEnv> = Layer.effect(
+export const layerProcessEnv: Layer.Layer<CommandEnv, never, ProcessEnv> = Layer.effect(
   CommandEnv,
-  ProcessEnv.pipe(Effect.map(make)),
+  Effect.gen(function* () {
+    const host = yield* ProcessEnv;
+
+    return {
+      run: Effect.fnUntraced(function* (command) {
+        const process = yield* host.spawn(command);
+
+        const [stdout, stderr, exit] = yield* Effect.all(
+          [
+            process.stdout.pipe(Stream.mkUint8Array),
+            process.stderr.pipe(Stream.mkUint8Array),
+            process.exit,
+            Stream.run(Stream.empty, process.stdin),
+          ],
+          { concurrency: "unbounded" },
+        );
+
+        return { stdout, stderr, exit };
+      }, Effect.scoped),
+    };
+  }),
 );

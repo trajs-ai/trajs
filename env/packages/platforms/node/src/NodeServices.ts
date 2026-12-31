@@ -16,5 +16,5 @@ export const NodeProcessLayers: Layer.Layer<
   NodeCommandEnv.layer,
   NodeProcessEnv.layer,
   NodePtyEnv.layer,
-  NodeShellEnv.layer,
+  NodeShellEnv.layer(),
 );
