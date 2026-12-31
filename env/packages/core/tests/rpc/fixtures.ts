@@ -14,7 +14,7 @@ export const startDaemon = async () => {
     "vpx",
     ["./src/bin.ts", "--config", devNull, "--host", "127.0.0.1", "--port", "0"],
     {
-      cwd: new URL("../../../../apps/rpcd/", import.meta.url),
+      cwd: new URL("../../../../apps/red/", import.meta.url),
       detached: true,
       stdio: ["ignore", "pipe", "inherit"],
     },
@@ -41,7 +41,7 @@ export const startDaemon = async () => {
   }
 
   await stop();
-  throw new Error("rpcd stopped before announcing its listening address");
+  throw new Error("red stopped before announcing its listening address");
 };
 
 export const useDaemon = () => {

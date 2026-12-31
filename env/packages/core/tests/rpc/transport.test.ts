@@ -1,22 +1,22 @@
 import { NodeSocketServer } from "@effect/platform-node";
 import { ProcessError } from "@trajs/env/ProcessError";
-import { RpcSocket } from "@trajs/env/rpc";
+import { RemoteSocket } from "@trajs/env/remote";
 import { Context, Deferred, Effect, Fiber, Layer, Redacted, Result, Sink, Stream } from "effect";
 import { NetAddress } from "effect/net";
 import { Socket } from "effect/socket";
 import { TestClock } from "effect/testing";
 import { expect, test, vi } from "vite-plus/test";
 
-const process: RpcSocket.Process = {
+const process: RemoteSocket.Process = {
   stdin: Sink.drain,
   stdout: Stream.empty,
   stderr: Stream.empty,
 };
 
 const sockets = Effect.gen(function* () {
-  const server = yield* RpcSocket.serverLayer.pipe(
+  const server = yield* RemoteSocket.serverLayer.pipe(
     Layer.build,
-    Effect.map(Context.get(RpcSocket.Server)),
+    Effect.map(Context.get(RemoteSocket.Server)),
   );
 
   const listener = yield* NodeSocketServer.makeWebSocket({
@@ -38,10 +38,10 @@ const sockets = Effect.gen(function* () {
     return socket;
   });
 
-  const client = yield* RpcSocket.clientLayer(url + "/socket").pipe(
+  const client = yield* RemoteSocket.clientLayer(url + "/socket").pipe(
     Layer.provide(constructor),
     Layer.build,
-    Effect.map(Context.get(RpcSocket.Client)),
+    Effect.map(Context.get(RemoteSocket.Client)),
   );
 
   return { client, server, closed };

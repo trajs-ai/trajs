@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 
 import { ProcessError } from "@trajs/env/ProcessError";
 import { PtyError } from "@trajs/env/PtyEnv";
-import { RpcCommandEnv, RpcProcessEnv, RpcPtyEnv, RpcShellEnv, RpcSocket } from "@trajs/env/rpc";
+import { RemoteCommandEnv, RemoteProcessEnv, RemotePtyEnv, RemoteShellEnv, RemoteSocket } from "@trajs/env/remote";
 import { Context, Effect, Layer, Result, Schedule, Stream } from "effect";
 import { RpcClient, RpcSerialization } from "effect/rpc";
 import { Socket } from "effect/socket";
@@ -14,10 +14,10 @@ const origin = useDaemon();
 const command = { program: "cat" };
 
 const data = (url: string) =>
-  RpcSocket.clientLayer(url + "/socket").pipe(
+  RemoteSocket.clientLayer(url + "/socket").pipe(
     Layer.provide(Socket.layerWebSocketConstructorGlobal),
     Layer.build,
-    Effect.map(Context.get(RpcSocket.Client)),
+    Effect.map(Context.get(RemoteSocket.Client)),
   );
 
 const control = Effect.fnUntraced(function* (url: string) {
@@ -29,17 +29,17 @@ const control = Effect.fnUntraced(function* (url: string) {
   );
 
   return yield* RpcClient.make(
-    RpcCommandEnv.commandRpc
+    RemoteCommandEnv.commandRpc
       .prefix("command.")
       .merge(
-        RpcShellEnv.shellRpc.prefix("shell."),
-        RpcProcessEnv.processRpc.prefix("process."),
-        RpcPtyEnv.ptyRpc.prefix("pty."),
+        RemoteShellEnv.shellRpc.prefix("shell."),
+        RemoteProcessEnv.processRpc.prefix("process."),
+        RemotePtyEnv.ptyRpc.prefix("pty."),
       ),
   ).pipe(Effect.provide(context));
 });
 
-test("rpcd serves namespaced binary RPC at the origin without a per-service route", () =>
+test("red serves namespaced binary RPC at the origin without a per-service route", () =>
   Effect.gen(function* () {
     const client = yield* control(origin());
 
@@ -155,7 +155,7 @@ test("a failed start releases the claimed data connection and consumes the ticke
     );
   }).pipe(Effect.scoped, Effect.runPromise));
 
-test("restarting rpcd neither recycles a session id nor restores access to the old handle", () =>
+test("restarting red neither recycles a session id nor restores access to the old handle", () =>
   Effect.gen(function* () {
     const open = Effect.gen(function* () {
       const daemon = yield* Effect.acquireRelease(Effect.promise(startDaemon), (daemon) =>

@@ -132,18 +132,18 @@ const Pty = frame(1);
 
 export const ExecFrame: Schema.Codec<ExecFrame, Uint8Array> = frame(ExecHeaderLength)
   .pipe(Schema.decodeTo(Schema.Union([Stdout, Stderr, Exit])))
-  .annotate({ identifier: "RpcFrame.ExecFrame" }) satisfies Schema.Codec<ExecFrame, Uint8Array>;
+  .annotate({ identifier: "RemoteFrame.ExecFrame" }) satisfies Schema.Codec<ExecFrame, Uint8Array>;
 
 export const PtyClientFrame: Schema.Codec<PtyClientFrame, Uint8Array> = Pty.pipe(
   Schema.decodeTo(Schema.Union([Stdin, Resize])),
-).annotate({ identifier: "RpcFrame.PtyClientFrame" }) satisfies Schema.Codec<
+).annotate({ identifier: "RemoteFrame.PtyClientFrame" }) satisfies Schema.Codec<
   PtyClientFrame,
   Uint8Array
 >;
 
 export const PtyServerFrame: Schema.Codec<PtyServerFrame, Uint8Array> = Pty.pipe(
   Schema.decodeTo(Schema.Union([Stdout, Exit])),
-).annotate({ identifier: "RpcFrame.PtyServerFrame" }) satisfies Schema.Codec<
+).annotate({ identifier: "RemoteFrame.PtyServerFrame" }) satisfies Schema.Codec<
   PtyServerFrame,
   Uint8Array
 >;

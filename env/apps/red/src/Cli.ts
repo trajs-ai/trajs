@@ -1,16 +1,16 @@
 import { createServer } from "node:http";
 
 import { NodeHttpServer } from "@effect/platform-node";
-import * as RpcFileSystem from "@trajs/env/rpc/RpcFileSystem";
+import * as RemoteFileSystem from "@trajs/env/remote/RemoteFileSystem";
 import { Effect, Layer, Option } from "effect";
 import { Command, Flag } from "effect/cli";
 import * as HttpRouter from "effect/http/HttpRouter";
 import type { ServeError } from "effect/http/HttpServerError";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 
-import * as RpcConfig from "#/RpcConfig.ts";
+import * as RedConfig from "#/RedConfig.ts";
 
-const fileSystem = RpcFileSystem.serverLayer.pipe(
+const fileSystem = RemoteFileSystem.serverLayer.pipe(
   Layer.provide(RpcServer.layerProtocolWebsocket({ path: "/fs" })),
 );
 
@@ -23,20 +23,20 @@ interface Flags {
 }
 
 export const command: Command.Command<
-  "env-rpcd",
+  "env-red",
   Flags,
   {},
-  ServeError | RpcConfig.RpcConfigError
+  ServeError | RedConfig.RedConfigError
 > = Command.make(
-  "env-rpcd",
+  "env-red",
   {
-    config: Flag.String("config").pipe(Flag.withDefault(RpcConfig.defaultPath)),
+    config: Flag.String("config").pipe(Flag.withDefault(RedConfig.defaultPath)),
     port: Flag.Int("port").pipe(Flag.optional),
     host: Flag.String("host").pipe(Flag.optional),
   },
   ({ config, port, host }) =>
     Effect.gen(function* () {
-      const settings = yield* RpcConfig.read(config);
+      const settings = yield* RedConfig.read(config);
 
       const server = NodeHttpServer.layer(() => createServer(), {
         port: Option.getOrElse(port, () => settings.port),

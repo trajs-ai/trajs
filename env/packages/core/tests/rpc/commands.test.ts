@@ -1,5 +1,5 @@
 import { CommandEnv, ShellEnv } from "@trajs/env";
-import { RpcEnv } from "@trajs/env/rpc";
+import { RemoteEnv } from "@trajs/env/remote";
 import { Effect } from "effect";
 import { expect, test } from "vite-plus/test";
 
@@ -24,7 +24,7 @@ test("run preserves literal argv, the environment, binary output and the exit co
     expect(result.stdout).toEqual(new TextEncoder().encode("a b|$HOME|remote"));
     expect(result.stderr).toEqual(Uint8Array.of(0, 255));
     expect(result.exit).toMatchObject({ code: 17 });
-  }).pipe(Effect.provide(RpcEnv.layer(origin())), Effect.runPromise));
+  }).pipe(Effect.provide(RemoteEnv.layer(origin())), Effect.runPromise));
 
 test("a shell script returns separate text streams and its own status", () =>
   Effect.gen(function* () {
@@ -35,7 +35,7 @@ test("a shell script returns separate text streams and its own status", () =>
     expect(result.stdout).toBe("hello 世界\n");
     expect(result.stderr).toBe("warning\n");
     expect(result.exit).toMatchObject({ code: 23 });
-  }).pipe(Effect.provide(RpcEnv.layer(origin())), Effect.runPromise));
+  }).pipe(Effect.provide(RemoteEnv.layer(origin())), Effect.runPromise));
 
 test("simultaneous command and shell calls share one control connection without data sockets", () =>
   Effect.gen(function* () {
@@ -47,7 +47,7 @@ test("simultaneous command and shell calls share one control connection without 
         ShellEnv.run({ script: "printf text" }),
       ],
       { concurrency: "unbounded" },
-    ).pipe(Effect.provide(RpcEnv.layer(url)));
+    ).pipe(Effect.provide(RemoteEnv.layer(url)));
 
     expect(command.stdout).toEqual(new TextEncoder().encode("binary"));
     expect(shell.stdout).toBe("text");

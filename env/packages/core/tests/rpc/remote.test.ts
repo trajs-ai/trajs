@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { CommandEnv, ShellEnv } from "@trajs/env";
 import { ProcessEnv } from "@trajs/env/ProcessEnv";
 import { PtyEnv } from "@trajs/env/PtyEnv";
-import { RpcEnv } from "@trajs/env/rpc";
+import { RemoteEnv } from "@trajs/env/remote";
 import { Effect, Fiber, Result, Stream } from "effect";
 import { expect, test } from "vite-plus/test";
 
@@ -28,7 +28,7 @@ test("stdin ends after the last byte, exit can precede reading both output strea
     expect(yield* child.exit).toMatchObject({ code: 7 });
     expect(yield* child.stderr.pipe(Stream.mkUint8Array)).toEqual(new TextEncoder().encode("done"));
     expect(yield* child.stdout.pipe(Stream.mkUint8Array)).toEqual(Uint8Array.of(0, 255, 10, 128));
-  }).pipe(Effect.scoped, Effect.provide(RpcEnv.layer(origin())), Effect.runPromise));
+  }).pipe(Effect.scoped, Effect.provide(RemoteEnv.layer(origin())), Effect.runPromise));
 
 test("a terminal reports its resized dimensions and remains readable after input finishes", () =>
   Effect.gen(function* () {
@@ -47,7 +47,7 @@ test("a terminal reports its resized dimensions and remains readable after input
     expect(output).toContain("43 132");
     expect(output).toContain("received:hello");
     expect(yield* terminal.exit).toMatchObject({ code: 0 });
-  }).pipe(Effect.scoped, Effect.provide(RpcEnv.layer(origin())), Effect.runPromise));
+  }).pipe(Effect.scoped, Effect.provide(RemoteEnv.layer(origin())), Effect.runPromise));
 
 test("session scopes release their own data sockets while all four services share the same control socket", () =>
   Effect.gen(function* () {
@@ -69,7 +69,7 @@ test("session scopes release their own data sockets while all four services shar
       yield* Stream.empty.pipe(Stream.run(child.stdin));
       expect(yield* child.exit).toMatchObject({ code: 0 });
       expect((yield* ShellEnv.run({ script: "printf alive" })).stdout).toBe("alive");
-    }).pipe(Effect.scoped, Effect.provide(RpcEnv.layer(url)));
+    }).pipe(Effect.scoped, Effect.provide(RemoteEnv.layer(url)));
 
     expect(paths()).toEqual(["/", "/socket", "/socket"]);
     yield* closed(connections[1].socket);
@@ -94,7 +94,7 @@ test("a broken process data socket leaves the sibling process and control connec
       expect(yield* second.exit).toMatchObject({ code: 0 });
       yield* first.exit.pipe(Effect.flip);
       expect(connections.filter(({ path }) => path === "/")).toHaveLength(1);
-    }).pipe(Effect.scoped, Effect.provide(RpcEnv.layer(url)));
+    }).pipe(Effect.scoped, Effect.provide(RemoteEnv.layer(url)));
   }).pipe(Effect.scoped, Effect.runPromise));
 
 test("losing control closes process and PTY data sockets and invalidates both handles", () =>
@@ -115,7 +115,7 @@ test("losing control closes process and PTY data sockets and invalidates both ha
       yield* Effect.forEach(data, ({ socket }) => closed(socket));
       yield* child.exit.pipe(Effect.flip);
       yield* terminal.resize({ columns: 80, rows: 24 }).pipe(Effect.flip);
-    }).pipe(Effect.scoped, Effect.provide(RpcEnv.layer(url)));
+    }).pipe(Effect.scoped, Effect.provide(RemoteEnv.layer(url)));
   }).pipe(Effect.scoped, Effect.runPromise));
 
 test("losing a spawn response never starts the command again after reconnect", () =>
@@ -150,5 +150,5 @@ test("losing a spawn response never starts the command again after reconnect", (
       yield* CommandEnv.run({ program: "true" });
       expect(yield* Effect.promise(() => readFile(file, "utf8"))).toBe("x");
       expect(connections.filter(({ path }) => path === "/socket")).toHaveLength(1);
-    }).pipe(Effect.scoped, Effect.provide(RpcEnv.layer(url)));
+    }).pipe(Effect.scoped, Effect.provide(RemoteEnv.layer(url)));
   }).pipe(Effect.scoped, Effect.runPromise));

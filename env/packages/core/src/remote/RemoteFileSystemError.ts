@@ -25,10 +25,10 @@ type Outcome = typeof Outcome.Type;
 // Defect encodes undefined as null, so match undefined first.
 const Cause = Schema.Union([Schema.Undefined, Schema.Defect()]);
 
-export class RpcFileSystemBadArgument extends Schema.TaggedError<
-  RpcFileSystemBadArgument,
+export class RemoteFileSystemBadArgument extends Schema.TaggedError<
+  RemoteFileSystemBadArgument,
   { readonly brand: unique symbol }
->()("RpcFileSystemBadArgument", {
+>()("RemoteFileSystemBadArgument", {
   module: Schema.String,
   method: Schema.String,
   description: Schema.optional(Schema.String),
@@ -39,10 +39,10 @@ export class RpcFileSystemBadArgument extends Schema.TaggedError<
   }
 }
 
-export class RpcFileSystemSystemError extends Schema.TaggedError<
-  RpcFileSystemSystemError,
+export class RemoteFileSystemSystemError extends Schema.TaggedError<
+  RemoteFileSystemSystemError,
   { readonly brand: unique symbol }
->()("RpcFileSystemSystemError", {
+>()("RemoteFileSystemSystemError", {
   tag: SystemErrorTag,
   module: Schema.String,
   method: Schema.String,
@@ -58,10 +58,10 @@ export class RpcFileSystemSystemError extends Schema.TaggedError<
   }
 }
 
-class RpcFileSystemInvalidHandle extends Schema.TaggedError<
-  RpcFileSystemInvalidHandle,
+class RemoteFileSystemInvalidHandle extends Schema.TaggedError<
+  RemoteFileSystemInvalidHandle,
   { readonly brand: unique symbol }
->()("RpcFileSystemInvalidHandle", {
+>()("RemoteFileSystemInvalidHandle", {
   method: Schema.String,
   id: Schema.String,
 }) {
@@ -70,10 +70,10 @@ class RpcFileSystemInvalidHandle extends Schema.TaggedError<
   }
 }
 
-export class RpcFileSystemUnavailable extends Schema.TaggedError<
-  RpcFileSystemUnavailable,
+export class RemoteFileSystemUnavailable extends Schema.TaggedError<
+  RemoteFileSystemUnavailable,
   { readonly brand: unique symbol }
->()("RpcFileSystemUnavailable", {
+>()("RemoteFileSystemUnavailable", {
   method: Schema.String,
   outcome: Outcome,
   cause: Schema.Defect(),
@@ -83,10 +83,10 @@ export class RpcFileSystemUnavailable extends Schema.TaggedError<
   }
 }
 
-export class RpcFileSystemProtocolError extends Schema.TaggedError<
-  RpcFileSystemProtocolError,
+export class RemoteFileSystemProtocolError extends Schema.TaggedError<
+  RemoteFileSystemProtocolError,
   { readonly brand: unique symbol }
->()("RpcFileSystemProtocolError", {
+>()("RemoteFileSystemProtocolError", {
   method: Schema.String,
   outcome: Outcome,
   description: Schema.String,
@@ -97,23 +97,23 @@ export class RpcFileSystemProtocolError extends Schema.TaggedError<
   }
 }
 
-export type RpcFileSystemErrorReason =
-  | RpcFileSystemBadArgument
-  | RpcFileSystemSystemError
-  | RpcFileSystemInvalidHandle
-  | RpcFileSystemUnavailable
-  | RpcFileSystemProtocolError;
+export type RemoteFileSystemErrorReason =
+  | RemoteFileSystemBadArgument
+  | RemoteFileSystemSystemError
+  | RemoteFileSystemInvalidHandle
+  | RemoteFileSystemUnavailable
+  | RemoteFileSystemProtocolError;
 
-type RpcFileSystemErrorReasonEncoded =
+type RemoteFileSystemErrorReasonEncoded =
   | Readonly<{
-      _tag: "RpcFileSystemBadArgument";
+      _tag: "RemoteFileSystemBadArgument";
       module: string;
       method: string;
       description?: string | undefined;
       cause?: Schema.Json | undefined;
     }>
   | Readonly<{
-      _tag: "RpcFileSystemSystemError";
+      _tag: "RemoteFileSystemSystemError";
       tag: SystemErrorTag;
       module: string;
       method: string;
@@ -122,15 +122,15 @@ type RpcFileSystemErrorReasonEncoded =
       pathOrDescriptor?: string | number | undefined;
       cause?: Schema.Json | undefined;
     }>
-  | Readonly<{ _tag: "RpcFileSystemInvalidHandle"; method: string; id: string }>
+  | Readonly<{ _tag: "RemoteFileSystemInvalidHandle"; method: string; id: string }>
   | Readonly<{
-      _tag: "RpcFileSystemUnavailable";
+      _tag: "RemoteFileSystemUnavailable";
       method: string;
       outcome: Outcome;
       cause: Schema.Json;
     }>
   | Readonly<{
-      _tag: "RpcFileSystemProtocolError";
+      _tag: "RemoteFileSystemProtocolError";
       method: string;
       outcome: Outcome;
       description: string;
@@ -138,25 +138,25 @@ type RpcFileSystemErrorReasonEncoded =
     }>;
 
 const reasons = [
-  RpcFileSystemBadArgument,
-  RpcFileSystemSystemError,
-  RpcFileSystemInvalidHandle,
-  RpcFileSystemUnavailable,
-  RpcFileSystemProtocolError,
+  RemoteFileSystemBadArgument,
+  RemoteFileSystemSystemError,
+  RemoteFileSystemInvalidHandle,
+  RemoteFileSystemUnavailable,
+  RemoteFileSystemProtocolError,
 ] as const;
 
-export const RpcFileSystemErrorReason: Schema.Union<typeof reasons> = Schema.Union(
+export const RemoteFileSystemErrorReason: Schema.Union<typeof reasons> = Schema.Union(
   reasons,
-).annotate({ identifier: "RpcFileSystemErrorReason" }) satisfies Schema.Codec<
-  RpcFileSystemErrorReason,
-  RpcFileSystemErrorReasonEncoded
+).annotate({ identifier: "RemoteFileSystemErrorReason" }) satisfies Schema.Codec<
+  RemoteFileSystemErrorReason,
+  RemoteFileSystemErrorReasonEncoded
 >;
 
-export class RpcFileSystemError extends Schema.TaggedError<
-  RpcFileSystemError,
+export class RemoteFileSystemError extends Schema.TaggedError<
+  RemoteFileSystemError,
   { readonly brand: unique symbol }
->()("RpcFileSystemError", {
-  reason: RpcFileSystemErrorReason,
+>()("RemoteFileSystemError", {
+  reason: RemoteFileSystemErrorReason,
 }) {
   static readonly badArgument = (
     module: string,
@@ -164,8 +164,8 @@ export class RpcFileSystemError extends Schema.TaggedError<
     description?: string,
     cause?: unknown,
   ) =>
-    new RpcFileSystemError({
-      reason: new RpcFileSystemBadArgument({ module, method, description, cause }),
+    new RemoteFileSystemError({
+      reason: new RemoteFileSystemBadArgument({ module, method, description, cause }),
     });
 
   static readonly systemError = (
@@ -179,15 +179,15 @@ export class RpcFileSystemError extends Schema.TaggedError<
       readonly cause?: unknown;
     },
   ) =>
-    new RpcFileSystemError({
-      reason: new RpcFileSystemSystemError({ tag, module, method, ...options }),
+    new RemoteFileSystemError({
+      reason: new RemoteFileSystemSystemError({ tag, module, method, ...options }),
     });
 
   static readonly invalidHandle = (method: string, id: string) =>
-    new RpcFileSystemError({ reason: new RpcFileSystemInvalidHandle({ method, id }) });
+    new RemoteFileSystemError({ reason: new RemoteFileSystemInvalidHandle({ method, id }) });
 
   static readonly unavailable = (method: string, outcome: Outcome, cause: unknown) =>
-    new RpcFileSystemError({ reason: new RpcFileSystemUnavailable({ method, outcome, cause }) });
+    new RemoteFileSystemError({ reason: new RemoteFileSystemUnavailable({ method, outcome, cause }) });
 
   static readonly protocolError = (
     method: string,
@@ -195,8 +195,8 @@ export class RpcFileSystemError extends Schema.TaggedError<
     description: string,
     cause?: unknown,
   ) =>
-    new RpcFileSystemError({
-      reason: new RpcFileSystemProtocolError({ method, outcome, description, cause }),
+    new RemoteFileSystemError({
+      reason: new RemoteFileSystemProtocolError({ method, outcome, description, cause }),
     });
 
   override get message(): string {

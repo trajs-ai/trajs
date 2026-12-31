@@ -5,19 +5,19 @@ import { join } from "node:path";
 import { Effect, Option, Schema } from "effect";
 import { parse as parseToml } from "smol-toml";
 
-export const RpcConfig = Schema.Struct({
+export const RedConfig = Schema.Struct({
   port: Schema.Int.pipe(Schema.withDecodingDefaultKey(Effect.succeed(8484))),
   host: Schema.String.pipe(Schema.withDecodingDefaultKey(Effect.succeed("0.0.0.0"))),
 });
 
-export type RpcConfig = typeof RpcConfig.Type;
+export type RedConfig = typeof RedConfig.Type;
 
-export const defaultPath = join(homedir(), ".config", "trajs", "rpcd.toml");
+export const defaultPath = join(homedir(), ".config", "trajs", "red.toml");
 
-export class RpcConfigError extends Schema.TaggedError<
-  RpcConfigError,
+export class RedConfigError extends Schema.TaggedError<
+  RedConfigError,
   { readonly brand: unique symbol }
->()("RpcConfigError", {
+>()("RedConfigError", {
   path: Schema.String,
   reason: Schema.String,
 }) {
@@ -32,7 +32,7 @@ const reasonOf = (cause: unknown): string =>
 const isMissing = (cause: unknown): boolean =>
   cause instanceof Error && "code" in cause && cause.code === "ENOENT";
 
-const readText = (path: string): Effect.Effect<Option.Option<string>, RpcConfigError> =>
+const readText = (path: string): Effect.Effect<Option.Option<string>, RedConfigError> =>
   Effect.tryPromise({
     try: async () => {
       try {
@@ -45,10 +45,10 @@ const readText = (path: string): Effect.Effect<Option.Option<string>, RpcConfigE
         throw cause;
       }
     },
-    catch: (cause) => new RpcConfigError({ path, reason: reasonOf(cause) }),
+    catch: (cause) => new RedConfigError({ path, reason: reasonOf(cause) }),
   });
 
-const inputOf = (path: string): Effect.Effect<unknown, RpcConfigError> =>
+const inputOf = (path: string): Effect.Effect<unknown, RedConfigError> =>
   readText(path).pipe(
     Effect.flatMap(
       Option.match({
@@ -56,16 +56,16 @@ const inputOf = (path: string): Effect.Effect<unknown, RpcConfigError> =>
         onSome: (text) =>
           Effect.try({
             try: () => parseToml(text),
-            catch: (cause) => new RpcConfigError({ path, reason: reasonOf(cause) }),
+            catch: (cause) => new RedConfigError({ path, reason: reasonOf(cause) }),
           }),
       }),
     ),
   );
 
-export const read = (path: string): Effect.Effect<RpcConfig, RpcConfigError> =>
+export const read = (path: string): Effect.Effect<RedConfig, RedConfigError> =>
   inputOf(path).pipe(
-    Effect.flatMap(Schema.decodeUnknownEffect(RpcConfig, { onExcessProperty: "error" })),
+    Effect.flatMap(Schema.decodeUnknownEffect(RedConfig, { onExcessProperty: "error" })),
     Effect.mapError((error) =>
-      error instanceof RpcConfigError ? error : new RpcConfigError({ path, reason: error.message }),
+      error instanceof RedConfigError ? error : new RedConfigError({ path, reason: error.message }),
     ),
   );
