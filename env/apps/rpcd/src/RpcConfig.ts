@@ -12,7 +12,7 @@ export const RpcConfig = Schema.Struct({
 
 export type RpcConfig = typeof RpcConfig.Type;
 
-export const defaultPath = join(homedir(), ".config", "trajs", "env", "rpc.toml");
+export const defaultPath = join(homedir(), ".config", "trajs", "rpcd.toml");
 
 export class RpcConfigError extends Schema.TaggedError<
   RpcConfigError,
