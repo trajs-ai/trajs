@@ -4,7 +4,6 @@ import type { Socket } from "effect/socket";
 import * as internal from "#/internal/yamux.ts";
 
 export interface Options {
-  readonly role: "client" | "server";
   readonly maxInboundStreams?: number | undefined;
   readonly maxOutboundStreams?: number | undefined;
   readonly keepAliveInterval?: Duration.Input | false | undefined;
@@ -17,7 +16,12 @@ export interface Session {
   readonly close: Effect.Effect<void, Socket.SocketError>;
 }
 
-export const make: (
+export const client: (
   socket: Socket.Socket,
-  options: Options,
-) => Effect.Effect<Session, Socket.SocketError, Scope.Scope> = internal.make;
+  options?: Options,
+) => Effect.Effect<Session, Socket.SocketError, Scope.Scope> = internal.make("client");
+
+export const server: (
+  socket: Socket.Socket,
+  options?: Options,
+) => Effect.Effect<Session, Socket.SocketError, Scope.Scope> = internal.make("server");

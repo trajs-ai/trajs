@@ -1,9 +1,9 @@
 # @trajs/yamux
 
 Multiplex a connected Effect `Socket` into independent, full-duplex byte streams.
-Both peers can open streams. Use the client role for the dialer and the server
-role for the listener. Complete any transport security or protocol negotiation
-before handing the socket to Yamux.
+Both peers can open streams. Use `Yamux.client` on the dialing side and
+`Yamux.server` on the accepting side. Complete any transport security or protocol
+negotiation before handing the socket to Yamux.
 
 ```ts
 import { Yamux } from "@trajs/yamux";
@@ -12,8 +12,8 @@ import { Socket } from "effect/socket";
 
 const example = (left: Socket.Socket, right: Socket.Socket) =>
   Effect.gen(function* () {
-    const client = yield* Yamux.make(left, { role: "client" });
-    const server = yield* Yamux.make(right, { role: "server" });
+    const client = yield* Yamux.client(left);
+    const server = yield* Yamux.server(right);
 
     const first = yield* client.open;
     const second = yield* client.open;
@@ -43,7 +43,9 @@ write. Use application framing for messages.
   bytes drain. A reset uses code 1006. Both surface through `SocketError`.
 - Each stream grants 256 KiB of receive credit. Pulling at least half a window
   returns the consumed credit. A stalled stream only blocks its own writes.
-- `maxInboundStreams` and `maxOutboundStreams` default to 1,000 each.
+- Both constructors accept an optional second argument, as in
+  `Yamux.client(socket, { maxInboundStreams: 32 })`.
+  `maxInboundStreams` and `maxOutboundStreams` default to 1,000 each.
   `ping` measures round-trip time as an Effect `Duration`. Set
   `keepAliveInterval` to a duration or `false` to disable the 30-second default.
 - `close` sends GoAway and closes the transport scope. The session scope does
