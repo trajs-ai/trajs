@@ -22,27 +22,23 @@ interface Flags {
   readonly host: Option.Option<string>;
 }
 
-export const command: Command.Command<
-  "env-red",
-  Flags,
-  {},
-  ServeError | RedConfig.RedConfigError
-> = Command.make(
-  "env-red",
-  {
-    config: Flag.String("config").pipe(Flag.withDefault(RedConfig.defaultPath)),
-    port: Flag.Int("port").pipe(Flag.optional),
-    host: Flag.String("host").pipe(Flag.optional),
-  },
-  ({ config, port, host }) =>
-    Effect.gen(function* () {
-      const settings = yield* RedConfig.read(config);
+export const command: Command.Command<"red", Flags, {}, ServeError | RedConfig.RedConfigError> =
+  Command.make(
+    "red",
+    {
+      config: Flag.String("config").pipe(Flag.withDefault(RedConfig.defaultPath)),
+      port: Flag.Int("port").pipe(Flag.optional),
+      host: Flag.String("host").pipe(Flag.optional),
+    },
+    ({ config, port, host }) =>
+      Effect.gen(function* () {
+        const settings = yield* RedConfig.read(config);
 
-      const server = NodeHttpServer.layer(() => createServer(), {
-        port: Option.getOrElse(port, () => settings.port),
-        host: Option.getOrElse(host, () => settings.host),
-      });
+        const server = NodeHttpServer.layer(() => createServer(), {
+          port: Option.getOrElse(port, () => settings.port),
+          host: Option.getOrElse(host, () => settings.host),
+        });
 
-      return yield* app.pipe(Layer.provide(server), Layer.launch);
-    }),
-);
+        return yield* app.pipe(Layer.provide(server), Layer.launch);
+      }),
+  );
