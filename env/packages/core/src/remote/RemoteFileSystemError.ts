@@ -1,29 +1,6 @@
 import { Formatter, Schema } from "effect";
 
-const SystemErrorTag = Schema.Literals([
-  "AlreadyExists",
-  "BadResource",
-  "Busy",
-  "DirectoryNotEmpty",
-  "InvalidData",
-  "NotFound",
-  "PermissionDenied",
-  "TimedOut",
-  "UnexpectedEof",
-  "Unknown",
-  "WouldBlock",
-  "WriteZero",
-]);
-
-type SystemErrorTag = typeof SystemErrorTag.Type;
-
-// NotSent requires certainty that no part of the operation was sent.
-const Outcome = Schema.Literals(["NotSent", "Unknown"]);
-
-type Outcome = typeof Outcome.Type;
-
-// Defect encodes undefined as null, so match undefined first.
-const Cause = Schema.Union([Schema.Undefined, Schema.Defect()]);
+import { Cause, Outcome, SystemErrorTag } from "#/internal/remoteError.ts";
 
 export class RemoteFileSystemBadArgument extends Schema.TaggedError<
   RemoteFileSystemBadArgument,
@@ -187,7 +164,9 @@ export class RemoteFileSystemError extends Schema.TaggedError<
     new RemoteFileSystemError({ reason: new RemoteFileSystemInvalidHandle({ method, id }) });
 
   static readonly unavailable = (method: string, outcome: Outcome, cause: unknown) =>
-    new RemoteFileSystemError({ reason: new RemoteFileSystemUnavailable({ method, outcome, cause }) });
+    new RemoteFileSystemError({
+      reason: new RemoteFileSystemUnavailable({ method, outcome, cause }),
+    });
 
   static readonly protocolError = (
     method: string,

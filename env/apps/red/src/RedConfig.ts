@@ -2,12 +2,16 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import { Effect, Option, Schema } from "effect";
+import { forceKillAfter } from "@trajs/env/remote/RemoteChildProcessSpawner";
+import { Duration, Effect, Option, Schema } from "effect";
 import { parse as parseToml } from "smol-toml";
 
 export const RedConfig = Schema.Struct({
+  forceKillAfter: Schema.DurationFromMillis.check(
+    Schema.makeFilter((duration) => Duration.isFinite(duration) && !Duration.isNegative(duration)),
+  ).pipe(Schema.withDecodingDefaultTypeKey(Effect.sync(forceKillAfter.defaultValue))),
   port: Schema.Int.pipe(Schema.withDecodingDefaultKey(Effect.succeed(8484))),
-  host: Schema.String.pipe(Schema.withDecodingDefaultKey(Effect.succeed("0.0.0.0"))),
+  host: Schema.String.pipe(Schema.withDecodingDefaultKey(Effect.succeed("127.0.0.1"))),
 });
 
 export type RedConfig = typeof RedConfig.Type;

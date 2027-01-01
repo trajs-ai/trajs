@@ -24,10 +24,17 @@
       {
         "name": "@effect/language-service",
         "allowedUnstableApis": [
+          "@effect/platform-node/NodeHttpServer#layer",
+          "@effect/platform-node/NodeServices#layer",
           "@effect/platform-node-shared/NodeSocketServer",
           "effect/Bytes",
           "effect/ByteSize",
           "effect/FileSystem",
+          "effect/http/FetchHttpClient#layer",
+          "effect/http/HttpRouter#add",
+          "effect/http/HttpRouter#serve",
+          "effect/http/HttpServer#HttpServer",
+          "effect/http/HttpServerResponse#empty",
           "effect/net/NetAddress",
           "effect/Path",
           "effect/PathFilter#Input",
