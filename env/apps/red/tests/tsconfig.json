@@ -1,0 +1,27 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "allowedUnstableApis": [
+          "@effect/platform-node/NodeServices#layer",
+          "effect/FileSystem#FileSystem",
+          "effect/http/FetchHttpClient#Fetch",
+          "effect/http/FetchHttpClient#RequestInit",
+          "effect/http/FetchHttpClient#layer",
+          "effect/http/HttpClient#mapRequest",
+          "effect/http/HttpClientRequest#setUrl",
+          "effect/process/ChildProcess#make",
+          "effect/process/ChildProcess#pipeTo",
+          "effect/rpc",
+          "effect/socket/Socket#Socket",
+          "effect/socket/Socket#WebSocketConstructor",
+          "effect/socket/Socket#make",
+          "effect/socket/Socket#makeWebSocket",
+          "effect/socket/Socket#layerWebSocketConstructorGlobal"
+        ]
+      }
+    ]
+  }
+}
