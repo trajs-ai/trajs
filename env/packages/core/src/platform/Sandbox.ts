@@ -11,6 +11,7 @@ import {
 } from "effect";
 
 import type { CommandEnv } from "#/CommandEnv.ts";
+import type { FileEnv } from "#/FileEnv.ts";
 import type { FileSystemEnv } from "#/FileSystemEnv.ts";
 import type { FileSystemWatchEnv } from "#/FileSystemWatchEnv.ts";
 import type { FileTransferEnv } from "#/FileTransferEnv.ts";
@@ -33,6 +34,7 @@ export interface Sandbox<in R = never> {
 
 type Key =
   | typeof CommandEnv
+  | typeof FileEnv
   | typeof FileSystemEnv
   | typeof FileSystemWatchEnv
   | typeof FileTransferEnv

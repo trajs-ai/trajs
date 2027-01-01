@@ -1,173 +1,46 @@
 import {
-  ByteSize,
+  type ByteSize,
   Context,
-  DateTime,
   Effect,
   FileSystem,
   Formatter,
   Layer,
   Match,
-  Option,
   Path,
   Schema,
-  Stream,
 } from "effect";
 import type { PlatformError } from "effect/PlatformError";
 
-export const FileType = Schema.Literals(["file", "directory"]);
+export type FileType = "file" | "directory" | "other";
 
-export type FileType = typeof FileType.Type;
+type FileTypeEncoded = FileType;
 
-export const Mode = Schema.String.check(Schema.isPattern(/^0[0-7]{3}$/u));
+export const FileType: Schema.Literals<readonly ["file", "directory", "other"]> = Schema.Literals([
+  "file",
+  "directory",
+  "other",
+]).annotate({ identifier: "FileType" }) satisfies Schema.Codec<FileType, FileTypeEncoded>;
 
-export type Mode = typeof Mode.Type;
-
-const ModifiedAt = Schema.String.check(
-  Schema.isPattern(
-    /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:(?:[0-5]\d|60)(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/iu,
-    { expected: "an RFC 3339 timestamp" },
-  ),
-  Schema.makeFilter((value) => {
-    const date = value.slice(0, 10);
-
-    return (
-      DateTime.make(date).pipe(Option.exists((day) => DateTime.formatIsoDateUtc(day) === date)) ||
-      "Expected a valid calendar date"
-    );
-  }),
-  Schema.makeFilter((value) => {
-    if (value.slice(17, 19) !== "60") return true;
-
-    const before = DateTime.make(value.replace(":60", ":59"));
-
-    return (
-      before.pipe(
-        Option.exists((time) => {
-          const next = DateTime.add(time, { seconds: 1 });
-
-          return DateTime.getPartUtc(next, "month") !== DateTime.getPartUtc(time, "month");
-        }),
-      ) || "Expected a leap second at the end of a UTC month"
-    );
-  }),
-);
-
-const MetadataFields = {
-  type: FileType,
-  size: Schema.Natural,
-  modifiedAt: ModifiedAt,
-  mode: Schema.optionalKey(Mode),
-} as const;
-
-const MetadataKeys = { modifiedAt: "modified_at" } as const;
-
-export type FileMetadata = Readonly<{
-  type: FileType;
-  size: number;
-  modifiedAt: string;
-  mode?: Mode;
-}>;
-
-type FileMetadataEncoded = Readonly<{
-  type: FileType;
-  size: number;
-  modified_at: string;
-  mode?: Mode;
-}>;
-
-export const FileMetadata: Schema.encodeKeys<
-  Schema.Struct<typeof MetadataFields>,
-  typeof MetadataKeys
-> = Schema.Struct(MetadataFields)
-  .pipe(Schema.encodeKeys(MetadataKeys))
-  .annotate({ identifier: "FileMetadata" }) satisfies Schema.Codec<
-  FileMetadata,
-  FileMetadataEncoded
->;
-
-export type FileEntry = FileMetadata & Readonly<{ name: string }>;
-
-type FileEntryEncoded = FileMetadataEncoded & Readonly<{ name: string }>;
-
-const EntryFields = {
-  name: Schema.String,
-  ...MetadataFields,
-} as const;
-
-export const FileEntry: Schema.encodeKeys<
-  Schema.Struct<typeof EntryFields>,
-  typeof MetadataKeys
-> = Schema.Struct(EntryFields)
-  .pipe(Schema.encodeKeys(MetadataKeys))
-  .annotate({ identifier: "FileEntry" }) satisfies Schema.Codec<FileEntry, FileEntryEncoded>;
-
-export type DirectoryListing = Readonly<{
-  path: string;
-  entries: ReadonlyArray<FileEntry>;
-}>;
-
-type DirectoryListingEncoded = Readonly<{
-  path: string;
-  entries: ReadonlyArray<FileEntryEncoded>;
-}>;
-
-export const DirectoryListing: Schema.Struct<{
-  readonly path: Schema.String;
-  readonly entries: Schema.$Array<typeof FileEntry>;
-}> = Schema.Struct({
-  path: Schema.String,
-  entries: Schema.Array(FileEntry),
-}).annotate({ identifier: "DirectoryListing" }) satisfies Schema.Codec<
-  DirectoryListing,
-  DirectoryListingEncoded
->;
-
-export interface WriteOptions {
-  readonly mode?: Mode | undefined;
-}
-
-export interface CreateFileOptions extends WriteOptions {
-  readonly exclusive?: boolean | undefined;
-}
-
-export interface MakeDirectoryOptions {
-  readonly recursive?: boolean | undefined;
-  readonly mode?: Mode | undefined;
-}
-
-export interface RemoveOptions {
-  readonly recursive?: boolean | undefined;
-  readonly force?: boolean | undefined;
+export interface DirectoryEntry {
+  readonly name: string;
+  readonly type: FileType;
+  readonly size?: ByteSize.ByteSize;
 }
 
 export interface FileSystemEnv {
-  readonly stat: (path: string) => Effect.Effect<FileMetadata, FileSystemError>;
+  readonly readFile: (path: string) => Effect.Effect<Uint8Array, FileSystemError>;
+
+  readonly writeFile: (path: string, data: Uint8Array) => Effect.Effect<void, FileSystemError>;
 
   readonly readDirectory: (
     path: string,
-  ) => Effect.Effect<ReadonlyArray<FileEntry>, FileSystemError>;
+  ) => Effect.Effect<ReadonlyArray<DirectoryEntry>, FileSystemError>;
 
-  readonly createFile: (
-    path: string,
-    options?: CreateFileOptions,
-  ) => Effect.Effect<void, FileSystemError>;
+  readonly makeDirectory: (path: string) => Effect.Effect<void, FileSystemError>;
 
-  readonly makeDirectory: (
-    path: string,
-    options?: MakeDirectoryOptions,
-  ) => Effect.Effect<void, FileSystemError>;
+  readonly remove: (path: string) => Effect.Effect<void, FileSystemError>;
 
-  readonly remove: (path: string, options?: RemoveOptions) => Effect.Effect<void, FileSystemError>;
-
-  readonly rename: (from: string, to: string) => Effect.Effect<void, FileSystemError>;
-
-  readonly read: (path: string) => Stream.Stream<Uint8Array, FileSystemError>;
-
-  readonly write: (
-    path: string,
-    data: Uint8Array,
-    options?: WriteOptions,
-  ) => Effect.Effect<void, FileSystemError>;
+  readonly exists: (path: string) => Effect.Effect<boolean, FileSystemError>;
 }
 
 export const FileSystemEnv = Context.Service<FileSystemEnv, FileSystemEnv>(
@@ -230,15 +103,45 @@ export class FileSystemFailed extends Schema.TaggedError<
   }
 }
 
-export const FileSystemErrorReason = Schema.Union([
+class FileSystemTooLarge extends Schema.TaggedError<
+  FileSystemTooLarge,
+  { readonly brand: unique symbol }
+>()("FileSystemTooLarge", {
+  path: Schema.String,
+}) {
+  override get message(): string {
+    return `File too large: '${this.path}'`;
+  }
+}
+
+export type FileSystemErrorReason =
+  | FileSystemInvalidPath
+  | FileSystemNotFound
+  | FileSystemAlreadyExists
+  | FileSystemPermissionDenied
+  | FileSystemTooLarge
+  | FileSystemFailed;
+
+type FileSystemErrorReasonEncoded =
+  | Readonly<{ _tag: "FileSystemInvalidPath"; path: string }>
+  | Readonly<{ _tag: "FileSystemNotFound"; path: string }>
+  | Readonly<{ _tag: "FileSystemAlreadyExists"; path: string }>
+  | Readonly<{ _tag: "FileSystemPermissionDenied"; path: string }>
+  | Readonly<{ _tag: "FileSystemTooLarge"; path: string }>
+  | Readonly<{ _tag: "FileSystemFailed"; path: string; cause: Schema.Json }>;
+
+const reasons = [
   FileSystemInvalidPath,
   FileSystemNotFound,
   FileSystemAlreadyExists,
   FileSystemPermissionDenied,
+  FileSystemTooLarge,
   FileSystemFailed,
-]);
+] as const;
 
-export type FileSystemErrorReason = typeof FileSystemErrorReason.Type;
+export const FileSystemErrorReason: Schema.Union<typeof reasons> = Schema.Union(reasons).annotate({
+  identifier: "FileSystemErrorReason",
+}) satisfies Schema.Codec<FileSystemErrorReason, FileSystemErrorReasonEncoded>;
 
 export class FileSystemError extends Schema.TaggedError<
   FileSystemError,
@@ -258,6 +161,9 @@ export class FileSystemError extends Schema.TaggedError<
   static readonly permissionDenied = (path: string) =>
     new FileSystemError({ reason: new FileSystemPermissionDenied({ path }) });
 
+  static readonly tooLarge = (path: string) =>
+    new FileSystemError({ reason: new FileSystemTooLarge({ path }) });
+
   static readonly failed = (path: string, cause: unknown) =>
     new FileSystemError({ reason: new FileSystemFailed({ path, cause }) });
 
@@ -266,19 +172,60 @@ export class FileSystemError extends Schema.TaggedError<
   }
 }
 
-export const read = (path: string): Stream.Stream<Uint8Array, FileSystemError, FileSystemEnv> =>
-  FileSystemEnv.useSync((fileSystem) => fileSystem.read(path)).pipe(Stream.unwrap);
+const isPath = (path: string): boolean =>
+  path.length > 0 &&
+  !path.startsWith("/") &&
+  !path.includes("\\") &&
+  !path.includes("\0") &&
+  !/^[a-z]:/iu.test(path) &&
+  !path.split("/").includes("..");
 
-export const list = (
+const isEntry = (path: string): boolean =>
+  isPath(path) && path !== "." && !path.endsWith("/.") && !path.endsWith("/");
+
+const invalidPath = (path: string) => Effect.fail(FileSystemError.invalidPath(path));
+
+export const readFile = (path: string): Effect.Effect<Uint8Array, FileSystemError, FileSystemEnv> =>
+  isEntry(path) ? FileSystemEnv.use((fs) => fs.readFile(path)) : invalidPath(path);
+
+export const writeFile = (
   path: string,
-): Effect.Effect<ReadonlyArray<FileEntry>, FileSystemError, FileSystemEnv> =>
-  FileSystemEnv.use((fileSystem) => fileSystem.readDirectory(path));
+  data: Uint8Array,
+): Effect.Effect<void, FileSystemError, FileSystemEnv> =>
+  isEntry(path) ? FileSystemEnv.use((fs) => fs.writeFile(path, data)) : invalidPath(path);
+
+export const readFileString = (
+  path: string,
+): Effect.Effect<string, FileSystemError, FileSystemEnv> =>
+  readFile(path).pipe(Effect.map((data) => new TextDecoder().decode(data)));
+
+export const writeFileString = (
+  path: string,
+  data: string,
+): Effect.Effect<void, FileSystemError, FileSystemEnv> =>
+  Effect.suspend(() => writeFile(path, new TextEncoder().encode(data)));
+
+export const readDirectory = (
+  path: string,
+): Effect.Effect<ReadonlyArray<DirectoryEntry>, FileSystemError, FileSystemEnv> =>
+  isPath(path) ? FileSystemEnv.use((fs) => fs.readDirectory(path)) : invalidPath(path);
+
+export const makeDirectory = (path: string): Effect.Effect<void, FileSystemError, FileSystemEnv> =>
+  isPath(path) ? FileSystemEnv.use((fs) => fs.makeDirectory(path)) : invalidPath(path);
+
+export const remove = (path: string): Effect.Effect<void, FileSystemError, FileSystemEnv> =>
+  isEntry(path)
+    ? FileSystemEnv.use((fs) => fs.remove(path)).pipe(
+        Effect.catchReason("FileSystemError", "FileSystemNotFound", () => Effect.void),
+      )
+    : invalidPath(path);
 
 export const exists = (path: string): Effect.Effect<boolean, FileSystemError, FileSystemEnv> =>
-  FileSystemEnv.use((fileSystem) => fileSystem.stat(path)).pipe(
-    Effect.as(true),
-    Effect.catchReason("FileSystemError", "FileSystemNotFound", () => Effect.succeed(false)),
-  );
+  isPath(path)
+    ? FileSystemEnv.use((fs) => fs.exists(path)).pipe(
+        Effect.catchReason("FileSystemError", "FileSystemNotFound", () => Effect.succeed(false)),
+      )
+    : invalidPath(path);
 
 const errorOf = (path: string, error: PlatformError): FileSystemError =>
   Match.value(error.reason).pipe(
@@ -289,9 +236,11 @@ const errorOf = (path: string, error: PlatformError): FileSystemError =>
     Match.orElse(() => FileSystemError.failed(path, error)),
   );
 
-const parseMode = (mode: Mode): number => Number.parseInt(mode, 8);
-
-const formatMode = (mode: number): Mode => `0${(mode & 0o777).toString(8).padStart(3, "0")}`;
+const fileType = Match.type<FileSystem.File.Type>().pipe(
+  Match.when("Directory", () => "directory" as const),
+  Match.when("File", () => "file" as const),
+  Match.orElse(() => "other" as const),
+);
 
 export const layerFileSystem: Layer.Layer<FileSystemEnv, never, FileSystem.FileSystem> =
   Layer.effect(
@@ -299,107 +248,43 @@ export const layerFileSystem: Layer.Layer<FileSystemEnv, never, FileSystem.FileS
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const paths = yield* Path.Path;
-
       const failed = (path: string) => (error: PlatformError) => errorOf(path, error);
 
-      const metadataOf = (
-        path: string,
-        info: FileSystem.File.Info,
-      ): Effect.Effect<FileMetadata, FileSystemError> =>
-        Option.match(info.mtime, {
-          onNone: () =>
-            Effect.fail(FileSystemError.failed(path, new Error("Missing modification time"))),
-          onSome: (mtime) =>
-            Effect.succeed({
-              type: info.type === "Directory" ? "directory" : "file",
-              size: Number(ByteSize.toBigInt(info.size)),
-              modifiedAt: DateTime.formatIso(DateTime.fromDateUnsafe(mtime)),
-              mode: formatMode(info.mode),
-            }),
-        });
-
-      const stat = (path: string): Effect.Effect<FileMetadata, FileSystemError> =>
-        fs.stat(path).pipe(
-          Effect.mapError(failed(path)),
-          Effect.flatMap((info) => metadataOf(path, info)),
-        );
-
-      const ensureParent = (path: string): Effect.Effect<void, FileSystemError> => {
-        const parent = paths.dirname(path);
-
-        if (parent === path || parent === ".") return Effect.void;
-
-        return fs.makeDirectory(parent, { recursive: true }).pipe(Effect.mapError(failed(path)));
-      };
-
-      const applyMode = (
-        path: string,
-        mode: Mode | undefined,
-      ): Effect.Effect<void, FileSystemError> =>
-        mode === undefined
-          ? Effect.void
-          : fs.chmod(path, parseMode(mode)).pipe(Effect.mapError(failed(path)));
-
       return {
-        stat,
-        readDirectory: (path) =>
-          fs.readDirectory(path).pipe(
+        readFile: (path) =>
+          isEntry(path) ? fs.readFile(path).pipe(Effect.mapError(failed(path))) : invalidPath(path),
+        writeFile: (path, data) => {
+          if (!isEntry(path)) return invalidPath(path);
+
+          const parent = paths.dirname(path);
+
+          const ensureParent =
+            parent === "." ? Effect.void : fs.makeDirectory(parent, { recursive: true });
+
+          return ensureParent.pipe(
+            Effect.andThen(fs.writeFile(path, data)),
             Effect.mapError(failed(path)),
-            Effect.map((names) => names.sort()),
-            Effect.flatMap((names) =>
-              Effect.forEach(names, (name) => {
-                const child = paths.join(path, name);
-
-                return stat(child).pipe(Effect.map((metadata) => ({ name, ...metadata })));
-              }),
-            ),
-          ),
-        createFile: (path, options) => {
-          const mode = options?.mode;
-
-          return ensureParent(path).pipe(
-            Effect.andThen(
-              fs
-                .writeFile(path, new Uint8Array(), {
-                  flag: options?.exclusive === true ? "wx" : "w",
-                  mode: mode === undefined ? undefined : parseMode(mode),
-                })
-                .pipe(Effect.mapError(failed(path))),
-            ),
-            Effect.andThen(applyMode(path, mode)),
           );
         },
-        makeDirectory: (path, options) =>
-          fs
-            .makeDirectory(path, {
-              recursive: options?.recursive ?? false,
-              mode: options?.mode === undefined ? undefined : parseMode(options.mode),
-            })
-            .pipe(Effect.mapError(failed(path))),
-        remove: (path, options) =>
-          fs
-            .remove(path, {
-              recursive: options?.recursive ?? false,
-              force: options?.force ?? false,
-            })
-            .pipe(Effect.mapError(failed(path))),
-        rename: (from, to) => fs.rename(from, to).pipe(Effect.mapError(failed(from))),
-        read: (path) => fs.stream(path).pipe(Stream.mapError(failed(path))),
-        write: (path, data, options) => {
-          const mode = options?.mode;
-
-          return ensureParent(path).pipe(
-            Effect.andThen(
-              fs
-                .writeFile(path, data, {
-                  flag: "w",
-                  mode: mode === undefined ? undefined : parseMode(mode),
-                })
-                .pipe(Effect.mapError(failed(path))),
-            ),
-            Effect.andThen(applyMode(path, mode)),
-          );
-        },
+        readDirectory: (path) =>
+          isPath(path)
+            ? fs.readDirectoryEntries(path).pipe(
+                Effect.map((entries) =>
+                  entries.map(({ name, type }) => ({ name, type: fileType(type) })),
+                ),
+                Effect.mapError(failed(path)),
+              )
+            : invalidPath(path),
+        makeDirectory: (path) =>
+          isPath(path)
+            ? fs.makeDirectory(path, { recursive: true }).pipe(Effect.mapError(failed(path)))
+            : invalidPath(path),
+        remove: (path) =>
+          isEntry(path)
+            ? fs.remove(path, { recursive: true, force: true }).pipe(Effect.mapError(failed(path)))
+            : invalidPath(path),
+        exists: (path) =>
+          isPath(path) ? fs.exists(path).pipe(Effect.mapError(failed(path))) : invalidPath(path),
       } satisfies FileSystemEnv;
     }),
   ).pipe(Layer.provide(Path.layer));

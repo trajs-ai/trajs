@@ -179,6 +179,41 @@ Request cancellation with `yield* handle.cancel` and observe the outcome with
 `yield* handle.exit`. Interrupting a wait alone gives no guarantee about the
 remote execution.
 
+## Workspace files
+
+Use `FileSystemEnv` to share files between tools in one workspace. Paths use
+`/` and are relative to the workspace root. Use `.` to list the root. When
+providing commands alongside file access, use the same root as their default
+working directory.
+
+```ts
+import { FileSystemEnv } from "@trajs/env";
+import { Effect } from "effect";
+
+const save = Effect.gen(function* () {
+  yield* FileSystemEnv.writeFileString("snippets/check.mjs", "console.log(6 * 7)");
+  return yield* FileSystemEnv.readDirectory("snippets");
+});
+```
+
+| Operation               | Contract                                                                                                                             |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `readFile(path)`        | Read the complete contents as a `Uint8Array`.                                                                                        |
+| `writeFile(path, data)` | Create missing parents and create or replace the file, including for empty data.                                                     |
+| `readDirectory(path)`   | List direct children in unspecified order. Each entry has a name, a type (`file`, `directory` or `other`) and an optional byte size. |
+| `makeDirectory(path)`   | Create missing parents and succeed if the directory already exists.                                                                  |
+| `remove(path)`          | Recursively remove the entry and its contents. A missing path succeeds. Removing the workspace root is forbidden.                    |
+| `exists(path)`          | Probe the path without reading file contents. Permission and transport errors propagate.                                             |
+
+`readFileString` and `writeFileString` use UTF-8. Whole-file operations
+buffer the contents in memory. Use `FileTransferEnv` for large outputs.
+A failed or interrupted write may leave a partial file.
+
+`FileSystemEnv.layerFileSystem` adapts Effect's `FileSystem` using its current
+working directory. It rejects absolute paths, backslashes, NUL and `..`
+segments. The underlying filesystem controls symlink resolution and isolation.
+Adapters must reject incomplete listings if they cannot fetch all pages.
+
 ## Opening files
 
 Use `FileSystemEnv` for operations by path. Use `FileEnv.open` to read and
@@ -228,9 +263,7 @@ import { FileTransferEnv } from "@trajs/env/FileTransferEnv";
 import { Stream } from "effect";
 
 const copy = (from: string, to: string) =>
-  FileTransferEnv.use((files) =>
-    files.download(from).pipe(Stream.run(files.upload(to, { mode: "0600" }))),
-  );
+  FileTransferEnv.use((files) => files.download(from).pipe(Stream.run(files.upload(to))));
 ```
 
 An upload creates or replaces the destination, even for an empty stream.

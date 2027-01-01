@@ -1,7 +1,14 @@
 import type { Bytes } from "@trajs/bytes";
 import { type ByteSize, Context, type Effect, type Scope } from "effect";
 
-import type { FileMetadata, FileSystemError } from "#/FileSystemEnv.ts";
+import type { FileSystemError, FileType } from "#/FileSystemEnv.ts";
+
+interface FileMetadata {
+  readonly type: FileType;
+  readonly size: number;
+  readonly modifiedAt: string;
+  readonly mode?: string;
+}
 
 export interface OpenOptions {
   readonly access?: "read" | "update" | "create" | "replace" | undefined;
