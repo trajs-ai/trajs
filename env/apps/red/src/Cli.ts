@@ -3,7 +3,6 @@ import { createServer } from "node:http";
 import { NodeHttpServer } from "@effect/platform-node";
 import { NodePtyEnv } from "@trajs/env-platform-node";
 import * as RemoteChildProcessSpawner from "@trajs/env/remote/RemoteChildProcessSpawner";
-import * as RemoteFileSystem from "@trajs/env/remote/RemoteFileSystem";
 import * as RemotePty from "@trajs/env/remote/RemotePty";
 import * as RemoteSocket from "@trajs/env/remote/RemoteSocket";
 import { Effect, Layer, Option } from "effect";
@@ -14,10 +13,6 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 
 import * as RedConfig from "#/RedConfig.ts";
-
-const fileSystem = RemoteFileSystem.serverLayer.pipe(
-  Layer.provide(RpcServer.layerProtocolHttp({ path: "/fs" })),
-);
 
 const socket = <R>(
   path: HttpRouter.PathInput,
@@ -47,7 +42,7 @@ const pty = socket("/pty", RemoteSocket.Pty).pipe(
   Layer.provide(NodePtyEnv.layer),
 );
 
-const app = HttpRouter.serve(Layer.mergeAll(fileSystem, stdio, pty)).pipe(
+const app = HttpRouter.serve(Layer.merge(stdio, pty)).pipe(
   Layer.provide(RpcSerialization.layerSchemaBinary()),
 );
 

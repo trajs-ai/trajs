@@ -182,6 +182,26 @@ test("disconnect releases only its own session even when two handles have the sa
   );
 });
 
+test("close cannot acknowledge a successful release when native cleanup fails", () =>
+  Effect.gen(function* () {
+    const { spawn, client } = yield* pending;
+    const handle = yield* spawn;
+    const result = yield* Effect.result(client.close(handle));
+
+    expect(result).toMatchObject({
+      _tag: "Failure",
+      failure: { _tag: "RemoteChildProcessSpawnerError" },
+    });
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(
+      host(() =>
+        Effect.acquireRelease(Effect.succeed(native()), () => Effect.die("cleanup failed")),
+      ),
+    ),
+    Effect.runPromise,
+  ));
+
 test("concurrent close waits for the same finalizer and later close is idempotent", () => {
   const closing = Deferred.makeUnsafe<void>();
   const finish = Deferred.makeUnsafe<void>();

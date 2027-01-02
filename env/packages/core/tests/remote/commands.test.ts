@@ -1,5 +1,5 @@
 import { RemoteChildProcessSpawner } from "@trajs/env/remote/RemoteChildProcessSpawner";
-import { Effect, PlatformError, Redacted, Sink, Stream } from "effect";
+import { Deferred, Effect, Fiber, PlatformError, Redacted, Sink, Stream } from "effect";
 import { ChildProcess } from "effect/process";
 import { expect, test } from "vite-plus/test";
 
@@ -152,6 +152,31 @@ test("missing executables preserve the platform failure category", () =>
       .pipe(Effect.flip);
 
     expect(error.reason).toMatchObject({ _tag: "RemoteChildProcessSystemError", tag: "NotFound" });
+  }).pipe(run));
+
+test("a child can stop reading stdin early and still report its own exit status", () =>
+  Effect.gen(function* () {
+    const remote = yield* RemoteChildProcessSpawner;
+    const stopped = yield* Deferred.make<void>();
+
+    const stdin = input("first\n").pipe(
+      Stream.forever,
+      Stream.ensuring(Deferred.succeed(stopped, undefined)),
+    );
+
+    const command = ChildProcess.make(
+      "sh",
+      ["-c", 'read line; exec 0<&-; read suffix <&3 && printf "%s:%s" "$line" "$suffix"'],
+      { stdin, additionalFds: { fd3: { type: "input" } } },
+    );
+
+    const child = yield* remote.spawn(command);
+    const status = yield* child.exitStatus.pipe(Effect.forkScoped);
+
+    yield* Effect.promise(() => expect.poll(() => Deferred.isDoneUnsafe(stopped)).toBe(true));
+    yield* input("done\n").pipe(Stream.run(child.getInputFd(3)));
+    expect(yield* text(child.stdout)).toBe("first:done");
+    expect(yield* Fiber.join(status)).toEqual({ _tag: "Exited", code: 0 });
   }).pipe(run));
 
 test("a failed client input cannot masquerade as successful EOF", () =>

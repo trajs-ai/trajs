@@ -336,6 +336,38 @@ test("decoding spans multibyte characters and CRLF split across output chunks", 
   );
 });
 
+test("an intervening stderr message cannot corrupt a partial UTF-8 character on stdout", () => {
+  const prompt = Deferred.makeUnsafe<void>();
+  const warning = Deferred.makeUnsafe<void>();
+  const bytes = new TextEncoder().encode(">界");
+
+  const stdout = Stream.succeed(bytes.subarray(0, 2)).pipe(
+    Stream.concat(Stream.fromEffect(Deferred.await(warning).pipe(Effect.as(bytes.subarray(2))))),
+  );
+
+  const stderr = Stream.fromEffect(Deferred.await(prompt)).pipe(Stream.as("!"), Stream.encodeText);
+  const layer = local.pipe(Layer.provide(host(() => Effect.succeed(native({ stdout, stderr })))));
+
+  return Effect.gen(function* () {
+    const remote = yield* RemoteChildProcessSpawner;
+
+    const output = yield* remote
+      .streamString(ChildProcess.make("test"), { includeStderr: true })
+      .pipe(
+        Stream.tap((text) => {
+          if (text.includes(">")) return Deferred.succeed(prompt, undefined);
+
+          if (text.includes("!")) return Deferred.succeed(warning, undefined);
+
+          return Effect.void;
+        }),
+        Stream.mkString,
+      );
+
+    expect(output).toBe(">!界");
+  }).pipe(Effect.provide(layer), Effect.runPromise);
+});
+
 test("unconfigured extra descriptors drain input and yield empty output", () =>
   Effect.gen(function* () {
     const remote = yield* RemoteChildProcessSpawner;

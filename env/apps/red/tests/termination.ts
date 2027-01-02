@@ -13,4 +13,6 @@ watch(directory, () => {
 
 process.on("SIGTERM", () => writeFileSync("closing", ""));
 
-writeFileSync("ready", "");
+process.on("SIGHUP", () => {});
+
+writeFileSync("ready", String(process.pid));

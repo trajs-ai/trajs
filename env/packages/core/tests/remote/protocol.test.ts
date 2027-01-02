@@ -90,6 +90,8 @@ test.each([
   { stdout: 1 },
   { stderr: "inherit" },
   { killSignal: "EXIT" },
+  { forceKillAfter: Duration.infinity },
+  { forceKillAfter: Duration.millis(-1) },
   { additionalFds: { fd2: { type: "output" } } },
   { additionalFds: { fd03: { type: "input" } } },
   { additionalFds: { fd65536: { type: "input" } } },

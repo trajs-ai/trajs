@@ -1,5 +1,5 @@
 import { Context, Effect, Layer, type Redacted, Schema, type Scope } from "effect";
-import type { Socket } from "effect/socket";
+import { Socket } from "effect/socket";
 
 const UUID = Schema.String.check(Schema.isUUID(4));
 
@@ -26,10 +26,41 @@ export interface Client {
 
 export const Client = Context.Service<Client, Client>("@trajs/env/remote/RemoteSocket/Client");
 
+const handshake = Schema.decodeUnknownEffect(Schema.Tuple([Ticket]));
+
+const connect = Effect.fnUntraced(function* (url: string) {
+  const socket = yield* Socket.makeWebSocket(url);
+  const reader = yield* socket.reader;
+
+  const [ticket] = yield* reader.pull.pipe(
+    Effect.flatMap(handshake),
+    Effect.catchTag(
+      "SchemaError",
+      () =>
+        new Socket.SocketError({
+          reason: new Socket.SocketReadError({ cause: "Invalid socket ticket" }),
+        }),
+    ),
+  );
+
+  return { ticket, reader, writer: yield* socket.writer };
+});
+
 export const clientLayer = (
-  _origin: string,
+  origin: string,
 ): Layer.Layer<Client, never, Socket.WebSocketConstructor> =>
-  Layer.effect(Client, Effect.die(new Error("RemoteSocket is not implemented")));
+  Layer.effect(
+    Client,
+    Effect.gen(function* () {
+      const make = yield* Socket.WebSocketConstructor;
+      const base = origin.replace(/^http/, "ws").replace(/\/+$/, "");
+
+      const open = (path: string) =>
+        connect(base + path).pipe(Effect.provideService(Socket.WebSocketConstructor, make));
+
+      return { stdio: open("/stdio"), pty: open("/pty") };
+    }),
+  );
 
 export interface Server {
   readonly accept: (socket: Socket.Socket) => Effect.Effect<void, Socket.SocketError, Scope.Scope>;

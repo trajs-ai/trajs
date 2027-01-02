@@ -1,7 +1,20 @@
 import * as Remote from "@trajs/env/remote/RemoteChildProcessSpawner";
 import * as RemoteSocket from "@trajs/env/remote/RemoteSocket";
-import { Deferred, Effect, Exit, Fiber, Layer, Redacted, Sink, Stream } from "effect";
+import {
+  Array,
+  Deferred,
+  Effect,
+  Exit,
+  Fiber,
+  Layer,
+  Redacted,
+  Result,
+  Schema,
+  Sink,
+  Stream,
+} from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { RpcMessage, RpcSerialization } from "effect/rpc";
 import { RpcClientDefect, RpcClientError } from "effect/rpc/RpcClientError";
 import { Socket } from "effect/socket";
 import { expect, test } from "vite-plus/test";
@@ -308,6 +321,116 @@ test("explicit close reports a lost acknowledgement through the typed error chan
     expect(error.reason).toMatchObject({
       _tag: "RemoteChildProcessUnavailable",
       method: "close",
+      outcome: "Unknown",
+    });
+  }).pipe(Effect.scoped, Effect.provide(layer), Effect.runPromise);
+});
+
+test("interrupting close releases the process even if the control request never reaches red", () => {
+  const requested = Deferred.makeUnsafe<void>();
+  const resume = Deferred.makeUnsafe<void>();
+  const released = Deferred.makeUnsafe<void>();
+
+  const layer = Effect.gen(function* () {
+    const server = yield* RemoteSocket.Stdio;
+    const rpc = yield* control;
+
+    const close = Deferred.succeed(requested, undefined).pipe(
+      Effect.andThen(Deferred.await(resume)),
+    );
+
+    return client({ ...rpc, close: () => close }, sockets(server));
+  }).pipe(
+    Layer.unwrap,
+    Layer.provide(
+      host(() =>
+        Effect.acquireRelease(Effect.succeed(native()), () =>
+          Deferred.succeed(released, undefined),
+        ),
+      ),
+    ),
+  );
+
+  return Effect.gen(function* () {
+    const remote = yield* Remote.RemoteChildProcessSpawner;
+    const child = yield* remote.spawn(cat);
+    const closing = yield* child.close.pipe(Effect.forkScoped);
+
+    yield* Deferred.await(requested);
+    yield* Fiber.interrupt(closing).pipe(Effect.forkScoped);
+    yield* Effect.promise(() => expect.poll(() => Deferred.isDoneUnsafe(released)).toBe(true));
+  }).pipe(
+    Effect.ensuring(Deferred.succeed(resume, undefined)),
+    Effect.scoped,
+    Effect.provide(layer),
+    Effect.runPromise,
+  );
+});
+
+test("a defect in the stdin source reaches the caller even when the child waits for EOF", () =>
+  Effect.gen(function* () {
+    const remote = yield* Remote.RemoteChildProcessSpawner;
+    const defect = new Error("input producer crashed");
+    const command = ChildProcess.make("cat", { stdin: Stream.die(defect) });
+    const result = yield* remote.exitCode(command).pipe(Effect.forkScoped);
+
+    yield* Effect.promise(() =>
+      expect
+        .poll(() => result.pollUnsafe(), { message: "still waiting for exit after stdin crashed" })
+        .toBeDefined(),
+    );
+    const exit = yield* Fiber.await(result);
+
+    expect(Exit.findDefect(exit).pipe(Result.getOrThrow)).toBe(defect);
+  }).pipe(run));
+
+test("a malformed output chunk fails the read with a protocol error", () => {
+  const layer = Effect.gen(function* () {
+    const server = yield* RemoteSocket.Stdio;
+    const rpc = yield* control;
+    const serialization = yield* RpcSerialization.RpcSerialization;
+    const parser = serialization.makeUnsafe();
+    const isMessage = Schema.is(RpcMessage.EncodedSchema);
+
+    const corrupt = (frame: Uint8Array | string) => {
+      const [message] = parser.decode(frame);
+
+      if (!isMessage(message) || message._tag !== "Chunk") return frame;
+
+      const encoded = parser.encode({ ...message, values: new Uint8Array() });
+
+      if (!encoded) throw new Error("Expected a SchemaBinary envelope");
+
+      return encoded;
+    };
+
+    return client(rpc, {
+      ...offline,
+      stdio: connect(server).pipe(
+        Effect.orDie,
+        Effect.map(({ ticket, reader, writer }) => {
+          const pull = reader.pull.pipe(Effect.map(Array.map(corrupt)));
+
+          return { ticket, reader: { ...reader, pull }, writer };
+        }),
+      ),
+    });
+  }).pipe(
+    Layer.unwrap,
+    Layer.provide([
+      host(() => Effect.succeed(native({ stdout: input("hello") }))),
+      RpcSerialization.layerSchemaBinary(),
+    ]),
+  );
+
+  return Effect.gen(function* () {
+    const remote = yield* Remote.RemoteChildProcessSpawner;
+    const child = yield* remote.spawn(cat);
+    const error = yield* child.stdout.pipe(Stream.runDrain, Effect.flip);
+
+    expect(error.reason).toMatchObject({
+      _tag: "RemoteChildProcessProtocolError",
+      method: "read",
       outcome: "Unknown",
     });
   }).pipe(Effect.scoped, Effect.provide(layer), Effect.runPromise);

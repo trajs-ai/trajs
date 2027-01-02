@@ -1,11 +1,11 @@
 import { NodeServices } from "@effect/platform-node";
 import * as Remote from "@trajs/env/remote/RemoteChildProcessSpawner";
 import * as RemoteSocket from "@trajs/env/remote/RemoteSocket";
-import { Deferred, Effect, Layer, Sink, Stream } from "effect";
-import { ChildProcess } from "effect/process";
+import { Deferred, Effect, Fiber, Layer, PlatformError, Sink, Stream } from "effect";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { expect, test } from "vite-plus/test";
 
-import { client, connect, control, host, input, native } from "./fixtures.ts";
+import { client, connect, control, host, input, local, native } from "./fixtures.ts";
 
 const node = Remote.handlerLayer.pipe(Layer.provide(NodeServices.layer));
 
@@ -113,6 +113,75 @@ test("an explicit stderr sink overrides remote draining for text helpers", () =>
     expect(wire.bytes()).toBeGreaterThanOrEqual(1024 * 1024);
   }).pipe(Effect.provide(wire.layer), Effect.runPromise);
 });
+
+for (const [method, expected] of [
+  ["exitCode", 17],
+  ["string", "done"],
+] as const) {
+  test(`${method} reports a stderr read failure while the command is still running`, () => {
+    const failure = PlatformError.systemError({
+      _tag: "BadResource",
+      module: "ChildProcess",
+      method: "read",
+      pathOrDescriptor: 2,
+    });
+
+    const handle = native({ stdout: Stream.never, stderr: Stream.fail(failure) });
+    const layer = local.pipe(Layer.provide(host(() => Effect.succeed(handle))));
+
+    return Effect.gen(function* () {
+      const remote = yield* Remote.RemoteChildProcessSpawner;
+      const result = yield* remote[method](ChildProcess.make("test")).pipe(Effect.forkScoped);
+
+      yield* Effect.promise(() =>
+        expect
+          .poll(() => result.pollUnsafe(), { message: "stderr failure did not reach the caller" })
+          .toBeDefined(),
+      );
+      const error = yield* Fiber.join(result).pipe(Effect.flip);
+
+      expect(error.reason).toMatchObject({
+        _tag: "RemoteChildProcessSystemError",
+        tag: "BadResource",
+        pathOrDescriptor: 2,
+      });
+    }).pipe(Effect.scoped, Effect.provide(layer), Effect.runPromise);
+  });
+
+  test(`${method} consumes stderr without waiting for a descendant to close it`, () => {
+    const consumed = Deferred.makeUnsafe<void>();
+
+    const stderr = Sink.forEach(() => Deferred.succeed(consumed, undefined)).pipe(
+      Sink.as(new Uint8Array()),
+    );
+
+    const code = ChildProcessSpawner.ExitCode(17);
+
+    const handle = native({
+      stderr: input("warning").pipe(Stream.concat(Stream.never)),
+      stdout: Stream.fromEffect(Deferred.await(consumed)).pipe(
+        Stream.as("done"),
+        Stream.encodeText,
+      ),
+      exitStatus: Deferred.await(consumed).pipe(Effect.as({ _tag: "Exited", code })),
+    });
+
+    const layer = local.pipe(Layer.provide(host(() => Effect.succeed(handle))));
+
+    return Effect.gen(function* () {
+      const remote = yield* Remote.RemoteChildProcessSpawner;
+      const command = ChildProcess.make("test", { stderr });
+      const result = yield* remote[method](command).pipe(Effect.forkScoped);
+
+      yield* Effect.promise(() =>
+        expect
+          .poll(() => result.pollUnsafe(), { message: "still waiting for stderr EOF" })
+          .toBeDefined(),
+      );
+      expect(yield* Fiber.join(result)).toBe(expected);
+    }).pipe(Effect.scoped, Effect.provide(layer), Effect.runPromise);
+  });
+}
 
 test("bulk output batches ready chunks to reduce stream acknowledgements", () => {
   const block = new Uint8Array(1024);

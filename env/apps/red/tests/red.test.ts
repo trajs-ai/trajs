@@ -853,6 +853,50 @@ describe("independent streams and process lifetime", () => {
 });
 
 describe("terminal", () => {
+  red("close reaps a terminal process that ignores hangup", ({ origin, directory }) =>
+    Effect.gen(function* () {
+      const pty = yield* RemotePty.RemotePty;
+      const session = yield* pty.open({ program: process.execPath, args: [termination] });
+
+      yield* marker(directory, "ready");
+      const pid = Number(readFileSync(join(directory, "ready"), "utf8"));
+
+      expect(pid).toBeGreaterThan(0);
+      expect(running(pid)).toBe(true);
+      yield* session.close;
+      expect(running(pid)).toBe(false);
+    }).pipe(
+      Effect.ensuring(Effect.promise(() => writeFile(join(directory, "release"), ""))),
+      Effect.scoped,
+      Effect.provide(terminals(origin)),
+    ),
+  );
+
+  red("invalid dimensions fail with a terminal error and leave the session usable", ({ origin }) =>
+    Effect.gen(function* () {
+      const pty = yield* RemotePty.RemotePty;
+
+      const session = yield* pty.open({
+        program: "/bin/sh",
+        args: ["-c", "stty -echo; echo ready; read word; stty size"],
+      });
+
+      const output = yield* reply(
+        session.output,
+        "ready",
+        Effect.gen(function* () {
+          const failure = yield* session.resize({ columns: 0, rows: 24 }).pipe(Effect.flip);
+
+          expect(failure).toBeInstanceOf(PtyError);
+          yield* session.resize({ columns: 100, rows: 30 });
+          yield* input("go\n").pipe(Stream.run(session.input));
+        }),
+      );
+
+      expect(output).toBe("ready\n30 100");
+    }).pipe(Effect.scoped, Effect.provide(terminals(origin))),
+  );
+
   red(
     "resize and input affect the live terminal and its combined output drains after exit",
     ({ origin }) =>
@@ -1010,6 +1054,35 @@ describe("execution uncertainty", () => {
 });
 
 describe("remote draining", () => {
+  for (const [method, expected, bytes] of [
+    ["exitCode", 0, 0],
+    ["string", "done", 4],
+  ] as const) {
+    red(`${method} drains unused additional output on red`, ({ origin }) => {
+      const wire = traffic();
+
+      return Effect.gen(function* () {
+        const remote = yield* Remote.RemoteChildProcessSpawner;
+
+        const command = ChildProcess.make(
+          "/bin/sh",
+          ["-c", "head -c 4194304 /dev/zero >&3 && printf done || exit 1"],
+          { additionalFds: { fd3: { type: "output" } } },
+        );
+
+        const result = yield* remote[method](command).pipe(Effect.forkScoped);
+
+        yield* Effect.promise(() =>
+          expect
+            .poll(() => result.pollUnsafe(), { message: "command blocked writing fd3" })
+            .toBeDefined(),
+        );
+        expect(yield* Fiber.join(result)).toBe(expected);
+        expect(wire.sessions).toMatchObject([{ bytes }]);
+      }).pipe(Effect.scoped, Effect.provide(processes(origin, wire.layer)));
+    });
+  }
+
   for (const size of [64 * 1024, 4 * 1024 * 1024]) {
     red(
       `the pipeline returns only its result for ${size} intermediate and stderr bytes`,
