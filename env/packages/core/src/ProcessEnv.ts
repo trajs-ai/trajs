@@ -1,7 +1,8 @@
-import { Context, Effect, Layer, Match, Sink, Stream, type Scope } from "effect";
+import { Context, Effect, Layer, Match, type Scope, type Sink, type Stream } from "effect";
 import type { PlatformError } from "effect/PlatformError";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { ChildProcessSpawner } from "effect/process";
 
+import * as Process from "#/internal/process.ts";
 import { ProcessError } from "#/ProcessError.ts";
 import type { Command, ExitStatus } from "#/ProcessTypes.ts";
 
@@ -39,35 +40,9 @@ export const layerChildProcessSpawner: Layer.Layer<
   Effect.gen(function* () {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
 
-    return {
-      spawn: Effect.fnUntraced(function* (command) {
-        const failed = (error: PlatformError) => errorOf(command.program, error);
-
-        const child = ChildProcess.make(command.program, [...(command.args ?? [])], {
-          cwd: command.directory,
-          env: command.environment,
-          extendEnv: true,
-          stdin: "pipe",
-          stdout: "pipe",
-          stderr: "pipe",
-        });
-
-        const handle = yield* spawner.spawn(child).pipe(Effect.mapError(failed));
-
-        const cancel = yield* handle.isRunning.pipe(
-          Effect.flatMap((running) => (running ? handle.kill() : Effect.void)),
-          Effect.mapError(failed),
-          Effect.cached,
-        );
-
-        return {
-          stdout: handle.stdout.pipe(Stream.mapError(failed)),
-          stderr: handle.stderr.pipe(Stream.mapError(failed)),
-          stdin: handle.stdin.pipe(Sink.mapError(failed)),
-          exit: handle.exitStatus.pipe(Effect.mapError(failed)),
-          cancel,
-        };
-      }),
-    };
+    return Process.make({
+      spawn: (command) => spawner.spawn(command),
+      mapError: errorOf,
+    });
   }),
 );
